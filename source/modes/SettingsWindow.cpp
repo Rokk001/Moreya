@@ -142,7 +142,8 @@ static std::string getSelectedStepValue(CEGUI::Combobox* combo)
 }
 
 //! \brief Returns the shown label of a video option: the translated name of the options this game names, else the
-//! name given by the render system.
+//! text "mode.settings.option.<name>" of the language files for another option of the render system (for example
+//! "FSAA", "sRGB Gamma Conversion"), else the name given by the render system. The saved name stays unchanged.
 static CEGUI::String getVideoOptionLabel(const std::string& optionName)
 {
     if(optionName == OPTION_VSYNC_INTERVAL)
@@ -153,6 +154,9 @@ static CEGUI::String getVideoOptionLabel(const std::string& optionName)
         return Gui::trCegui("mode.settings.option.separate_shader_objects");
     if(optionName == OPTION_DEBUG_LAYER)
         return Gui::trCegui("mode.settings.option.debug_layer");
+    const std::string key = "mode.settings.option." + Translation::toKeyPart(optionName);
+    if(Translation::hasText(key))
+        return Gui::trCegui(key);
     return Gui::toCeguiText(optionName);
 }
 

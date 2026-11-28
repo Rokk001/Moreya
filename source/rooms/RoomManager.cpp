@@ -745,9 +745,10 @@ void RoomManager::sellRoomTiles(GameMap* gameMap, Player* player, ODPacket& pack
     }
 }
 
+//! \brief The cursor text of a sale: the gold the keeper gets back, in the chosen language.
 std::string RoomManager::formatSellRoom(int price)
 {
-    return "retrieve " + Helper::toString(price) + " gold";
+    return Translation::tr("ui.cursor.sell_gold", {{"gold", Helper::toString(price)}});
 }
 
 void RoomManager::checkSellRoomTilesEditor(GameMap* gameMap, const InputManager& inputManager, InputCommand& inputCommand)

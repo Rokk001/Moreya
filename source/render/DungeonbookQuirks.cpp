@@ -228,13 +228,13 @@ std::vector<std::string> selectRemarks(const DungeonbookQuirks& quirks, const Po
     return result;
 }
 
-//! \brief Formats the selected remarks for the existing profile label.
+//! \brief Formats the selected remarks for the existing profile label, under the title of the language files.
 std::string formatRemarks(const std::vector<std::string>& remarks)
 {
     if(remarks.empty())
         return std::string();
 
-    std::string text = "Quirks:";
+    std::string text = Translation::tr("ui.dungeonbook.remarks.title");
     for(std::vector<std::string>::const_iterator it = remarks.begin(); it != remarks.end(); ++it)
         text += "\n- " + *it;
     return text;
