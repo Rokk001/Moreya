@@ -216,6 +216,17 @@ struct ResourceManagerStub { std::string getGameScriptsPath() const { return "sc
 struct ResourceManager { static ResourceManagerStub& getSingleton() { static ResourceManagerStub r; return r; } };
 //! \brief Load errors are not expected.
 static void setLoadError(const std::string& text) { std::cout << "loaderror " << text << std::endl; }
+//! \brief The load errors are text references of the language files: the key and the values.
+namespace Translation
+{
+std::string makeReference(const std::string& key, const std::map<std::string, std::string>& values)
+{
+    std::string text = "@" + key;
+    for(std::map<std::string, std::string>::const_iterator it = values.begin(); it != values.end(); ++it)
+        text += "|" + it->first + "=" + it->second;
+    return text;
+}
+}
 //! \brief The production loader block for the [Scripts] section.
 static bool loadScripts(GameMapStub& gameMap, std::stringstream& levelFile, const std::string& fileName)
 {

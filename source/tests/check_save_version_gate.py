@@ -58,7 +58,9 @@ check(supported(current), "fresh header must load")
 check(handler.count("isSupportedVersionHeader(nextParam)") == 2, "both gates use isSupportedVersionHeader")
 check('nextParam != "OpenDungeons_Version:0.7.4"' not in handler, "old exact-match gate removed")
 # The exact cause reaches log and menu.
-check('setLoadError("Unsupported file version' in handler, "version failure names the file version")
+# (the cause is a text reference of the language files with the file version as a value)
+check('setLoadError(Translation::makeReference("ui.load.version", {{"version", nextParam},' in handler,
+      "version failure names the file version")
 check("MapHandler::getLastLoadError()" in server, "server logs the cause")
 check("MapHandler::getLastLoadError()" in menu, "menu shows the cause")
 

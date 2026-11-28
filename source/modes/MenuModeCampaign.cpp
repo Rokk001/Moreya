@@ -1489,7 +1489,7 @@ bool MenuModeCampaign::canStartLevel(size_t index)
     std::string rejection;
     if(!MapHandler::checkOfficialLevel(level, false, rejection))
     {
-        statusText->setText(rejection);
+        statusText->setText(Gui::toCeguiText(Translation::resolve(rejection)));
         return false;
     }
     return true;
@@ -1524,7 +1524,7 @@ void MenuModeCampaign::startLevel(size_t index)
     std::string rejection;
     if(!MapHandler::checkOfficialLevel(level, false, rejection))
     {
-        statusText->setText(rejection);
+        statusText->setText(Gui::toCeguiText(Translation::resolve(rejection)));
         mainWin->setVisible(true);
         return;
     }

@@ -282,7 +282,7 @@ bool MenuModeEditorLoad::launchSelectedButtonPressed(const CEGUI::EventArgs&)
     std::string refusal;
     if(!MapHandler::checkEditorMayOpen(level, refusal))
     {
-        window->getChild(Gui::EDM_TEXT_LOADING)->setText(refusal);
+        window->getChild(Gui::EDM_TEXT_LOADING)->setText(Gui::toCeguiText(Translation::resolve(refusal)));
         return true;
     }
 
