@@ -34,8 +34,9 @@ def main():
     # The creature and equipment rows are own rows of the content package core-config (read joined by blocks());
     # without the content only the public rows are there and the counts are named as not checked
     # Roster change (CREATURE-ROSTER W4a): 36 classes; BasicAxeOrc, Sabre, Wand and Crossbow are no default weapon any
-    # more, BasicAxe and BasicHammer are (Minotaur, Runelord Dwarf); the keeper weapons add LizardManStaff, SkeletonSword
-    # and OrcShield, and BasicAxeOrc replaces HandAxe for the orc (2026-11-28)
+    # more (the wand and the crossbow later left the game), BasicAxe and BasicHammer are (Minotaur, Runelord Dwarf);
+    # the keeper weapons add LizardManStaff, SkeletonSword and OrcShield, and BasicAxeOrc replaces HandAxe for the orc
+    # (2026-11-28)
     if content_packages.has_content(ROOT):
         assert len(creatures) == 36, len(creatures)
         assert len(defaults) == 20, defaults

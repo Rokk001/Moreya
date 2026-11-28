@@ -61,7 +61,9 @@ def mesh_exists(name):
 # feature/creature-roster after the merge of main; was 229); 230 with the look-only weapons
 # LizardManStaff and SkeletonSword of the lizardman and the skeleton, 231 with the orc's OrcShield (counted on
 # feature/keeper-weapons)
-LISTED = 231
+# 230 since Wand.mesh was removed with the wand (Mario 2026-11-27; counted on feature/drop-items-roster; was 231)
+# 229 since Crossbow.mesh was removed with the crossbow (Mario 2026-11-27; counted on feature/drop-items-roster; was 230)
+LISTED = 229
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')

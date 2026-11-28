@@ -70,8 +70,8 @@ def main():
     else:
         content_packages.unchecked("check_names_not_from_other_games", ["room and research names of the English language package"])
     if with_content:
-        assert counts == [551, 29, 4, 49, 3, 6], "incomplete player-name extraction: " + repr(counts)
-        assert len(displays) == 642
+        assert counts == [662, 29, 4, 49, 3, 6], "incomplete player-name extraction: " + repr(counts)
+        assert len(displays) == 753
     else:
         # the public part of the same fixed counts (effects)
         assert counts == [49], "incomplete player-name extraction: " + repr(counts)
