@@ -4723,6 +4723,8 @@ void RenderManager::rrCreateRenderedMovableEntity(RenderedMovableEntity* rendere
                 fire->getEmitter(index)->setColour(Ogre::ColourValue::Green);
             ent->attachObjectToBone("FireAnchor", fire);
         }
+        if(meshName == "Cauldron")
+            createCauldronBrewBubbles(node, tempString);
     }
 
     renderedMovableEntity->setParentSceneNode(node->getParentSceneNode());
@@ -4813,6 +4815,7 @@ void RenderManager::rrDestroyRenderedMovableEntity(RenderedMovableEntity* curRen
             ent->detachObjectFromBone(fire);
             mSceneManager->destroyParticleSystem(fire);
         }
+        destroyCauldronBrewBubbles(tempString);
         ent->detachFromParent();
         mSceneManager->destroyEntity(ent);
     }
@@ -6038,6 +6041,52 @@ void RenderManager::rrDestroySeatVisionVisualDebug(int seatId, Tile* tile)
 
 //! \brief Selects the rendered clip and preserves a natural wake transition when gameplay returns to idle.
 //! \brief Selects object clips, including corpse decay everywhere and the ghost flinch fallback.
+//! \brief The particle systems of the cauldron's brew (particles/AlchemyLab.particle of the alchemy lab package): the
+//! weak ones run all the time, the brewing ones only while the cauldron brews.
+static const char* const CAULDRON_BREW_SYSTEMS[] = {"CauldronBrewBubbles", "CauldronBrewPops",
+    "CauldronBrewBubblesBrewing", "CauldronBrewPopsBrewing"};
+static const char* const CAULDRON_BREWING_SYSTEMS[] = {"CauldronBrewBubblesBrewing", "CauldronBrewPopsBrewing"};
+
+void RenderManager::createCauldronBrewBubbles(Ogre::SceneNode* node, const std::string& objectName)
+{
+    for(const char* system : CAULDRON_BREW_SYSTEMS)
+    {
+        if(Ogre::ParticleSystemManager::getSingleton().getTemplate(system) == nullptr)
+            continue;
+        const std::string name = objectName + "_" + system;
+        if(mSceneManager->hasParticleSystem(name))
+            continue;
+        Ogre::ParticleSystem* bubbles = mSceneManager->createParticleSystem(name, system);
+        bubbles->setQueryFlags(0);
+        bubbles->setCastShadows(false);
+        node->attachObject(bubbles);
+    }
+    setCauldronBrewing(objectName, false);
+}
+
+void RenderManager::destroyCauldronBrewBubbles(const std::string& objectName)
+{
+    for(const char* system : CAULDRON_BREW_SYSTEMS)
+    {
+        const std::string name = objectName + "_" + system;
+        if(!mSceneManager->hasParticleSystem(name))
+            continue;
+        Ogre::ParticleSystem* bubbles = mSceneManager->getParticleSystem(name);
+        bubbles->detachFromParent();
+        mSceneManager->destroyParticleSystem(bubbles);
+    }
+}
+
+void RenderManager::setCauldronBrewing(const std::string& objectName, bool brewing)
+{
+    for(const char* system : CAULDRON_BREWING_SYSTEMS)
+    {
+        const std::string name = objectName + "_" + system;
+        if(mSceneManager->hasParticleSystem(name))
+            mSceneManager->getParticleSystem(name)->setEmitting(brewing);
+    }
+}
+
 void RenderManager::rrSetObjectAnimationState(MovableGameEntity* curAnimatedObject, const std::string& animation, bool loop)
 {
     std::string objectName = curAnimatedObject->getOgreNamePrefix()
@@ -6046,6 +6095,10 @@ void RenderManager::rrSetObjectAnimationState(MovableGameEntity* curAnimatedObje
         return;
 
     Ogre::Entity* objectEntity = mSceneManager->getEntity(objectName);
+
+    // The cauldron's brew bubbles strongly while it brews (its Triggered clip loops), weakly at rest
+    if(curAnimatedObject->getMeshName() == "Cauldron")
+        setCauldronBrewing(objectName, (animation == "Triggered") && loop);
 
     // The hatchery poses are procedural motion on top of the walk or idle animation
     std::string poseAnimation = animation;
