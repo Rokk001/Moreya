@@ -158,6 +158,15 @@ CEGUI::Window* getGeneralPage(CEGUI::Window* sheet)
     return getSettingsWindow(sheet)->getChild(SETTINGS_TABS + "/General");
 }
 
+//! \brief The name of a faction of config/factions.cfg as shown in the seat list: the text "faction.<name>.name" of
+//! the language files, else the name itself. The list item keeps the index of the faction as its id, so the stored
+//! faction value stays unchanged.
+CEGUI::String factionDisplayText(const std::string& faction)
+{
+    const std::string key = "faction." + Translation::toKeyPart(faction) + ".name";
+    return Gui::toCeguiText(Translation::hasText(key) ? Translation::tr(key) : faction);
+}
+
 //! \brief Adds a choice to a skirmish setting combo
 //! \param combo The combo to add to
 //! \param text The text shown for the choice
@@ -665,7 +674,7 @@ void MenuModeConfigureSeats::activate()
             uint32_t cptFaction = 0;
             for(const std::string& faction : factions)
             {
-                CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(faction, cptFaction);
+                CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(factionDisplayText(faction), cptFaction);
                 item->setSelectionBrushImage(selImg);
                 combo->addItem(item);
                 // We set nothing in the combos. They will be refreshed by the server
@@ -686,7 +695,7 @@ void MenuModeConfigureSeats::activate()
             if(cptFaction >= factions.size())
                 cptFaction = 0;
 
-            CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(factions[cptFaction], cptFaction);
+            CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(factionDisplayText(factions[cptFaction]), cptFaction);
             item->setSelectionBrushImage(selImg);
             combo->addItem(item);
             combo->setText(item->getText());
