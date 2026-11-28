@@ -192,9 +192,11 @@ def client_creation():
 # vertices, so shares of all vertices say nothing. Instead the fixed vertex counts of the delivered meshes (counted
 # once): on the root, shown in every state, and shown per state. Recounted 2026-11-28 after the owner's rework: the
 # still lost the old grate coals, its cobweb strand and the hexagonal liquid (a round disc now), the press the
-# emblem plates and the glow and mist sheets over the book, the forge two vapour wisps.
+# emblem plates and the glow and mist sheets over the book, the forge two vapour wisps. The still recounted again
+# 2026-11-28 after the owner's second rework: the old copper rings, glass coil, orange glow ring, funnel spiral and
+# funnel glow went, a glass cylinder with a copper spiral, coal in the basket and a glass bell came.
 MESHY_VERTICES = {
-    "ManaStill": {"root": 8493, "always": 14039, "Working": 21339, "Idle": 18623, "Locked": 25961},
+    "ManaStill": {"root": 6142, "always": 7891, "Working": 14336, "Idle": 15751, "Locked": 19813},
     "GhostPress": {"root": 2257, "always": 2627, "Working": 4065, "Idle": 2799, "Locked": 6211},
     "SoulForge": {"root": 2263, "always": 2263, "Working": 6677, "Idle": 5054, "Locked": 6377},
 }
