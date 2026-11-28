@@ -38,17 +38,17 @@ ROOM_NAMES = tuple(room[0] for room in ROOMS)
 
 
 #: The files of every room package besides its Package.cfg, at their relative paths, fixed for this branch (the inventory
-#: of the content repository, docs/ROOM-PACKAGES.md, gives the reasons); 330 files (323 before the meshes and
+#: of the content repository, docs/ROOM-PACKAGES.md, gives the reasons); 343 files (323 before the meshes and
 #: skeletons of the merchant, innkeeper, shaman and pool attendant moved into the creatures content package, 315 after
 #: it, 330 with the clip props: the innkeeper's jug and the dice in the tavern, the shaman's rattle, bucket and flask
-#: in the infirmary)
+#: in the infirmary; 343 with the own sound effects: 45 own files replace the 32 recordings of the rooms)
 PACKAGED_ASSETS = {
     'GuardRoom': (
         'materials/scripts/Dojo.material', 'materials/textures/Dojo.png', 'materials/textures/DojoNormal.png',
         'models/Dojo.mesh',
     ),
     'Temple': (
-        'sounds/Spatial/Rooms/Temple/Gong/Gong01.ogg',
+        'sounds/Spatial/Rooms/Temple/Gong/01.ogg', 'sounds/Spatial/Rooms/Temple/Gong/02.ogg',
     ),
     'Toilet': (
         'materials/scripts/ToiletFloor.material', 'materials/scripts/ToiletSeat.material',
@@ -69,7 +69,8 @@ PACKAGED_ASSETS = {
         'materials/textures/Toilet1110.png', 'materials/textures/Toilet1110Normal.png',
         'materials/textures/Toilet1111.png', 'materials/textures/Toilet1111Normal.png',
         'materials/textures/ToiletSeat.png', 'models/ToiletSeat.mesh',
-        'sounds/Spatial/Rooms/Toilet/Drip/FxToiletDrip01.ogg', 'sounds/Spatial/Rooms/Toilet/Flush/FxToiletFlush01.ogg',
+        'sounds/Spatial/Rooms/Toilet/Drip/01.ogg', 'sounds/Spatial/Rooms/Toilet/Drip/02.ogg',
+        'sounds/Spatial/Rooms/Toilet/Flush/01.ogg', 'sounds/Spatial/Rooms/Toilet/Flush/02.ogg',
     ),
     'Merchant': (
         'materials/scripts/MerchantApproved.material', 'materials/textures/MerchantBrassApprovedColor.png',
@@ -86,8 +87,8 @@ PACKAGED_ASSETS = {
         'materials/textures/MerchantRobeApprovedColor.png', 'materials/textures/MerchantRobeApprovedNormal.png',
         'materials/textures/MerchantTableCloth.png', 'materials/textures/MerchantTableWood.png',
         'materials/textures/MerchantWares.png',
-        'models/MerchantShelf.mesh', 'models/SalesTable.mesh', 'sounds/Spatial/Rooms/Merchant/Deal/FxDeal01.ogg',
-        'sounds/Spatial/Rooms/Merchant/Giggle/FxGiggle01.ogg', 'sounds/Spatial/Rooms/Merchant/Haggle/FxHaggle01.ogg',
+        'models/MerchantShelf.mesh', 'models/SalesTable.mesh',
+        'sounds/Spatial/Rooms/Merchant/Deal/01.ogg', 'sounds/Spatial/Rooms/Merchant/Deal/02.ogg',
     ),
     'HerbGarden': (
         'materials/textures/HerbGardenFloor.png', 'materials/textures/HerbGardenFloorNormal.png',
@@ -96,14 +97,16 @@ PACKAGED_ASSETS = {
         'models/IronfernSprout.mesh', 'models/MoonlilyRipe.mesh', 'models/MoonlilySapling.mesh',
         'models/MoonlilySprout.mesh', 'models/MushroomLamp.mesh', 'models/SunthornRipe.mesh',
         'models/SunthornSapling.mesh', 'models/SunthornSprout.mesh', 'models/WaterTrough.mesh',
-        'sounds/Spatial/Rooms/HerbGarden/Drip/FxDrip01.ogg', 'sounds/Spatial/Rooms/HerbGarden/Hum/FxHum01.ogg',
-        'sounds/Spatial/Rooms/HerbGarden/Rustle/FxRustle01.ogg',
+        'sounds/Spatial/Rooms/HerbGarden/Drip/01.ogg', 'sounds/Spatial/Rooms/HerbGarden/Drip/02.ogg',
+        'sounds/Spatial/Rooms/HerbGarden/Hum/01.ogg', 'sounds/Spatial/Rooms/HerbGarden/Rustle/01.ogg',
+        'sounds/Spatial/Rooms/HerbGarden/Rustle/02.ogg',
     ),
     'AlchemyLab': (
         'materials/textures/AlchemyLabFloor.png', 'materials/textures/AlchemyLabFloorNormal.png',
         'models/Cauldron.mesh', 'models/Cauldron.skeleton', 'models/StillShelf.mesh',
-        'sounds/Spatial/Rooms/AlchemyLab/Bang/FxBang01.ogg', 'sounds/Spatial/Rooms/AlchemyLab/Bubble/FxBubble01.ogg',
-        'sounds/Spatial/Rooms/AlchemyLab/Hiss/FxHiss01.ogg',
+        'sounds/Spatial/Rooms/AlchemyLab/Bang/01.ogg', 'sounds/Spatial/Rooms/AlchemyLab/Bang/02.ogg',
+        'sounds/Spatial/Rooms/AlchemyLab/Bubble/01.ogg', 'sounds/Spatial/Rooms/AlchemyLab/Hiss/01.ogg',
+        'sounds/Spatial/Rooms/AlchemyLab/Hiss/02.ogg',
     ),
     'Tavern': (
         'materials/scripts/TavernEffects.material', 'materials/scripts/TavernFloor.material',
@@ -148,10 +151,10 @@ PACKAGED_ASSETS = {
         'materials/textures/tavern/TavernWallNormal.png', 'materials/textures/tavern/TavernWood.png',
         'materials/textures/tavern/TavernWoodNormal.png',
         'models/TavernCounter.mesh', 'models/TavernDie.mesh', 'models/TavernJug.mesh', 'models/TavernKeg.mesh', 'models/TavernStool.mesh',
-        'models/TavernTable.mesh', 'particles/Tavern.particle', 'sounds/Rooms/Tavern/Clink.ogg',
-        'sounds/Rooms/Tavern/Murmur.ogg', 'sounds/Rooms/Tavern/Pour.ogg',
-        'sounds/Spatial/Rooms/Tavern/Clink/Clink.ogg', 'sounds/Spatial/Rooms/Tavern/Murmur/Murmur.ogg',
-        'sounds/Spatial/Rooms/Tavern/Pour/Pour.ogg',
+        'models/TavernTable.mesh', 'particles/Tavern.particle',
+        'sounds/Spatial/Rooms/Tavern/Clink/01.ogg', 'sounds/Spatial/Rooms/Tavern/Clink/02.ogg',
+        'sounds/Spatial/Rooms/Tavern/Murmur/01.ogg', 'sounds/Spatial/Rooms/Tavern/Pour/01.ogg',
+        'sounds/Spatial/Rooms/Tavern/Pour/02.ogg',
     ),
     'Infirmary': (
         'materials/scripts/InfirmaryBucket.material', 'materials/scripts/InfirmaryFlask.material',
@@ -169,9 +172,11 @@ PACKAGED_ASSETS = {
         'models/HerbShelf.mesh', 'models/InfirmaryBucket.mesh', 'models/InfirmaryCotLarge.mesh', 'models/InfirmaryFlask.mesh',
         'models/InfirmaryCotMedium.mesh', 'models/InfirmaryCotSmall.mesh', 'models/InfirmaryRattle.mesh',
         'models/InstrumentTable.mesh', 'models/MedicineCabinet.mesh', 'models/WashBasin.mesh',
-        'particles/Infirmary.particle', 'sounds/Rooms/Infirmary/Admit.ogg', 'sounds/Rooms/Infirmary/Chant.ogg',
-        'sounds/Rooms/Infirmary/Discharge.ogg', 'sounds/Rooms/Infirmary/Rattle.ogg',
-        'sounds/Spatial/Rooms/Infirmary/Chant/Chant.ogg',
+        'particles/Infirmary.particle',
+        'sounds/Spatial/Rooms/Infirmary/Admit/01.ogg', 'sounds/Spatial/Rooms/Infirmary/Admit/02.ogg',
+        'sounds/Spatial/Rooms/Infirmary/Chant/01.ogg', 'sounds/Spatial/Rooms/Infirmary/Discharge/01.ogg',
+        'sounds/Spatial/Rooms/Infirmary/Discharge/02.ogg', 'sounds/Spatial/Rooms/Infirmary/Rattle/01.ogg',
+        'sounds/Spatial/Rooms/Infirmary/Rattle/02.ogg',
     ),
     'GhostRoom': (
         'materials/scripts/GhostRoomFloor.material', 'materials/textures/GhostApparatusGlow.png',
@@ -206,10 +211,11 @@ PACKAGED_ASSETS = {
         'models/GhostHoseCoupling.mesh', 'models/GhostPress.mesh', 'models/GhostPress.skeleton',
         'models/GhostRack.mesh', 'models/GhostWallGauges.mesh', 'models/GhostWallGauges.skeleton',
         'models/ManaStill.mesh', 'models/ManaStill.skeleton', 'models/SoulForge.mesh', 'models/SoulForge.skeleton',
-        'sounds/Spatial/Rooms/GhostRoom/Beam/Beam.ogg', 'sounds/Spatial/Rooms/GhostRoom/Bell/Bell.ogg',
-        'sounds/Spatial/Rooms/GhostRoom/BoxSnap/BoxSnap.ogg',
-        'sounds/Spatial/Rooms/GhostRoom/CrystalRing/CrystalRing.ogg', 'sounds/Spatial/Rooms/GhostRoom/Hum/Hum.ogg',
-        'sounds/Spatial/Rooms/GhostRoom/PressHiss/PressHiss.ogg',
+        'sounds/Spatial/Rooms/GhostRoom/Beam/01.ogg', 'sounds/Spatial/Rooms/GhostRoom/Bell/01.ogg',
+        'sounds/Spatial/Rooms/GhostRoom/Bell/02.ogg', 'sounds/Spatial/Rooms/GhostRoom/BoxSnap/01.ogg',
+        'sounds/Spatial/Rooms/GhostRoom/BoxSnap/02.ogg', 'sounds/Spatial/Rooms/GhostRoom/CrystalRing/01.ogg',
+        'sounds/Spatial/Rooms/GhostRoom/CrystalRing/02.ogg', 'sounds/Spatial/Rooms/GhostRoom/Hum/01.ogg',
+        'sounds/Spatial/Rooms/GhostRoom/PressHiss/01.ogg', 'sounds/Spatial/Rooms/GhostRoom/PressHiss/02.ogg',
     ),
     'Spa': (
         'materials/scripts/Spa.material', 'materials/scripts/SpaFloor.material',
@@ -220,8 +226,10 @@ PACKAGED_ASSETS = {
         'materials/textures/SpaLifebuoy.png', 'materials/textures/SpaMetalWorn.png', 'materials/textures/SpaMud.png',
         'materials/textures/SpaMudBubble.png',
         'models/SpaChair.mesh', 'models/SpaMudPool.mesh', 'models/SpaPoolRim.mesh', 'models/SpaSpringboard.mesh',
-        'particles/Spa.particle', 'sounds/Spatial/Rooms/Spa/Bubble/Bubble.ogg',
-        'sounds/Spatial/Rooms/Spa/Splash/Splash.ogg', 'sounds/Spatial/Rooms/Spa/Whistle/Whistle.ogg',
+        'particles/Spa.particle',
+        'sounds/Spatial/Rooms/Spa/Bubble/01.ogg', 'sounds/Spatial/Rooms/Spa/Splash/01.ogg',
+        'sounds/Spatial/Rooms/Spa/Splash/02.ogg', 'sounds/Spatial/Rooms/Spa/Whistle/01.ogg',
+        'sounds/Spatial/Rooms/Spa/Whistle/02.ogg',
     ),
 }
 #: The Ogre materials and particle systems that the scripts of a room package define, fixed for this branch: a check

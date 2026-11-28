@@ -149,13 +149,15 @@ if config is not None:
         text = block.group(1)
         if "Event       TrapSold" not in text or "Kind        Sound" not in text or names not in text:
             problems.append("the effect of %s is not a sound for TrapSold of %s" % (family, names))
-        ogg = "sounds/Spatial/%s/Fx%sSold01.ogg" % (family, family.split("/")[1])
-        if content_packages.data_file(ROOT, ogg) is None:
-            problems.append("sound file %s is missing" % ogg)
-        elif ogg not in credits:
-            problems.append("sound file %s is not in CREDITS" % ogg)
-        elif read(*ogg.split("/"), binary=True)[:4] != b"OggS":
-            problems.append("%s is not an Ogg file" % ogg)
+        # The two own recordings of the family
+        for number in (1, 2):
+            ogg = "sounds/Spatial/%s/%02d.ogg" % (family, number)
+            if content_packages.data_file(ROOT, ogg) is None:
+                problems.append("sound file %s is missing" % ogg)
+            elif ogg not in credits:
+                problems.append("sound file %s is not in CREDITS" % ogg)
+            elif read(*ogg.split("/"), binary=True)[:4] != b"OggS":
+                problems.append("%s is not an Ogg file" % ogg)
 generator = read("tools", "gen_trap_door_sounds.py")
 for text in ('("Door", "Sold", door_sold)', '("Trap", "Sold", trap_sold)'):
     if text not in generator:

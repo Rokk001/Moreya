@@ -127,12 +127,14 @@ def main():
             assert re.search(pattern, block), pattern
         assert not re.search(r"^\s*duration\s", block, re.M), "heal glow must stay continuous"
         assert "InfirmaryHealGlow" in credits
-    for name in ("Admit", "Discharge", "Chant", "Rattle") if ROOM_ASSETS else ():
-        path = "sounds/Rooms/Infirmary/" + name + ".ogg"
-        credited(path, credits)
-        assert resolve(repo, path).read_bytes().startswith(b"OggS"), path
-        row = next(line for line in credits.splitlines() if path in line)
-        assert "CC0" in row and "https://freesound.org/" in row, path
+    # The own sound families of the room (the chant is one loop, the others two recordings each)
+    for name, count in (("Admit", 2), ("Discharge", 2), ("Chant", 1), ("Rattle", 2)) if ROOM_ASSETS else ():
+        for number in range(1, count + 1):
+            path = "sounds/Spatial/Rooms/Infirmary/%s/%02d.ogg" % (name, number)
+            credited(path, credits)
+            assert resolve(repo, path).read_bytes().startswith(b"OggS"), path
+            row = next(line for line in credits.splitlines() if path in line)
+            assert "AI-generated with ElevenLabs" in row and "All rights reserved" in row, path
     # The chant loop stands in the room ambience table of a content package
     if content_packages.data_file(repo, "config/roomAmbience.cfg") is None and not content_packages.has_content(repo):
         content_packages.unchecked("check_infirmary_assets", ["InfirmaryChant loop of config/roomAmbience.cfg"])

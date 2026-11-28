@@ -454,7 +454,7 @@ credits = CREDITS
 for cls, (effect, family) in LOOKS.items():
     need('"%s", "%s", gameMap, player->getSeat())' % (effect, family) in sources[cls], "%s plays %s" % (cls, family))
     if DATA:
-        need("sounds/Spatial/Spells/%s/Fx%s01.ogg" % (family, family) in credits, "the recording %s is credited" % family)
+        need("sounds/Spatial/Spells/%s/01.ogg" % family in credits, "the recording %s is credited" % family)
 spell_cpp = read("source", "spells", "Spell.cpp")
 need("if(effectName.empty())\n            continue;" in body(spell_cpp, "void Spell::fireSpellEffect("),
      "a spell without a look of its own plays only its sound")

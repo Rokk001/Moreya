@@ -30,9 +30,9 @@ def read(*parts):
 
 
 def sound_file(family):
-    """The path of the sound of a spell family from the public tree or a content package (below the repository when
-    it is not found)."""
-    return str(content_packages.resolve(ROOT, "sounds/Spatial/Spells/%s/Fx%s01.ogg" % (family, family)))
+    """The path of the first own recording (01.ogg) of a spell family from the public tree or a content package
+    (below the repository when it is not found)."""
+    return str(content_packages.resolve(ROOT, "sounds/Spatial/Spells/%s/01.ogg" % family))
 
 
 problems = []
@@ -67,7 +67,7 @@ for source, effect, family in REVIEW_SOUNDS:
     path = sound_file(family)
     if DATA and (not os.path.exists(path) or os.path.getsize(path) < 1000):
         problems.append("sound %s of %s is missing or too small" % (family, source))
-    if DATA and ("sounds/Spatial/Spells/%s/Fx%s01.ogg" % (family, family)) not in credits:
+    if DATA and ("sounds/Spatial/Spells/%s/01.ogg" % family) not in credits:
         problems.append("CREDITS has no entry for sound %s of %s" % (family, source))
     if ('fireSpellEffect(' not in read("source", "spells", source) or
             ('"%s", "%s", gameMap, player->getSeat())' % (effect, family)) not in read("source", "spells", source)):
@@ -84,7 +84,7 @@ for family in casts + others if DATA else ():
         data = handle.read()
     if data[:4] != b"OggS":
         problems.append("sound %s is not an Ogg file" % family)
-    if ("sounds/Spatial/Spells/%s/Fx%s01.ogg" % (family, family)) not in credits:
+    if ("sounds/Spatial/Spells/%s/01.ogg" % family) not in credits:
         problems.append("CREDITS has no entry for sound %s" % family)
     if data in digests:
         problems.append("sounds %s and %s are identical" % (family, digests[data]))

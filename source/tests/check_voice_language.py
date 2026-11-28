@@ -7,8 +7,10 @@ temporary folder: German and English file for one family, one family only in Eng
 today directly below the voice folder, and a language package that brings its own recordings.
 
 Fixed expected values, counted once for this branch: EXPECTED_CASES test cases with 0 failures; EXPECTED_RECORDINGS
-recordings below sounds/Relative of the game data (all English, none moved); EXPECTED_FIRE_SITES calls of
-fireRelativeSound and EXPECTED_PLAY_SITES calls of playRelativeSound outside their definitions (L0 inventory R9).
+recordings below sounds/Relative of the game data (all English, none moved; the interface sounds of the voices
+Default and Old were replaced by the own interface sounds of the content package core-sounds, so only the keeper
+lines are left); EXPECTED_FIRE_SITES calls of fireRelativeSound and EXPECTED_PLAY_SITES calls of playRelativeSound
+outside their definitions (L0 inventory R9).
 
 Calls (from the repository root):
   python source/tests/check_voice_language.py
@@ -24,7 +26,7 @@ import tempfile
 repo = Path(__file__).resolve().parents[2]
 
 EXPECTED_CASES = 5
-EXPECTED_RECORDINGS = 64
+EXPECTED_RECORDINGS = 60
 EXPECTED_FIRE_SITES = 12
 EXPECTED_PLAY_SITES = 4
 
@@ -129,7 +131,8 @@ print(output.strip())
 if code != 0 or ('%d cases, 0 failures' % EXPECTED_CASES) not in output:
     errors.append('test cases: expected %d cases with 0 failures' % EXPECTED_CASES)
 
-# R9.4: the existing recordings stay where they are (no file moved, created or removed)
+# R9.4: the existing recordings stay where they are (no file moved or created; the old interface sounds were removed
+# with their replacement by the own interface sounds of the content packages)
 recordings = [p for p in (repo / 'sounds/Relative').rglob('*') if p.is_file()]
 if len(recordings) != EXPECTED_RECORDINGS:
     errors.append('sounds/Relative: %d files, expected %d' % (len(recordings), EXPECTED_RECORDINGS))

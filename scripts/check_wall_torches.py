@@ -284,7 +284,7 @@ check("RoomTorches" not in tests_cmake, "source/tests/CMakeLists.txt still names
 sounds = read("source", "sound", "SoundEffectsManager.cpp")
 check("startSpatialLoop" in sounds and "stopSpatialLoop" in sounds and "setLooping(true)" in sounds,
       "SoundEffectsManager has no start/stop for positioned loops")
-TORCH_LOOP = "sounds/Spatial/Rooms/Torch/Loop/FxWallTorchLoop01.ogg"
+TORCH_LOOP = "sounds/Spatial/Rooms/Torch/Loop/01.ogg"
 if content_packages.has_content(ROOT):
     check(content_packages.data_file(ROOT, TORCH_LOOP) is not None, "the torch loop recording is missing")
 elif content_packages.data_file(ROOT, TORCH_LOOP) is None:

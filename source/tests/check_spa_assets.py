@@ -16,10 +16,11 @@ What is checked
               design; the materials they use exist
   icon        the painted 256 x 256 source of SpaButton, its slot and its imageset entry (the atlas is pinned by
               check_forged_icons.py)
-  sounds      Bubble, Whistle and Splash exist as mono 22050 Hz Vorbis, the families are loadable, the ambience entry loops the
+  sounds      the own recordings of Bubble, Whistle and Splash exist as mono 44100 Hz Vorbis, the families are loadable,
+              the ambience entry loops the
               bubbling at the pool; scripts/check_sound_sources.py is green
-  credits     every file above has a CREDITS row, every changed skeleton has a row for its new clips, every sound row names a
-              source address and the licence CC0
+  credits     every file above has a CREDITS row, every changed skeleton has a row for its new clips, every sound row marks
+              the own recording as AI-generated with ElevenLabs, all rights reserved
   bounds      check_room_object_bounds.py is green (the four furniture meshes have their bounds rows)
 
 Calls (from the repository root):
@@ -78,9 +79,13 @@ BATH_CLIPS = ['Bathe', 'Jump']
 ATTENDANT_CLIPS = ['Sit', 'Whistle', 'TowelWave', 'Doze', 'Walk', 'Climb', 'Jump']
 # Size of the painted icon source
 ICON_SOURCE_SIZE = 256
-# Format of the spa sounds
+# Format of the spa sounds (the own recordings: mono 44100 Hz)
 SOUND_CHANNELS = 1
-SOUND_RATE = 22050
+SOUND_RATE = 44100
+# The own recordings of the spa below sounds/Spatial/Rooms/Spa (fixed counts of the approved families: the bubbling is
+# one loop)
+SPA_SOUNDS = ['sounds/Spatial/Rooms/Spa/%s/%02d.ogg' % (family, number)
+              for family, count in (('Bubble', 1), ('Whistle', 2), ('Splash', 2)) for number in range(1, count + 1)]
 
 
 # Returns the text of a repository file (an asset source from the asset source folder); a mixed table or interface file
@@ -253,12 +258,11 @@ else:
     content_packages.unchecked('check_spa_assets', ['SpaButton entries of gui/WindowTabRooms.layout and '
                                                     'gui/WindowSkillTree.layout'])
 
-# 6. Sounds: the three files as mono 22050 Hz Vorbis, the families, the ambience entry
+# 6. Sounds: the own recordings as mono 44100 Hz Vorbis, the families, the ambience entry
 ambience = read('config/roomAmbience.cfg') if present('the bubbling loop of the ambience', ['config/roomAmbience.cfg']) else None
-for family in ('Bubble', 'Whistle', 'Splash') if ROOM_ASSETS else ():
-    sound = 'sounds/Spatial/Rooms/Spa/' + family + '/' + family + '.ogg'
+for sound in SPA_SOUNDS if ROOM_ASSETS else ():
     assert room_file(sound).is_file(), sound + ' missing'
-    assert vorbis_format(sound) == (SOUND_CHANNELS, SOUND_RATE), sound + ' must be mono 22050 Hz Vorbis, found ' + str(vorbis_format(sound))
+    assert vorbis_format(sound) == (SOUND_CHANNELS, SOUND_RATE), sound + ' must be mono 44100 Hz Vorbis, found ' + str(vorbis_format(sound))
 if ambience is not None:
     bubble_effect = ambience[ambience.index('Name        SpaBubbleLoop'):]
     bubble_effect = bubble_effect[:bubble_effect.index('[/Effect]')]
@@ -320,8 +324,7 @@ def credited(path):
 
 files = ['models/' + name + '.mesh' for name in MODELS] + list(MODELS.values()) + ['models/PoolAttendant.skeleton']
 files += ['materials/scripts/SpaFloor.material', 'materials/textures/SpaFloor.png', 'materials/textures/SpaFloorNormal.png',
-          'assets-src/gui/icons/tiles/SpaButton.png',
-          'sounds/Spatial/Rooms/Spa/Bubble/Bubble.ogg', 'sounds/Spatial/Rooms/Spa/Whistle/Whistle.ogg', 'sounds/Spatial/Rooms/Spa/Splash/Splash.ogg']
+          'assets-src/gui/icons/tiles/SpaButton.png'] + SPA_SOUNDS
 for path in files:
     # The rows of the spa package and of its sources stand in the CREDITS of the content repository
     if room_packages.is_missing_packaged(root, path) or (not ROOM_ASSETS and path.startswith('assets-src/rooms/spa/Spa')) or \
@@ -338,12 +341,13 @@ for skeleton in unique_skeletons:
     assert re.search(r'^models/' + re.escape(skeleton) + r' \(Bathe, Jump clips\)', credits, re.M | re.I), \
         'CREDITS has no row for the new clips in ' + skeleton
     assert credited('assets-src/rooms/spa/creatures/' + skeleton[:-len('.skeleton')] + '.blend'), 'CREDITS has no row for the Blender source of ' + skeleton
-# Every sound row names a source address and the licence CC0 (the recordings are real, never generated)
-for sound in ('Bubble', 'Whistle', 'Splash') if ROOM_ASSETS else ():
-    row = [l for l in credits.splitlines() if re.search(r'Spa/' + sound + r'/' + sound + r'\.ogg\s', l)]
-    assert row, 'CREDITS has no row for ' + sound + '.ogg'
+# Every sound row marks the own recording as generated with ElevenLabs, all rights reserved
+for sound in SPA_SOUNDS if ROOM_ASSETS else ():
+    row = [l for l in credits.splitlines() if l.startswith(sound + ' ')]
+    assert row, 'CREDITS has no row for ' + sound
     for line in row:
-        assert 'https://freesound.org/' in line and 'CC0' in line, sound + ' row needs a source address and CC0: ' + line[:80]
+        assert 'AI-generated with ElevenLabs' in line and 'All rights reserved' in line, \
+            sound + ' row needs the own recording marks: ' + line[:80]
 
 # 9. The furniture bounds and the sound sources are checked by their own scripts
 if '--no-compile' not in sys.argv:

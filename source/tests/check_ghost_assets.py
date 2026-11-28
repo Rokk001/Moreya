@@ -413,10 +413,14 @@ def main():
     assert 'Rooms/GhostRoom/Hum' in ambience
     for family in ('Ghost/Howl','Rooms/GhostRoom/Hum','Rooms/GhostRoom/Bell','Rooms/GhostRoom/Beam',
             'Rooms/GhostRoom/BoxSnap','Rooms/GhostRoom/PressHiss','Rooms/GhostRoom/CrystalRing'):
-        path = 'sounds/Spatial/'+family+'/'+family.rsplit('/',1)[1]+'.ogg'
-        rows = credited(path,credits)
-        assert room_file(path).read_bytes().startswith(b'OggS'), path
-        assert any('CC0' in row and 'https://freesound.org/' in row for row in rows), path
+        # The own recordings of the family (01.ogg, 02.ogg, ...), each credited as AI-generated, all rights reserved
+        paths = sorted(content_packages.relative_path(repo, found)
+                       for found in content_packages.data_glob(repo, 'sounds/Spatial/'+family, '*.ogg'))
+        assert paths and paths[0].endswith('/01.ogg'), family
+        for path in paths:
+            rows = credited(path,credits)
+            assert room_file(path).read_bytes().startswith(b'OggS'), path
+            assert any('AI-generated with ElevenLabs' in row and 'All rights reserved' in row for row in rows), path
     imageset = ET.fromstring(read('gui/ODIcons.imageset'))
     icon = imageset.find("Image[@name='GhostRoomButton']")
     assert icon is not None

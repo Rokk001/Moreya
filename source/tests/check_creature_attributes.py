@@ -884,18 +884,23 @@ def check_part_g():
         for forbidden in ('Clip', 'Fallback', 'Emote', 'Motion'):
             assert forbidden not in event, 'no new animation or picture: ' + forbidden
 
-    # ---- 8.6 the sound file and its CREDITS row
-    sound = content_packages.data_file(root, 'sounds/Spatial/Creatures/Default/Critical/FxCriticalHit01.ogg')
-    if sound is None and not content_packages.has_content(root):
+    # ---- 8.6 the sound files (the two own recordings of the family) and their CREDITS rows
+    critical = ['sounds/Spatial/Creatures/Default/Critical/%02d.ogg' % number for number in (1, 2)]
+    sounds = [content_packages.data_file(root, path) for path in critical]
+    if all(sound is None for sound in sounds) and not content_packages.has_content(root):
         content_packages.unchecked('check_creature_attributes',
-                                   ['sounds/Spatial/Creatures/Default/Critical/FxCriticalHit01.ogg and its CREDITS row'])
+                                   ['sounds/Spatial/Creatures/Default/Critical and its CREDITS rows'])
     else:
-        assert sound is not None and sound.is_file() and sound.stat().st_size > 0
-        # The row of the recording lies in the CREDITS of the content repository
+        for sound in sounds:
+            assert sound is not None and sound.is_file() and sound.stat().st_size > 0
+        # The rows of the recordings lie in the CREDITS of the content repository
         content = campaign_packages.content_repository(root)
         credits += '\n' + (content / 'CREDITS').read_text(encoding='utf-8') if content is not None else ''
-        assert 'sounds/Spatial/Creatures/Default/Critical/FxCriticalHit01.ogg' in credits
-        assert 'opengameart.org/content/37-hitspunches' in credits, 'real recording with source URL'
+        for path in critical:
+            rows = [line for line in credits.splitlines() if line.startswith(path + ' ')]
+            assert rows, 'no CREDITS row for ' + path
+            assert 'AI-generated with ElevenLabs' in rows[0] and 'All rights reserved' in rows[0], \
+                'own recording credited as AI-generated, all rights reserved: ' + path
     assert not (root / 'tools/gen_critical_hit_sound.py').exists(), 'no generator any more'
 
     # ---- 11 the stats text: after "Level:" the attributes, critical chance, mana, path and skills
