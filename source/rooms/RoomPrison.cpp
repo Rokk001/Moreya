@@ -365,6 +365,9 @@ void RoomPrison::doUpkeep()
             // The creature is dead. We can release it
             OD_LOG_INF("creature=" + creature->getName() + " died in prison=" + getName());
 
+            // The starved prisoner and the skeleton it becomes are one situation: the keeper says one line of both
+            // moments (GameMap::fireKeeperLines)
+            std::vector<std::string> keeperMoments;
             if((getSeat()->getPlayer() != nullptr) &&
                getSeat()->getPlayer()->getIsHuman() &&
                !getSeat()->getPlayer()->getHasLost())
@@ -374,7 +377,7 @@ void RoomPrison::doUpkeep()
                 const std::string msg = Translation::makeReference("msg.prison.starved");
                 serverNotification->mPacket << msg << EventShortNoticeType::aboutCreatures;
                 ODServer::getSingleton().queueServerNotification(serverNotification);
-                getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::PrisonerStarved);
+                keeperMoments.push_back(SoundRelativeKeeperStatements::PrisonerStarved);
             }
 
             // The skeleton starts at the level of the dead prisoner plus the research bonus
@@ -388,6 +391,7 @@ void RoomPrison::doUpkeep()
             if(classToSpawn == nullptr)
             {
                 OD_LOG_ERR("className=" + className);
+                getGameMap()->fireKeeperLines(getSeat()->getPlayer(), keeperMoments);
                 continue;
             }
             // Create a new creature and copy over the class-based creature parameters.
@@ -403,7 +407,8 @@ void RoomPrison::doUpkeep()
             newCreature->createMesh();
             getSeat()->notifyCreatureArrival(className);
             if((getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
-                getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::PrisonerSkeleton);
+                keeperMoments.push_back(SoundRelativeKeeperStatements::PrisonerSkeleton);
+            getGameMap()->fireKeeperLines(getSeat()->getPlayer(), keeperMoments);
         }
     }
 }

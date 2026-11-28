@@ -397,50 +397,76 @@ void SoundEffectsManager::stopSpatialLoop(uint32_t handle)
 //! \brief Plays a voice line in the chosen language: the recording of the voice in the chosen language, else its
 //! English recording. The language is read at every call, so a language change applies to the next line. A keeper
 //! line is queued behind the keeper line that plays (never over it) unless the keeper line gate drops it; an interface
-//! sound plays at once.
-void SoundEffectsManager::playRelativeSound(const std::string& family)
+//! sound plays at once. When familyOrMoments holds the keeper moments that one situation triggers at once
+//! (KeeperLines::joinMoments), the keeper says only one line, chosen at random among the lines of those moments that
+//! the gate would take now.
+void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
 {
+    // No constant talk: the gate drops a line that waits already, repeats too soon or finds the queue full
+    std::vector<std::string> queuedFamilies;
+    for(const std::pair<std::string, GameSound*>& queued : mRelativeSoundQueue)
+        queuedFamilies.push_back(queued.first);
+
     // We search for the selected sound in the voice. There is only the default voice (the voice selection was
     // removed); the lookup keeps the fallback from the chosen language to English
     const std::string& keeperVoice = ConfigManager::DEFAULT_KEEPER_VOICE;
-    const std::vector<std::string> keys = VoiceLanguage::getLookupKeys(keeperVoice, ConfigManager::DEFAULT_KEEPER_VOICE,
-        Translation::getLanguage(), family);
     std::function<bool(const std::string&)> hasKey = [this](const std::string& key) -> bool
         {
             return mRelativeSounds.find(key) != mRelativeSounds.end();
         };
-    const std::string key = VoiceLanguage::chooseKey(keys, hasKey);
-    if(key.empty())
+    // One family, or the families of the moments of one situation: their lines together are the choice
+    const std::vector<std::string> moments = KeeperLines::splitMoments(familyOrMoments);
+    std::vector<std::string> choiceFamilies;
+    std::vector<std::vector<GameSound*>*> choiceSounds;
+    std::vector<size_t> lineCounts;
+    for(const std::string& family : moments)
     {
-        OD_LOG_ERR("Couldn't find sound family=" + family);
-        return;
+        const std::vector<std::string> keys = VoiceLanguage::getLookupKeys(keeperVoice, ConfigManager::DEFAULT_KEEPER_VOICE,
+            Translation::getLanguage(), family);
+        const std::string key = VoiceLanguage::chooseKey(keys, hasKey);
+        if(key.empty())
+        {
+            OD_LOG_ERR("Couldn't find sound family=" + family);
+            continue;
+        }
+        std::map<std::string, std::vector<GameSound*>>::iterator it = mRelativeSounds.find(key);
+
+        std::vector<GameSound*>& sounds = it->second;
+        if(sounds.empty())
+            continue;
+
+        // A keeper moment the gate would drop now gives no line to the choice
+        if(KeeperLines::isKeeperLine(family) && !mKeeperLineGate.isOpen(family, queuedFamilies))
+            continue;
+
+        choiceFamilies.push_back(family);
+        choiceSounds.push_back(&sounds);
+        lineCounts.push_back(sounds.size());
     }
-    std::map<std::string, std::vector<GameSound*>>::iterator it = mRelativeSounds.find(key);
-
-    std::vector<GameSound*>& sounds = it->second;
-    if(sounds.empty())
+    if(choiceFamilies.empty())
         return;
 
-    unsigned int soundId = Random::Uint(0, sounds.size() - 1);
-    GameSound* sound = sounds[soundId];
+    size_t lines = 0;
+    for(size_t count : lineCounts)
+        lines += count;
+    const std::pair<size_t, size_t> chosen = KeeperLines::chooseLine(lineCounts,
+        Random::Uint(0, static_cast<unsigned int>(lines - 1)));
+    const std::string& chosenFamily = choiceFamilies[chosen.first];
+    GameSound* sound = (*choiceSounds[chosen.first])[chosen.second];
     // Interface sounds answer the hand at once; they do not wait for the keeper
-    if(!KeeperLines::isKeeperLine(family))
+    if(!KeeperLines::isKeeperLine(chosenFamily))
     {
         sound->play();
         return;
     }
 
-    // No constant talk: the gate drops a line that waits already, repeats too soon or finds the queue full
-    std::vector<std::string> queuedFamilies;
-    for(const std::pair<std::string, GameSound*>& queued : mRelativeSoundQueue)
-        queuedFamilies.push_back(queued.first);
-    if(!mKeeperLineGate.accept(family, queuedFamilies))
+    if(!mKeeperLineGate.accept(chosenFamily, queuedFamilies))
         return;
 
     if(mRelativeSoundQueue.empty())
         sound->play();
 
-    mRelativeSoundQueue.push_back(std::make_pair(family, sound));
+    mRelativeSoundQueue.push_back(std::make_pair(chosenFamily, sound));
 }
 
 GameSound* SoundEffectsManager::getGameSound(const std::string& filename, bool spatialSound)

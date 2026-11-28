@@ -8,6 +8,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 //! \brief The voice families of the keeper: one family per moment the keeper speaks at. The recordings of a family lie
@@ -86,8 +87,9 @@ namespace SoundRelativeKeeperStatements
 //! \brief The rules against constant talk of the keeper. A keeper line never plays over another one: the lines wait
 //! in a short queue and play one after the other. A line is dropped when the same family is already playing or
 //! waiting, when the same family played less than its repeat pause ago, or when the queue is full (danger and end lines
-//! are never dropped for a full queue). The functions have no dependency on the sound library, so that the small probes
-//! of the checks can test them.
+//! are never dropped for a full queue). When one situation triggers several keeper moments at once, the keeper says
+//! only one line, chosen at random among the lines of those moments (joinMoments, chooseLine). The functions have no
+//! dependency on the sound library, so that the small probes of the checks can test them.
 namespace KeeperLines
 {
     //! The beginning of every keeper family ("Keeper/")
@@ -112,6 +114,23 @@ namespace KeeperLines
     //! \brief The seconds before the family may speak again: LONG_REPEAT_PAUSE_SECONDS for the frequent moments,
     //! REPEAT_PAUSE_SECONDS for every other keeper family.
     double getRepeatPauseSeconds(const std::string& family);
+
+    //! The character between the families of the moments that one situation triggers at once (see joinMoments)
+    extern const char MOMENT_SEPARATOR;
+
+    //! \brief The families of the moments that one situation triggers at once as one relative sound family, the
+    //! families separated by MOMENT_SEPARATOR; a single family stays unchanged. The client plays one line of them all.
+    std::string joinMoments(const std::vector<std::string>& families);
+
+    //! \brief The families of a relative sound family made by joinMoments, in their order; a family without
+    //! MOMENT_SEPARATOR gives itself. Empty parts are left out.
+    std::vector<std::string> splitMoments(const std::string& families);
+
+    //! \brief Chooses one line among the lines of several moments, every line with the same chance: lineCounts holds
+    //! the number of lines of each moment and randomLine a random number from 0 to their sum minus 1 (larger values
+    //! count from the start again). Returns the index of the moment and the index of the line within that moment;
+    //! without any line it returns (0, 0).
+    std::pair<size_t, size_t> chooseLine(const std::vector<size_t>& lineCounts, size_t randomLine);
 }
 
 //! \brief Decides whether a requested keeper line is played (queued) or dropped, by the rules of KeeperLines. The
@@ -128,6 +147,10 @@ public:
     //! \brief True when the line of the family may be queued now; the gate then remembers the time for the repeat
     //! pause. queuedFamilies are the families of the keeper lines that play or wait (the playing one first).
     bool accept(const std::string& family, const std::vector<std::string>& queuedFamilies);
+
+    //! \brief True when accept() would take the line of the family now, without remembering anything; used to choose
+    //! one line among the moments of one situation that may still speak.
+    bool isOpen(const std::string& family, const std::vector<std::string>& queuedFamilies) const;
 
     //! \brief The time of the gate in seconds.
     double getTime() const

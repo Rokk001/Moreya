@@ -127,8 +127,10 @@ public:
 
     //! \brief Proxy used for sounds that aren't spatial and can be heard everywhere. A keeper line ("Keeper/...")
     //! waits until the keeper line before it has ended and is dropped by the rules of KeeperLines (no constant
-    //! talk); every other relative sound (interface) plays at once.
-    void playRelativeSound(const std::string& family);
+    //! talk); every other relative sound (interface) plays at once. familyOrMoments is one family or the families
+    //! joined by KeeperLines::joinMoments (the keeper moments of one situation): then only one line plays, chosen at
+    //! random among the lines of those moments.
+    void playRelativeSound(const std::string& familyOrMoments);
 
 private:
     //! \brief Every spatial game sounds (spells, traps, creatures...). The sounds are read when launching the

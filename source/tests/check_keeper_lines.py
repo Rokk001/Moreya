@@ -3,14 +3,18 @@
 Probe part: runs source/tests/test_KeeperLines.cpp without Boost.Test (a tiny stand-in for the macros it uses, like
 check_voice_language.py), compiled with sound/KeeperLines.cpp and game/RaidRules.cpp; no game build and no sound
 library is needed. The test cases check the rules against constant talk (no line twice at once, the repeat pauses, the
-full queue that keeps danger and end lines) and the warning before the Moreya gate opens (once before every raid group,
-not without a countdown).
+full queue that keeps danger and end lines), the one line of a situation that triggers several moments at once (the
+moments travel joined as one family, one line is chosen among the lines of all of them, the gate is asked without
+remembering) and the warning before the Moreya gate opens (once before every raid group, not without a countdown).
 
 Static part, always:
   * source/sound/KeeperLines.h declares exactly the families of MOMENTS ("Keeper/<family>"), and every family is used
     by the game code outside KeeperLines.cpp;
   * the game sends EXPECTED_KEEPER_LINE_SITES keeper lines with GameMap::fireKeeperLine (each with the repeat pause of
     the server), the client queues keeper lines through the gate and plays interface sounds at once;
+  * one situation that triggers several moments at once says one line: the game sends them with
+    GameMap::fireKeeperLines (EXPECTED_COMBINED_SITES call sites, the starved prisoner who rises as a skeleton among
+    them), joined as one family, and the client chooses one line among the lines of those moments that the gate takes;
   * scripted campaign objectives speak GoalMet and GoalFailed, the raid warns KeeperLines::RAID_WARNING_SECONDS = 10
     seconds before the gate opens;
   * the game data holds no keeper recording (no "Keeper" folder below sounds/Relative) and no voice "KeeperGroan";
@@ -26,7 +30,8 @@ With the content present:
 
 Fixed expected values, counted once for this branch: the 60 moments K01 to K60 with their families and line counts
 (3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language), EXPECTED_CASES test cases
-with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine.
+with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine, EXPECTED_COMBINED_SITES calls of
+fireKeeperLines.
 
 Usage (from the repository root): python source/tests/check_keeper_lines.py
 """
@@ -45,8 +50,9 @@ import content_packages  # noqa: E402
 import campaign_packages  # noqa: E402
 
 START = time.monotonic()
-EXPECTED_CASES = 6
-EXPECTED_KEEPER_LINE_SITES = 43
+EXPECTED_CASES = 9
+EXPECTED_KEEPER_LINE_SITES = 41
+EXPECTED_COMBINED_SITES = 2
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
@@ -212,30 +218,48 @@ def check_static():
 
     uses = set()
     keeper_sites = 0
+    combined_sites = 0
     for path in (ROOT / 'source').rglob('*.cpp'):
         if 'tests' in path.parts or path.name == 'KeeperLines.cpp':
             continue
         text = path.read_text(encoding='utf-8', errors='replace')
         uses.update(re.findall(r'SoundRelativeKeeperStatements::(\w+)', text))
         keeper_sites += len(re.findall(r'\bfireKeeperLine\(', text.replace('void GameMap::fireKeeperLine(', '')))
+        combined_sites += len(re.findall(r'\bfireKeeperLines\(', text.replace('void GameMap::fireKeeperLines(', '')))
     for _, family, _ in MOMENTS:
         check(family in uses, 'the family %s is played by the game' % family)
     check(keeper_sites == EXPECTED_KEEPER_LINE_SITES,
           'fireKeeperLine: %d call sites, expected %d' % (keeper_sites, EXPECTED_KEEPER_LINE_SITES))
+    check(combined_sites == EXPECTED_COMBINED_SITES,
+          'fireKeeperLines: %d call sites, expected %d' % (combined_sites, EXPECTED_COMBINED_SITES))
 
     game_map = read('source/gamemap/GameMap.cpp')
     fire = body(game_map, 'void GameMap::fireKeeperLine(')
     check('isServerGameMap()' in fire and 'player->takeKeeperLineTurn(family, getTurnNumber())' in fire
           and 'fireRelativeSound(seats, family);' in fire, 'fireKeeperLine sends from the server with the repeat pause')
+    combined = body(game_map, 'void GameMap::fireKeeperLines(')
+    check('isServerGameMap()' in combined and 'player->takeKeeperLineTurn(family, getTurnNumber())' in combined
+          and 'fireRelativeSound(seats, KeeperLines::joinMoments(dueFamilies));' in combined,
+          'fireKeeperLines sends the due moments of one situation joined, from the server with the repeat pause')
+    prison = body(read('source/rooms/RoomPrison.cpp'), 'void RoomPrison::doUpkeep(')
+    check('keeperMoments.push_back(SoundRelativeKeeperStatements::PrisonerStarved);' in prison
+          and 'keeperMoments.push_back(SoundRelativeKeeperStatements::PrisonerSkeleton);' in prison
+          and 'fireKeeperLines(getSeat()->getPlayer(), keeperMoments);' in prison
+          and 'fireKeeperLine(' not in prison,
+          'the starved prisoner who rises as a skeleton says one line of both moments')
     turn = body(read('source/game/Player.cpp'), 'bool Player::takeKeeperLineTurn(')
     check('KeeperLines::getRepeatPauseSeconds(family)' in turn, 'the server pause is the repeat pause of the family')
 
     manager = read('source/sound/SoundEffectsManager.cpp')
     play = body(manager, 'void SoundEffectsManager::playRelativeSound(')
-    check('KeeperLines::isKeeperLine(family)' in play and 'mKeeperLineGate.accept(family, queuedFamilies)' in play,
+    check('KeeperLines::isKeeperLine(chosenFamily)' in play
+          and 'mKeeperLineGate.accept(chosenFamily, queuedFamilies)' in play,
           'playRelativeSound queues keeper lines through the gate')
-    check(play.index('KeeperLines::isKeeperLine(family)') < play.index('mRelativeSoundQueue.push_back'),
+    check(play.index('KeeperLines::isKeeperLine(chosenFamily)') < play.index('mRelativeSoundQueue.push_back'),
           'interface sounds play at once, before the keeper line queue')
+    check('KeeperLines::splitMoments(familyOrMoments)' in play and 'KeeperLines::chooseLine(lineCounts,' in play
+          and 'mKeeperLineGate.isOpen(family, queuedFamilies)' in play,
+          'playRelativeSound chooses one line among the lines of the moments of one situation that the gate takes')
     check('Config::KEEPERVOICE' not in play and 'ConfigManager::DEFAULT_KEEPER_VOICE' in play,
           'the voice is always the default voice')
     listener = body(manager, 'void SoundEffectsManager::updateListener(')
@@ -320,5 +344,6 @@ for error in errors:
 phase('total', START)
 if errors:
     sys.exit(1)
-print('OK: %d moments, %d lines per language, %d test cases, %d keeper line sites' % (
-    EXPECTED_MOMENTS, EXPECTED_LINES_PER_LANGUAGE, EXPECTED_CASES, EXPECTED_KEEPER_LINE_SITES))
+print('OK: %d moments, %d lines per language, %d test cases, %d keeper line sites, %d combined sites' % (
+    EXPECTED_MOMENTS, EXPECTED_LINES_PER_LANGUAGE, EXPECTED_CASES, EXPECTED_KEEPER_LINE_SITES,
+    EXPECTED_COMBINED_SITES))

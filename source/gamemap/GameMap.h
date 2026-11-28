@@ -961,6 +961,11 @@ public:
     //! game map, the player is a human keeper and the same line was not sent to it within its repeat pause
     //! (KeeperLines::getRepeatPauseSeconds).
     void fireKeeperLine(Player* player, const std::string& family);
+
+    //! \brief Sends the keeper moments that one situation triggers at once (families of SoundRelativeKeeperStatements)
+    //! to the player like fireKeeperLine, but the keeper says only one line, chosen at random among the lines of the
+    //! moments whose repeat pause is over.
+    void fireKeeperLines(Player* player, const std::vector<std::string>& families);
     //! \brief Methods to copy from/onto other gamemaps
     //! \brief Ask server to Copy the tiles from the given source gamemap -- in most cases the draggableTileContainer, it's length number of x Tiles  starting at offsetX,  width number of y Tiles starting at offsetY, to this gamemap position of point ( xx , yy)  
     bool askServerCopyTilesWithOffsetFrom(const DraggableTileContainer& dtc, unsigned int xx, unsigned yy,  unsigned int length, unsigned int width, unsigned int offsetX, unsigned int offsetY);

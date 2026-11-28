@@ -8,6 +8,7 @@
 #include "sound/KeeperLines.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -118,4 +119,63 @@ BOOST_AUTO_TEST_CASE(RaidWarningOnlyWithCountdown)
     RaidRules::Schedule shortCountdown;
     RaidRules::start(shortCountdown, 1, 5.0, false);
     BOOST_CHECK_EQUAL(countWarnings(shortCountdown, 10.0, 40.0), 0u);
+}
+
+//! Checks that the moments of one situation travel as one family and come back in their order
+BOOST_AUTO_TEST_CASE(JoinAndSplitMoments)
+{
+    std::vector<std::string> moments;
+    moments.push_back(SoundRelativeKeeperStatements::PrisonerStarved);
+    moments.push_back(SoundRelativeKeeperStatements::PrisonerSkeleton);
+    const std::string joined = KeeperLines::joinMoments(moments);
+    BOOST_CHECK_EQUAL(joined, std::string("Keeper/PrisonerStarved|Keeper/PrisonerSkeleton"));
+    BOOST_CHECK(KeeperLines::splitMoments(joined) == moments);
+    // A single family stays unchanged and splits into itself
+    const std::vector<std::string> single(1, SoundRelativeKeeperStatements::CreatureNoBed);
+    BOOST_CHECK_EQUAL(KeeperLines::joinMoments(single), SoundRelativeKeeperStatements::CreatureNoBed);
+    BOOST_CHECK(KeeperLines::splitMoments(SoundRelativeKeeperStatements::CreatureNoBed) == single);
+    BOOST_CHECK(KeeperLines::splitMoments("").empty());
+    BOOST_CHECK_EQUAL(KeeperLines::splitMoments("|Interface/Click|").size(), 1u);
+}
+
+//! Checks that one line is chosen among the lines of all moments of one situation, every line with the same chance
+BOOST_AUTO_TEST_CASE(OneLineAmongTheMoments)
+{
+    std::vector<size_t> counts;
+    counts.push_back(3);
+    counts.push_back(3);
+    // Every random number from 0 to 5 gives another line: three of the first moment, three of the second
+    std::vector<std::pair<size_t, size_t>> chosen;
+    for(size_t randomLine = 0; randomLine < 6; ++randomLine)
+        chosen.push_back(KeeperLines::chooseLine(counts, randomLine));
+    BOOST_CHECK(chosen[0] == std::make_pair(static_cast<size_t>(0), static_cast<size_t>(0)));
+    BOOST_CHECK(chosen[2] == std::make_pair(static_cast<size_t>(0), static_cast<size_t>(2)));
+    BOOST_CHECK(chosen[3] == std::make_pair(static_cast<size_t>(1), static_cast<size_t>(0)));
+    BOOST_CHECK(chosen[5] == std::make_pair(static_cast<size_t>(1), static_cast<size_t>(2)));
+    for(size_t first = 0; first < chosen.size(); ++first)
+    {
+        for(size_t second = first + 1; second < chosen.size(); ++second)
+            BOOST_CHECK(chosen[first] != chosen[second]);
+    }
+    // Larger numbers count from the start again; a moment without lines is never chosen
+    BOOST_CHECK(KeeperLines::chooseLine(counts, 6) == chosen[0]);
+    std::vector<size_t> withEmpty;
+    withEmpty.push_back(0);
+    withEmpty.push_back(4);
+    BOOST_CHECK(KeeperLines::chooseLine(withEmpty, 0) == std::make_pair(static_cast<size_t>(1), static_cast<size_t>(0)));
+    BOOST_CHECK(KeeperLines::chooseLine(std::vector<size_t>(), 3) == std::make_pair(static_cast<size_t>(0),
+        static_cast<size_t>(0)));
+}
+
+//! Checks that asking the gate whether a line may play remembers nothing, unlike accepting it
+BOOST_AUTO_TEST_CASE(GateIsOpenRemembersNothing)
+{
+    KeeperLineGate gate;
+    const std::string& skeleton = SoundRelativeKeeperStatements::PrisonerSkeleton;
+    BOOST_CHECK(gate.isOpen(skeleton, queueOf("", "", "")));
+    BOOST_CHECK(gate.isOpen(skeleton, queueOf("", "", "")));
+    BOOST_CHECK(!gate.isOpen(skeleton, queueOf(skeleton, "", "")));
+    BOOST_CHECK(gate.accept(skeleton, queueOf("", "", "")));
+    BOOST_CHECK(!gate.isOpen(skeleton, queueOf("", "", "")));
+    BOOST_CHECK(gate.isOpen(SoundRelativeKeeperStatements::PrisonerStarved, queueOf("", "", "")));
 }

@@ -76,6 +76,7 @@
 #include "gamemap/WallCorners.h"
 #include "spells/Spell.h"
 #include "sound/SoundEffectsManager.h"
+#include "sound/KeeperLines.h"
 #include "traps/Trap.h"
 #include "traps/TrapType.h"
 #include "traps/TrapManager.h"
@@ -5372,6 +5373,29 @@ void GameMap::fireKeeperLine(Player* player, const std::string& family)
     std::vector<Seat*> seats;
     seats.push_back(player->getSeat());
     fireRelativeSound(seats, family);
+}
+
+//! \brief Sends the keeper moments that one situation triggers at once as one relative sound
+//! (KeeperLines::joinMoments), so that the keeper says only one line, chosen at random among the lines of the moments
+//! whose repeat pause is over; every moment that may speak starts its repeat pause.
+void GameMap::fireKeeperLines(Player* player, const std::vector<std::string>& families)
+{
+    // Only the server sends keeper lines; a query of a room on a client map stays silent
+    if(!isServerGameMap() || (player == nullptr) || !player->getIsHuman() || (player->getSeat() == nullptr))
+        return;
+
+    std::vector<std::string> dueFamilies;
+    for(const std::string& family : families)
+    {
+        if(player->takeKeeperLineTurn(family, getTurnNumber()))
+            dueFamilies.push_back(family);
+    }
+    if(dueFamilies.empty())
+        return;
+
+    std::vector<Seat*> seats;
+    seats.push_back(player->getSeat());
+    fireRelativeSound(seats, KeeperLines::joinMoments(dueFamilies));
 }
 
 

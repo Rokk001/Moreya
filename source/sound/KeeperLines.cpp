@@ -12,6 +12,7 @@ const double KeeperLines::REPEAT_PAUSE_SECONDS = 30.0;
 const double KeeperLines::LONG_REPEAT_PAUSE_SECONDS = 60.0;
 const unsigned int KeeperLines::MAX_WAITING_LINES = 2;
 const double KeeperLines::RAID_WARNING_SECONDS = 10.0;
+const char KeeperLines::MOMENT_SEPARATOR = '|';
 
 namespace
 {
@@ -73,6 +74,59 @@ double KeeperLines::getRepeatPauseSeconds(const std::string& family)
     return REPEAT_PAUSE_SECONDS;
 }
 
+//! \brief Joins the families with MOMENT_SEPARATOR.
+std::string KeeperLines::joinMoments(const std::vector<std::string>& families)
+{
+    std::string joined;
+    for(std::vector<std::string>::const_iterator it = families.begin(); it != families.end(); ++it)
+    {
+        if(it != families.begin())
+            joined += MOMENT_SEPARATOR;
+        joined += *it;
+    }
+    return joined;
+}
+
+//! \brief Splits at every MOMENT_SEPARATOR and leaves out empty parts.
+std::vector<std::string> KeeperLines::splitMoments(const std::string& families)
+{
+    std::vector<std::string> parts;
+    std::string part;
+    for(std::string::const_iterator it = families.begin(); it != families.end(); ++it)
+    {
+        if(*it != MOMENT_SEPARATOR)
+        {
+            part += *it;
+            continue;
+        }
+        if(!part.empty())
+            parts.push_back(part);
+        part.clear();
+    }
+    if(!part.empty())
+        parts.push_back(part);
+    return parts;
+}
+
+//! \brief Counts the lines of the moments one after the other until the random line is reached.
+std::pair<size_t, size_t> KeeperLines::chooseLine(const std::vector<size_t>& lineCounts, size_t randomLine)
+{
+    size_t total = 0;
+    for(size_t count : lineCounts)
+        total += count;
+    if(total == 0)
+        return std::pair<size_t, size_t>(0, 0);
+
+    size_t line = randomLine % total;
+    for(size_t moment = 0; moment < lineCounts.size(); ++moment)
+    {
+        if(line < lineCounts[moment])
+            return std::pair<size_t, size_t>(moment, line);
+        line -= lineCounts[moment];
+    }
+    return std::pair<size_t, size_t>(0, 0);
+}
+
 //! \brief Starts at time 0 without accepted lines.
 KeeperLineGate::KeeperLineGate() :
     mTime(0.0)
@@ -87,8 +141,19 @@ void KeeperLineGate::advance(double seconds)
 }
 
 //! \brief Drops a family that plays or waits, a family inside its repeat pause and, when the queue is full, every
-//! line that is not urgent; otherwise remembers the time and accepts.
+//! line that is not urgent (see isOpen); otherwise remembers the time and accepts.
 bool KeeperLineGate::accept(const std::string& family, const std::vector<std::string>& queuedFamilies)
+{
+    if(!isOpen(family, queuedFamilies))
+        return false;
+
+    mLastAccepted[family] = mTime;
+    return true;
+}
+
+//! \brief False for a family that plays or waits, a family inside its repeat pause and, when the queue is full, every
+//! line that is not urgent.
+bool KeeperLineGate::isOpen(const std::string& family, const std::vector<std::string>& queuedFamilies) const
 {
     if(std::find(queuedFamilies.begin(), queuedFamilies.end(), family) != queuedFamilies.end())
         return false;
@@ -101,6 +166,5 @@ bool KeeperLineGate::accept(const std::string& family, const std::vector<std::st
     if((queuedFamilies.size() > KeeperLines::MAX_WAITING_LINES) && !KeeperLines::isUrgent(family))
         return false;
 
-    mLastAccepted[family] = mTime;
     return true;
 }

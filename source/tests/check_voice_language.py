@@ -11,8 +11,8 @@ recordings below sounds/Relative of the game data (none are left: the old keeper
 voice of the language packages, see check_keeper_lines.py, and the interface sounds of the voices Default and Old by
 the own interface sounds of the content package core-sounds); EXPECTED_FIRE_SITES calls of fireRelativeSound and
 EXPECTED_PLAY_SITES calls of playRelativeSound outside their definitions (L0 inventory R9, plus the keeper lines of the
-own keeper voice: fireKeeperLine sends through fireRelativeSound, the spells and the level start play the not enough
-mana and the level start line on the client).
+own keeper voice: fireKeeperLine and fireKeeperLines send through fireRelativeSound, the spells and the level
+start play the not enough mana and the level start line on the client).
 
 Calls (from the repository root):
   python source/tests/check_voice_language.py
@@ -29,7 +29,7 @@ repo = Path(__file__).resolve().parents[2]
 
 EXPECTED_CASES = 5
 EXPECTED_RECORDINGS = 0
-EXPECTED_FIRE_SITES = 13
+EXPECTED_FIRE_SITES = 14
 EXPECTED_PLAY_SITES = 6
 
 boost_shim = r'''
