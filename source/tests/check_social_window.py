@@ -141,7 +141,8 @@ check('mSocialWindow->update(' in frame and 'PostLog' not in frame, 'the feed is
 
 window = read('source/render/SocialWindow.cpp')
 server = read('source/network/ODServer.cpp')
-check('seat->isAlliedSeat(owner)' in server and 'keeper->getNick()' in server and 'rowValues["keeper"] = entry->keeper;' in window,
+check('seat->isAlliedSeat(owner)' in server and 'keeper->getNick()' in server
+      and 'const std::string keeper = Translation::resolve(entry->keeper);' in window and 'rowValues["keeper"] = keeper;' in window,
       'the server sends allied creatures with their keeper name')
 check('row->getChild("Button")->setTooltipText(' in window and 'entry->keeper' in window,
       'full name, class and keeper remain available when the name is elided')

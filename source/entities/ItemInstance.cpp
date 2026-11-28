@@ -329,6 +329,30 @@ std::string ItemInstance::getDisplayName(const GameMap* map) const
     return mQuality == Quality::poor && weapon != nullptr ? weapon->getDisplayName() : std::string();
 }
 
+//! \brief Returns the catalogue name (getDisplayName) as a text reference for a text that the server sends to the
+//! clients: each client shows the name of the language files in its own language; the name in the language of the
+//! server is the fallback of a key no language has.
+std::string ItemInstance::getDisplayNameReference(const GameMap* map) const
+{
+    const std::string name = getDisplayName(map);
+    if(mSoulCrystal) return Translation::makeReference("ui.item.soulcrystal");
+    if(mGhostItem == GhostItem::ectoplasm) return Translation::makeReference("ui.item.ectoplasm");
+    if(mGhostItem == GhostItem::manaCrystal) return Translation::makeReference("ui.item.manacrystal");
+    if(mGhostItem == GhostItem::researchBook) return Translation::makeReference("ui.item.researchbook");
+    if(!mPotionId.empty())
+    {
+        const PotionDefinition* potion = ConfigManager::getSingleton().getPotion(mPotionId);
+        return potion == nullptr ? name : Translation::makeNameReference(potion->getNameKey(), name);
+    }
+    const ItemDefinition* definition = resolveItemDefinition(mDefinitionId, map);
+    if(definition != nullptr)
+        return Translation::makeNameReference(definition->getNameKey(mQuality), name);
+    const Weapon* weapon = ConfigManager::getSingleton().getWeapon(mDefinitionId);
+    if(mQuality == Quality::poor && weapon != nullptr)
+        return Translation::makeNameReference(weapon->getNameKey(), name);
+    return name;
+}
+
 //! \brief Looks the frame colour of the quality up in the colour table
 const std::string& ItemInstance::getQualityColour(Quality quality)
 {

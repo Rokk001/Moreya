@@ -254,7 +254,7 @@ bool MenuModeMultiplayerServer::serverButtonPressed(const CEGUI::EventArgs&)
     std::string rejection;
     if(!MapHandler::checkOfficialLevel(level, true, rejection))
     {
-        mainWin->getChild(Gui::MPM_TEXT_LOADING)->setText(rejection);
+        mainWin->getChild(Gui::MPM_TEXT_LOADING)->setText(Gui::toCeguiText(Translation::resolve(rejection)));
         return true;
     }
 

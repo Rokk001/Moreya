@@ -1207,6 +1207,7 @@ void Seat::computeSeatBeginTurn()
 }
 
 
+//! \brief Creates the rogue seat (id 0); outside the editor it gets an inactive player whose name is a text reference.
 Seat* Seat::createRogueSeat(GameMap* gameMap)
 {
     Seat* seat = new Seat(gameMap);
@@ -1227,7 +1228,8 @@ Seat* Seat::createRogueSeat(GameMap* gameMap)
     if(!gameMap->isInEditorMode())
     {
         Player* inactivePlayer = new Player(gameMap, 0);
-        inactivePlayer->setNick("Inactive rogue AI");
+        // A text reference, which every client shows in its own language
+        inactivePlayer->setNick(Translation::makeReference("ui.player.inactive_rogue"));
         gameMap->addPlayer(inactivePlayer);
         seat->setPlayer(inactivePlayer);
     }

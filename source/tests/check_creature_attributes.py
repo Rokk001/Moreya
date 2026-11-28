@@ -922,14 +922,24 @@ def check_part_g():
             assert english.get('creature.stats.' + key) == label, key
     else:
         content_packages.unchecked('check_creature_attributes', ['English labels of the statistics text'])
-    assert 'DISPLAY_NONE_TEXT = "none"' in creature, 'none when empty'
+    # "none", the skill ranks and the attribute summary come from the language files (the first two as text
+    # references, as the server sends them in the roster); their English texts are the texts of before
+    assert 'static std::string displayNoneText()' in creature and 'return Creature::statsLabel("none");' in creature, \
+        'none when empty'
     skills = function(creature, 'std::string Creature::getSkillListText() const')
-    assert 'it->second == 0' in skills and 'result += skillName + " " + Helper::toString(it->second);' in skills
-    assert 'result += ", "' in skills and 'findTierFourById' in skills and 'DISPLAY_NONE_TEXT' in skills
+    assert 'it->second == 0' in skills and 'Translation::makeReference("creature.stats.skill_rank",' in skills \
+        and '{{"name", skillName}, {"rank", Helper::toString(it->second)}}' in skills
+    assert 'result += ", "' in skills and 'findTierFourById' in skills and 'displayNoneText()' in skills
     attributes = function(creature, 'std::string Creature::getAttributeSummaryText() const')
-    parts = ['"Strength "', '" - Dexterity "', '" - Life "', '"\\nMana "', '" - Critical "', '" %"']
+    parts = ['values["strength"]', 'values["dexterity"]', 'values["life"]', 'values["mana"]', 'values["critical"]',
+             'Translation::tr("creature.stats.attribute_summary", values)']
     positions = [attributes.index(part) for part in parts]
     assert positions == sorted(positions)
+    if content_packages.has_content(root):
+        assert english.get('creature.stats.none') == 'none'
+        assert english.get('creature.stats.skill_rank') == '{name} {rank}'
+        assert english.get('creature.stats.attribute_summary') == \
+            'Strength {strength} - Dexterity {dexterity} - Life {life}\nMana {mana} - Critical {critical} %'
     equipment = function(creature, 'std::string Creature::getEquipmentText() const')
     assert equipment.index('right + " / " + left') > 0 and 'mWeaponR->getName()' in equipment
     for name in ('getSkillPathText', 'getSkillListText', 'getAttributeSummaryText', 'getEquipmentText'):

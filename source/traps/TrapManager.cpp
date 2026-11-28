@@ -652,9 +652,10 @@ void TrapManager::sellTrapTiles(GameMap* gameMap, Seat* seatSell, ODPacket& pack
         trap->updateActiveSpots();
 }
 
+//! \brief The cursor text of a sale: the gold the keeper gets back, in the chosen language.
 std::string TrapManager::formatSellTrap(int price)
 {
-    return "retrieve " + Helper::toString(price) + " gold";
+    return Translation::tr("ui.cursor.sell_gold", {{"gold", Helper::toString(price)}});
 }
 
 void TrapManager::checkSellTrapTilesEditor(GameMap* gameMap, const InputManager& inputManager, InputCommand& inputCommand)

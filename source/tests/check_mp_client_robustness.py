@@ -183,10 +183,11 @@ int main()
     check(static_cast<int32_t>(StartGameRefusal::Reason::notHost) == 1, "not the host is sent as 1");
     check(static_cast<int32_t>(StartGameRefusal::Reason::wrongState) == 2, "wrong state is sent as 2");
     check(std::string(R::startRefusedMessage(0)) == R::SEATS_NOT_FILLED_MESSAGE, "seats incomplete: the seat message");
-    check(std::string(R::startRefusedMessage(1)) == "Only the host can start the game.", "not the host: the host message");
-    check(std::string(R::startRefusedMessage(2)) == "The game cannot be started now.", "wrong state: the state message");
-    check(std::string(R::startRefusedMessage(3)) == "The server did not start the game.", "an unknown reason: the general message");
-    check(std::string(R::startRefusedMessage(-1)) == "The server did not start the game.", "a negative reason: the general message");
+    // The messages are text keys of the language files (their English texts are checked below)
+    check(std::string(R::startRefusedMessage(1)) == "ui.multiplayer.not_host", "not the host: the host message");
+    check(std::string(R::startRefusedMessage(2)) == "ui.multiplayer.wrong_state", "wrong state: the state message");
+    check(std::string(R::startRefusedMessage(3)) == "ui.multiplayer.start_refused", "an unknown reason: the general message");
+    check(std::string(R::startRefusedMessage(-1)) == "ui.multiplayer.start_refused", "a negative reason: the general message");
 
     // Join port
     check(port("") == 32222, "empty: the configured port");
@@ -293,7 +294,7 @@ assert 'isMultiplayerSession()' in queued[:socket]
 assert socket < queued.index('consumeServerLost()') < queued.index('returnToMenuAfterLostServer();') \
     < queued.index('processClientNotifications();'), 'the lost server is handled right after the socket read'
 back = function(listener, 'void ODFrameListener::returnToMenuAfterLostServer()')
-assert 'refusal.empty() ? std::string(MultiplayerClientRules::LOST_SERVER_MESSAGE) : refusal' in back
+assert 'refusal.empty() ? Translation::tr(MultiplayerClientRules::LOST_SERVER_MESSAGE) : refusal' in back
 assert back.index('consumeRefusalMessage()') < back.index('setMainMenuNotice(') \
     < back.index('requestMainMenuWithMultiplayerSubMenu();')
 print('LOST SERVER OK: one disconnect, one return to the main menu with its message')
@@ -311,7 +312,7 @@ assert load_level.index('packetReceived >> odVersion') < load_level.index('Conte
 rejected = client[client.index('case ServerNotificationType::clientRejected:'):]
 rejected = rejected[:rejected.index('\n        case ServerNotificationType::')]
 assert rejected.index('ContentPackageCheck::readList(packetReceived, missingPackages)') \
-    < rejected.index('mRefusalMessage = ContentPackageCheck::missingMessage(missingPackages);') \
+    < rejected.index('mRefusalMessage = Translation::tr("ui.multiplayer.missing_packages",') \
     < rejected.index('disconnect();') < rejected.index('mServerLost = true;') < rejected.index('mode->goBack();'), \
     'a join refused for missing room packages stops the client before the lobby rejection'
 assert 'RoomPackages::clearServerPackages();' in function(client, 'void ODClient::disconnect(') \
@@ -357,7 +358,8 @@ assert launch.count('LoadingScreen loading;') == 1
 # The server answers a refused start, so the lobby has no timeout any more
 assert 'void MenuModeConfigureSeats::onFrameStarted(' not in seats and 'mLaunchPending' not in seats
 refused = function(seats, 'void MenuModeConfigureSeats::showStartRefused(int32_t reasonValue)')
-assert refused.index('LoadingScreen::finish();') < refused.index('showLobbyMessage(MultiplayerClientRules::startRefusedMessage(reasonValue));')
+assert refused.index('LoadingScreen::finish();') < refused.index(
+    'showLobbyMessage(Translation::tr(MultiplayerClientRules::startRefusedMessage(reasonValue)));')
 assert 'void showStartRefused(int32_t reasonValue);' in read('source/modes/MenuModeConfigureSeats.h')
 answer = client[client.index('case ServerNotificationType::startGameRefused:'):]
 answer = answer[:answer.index('\n        case ServerNotificationType::')]
@@ -385,9 +387,29 @@ print('JOIN MENU OK: optional port field, validated before connecting')
 assert re.search(r'\bauto\b', PROBE) is None and re.search(r'\bauto\b', read('source/network/MultiplayerClientRules.h')) is None
 assert re.search(r'\bauto\b', read('source/network/ContentPackageCheck.h')) is None
 
+# The messages of MultiplayerClientRules.h and of a join refused for missing packages are text keys; their English
+# texts are the messages of before
+if WITH_CONTENT:
+    import language_package_texts  # noqa: E402
+    english = language_package_texts.english(ROOT)
+    rules = read('source/network/MultiplayerClientRules.h')
+    for name, key, text in (
+            ('LOST_SERVER_MESSAGE', 'ui.multiplayer.lost_server', 'The connection to the server was lost.'),
+            ('SEATS_NOT_FILLED_MESSAGE', 'ui.multiplayer.seats_not_filled',
+             'Every seat needs a player, a team and a faction before the game can start.'),
+            ('NOT_HOST_MESSAGE', 'ui.multiplayer.not_host', 'Only the host can start the game.'),
+            ('WRONG_STATE_MESSAGE', 'ui.multiplayer.wrong_state', 'The game cannot be started now.'),
+            ('START_REFUSED_MESSAGE', 'ui.multiplayer.start_refused', 'The server did not start the game.'),
+            ('INVALID_PORT_MESSAGE', 'ui.multiplayer.invalid_port', 'Please enter a port from 1 to 65535.'),
+            (None, 'ui.multiplayer.missing_packages', 'Missing content package(s): {packages}')):
+        assert name is None or 'const char* const %s = "%s";' % (name, key) in rules, name
+        assert english.get(key) == text, key
+    print('MESSAGES OK: the messages are text keys with the English texts of before')
+
 if not WITH_CONTENT:
     content_packages.unchecked('check_mp_client_robustness', [
-        'notice text of gui/MenuMain.layout and port field of gui/MenuMultiplayerClient.layout (own rows)'])
+        'notice text of gui/MenuMain.layout and port field of gui/MenuMultiplayerClient.layout (own rows)',
+        'English texts of the multiplayer messages'])
 if '--source-only' not in sys.argv:
     compile_probe()
 print('check_mp_client_robustness: ok')

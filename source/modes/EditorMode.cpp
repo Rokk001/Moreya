@@ -2367,7 +2367,7 @@ bool EditorMode::loadLevelFromFile(const std::string& fileName)
     std::string refusal;
     if(!MapHandler::checkEditorMayOpen(fileName, refusal))
     {
-        displayText(Ogre::ColourValue::White, refusal);
+        displayText(Ogre::ColourValue::White, Translation::resolve(refusal));
         mRootWindow->getChild("ConfirmLoad")->hide();
         return true;
     }

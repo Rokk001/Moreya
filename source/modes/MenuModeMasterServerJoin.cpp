@@ -121,6 +121,8 @@ void MenuModeMasterServerJoin::activate()
     refreshList();
 }
 
+//! \brief Lists the games of the master server; a level name that is a text reference ("No name") is shown in the
+//! chosen language.
 void MenuModeMasterServerJoin::refreshList()
 {
     Gui& gui = getModeManager().getGui();
@@ -159,7 +161,7 @@ void MenuModeMasterServerJoin::refreshList()
             item0->setSelectionBrushImage("OpenDungeonsSkin/SelectionBrush");
             item0->setID(id);
             levelSelectList->setItem(item0, 0, rowIndex);
-            CEGUI::ListboxTextItem* item1 = new CEGUI::ListboxTextItem(game.mLabel);
+            CEGUI::ListboxTextItem* item1 = new CEGUI::ListboxTextItem(Gui::toCeguiText(Translation::resolve(game.mLabel)));
             item1->setSelectionBrushImage("OpenDungeonsSkin/SelectionBrush");
             item1->setID(id);
             levelSelectList->setItem(item1, 1, rowIndex);
@@ -242,6 +244,8 @@ bool MenuModeMasterServerJoin::clientButtonPressed(const CEGUI::EventArgs&)
     return true;
 }
 
+//! \brief Shows the description of the selected game; a text reference ("No description") is shown in the chosen
+//! language.
 bool MenuModeMasterServerJoin::updateDescription(const CEGUI::EventArgs&)
 {
     // Get the level corresponding id
@@ -267,6 +271,6 @@ bool MenuModeMasterServerJoin::updateDescription(const CEGUI::EventArgs&)
     }
 
     MasterServerGame& selGame = mMasterServerGames[id];
-    descrTxt->setText(reinterpret_cast<const CEGUI::utf8*>(selGame.mDescr.c_str()));
+    descrTxt->setText(Gui::toCeguiText(Translation::resolve(selGame.mDescr)));
     return true;
 }

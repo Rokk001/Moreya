@@ -19,6 +19,7 @@
 
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
+#include "utils/Translation.h"
 
 namespace KeeperAITypes
 {
@@ -42,41 +43,13 @@ const std::string& toString(KeeperAIType type)
     return nameOf(type);
 }
 
-//! \brief Returns the name displayed for an AI level.
-const std::string& toDisplayableString(KeeperAIType type)
+//! \brief Returns the name displayed for an AI level in the chosen language: the text "ui.ai.<stable name>" of the
+//! language files ("ui.ai.wrong" for an invalid value).
+std::string toDisplayableString(KeeperAIType type)
 {
-    switch(type)
-    {
-        case KeeperAIType::easy:
-        {
-            static const std::string str = "AI Easy";
-            return str;
-        }
-        case KeeperAIType::medium:
-        {
-            static const std::string str = "AI Medium";
-            return str;
-        }
-        case KeeperAIType::hell:
-        {
-            static const std::string str = "AI Hell";
-            return str;
-        }
-        case KeeperAIType::normal:
-        {
-            static const std::string str = "AI Normal";
-            return str;
-        }
-        case KeeperAIType::hard:
-        {
-            static const std::string str = "AI Hard";
-            return str;
-        }
-        default:
-            break;
-    }
+    if(type < KeeperAIType::nbAI)
+        return Translation::tr("ui.ai." + nameOf(type));
     OD_LOG_ERR("Wrong enum value=" + KeeperAITypes::toString(type));
-    static const std::string str = "AI Wrong value";
-    return str;
+    return Translation::tr("ui.ai.wrong");
 }
 } //namespace KeeperAITypes

@@ -331,7 +331,7 @@ bool MenuModeSkirmish::launchSelectedButtonPressed(const CEGUI::EventArgs&)
     std::string rejection;
     if(!MapHandler::checkOfficialLevel(level, false, rejection))
     {
-        mainWin->getChild(Gui::SKM_TEXT_LOADING)->setText(rejection);
+        mainWin->getChild(Gui::SKM_TEXT_LOADING)->setText(Gui::toCeguiText(Translation::resolve(rejection)));
         return true;
     }
     // In single player mode, we act as a server

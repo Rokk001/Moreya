@@ -455,7 +455,7 @@ void ODFrameListener::returnToMenuAfterLostServer()
 {
     OD_LOG_WRN("The connection to the server was lost, returning to the main menu");
     const std::string refusal = ODClient::getSingleton().consumeRefusalMessage();
-    mModeManager->setMainMenuNotice(refusal.empty() ? std::string(MultiplayerClientRules::LOST_SERVER_MESSAGE) : refusal);
+    mModeManager->setMainMenuNotice(refusal.empty() ? Translation::tr(MultiplayerClientRules::LOST_SERVER_MESSAGE) : refusal);
     mModeManager->requestMainMenuWithMultiplayerSubMenu();
 }
 

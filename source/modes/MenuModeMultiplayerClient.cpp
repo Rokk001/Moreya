@@ -128,7 +128,7 @@ bool MenuModeMultiplayerClient::clientButtonPressed(const CEGUI::EventArgs&)
     uint32_t port = 0;
     if(!MultiplayerClientRules::parsePort(portText, static_cast<uint32_t>(ODServer::getSingleton().getNetworkPort()), port))
     {
-        infoText->setText(MultiplayerClientRules::INVALID_PORT_MESSAGE);
+        infoText->setText(Gui::trCegui(MultiplayerClientRules::INVALID_PORT_MESSAGE));
         return true;
     }
 

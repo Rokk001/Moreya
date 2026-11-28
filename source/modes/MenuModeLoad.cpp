@@ -333,9 +333,10 @@ bool MenuModeLoad::launchSavedGame(const std::string& level)
     {
         OD_LOG_ERR("Could not start server for single player game !!!");
         tmpWin = getModeManager().getGui().getGuiSheet(Gui::loadSavedGameMenu)->getChild("LoadingText");
+        // The cause is a text reference of the loader
         const std::string& cause = MapHandler::getLastLoadError();
         tmpWin->setText(Gui::toCeguiText(cause.empty() ? Translation::tr("mode.menu.load.start_failed")
-            : Translation::tr("mode.menu.load.cannot_load", {{"cause", cause}})));
+            : Translation::tr("mode.menu.load.cannot_load", {{"cause", Translation::resolve(cause)}})));
         tmpWin->show();
         return true;
     }
