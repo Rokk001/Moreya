@@ -37,6 +37,9 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path as _LangPath
+sys.path.insert(0, str(_LangPath(__file__).resolve().parent))
+from language_texts import english  # noqa: E402
 import tempfile
 import time
 
@@ -449,17 +452,22 @@ check('checkOfficialLevel(fileName, strictOfficialCheck, officialRejection)' in 
       'P2 readGameMapFromFile compares a shipped level with the build checksum before it reads it, with a message')
 checker = function(maphandler, 'bool checkOfficialLevel(')
 check('OfficialLevels::verifyLevelFile(' in checker and 'OfficialLevelChecksums::ENTRIES' in checker
-      and 'OfficialLevels::mayLoad(verdict, multiplayer)' in checker and 'was changed and cannot be loaded' in checker,
+      and 'OfficialLevels::mayLoad(verdict, multiplayer)' in checker and '"ui.load.official.changed"' in checker
+      and english('ui.load.official.changed') == 'The shipped level {file} was changed and cannot be loaded (it does not '
+      'match the checksum of this build).',
       'P2 checkOfficialLevel compares with the compiled table and gives the reason of a rejection')
 check('MapHandler::readGameMapFromFile(levelFilepath, *this, strictOfficialCheck)' in gamemap,
       'P2 GameMap::loadLevel hands the multiplayer strictness to the loader')
 for label, text, signature, multi, out in (
         ('skirmish', skirmish, 'bool MenuModeSkirmish::launchSelectedButtonPressed(', 'false', 'SKM_TEXT_LOADING'),
-        ('campaign', campaign, 'void MenuModeCampaign::startLevel(', 'false', 'statusText->setText(rejection)'),
+        ('campaign', campaign, 'void MenuModeCampaign::startLevel(', 'false',
+         'statusText->setText(Gui::toCeguiText(Translation::resolve(rejection)))'),
         ('multiplayer', multiplayer, 'bool MenuModeMultiplayerServer::serverButtonPressed(', 'true', 'MPM_TEXT_LOADING')):
     body = function(text, signature)
     call = 'MapHandler::checkOfficialLevel(level, %s, rejection)' % multi
-    check(call in body and before(body, call, 'startServer(') and out in body and 'setText(rejection)' in body,
+    # the message is a text reference of the loader, shown in the chosen language
+    check(call in body and before(body, call, 'startServer(') and out in body
+          and 'setText(Gui::toCeguiText(Translation::resolve(rejection)))' in body,
           '%s the %s menu refuses a changed shipped level with its message before the server starts'
           % ('P3' if label == 'multiplayer' else 'P2', label))
 start = function(server, 'bool ODServer::startServer(')
@@ -478,7 +486,7 @@ check('getGameValue(EDIT_OFFICIAL_LEVELS_KEY, "0", false)' in enabled
 save = function(server, 'case ClientNotificationType::askSaveMap:')
 check('MapHandler::resolveEditorSaveTarget(levelSave.string(), saveAs, mEditOfficialLevels)' in save
       and before(save, 'resolveEditorSaveTarget(', 'SafeSave::replaceFile(')
-      and 'Shipped levels cannot be changed. Your own copy was saved as: ' in save
+      and '"msg.map.copy"' in save
       and 'gameMap->setLevelFileName(levelSaveText)' in save,
       'P4 every editor save (quick save, Save As, options) goes through the save target rule, with a notice for a copy')
 may_open = function(maphandler, 'bool checkEditorMayOpen(')
@@ -487,8 +495,10 @@ check('OfficialLevels::mayEditorOpen(isOfficialLevelPath(fileName), isEditOffici
       'P4 checkEditorMayOpen applies the hidden option and the checksum')
 constructor = function(editor_load, 'MenuModeEditorLoad::MenuModeEditorLoad(')
 guarded = function(constructor, 'if(MapHandler::isEditOfficialLevelsEnabled())')
-check('"Official Skirmish Levels"' in guarded and '"Official Multiplayer Levels"' in guarded
-      and constructor.count('"Official') == 2,
+check('editor.load.type.official_skirmish' in guarded and 'editor.load.type.official_multiplayer' in guarded
+      and constructor.count('editor.load.type.official') == 2
+      and english('editor.load.type.official_skirmish') == 'Official Skirmish Levels'
+      and english('editor.load.type.official_multiplayer') == 'Official Multiplayer Levels',
       'P4 the editor load dialog lists the shipped level types only with the hidden option')
 files = function(editor_load, 'bool MenuModeEditorLoad::updateFilesList(')
 check('selectedType->getID()' in files and 'getItemIndex(' not in files

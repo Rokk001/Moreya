@@ -25,6 +25,7 @@
 #include "utils/Random.h"
 #include "utils/LogManager.h"
 #include "utils/MakeUnique.h"
+#include "utils/Translation.h"
 #include <functional>
 #include <algorithm>
 #include <cmath>
@@ -37,7 +38,7 @@
 namespace
 {
 const std::string roomName = "GhostRoom";
-const std::string readableName = "Ghost room";
+const std::string readableNameKey = "room.ghostroom.name";
 //! \brief Orders tiles by increasing y, then x, independently of pointers.
 bool tileOrder(Tile* a, Tile* b)
 { return std::make_pair(a->getY(),a->getX()) < std::make_pair(b->getY(),b->getX()); }
@@ -53,8 +54,8 @@ class RoomGhostRoomFactory : public RoomFactory
     TileVisual getVisualType() const override { return TileVisual::ghostRoom; }
     //! \brief Returns the configuration name.
     const std::string& getName() const override { return roomName; }
-    //! \brief Returns the player-facing room name.
-    const std::string& getNameReadable() const override { return readableName; }
+    //! \brief Returns the player-facing room name, in the chosen language.
+    std::string getNameReadable() const override { return Translation::tr(readableNameKey); }
     //! \brief Reads the prescribed gold price per tile.
     int getCostPerTile() const override { return ConfigManager::getSingleton().getRoomConfigInt32("GhostRoomCostPerTile"); }
     //! \brief Previews the ordinary room selection.
@@ -73,7 +74,7 @@ class RoomGhostRoomFactory : public RoomFactory
         if(!RoomGhostRoom::containsMinimumBlock(*map,player->getSeat(),tiles))
         {
             ServerNotification* notice = new ServerNotification(ServerNotificationType::chatServer,player);
-            notice->mPacket << std::string("A ghost room needs at least 4x4 tiles.") << EventShortNoticeType::genericGameInfo;
+            notice->mPacket << Translation::makeReference("msg.ghostroom.size") << EventShortNoticeType::genericGameInfo;
             ODServer::getSingleton().queueServerNotification(notice);
             return false;
         }
@@ -169,10 +170,11 @@ void RoomGhostRoom::layoutCauldrons()
     std::sort(mCauldrons.begin(),mCauldrons.end(),cauldronOrder);
 }
 
-//! Where the trap seat of the cauldron lies from the middle of the cauldron (models/GhostCauldron.mesh, bone DeliverySocket)
-static const float TRAP_SOCKET_OFFSET_X=0.5f;
-static const float TRAP_SOCKET_OFFSET_Y=0.82f;
-static const float TRAP_SOCKET_OFFSET_Z=1.1f;
+//! Where the trap seat of the cauldron lies from the middle of the cauldron (models/GhostCauldron.mesh, bone DeliverySocket):
+//! the top of the stone shelf on the front left of the closed cauldron, under its suction nozzle
+static const float TRAP_SOCKET_OFFSET_X=-0.4935f;
+static const float TRAP_SOCKET_OFFSET_Y=0.5779f;
+static const float TRAP_SOCKET_OFFSET_Z=0.4433f;
 
 void RoomGhostRoom::createCauldronObjects()
 {
@@ -1113,8 +1115,8 @@ Tile* RoomGhostRoom::getHunterCauldron(const Creature& hunter) const
 
 Ogre::Vector3 RoomGhostRoom::getTrapSocketPosition(const Tile& anchor)
 {
-    // Decision 894: the cauldron has a permanent trap seat on its rim (models/GhostCauldron.mesh, bone DeliverySocket,
-    // measured on the export): the offset below from the middle of the 2x2 block, where the cauldron stands
+    // Decision 894: the cauldron has a permanent trap seat, the stone shelf of the closed cauldron (models/GhostCauldron.mesh,
+    // bone DeliverySocket, measured on the export): the offset below from the middle of the 2x2 block, where the cauldron stands
     // (createCauldronObjects). The cauldron is never turned, so the offset needs no rotation.
     return Ogre::Vector3(static_cast<float>(anchor.getX())+0.5f+TRAP_SOCKET_OFFSET_X,
         static_cast<float>(anchor.getY())+0.5f+TRAP_SOCKET_OFFSET_Y,TRAP_SOCKET_OFFSET_Z);
@@ -1122,16 +1124,19 @@ Ogre::Vector3 RoomGhostRoom::getTrapSocketPosition(const Tile& anchor)
 
 Tile* RoomGhostRoom::getTrapStandingTile(GameMap& map, const Tile& anchor)
 {
-    // The seat is open on the +Y side: the hunter stands on the tile of the ring round the block that lies there, one
-    // tile right of the block's left edge, and faces -Y. That tile is 0.68 from the seat, within reach of his hand.
-    return map.getTile(anchor.getX()+1,anchor.getY()+2);
+    // The seat is open on the +Y side: the hunter stands on the tile of the ring round the block that lies there, in
+    // front of the block's left tile, and faces -Y. That tile is 0.92 from the seat (the shelf lies 0.42 inside the
+    // block's front edge), within reach of his hand.
+    return map.getTile(anchor.getX(),anchor.getY()+2);
 }
 
 Ogre::Vector3 RoomGhostRoom::getCauldronMouthPosition(const Ogre::Vector3& cauldron)
 {
-    // The glowing ectoplasm surface fills the mouth 1.049 above the floor (models/GhostCauldron.mesh, measured on the export)
-    static const float ECTOPLASM_SURFACE_HEIGHT=1.049f;
-    return Ogre::Vector3(cauldron.x,cauldron.y,ECTOPLASM_SURFACE_HEIGHT);
+    // The closed cauldron (owner decision of 2026-11-28) draws the ghosts in through the mouth of its suction nozzle,
+    // which hangs over the trap seat (models/GhostCauldron.mesh, measured on the export: the middle of the nozzle's lower
+    // rim from the cauldron's middle)
+    static const float NOZZLE_OFFSET_X=-0.4792f,NOZZLE_OFFSET_Y=0.5706f,NOZZLE_HEIGHT=0.7515f;
+    return Ogre::Vector3(cauldron.x+NOZZLE_OFFSET_X,cauldron.y+NOZZLE_OFFSET_Y,NOZZLE_HEIGHT);
 }
 
 float RoomGhostRoom::getCauldronRimRadius()

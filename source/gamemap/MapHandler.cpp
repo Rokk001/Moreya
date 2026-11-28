@@ -58,9 +58,11 @@
 #include "utils/ContentPackages.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
+#include "utils/LevelText.h"
 #include "utils/LogManager.h"
 #include "utils/ResourceManager.h"
 #include "utils/SafeSave.h"
+#include "utils/Translation.h"
 #include "gamemap/OfficialLevelChecksums.h"
 
 #include "ODApplication.h"
@@ -102,10 +104,11 @@ bool loadCampaignProgress()
 }
 
 namespace {
-//! \brief The reason of the last failed level load, shown in the menu.
+//! \brief The reason of the last failed level load, shown in the menu: a text reference (Translation::makeReference),
+//! which the menu shows in the chosen language with Translation::resolve.
 std::string lastLoadError;
 
-//! \brief Remembers a load failure and writes its exact cause to the log.
+//! \brief Remembers a load failure (a text reference) and writes its exact cause to the log.
 void setLoadError(const std::string& message)
 {
     lastLoadError = message;
@@ -132,7 +135,8 @@ bool parseWholeNumber(const std::string& text, int& value)
 }
 
 //! \brief Checks that a tile line has what Tile::loadFromLine reads: x and y inside of the map, a known type and,
-//! except for water, lava and mana wells, the fullness. On failure the reason is returned in the text.
+//! except for water, lava and mana wells, the fullness. On failure the reason is returned in the text (a text
+//! reference).
 bool isValidTileLine(const std::string& line, int mapSizeX, int mapSizeY, std::string& reason)
 {
     std::vector<std::string> elems = Helper::split(line, '\t');
@@ -142,19 +146,19 @@ bool isValidTileLine(const std::string& line, int mapSizeX, int mapSizeY, std::s
     if(elems.size() < 3 || !parseWholeNumber(elems[0], x) || !parseWholeNumber(elems[1], y) ||
        !parseWholeNumber(elems[2], type))
     {
-        reason = "a tile line needs x, y and the type separated by tabs";
+        reason = Translation::makeReference("ui.load.tile.format");
         return false;
     }
 
     if(x < 0 || y < 0 || x >= mapSizeX || y >= mapSizeY)
     {
-        reason = "the tile is outside of the map";
+        reason = Translation::makeReference("ui.load.tile.outside");
         return false;
     }
 
     if(type < 0 || type >= static_cast<int>(TileType::countTileType))
     {
-        reason = "the tile type is unknown";
+        reason = Translation::makeReference("ui.load.tile.type");
         return false;
     }
 
@@ -163,7 +167,7 @@ bool isValidTileLine(const std::string& line, int mapSizeX, int mapSizeY, std::s
         (tileType == TileType::manaWell);
     if(!ignoresFullness && elems.size() < 4)
     {
-        reason = "the tile line has no fullness";
+        reason = Translation::makeReference("ui.load.tile.fullness");
         return false;
     }
 
@@ -293,7 +297,8 @@ bool isEditOfficialLevelsEnabled()
     return (value == "1") || (value == "true") || (value == "on") || (value == "yes");
 }
 
-//! \brief Rejects a changed shipped level with a message for the player.
+//! \brief Rejects a changed shipped level with a message for the player (a text reference, which the menus show with
+//! Translation::resolve).
 bool checkOfficialLevel(const std::string& fileName, bool multiplayer, std::string& message)
 {
     message.clear();
@@ -308,19 +313,19 @@ bool checkOfficialLevel(const std::string& fileName, bool multiplayer, std::stri
         return true;
     }
 
-    message = "The shipped level " + getShownFileName(fileName)
-        + " was changed and cannot be loaded (it does not match the checksum of this build).";
+    message = Translation::makeReference("ui.load.official.changed", {{"file", getShownFileName(fileName)}});
     OD_LOG_ERR("Rejected the changed shipped level " + fileName);
     return false;
 }
 
-//! \brief Refuses shipped levels in the editor without the hidden option, and changed shipped levels.
+//! \brief Refuses shipped levels in the editor without the hidden option, and changed shipped levels; the message is
+//! a text reference.
 bool checkEditorMayOpen(const std::string& fileName, std::string& message)
 {
     message.clear();
     if(!OfficialLevels::mayEditorOpen(isOfficialLevelPath(fileName), isEditOfficialLevelsEnabled()))
     {
-        message = "Shipped levels cannot be opened in the editor: " + getShownFileName(fileName);
+        message = Translation::makeReference("ui.load.official.editor", {{"file", getShownFileName(fileName)}});
         OD_LOG_WRN("The editor refused the shipped level " + fileName);
         return false;
     }
@@ -354,7 +359,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     std::stringstream levelFile;
     if(!Helper::readFile(fileName, levelFile,true))
     {
-        setLoadError("Could not read the file " + fileName);
+        setLoadError(Translation::makeReference("ui.load.read_failed", {{"file", fileName}}));
         return false;
     }
     
@@ -368,16 +373,16 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     // A missing, negative or absurd map size must end in a message, never in a huge or negative allocation
     if((mapSizeX <= 0) || (mapSizeY <= 0) || (mapSizeX > MAX_MAP_SIDE) || (mapSizeY > MAX_MAP_SIDE))
     {
-        setLoadError("The map size after [Tiles] is missing or not between 1 and " + Helper::toString(MAX_MAP_SIDE)
-            + " (x=" + Helper::toString(mapSizeX) + ", y=" + Helper::toString(mapSizeY) + "), file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.map_size", {{"max", Helper::toString(MAX_MAP_SIDE)},
+            {"x", Helper::toString(mapSizeX)}, {"y", Helper::toString(mapSizeY)}, {"file", fileName}}));
         return false;
     }
     // The pool below has a slot per seat id: a huge id or seat count must end in a message, never in a huge
     // allocation or an overflow
     if((highestSeatId > MAX_SEAT_ID) || (numberOfSeats > MAX_SEAT_ID))
     {
-        setLoadError("A seat id or the number of seats is above " + Helper::toString(MAX_SEAT_ID) + " (highest id="
-            + Helper::toString(highestSeatId) + ", seats=" + Helper::toString(numberOfSeats) + "), file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.seat_limit", {{"max", Helper::toString(MAX_SEAT_ID)},
+            {"id", Helper::toString(highestSeatId)}, {"seats", Helper::toString(numberOfSeats)}, {"file", fileName}}));
         return false;
     }
     const int scannedMapSizeX = mapSizeX;
@@ -400,15 +405,15 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     levelFile >> nextParam;
     if (!isSupportedVersionHeader(nextParam))
     {
-        setLoadError("Unsupported file version '" + nextParam + "' (this game is " + ODApplication::VERSION
-            + "), file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.version", {{"version", nextParam},
+            {"game", ODApplication::VERSION}, {"file", fileName}}));
         return false;
     }
 
     levelFile >> nextParam;
     if (nextParam != "[Info]")
     {
-        setLoadError("Expected [Info] after the version but found '" + nextParam + "', file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.expected_info", {{"found", nextParam}, {"file", fileName}}));
         return false;
     }
 
@@ -428,7 +433,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!levelFile.good())
         {
-            setLoadError("Unexpected end or invalid stream in [Info], file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.stream_end", {{"section", "[Info]"}, {"file", fileName}}));
             return false;
         }
         // Information can contain spaces. We need to use std::getline to get content
@@ -519,7 +524,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     
     if (nextParam != "[Seats]")
     {
-        setLoadError("Expected [Seats] but found '" + nextParam + "', file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.expected_found", {{"section", "[Seats]"},
+            {"found", nextParam}, {"file", fileName}}));
         return false;
     }
 
@@ -528,7 +534,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!levelFile.good())
         {
-            setLoadError("Unexpected end or invalid stream in [Seats], file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.stream_end", {{"section", "[Seats]"},
+                {"file", fileName}}));
             return false;
         }
 
@@ -538,14 +545,15 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
 
         if (nextParam != "[Seat]")
         {
-            setLoadError(std::string("Expected a Seat tag but got " + nextParam) + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.seat_tag", {{"found", nextParam}, {"file", fileName}}));
             return false;
         }
 
         Seat* tempSeat = new Seat(&gameMap);
         if(!tempSeat->importSeatFromStream(levelFile))
         {
-            setLoadError("Invalid Seat data for seat id=" + Helper::toString(tempSeat->getId()) + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.seat_data", {{"id", Helper::toString(tempSeat->getId())},
+                {"file", fileName}}));
             delete tempSeat;
             return false;
         }
@@ -562,7 +570,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     levelFile >> nextParam;
     if (nextParam != "[Goals]")
     {
-        setLoadError("Expected [Goals] but found '" + nextParam + "', file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.expected_found", {{"section", "[Goals]"},
+            {"found", nextParam}, {"file", fileName}}));
         return false;
     }
 
@@ -570,7 +579,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!levelFile.good())
         {
-            setLoadError("Unexpected end or invalid stream in [Goals], file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.stream_end", {{"section", "[Goals]"},
+                {"file", fileName}}));
             return false;
         }
 
@@ -587,7 +597,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     levelFile >> nextParam;
     if (nextParam != "[Tiles]")
     {
-        setLoadError("Expected [Tiles] but found '" + nextParam + "', file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.expected_found", {{"section", "[Tiles]"},
+            {"found", nextParam}, {"file", fileName}}));
         return false;
     }
 
@@ -595,13 +606,14 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
 
     if(!(levelFile >> mapSizeX >> mapSizeY) || (mapSizeX != scannedMapSizeX) || (mapSizeY != scannedMapSizeY))
     {
-        setLoadError("The map size after [Tiles] could not be read, file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.map_size_unread", {{"file", fileName}}));
         return false;
     }
 
     if (!gameMap.createNewMap(mapSizeX, mapSizeY))
     {
-        setLoadError("Could not create map " + Helper::toString(mapSizeX) + "x" + Helper::toString(mapSizeY) + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.create_map", {{"x", Helper::toString(mapSizeX)},
+            {"y", Helper::toString(mapSizeY)}, {"file", fileName}}));
         return false;
     }
 
@@ -616,7 +628,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!levelFile.good())
         {
-            setLoadError(std::string("unexpected EOF reached") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.eof", {{"file", fileName}}));
             return false;
         }
 
@@ -632,7 +644,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         std::string tileProblem;
         if(!isValidTileLine(entire_line, mapSizeX, mapSizeY, tileProblem))
         {
-            setLoadError("Invalid tile line '" + entire_line.substr(0, 60) + "': " + tileProblem + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.tile_line", {{"line", entire_line.substr(0, 60)},
+                {"problem", tileProblem}, {"file", fileName}}));
             return false;
         }
 
@@ -659,7 +672,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     levelFile >> nextParam;
     if (nextParam != "[Rooms]")
     {
-        setLoadError(std::string("Invalid Rooms start format:" + nextParam) + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.start_format", {{"section", "Rooms"}, {"found", nextParam},
+            {"file", fileName}}));
         return false;
     }
 
@@ -667,7 +681,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!levelFile.good())
         {
-            setLoadError(std::string("unexpected EOF reached") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.eof", {{"file", fileName}}));
             return false;
         }
 
@@ -677,7 +691,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
 
         if (gameMap.isServerGameMap() && (nextParam != "[Room]"))
         {
-            setLoadError(std::string("Expected [Room] but got:" + nextParam) + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.expected_got", {{"section", "[Room]"},
+                {"found", nextParam}, {"file", fileName}}));
             return false;
         }
 
@@ -687,7 +702,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         Room* tempRoom = RoomManager::getRoomFromStream(&gameMap, levelFile);
         if(tempRoom == nullptr)
         {
-            setLoadError(std::string("unexpected null room") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.null_room", {{"file", fileName}}));
             return false;
         }
 
@@ -707,7 +722,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         levelFile >> nextParam;
         if (nextParam != "[/Room]")
         {
-            setLoadError(std::string("Expected [/Room] but got:" + nextParam) + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.expected_got", {{"section", "[/Room]"},
+                {"found", nextParam}, {"file", fileName}}));
             return false;
         }
     }
@@ -716,7 +732,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     levelFile >> nextParam;
     if (nextParam != "[Traps]")
     {
-        setLoadError(std::string("Invalid Traps start format:" + nextParam) + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.start_format", {{"section", "Traps"}, {"found", nextParam},
+            {"file", fileName}}));
         return false;
     }
 
@@ -724,7 +741,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!levelFile.good())
         {
-            setLoadError(std::string("unexpected EOF reached") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.eof", {{"file", fileName}}));
             return false;
         }
 
@@ -734,14 +751,15 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
 
         if (nextParam != "[Trap]")
         {
-            setLoadError(std::string("Expected [Trap] but got:" + nextParam) + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.expected_got", {{"section", "[Trap]"},
+                {"found", nextParam}, {"file", fileName}}));
             return false;
         }
 
         Trap* tempTrap = TrapManager::getTrapFromStream(&gameMap, levelFile);
         if(tempTrap == nullptr)
         {
-            setLoadError(std::string("unexpected null trap") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.null_trap", {{"file", fileName}}));
             return false;
         }
 
@@ -750,7 +768,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         levelFile >> nextParam;
         if (nextParam != "[/Trap]")
         {
-            setLoadError(std::string("Expected [/Trap] but got:" + nextParam) + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.expected_got", {{"section", "[/Trap]"},
+                {"found", nextParam}, {"file", fileName}}));
             return false;
         }
     }
@@ -769,7 +788,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     levelFile >> nextParam;
     if (nextParam != "[Lights]")
     {
-        setLoadError(std::string("Invalid Lights start format:" + nextParam) + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.start_format", {{"section", "Lights"}, {"found", nextParam},
+            {"file", fileName}}));
         return false;
     }
 
@@ -777,7 +797,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!levelFile.good())
         {
-            setLoadError("Unexpected end or invalid stream in [Lights], file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.stream_end", {{"section", "[Lights]"},
+                {"file", fileName}}));
             return false;
         }
 
@@ -793,7 +814,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         MapLight* tempLight = MapLight::getMapLightFromStream(&gameMap, ss);
         if(tempLight == nullptr)
         {
-            setLoadError(std::string("unexpected null map light") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.null_light", {{"file", fileName}}));
             return false;
         }
         tempLight->setName(gameMap.nextUniqueNameMapLight());
@@ -815,7 +836,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
             // Seek the [Creature] tag
             if (nextParam != "[Creature]")
             {
-                setLoadError(std::string("Invalid Creature start format:" + nextParam) + ", file=" + fileName);
+                setLoadError(Translation::makeReference("ui.load.start_format", {{"section", "Creature"},
+                    {"found", nextParam}, {"file", fileName}}));
                 return false;
             }
 
@@ -826,12 +848,14 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
                 CreatureDefinition* def = gameMap.getClassDescriptionForTuning(nextParam);
                 if (def == nullptr)
                 {
-                    setLoadError(std::string("Invalid Creature definition format for " + nextParam) + ", file=" + fileName);
+                    setLoadError(Translation::makeReference("ui.load.definition_format", {{"section", "Creature"},
+                        {"name", nextParam}, {"file", fileName}}));
                     return false;
                 }
                 if(!CreatureDefinition::update(def, levelFile, ConfigManager::getSingleton().getCreatureDefinitions()))
                 {
-                    setLoadError("Invalid CreatureDefinitions data for " + nextParam + ", file=" + fileName);
+                    setLoadError(Translation::makeReference("ui.load.definition_data",
+                        {{"section", "CreatureDefinitions"}, {"name", nextParam}, {"file", fileName}}));
                     return false;
                 }
             }
@@ -853,7 +877,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
 
             if (nextParam != "[Equipment]")
             {
-                setLoadError(std::string("Invalid Weapon start format:" + nextParam) + ", file=" + fileName);
+                setLoadError(Translation::makeReference("ui.load.start_format", {{"section", "Weapon"},
+                    {"found", nextParam}, {"file", fileName}}));
                 return false;
             }
 
@@ -864,12 +889,14 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
                 Weapon* def = gameMap.getWeaponForTuning(nextParam);
                 if (def == nullptr)
                 {
-                    setLoadError(std::string("Invalid Weapon definition format for " + nextParam) + ", file=" + fileName);
+                    setLoadError(Translation::makeReference("ui.load.definition_format", {{"section", "Weapon"},
+                        {"name", nextParam}, {"file", fileName}}));
                     return false;
                 }
                 if(!Weapon::update(def, levelFile))
                 {
-                    setLoadError("Invalid EquipmentDefinitions data for " + nextParam + ", file=" + fileName);
+                    setLoadError(Translation::makeReference("ui.load.definition_data",
+                        {{"section", "EquipmentDefinitions"}, {"name", nextParam}, {"file", fileName}}));
                     return false;
                 }
             }
@@ -881,7 +908,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     // Read in the actual creatures themselves
     if (nextParam != "[Creatures]")
     {
-        setLoadError(std::string("Invalid Creatures start format:" + nextParam) + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.start_format", {{"section", "Creatures"},
+            {"found", nextParam}, {"file", fileName}}));
         return false;
     }
 
@@ -893,7 +921,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         if(!levelFile.good())
         {
             gameMap.setLoadingOldRosterCreatures(false);
-            setLoadError("Unexpected end or invalid stream in [Creatures], file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.stream_end", {{"section", "[Creatures]"},
+                {"file", fileName}}));
             return false;
         }
 
@@ -910,9 +939,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         if(tempCreature == nullptr)
         {
             gameMap.setLoadingOldRosterCreatures(false);
-            setLoadError("Creature number " + Helper::toString(nbCreatures + 1)
-                + " of the level could not be read (see the warning above for the reason), line=" + entire_line.substr(0, 120)
-                + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.creature", {{"number", Helper::toString(nbCreatures + 1)},
+                {"line", entire_line.substr(0, 120)}, {"file", fileName}}));
             return false;
         }
 
@@ -924,25 +952,25 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
 
     if(!readGameEntity(gameMap, "Spells", GameEntityType::spell, levelFile))
     {
-        setLoadError(std::string("Invalid Spells section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "Spells"}, {"file", fileName}}));
         return false;
     }
 
     if(!readGameEntity(gameMap, "CraftedTraps", GameEntityType::craftedTrap, levelFile))
     {
-        setLoadError(std::string("Invalid CraftedTraps section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "CraftedTraps"}, {"file", fileName}}));
         return false;
     }
 
     if(!readGameEntity(gameMap, "SkillEntity", GameEntityType::skillEntity, levelFile))
     {
-        setLoadError(std::string("Invalid SkillEntity section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "SkillEntity"}, {"file", fileName}}));
         return false;
     }
 
     if(!readGameEntity(gameMap, "GiftBoxEntity", GameEntityType::giftBoxEntity, levelFile))
     {
-        setLoadError(std::string("Invalid GiftBoxEntity section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "GiftBoxEntity"}, {"file", fileName}}));
         return false;
     }
 
@@ -952,7 +980,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     levelFile.seekg(itemBagPosition);
     if(nextParam == "[ItemBags]" && !readGameEntity(gameMap, "ItemBags", GameEntityType::itemBagEntity, levelFile))
     {
-        setLoadError("Invalid ItemBags section, file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "ItemBags"}, {"file", fileName}}));
         return false;
     }
     // Ghosts are absent from legacy maps; leave the next section untouched.
@@ -967,7 +995,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         gameMap.setLoadingOldRosterCreatures(false);
         if(!ghostsRead)
         {
-            setLoadError("Invalid Ghosts section, file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.section", {{"section", "Ghosts"}, {"file", fileName}}));
             return false;
         }
     }
@@ -983,7 +1011,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         levelFile.seekg(boxPosition);
         if(nextParam == "[GhostBoxes]" && !readGameEntity(gameMap, "GhostBoxes", GameEntityType::ghostBoxEntity, levelFile))
         {
-            setLoadError("Invalid GhostBoxes section, file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.section", {{"section", "GhostBoxes"},
+                {"file", fileName}}));
             return false;
         }
     }
@@ -994,25 +1023,26 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     }
     if(!readDirtSections(gameMap, levelFile))
     {
-        setLoadError(std::string("Invalid Dirt or DirtPiles section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section_dirt", {{"file", fileName}}));
         return false;
     }
 
     if(!readGameEntity(gameMap, "Missiles", GameEntityType::missileObject, levelFile))
     {
-        setLoadError(std::string("Invalid Missiles section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "Missiles"}, {"file", fileName}}));
         return false;
     }
 
     if(!readGameEntity(gameMap, "TreasuryObject", GameEntityType::treasuryObject, levelFile))
     {
-        setLoadError(std::string("Invalid TreasuryObject section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "TreasuryObject"},
+            {"file", fileName}}));
         return false;
     }
 
     if(!readGameEntity(gameMap, "Chickens", GameEntityType::chickenEntity, levelFile))
     {
-        setLoadError(std::string("Invalid Chickens section") + ", file=" + fileName);
+        setLoadError(Translation::makeReference("ui.load.section", {{"section", "Chickens"}, {"file", fileName}}));
         return false;
     }
     
@@ -1025,7 +1055,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
             levelFile >> nextParam;
             if(!levelFile.good())
             {
-                setLoadError("Unexpected end or invalid stream in [HerbBundles], file=" + fileName);
+                setLoadError(Translation::makeReference("ui.load.stream_end", {{"section", "[HerbBundles]"},
+                    {"file", fileName}}));
                 return false;
             }
             if(nextParam == "[/HerbBundles]")
@@ -1036,7 +1067,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
             GameEntity* bundle = Entities::getGameEntityFromStream(&gameMap, GameEntityType::herbBundleEntity, bundleLine);
             if(bundle == nullptr)
             {
-                setLoadError("Invalid HerbBundles entry=" + nextParam + remainder + ", file=" + fileName);
+                setLoadError(Translation::makeReference("ui.load.herb_entry", {{"entry", nextParam + remainder},
+                    {"file", fileName}}));
                 return false;
             }
             // Herb bundles take their mesh from the herb garden package; without it they are left out
@@ -1056,7 +1088,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         {
             if(!levelFile.good())
             {
-                setLoadError("Unexpected end or invalid stream in [Scripts], file=" + fileName);
+                setLoadError(Translation::makeReference("ui.load.stream_end", {{"section", "[Scripts]"},
+                    {"file", fileName}}));
                 return false;
             }
 
@@ -1092,7 +1125,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!gameMap.getLevelScript().importFromStream(levelFile))
         {
-            setLoadError(std::string("Invalid Triggers section") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.section", {{"section", "Triggers"}, {"file", fileName}}));
             return false;
         }
 
@@ -1113,7 +1146,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         int64_t relationshipTurn = (gameMap.getSavedTurnNumber() > 0) ? gameMap.getSavedTurnNumber() : gameMap.getTurnNumber();
         if(!relationships->readFromStream(levelFile, relationshipTurn))
         {
-            setLoadError(std::string("Invalid Relationships section") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.section", {{"section", "Relationships"},
+                {"file", fileName}}));
             return false;
         }
 
@@ -1128,7 +1162,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
         std::vector<RelationshipCreatureState> states;
         if(!readRelationshipCreatureStates(levelFile, states))
         {
-            setLoadError(std::string("Invalid RelationshipState section") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.section", {{"section", "RelationshipState"},
+                {"file", fileName}}));
             return false;
         }
 
@@ -1147,7 +1182,8 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!gameMap.getCombatGroups().importFromStream(levelFile))
         {
-            setLoadError(std::string("Invalid CombatGroups section") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.section", {{"section", "CombatGroups"},
+                {"file", fileName}}));
             return false;
         }
 
@@ -1162,7 +1198,7 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
     {
         if(!gameMap.getRaid().importFromStream(levelFile))
         {
-            setLoadError(std::string("Invalid Raid section") + ", file=" + fileName);
+            setLoadError(Translation::makeReference("ui.load.section", {{"section", "Raid"}, {"file", fileName}}));
             return false;
         }
     }
@@ -1719,7 +1755,9 @@ bool writeGameMapToFile(const std::string& fileName, GameMap& gameMap)
 }
 
 //! \brief Lists supported level formats independently of the executable build suffix.
-//! \brief Exposes optional campaign save metadata without changing campaign activity.
+//! \brief Exposes optional campaign save metadata without changing campaign activity. The name and description of
+//! the level are returned in the chosen language when the file holds language text references ("@<key>"); the lines of
+//! the seats and the map size come from the language files.
 bool getMapInfo(const std::string& fileName, LevelInfo& levelInfo)
 {
     levelInfo = LevelInfo();
@@ -1759,7 +1797,8 @@ bool getMapInfo(const std::string& fileName, LevelInfo& levelInfo)
         param = "Name\t";
         if (nextParam.compare(0, param.size(), param) == 0)
         {
-            levelInfo.mLevelName = nextParam.substr(param.size());
+            // The name may be a reference to a language text ("@level.<level>.name")
+            levelInfo.mLevelName = LevelText::display(nextParam.substr(param.size()));
             mapInfo << levelInfo.mLevelName << std::endl << std::endl;
             continue;
         }
@@ -1767,7 +1806,8 @@ bool getMapInfo(const std::string& fileName, LevelInfo& levelInfo)
         param = "Description\t";
         if (nextParam.compare(0, param.size(), param) == 0)
         {
-            mapInfo << nextParam.substr(param.size()) << std::endl << std::endl;
+            // The description may be a reference to a language text ("@level.<level>.description")
+            mapInfo << LevelText::display(nextParam.substr(param.size())) << std::endl << std::endl;
             continue;
         }
 
@@ -1844,20 +1884,20 @@ bool getMapInfo(const std::string& fileName, LevelInfo& levelInfo)
         std::string str;
 
         if (playerSeatNumber > 0)
-            str += "Player slot(s): " + Helper::toString(playerSeatNumber);
+            str += Translation::tr("ui.level.info.players", {{"count", Helper::toString(playerSeatNumber)}});
         if (AISeatNumber > 0)
         {
             if(!str.empty())
                 str += " / ";
 
-            str += "AI: " + Helper::toString(AISeatNumber);
+            str += Translation::tr("ui.level.info.ai", {{"count", Helper::toString(AISeatNumber)}});
         }
         if (seatConfigurable > 0)
         {
             if(!str.empty())
                 str += " / ";
 
-            str += "Configurable: " + Helper::toString(seatConfigurable);
+            str += Translation::tr("ui.level.info.configurable", {{"count", Helper::toString(seatConfigurable)}});
         }
 
         mapInfo << str << std::endl << std::endl;
@@ -1894,7 +1934,8 @@ bool getMapInfo(const std::string& fileName, LevelInfo& levelInfo)
     levelFile >> mapSizeX;
     levelFile >> mapSizeY;
 
-    mapInfo << "Size: " << mapSizeX << "x" << mapSizeY << std::endl << std::endl;
+    mapInfo << Translation::tr("ui.level.info.size", {{"x", Helper::toString(mapSizeX)}, {"y", Helper::toString(mapSizeY)}})
+        << std::endl << std::endl;
 
     levelInfo.mLevelDescription = mapInfo.str();
     return true;

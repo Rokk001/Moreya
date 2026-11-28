@@ -59,6 +59,7 @@
 #include "utils/NameAliases.h"
 #include "utils/Random.h"
 #include "utils/EdgePlaces.h"
+#include "utils/Translation.h"
 
 #include <algorithm>
 #include <limits>
@@ -1206,6 +1207,7 @@ void Seat::computeSeatBeginTurn()
 }
 
 
+//! \brief Creates the rogue seat (id 0); outside the editor it gets an inactive player whose name is a text reference.
 Seat* Seat::createRogueSeat(GameMap* gameMap)
 {
     Seat* seat = new Seat(gameMap);
@@ -1226,7 +1228,8 @@ Seat* Seat::createRogueSeat(GameMap* gameMap)
     if(!gameMap->isInEditorMode())
     {
         Player* inactivePlayer = new Player(gameMap, 0);
-        inactivePlayer->setNick("Inactive rogue AI");
+        // A text reference, which every client shows in its own language
+        inactivePlayer->setNick(Translation::makeReference("ui.player.inactive_rogue"));
         gameMap->addPlayer(inactivePlayer);
         seat->setPlayer(inactivePlayer);
     }
@@ -2131,7 +2134,8 @@ bool Seat::addSkill(SkillType type, bool notify)
         ServerNotification *serverNotification = new ServerNotification(
             ServerNotificationType::chatServer, getPlayer());
 
-        std::string msg = Skills::skillTypeToPlayerVisibleString(type) + " is now available.";
+        const std::string msg = Translation::makeReference("msg.skill.available",
+            {{"skill", Skills::skillTypeToReference(type)}});
         serverNotification->mPacket << msg << EventShortNoticeType::aboutSkills;
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }
@@ -2302,8 +2306,9 @@ void Seat::completeResearch(SkillType type)
         if(getPlayer() != nullptr && getPlayer()->getIsHuman() && !getPlayer()->getHasLost())
         {
             ServerNotification* notice = new ServerNotification(ServerNotificationType::chatServer, getPlayer());
-            notice->mPacket << (Skills::skillTypeToPlayerVisibleString(type) + " reached research level " +
-                Helper::toString(level + 1) + ".") << EventShortNoticeType::aboutSkills;
+            notice->mPacket << Translation::makeReference("msg.skill.level",
+                {{"skill", Skills::skillTypeToReference(type)}, {"level", Helper::toString(level + 1)}})
+                << EventShortNoticeType::aboutSkills;
             ODServer::getSingleton().queueServerNotification(notice);
         }
     }

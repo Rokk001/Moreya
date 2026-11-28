@@ -77,6 +77,7 @@
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
+#include "utils/Translation.h"
 #include "ODApplication.h"
 
 #include <OgreSceneNode.h>
@@ -96,9 +97,9 @@ namespace
 //! The room ambience events that show the end of a possession: the keeper returns, or the creature fell
 static const std::string POSSESSION_END_EVENT = "SpellFxPossessEnd";
 static const std::string POSSESSION_LOST_EVENT = "SpellFxPossessLost";
-//! The messages shown when a possession ends, and their colours
-static const std::string POSSESSION_END_TEXT = "Your mind returns to the keeper's view.";
-static const std::string POSSESSION_LOST_TEXT = "Your creature fell. Your mind is torn back to the keeper's view.";
+//! The messages shown when a possession ends (text keys of the language files), and their colours
+static const std::string POSSESSION_END_TEXT = "ui.possession.end";
+static const std::string POSSESSION_LOST_TEXT = "ui.possession.lost";
 static const Ogre::ColourValue POSSESSION_END_COLOUR(0.75f, 0.7f, 1.0f);
 static const Ogre::ColourValue POSSESSION_LOST_COLOUR(1.0f, 0.55f, 0.5f);
 
@@ -248,7 +249,9 @@ void ODClient::playerDisconnected()
         mServerLost = true;
         return;
     }
-    std::string message = getPlayer() ? getPlayer()->getNick() + " disconnected from the server." : "A player disconnected.";
+    std::string message = getPlayer() ?
+        Translation::tr("ui.multiplayer.player_disconnected", {{"nick", Translation::resolve(getPlayer()->getNick())}}) :
+        Translation::tr("ui.multiplayer.someone_disconnected");
     // Place an event in the queue to inform the user about the disconnection.
     addEventMessage(new EventMessage(message));
     // TODO : try to reconnect to the server
@@ -629,7 +632,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 int32_t id;
                 OD_ASSERT_TRUE(packetReceived >> nick >> id);
                 mode->addPlayer(nick, id);
-                addEventMessage(new EventMessage(nick + " is now connected."));
+                addEventMessage(new EventMessage(Translation::tr("ui.multiplayer.player_connected",
+                    {{"nick", Translation::resolve(nick)}})));
             }
             break;
         }
@@ -720,8 +724,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             std::vector<std::string> missingPackages;
             if(ContentPackageCheck::readList(packetReceived, missingPackages) && !missingPackages.empty())
             {
-                mRefusalMessage = ContentPackageCheck::missingMessage(missingPackages);
-                OD_LOG_WRN("The server refused the join: " + mRefusalMessage);
+                mRefusalMessage = Translation::tr("ui.multiplayer.missing_packages",
+                    {{"packages", ContentPackageCheck::joinNames(missingPackages)}});
+                OD_LOG_WRN("The server refused the join: " + ContentPackageCheck::missingMessage(missingPackages));
                 disconnect();
                 mServerLost = true;
                 break;
@@ -864,8 +869,13 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             std::string evtMsg;
             EventShortNoticeType type;
             OD_ASSERT_TRUE(packetReceived >> evtMsg >> type);
+            // The server sends a text reference (a plain text of an older game stays as it is): each client shows it
+            // in its own language
+            const bool isReferenceText = Translation::isReference(evtMsg);
+            evtMsg = Translation::resolve(evtMsg);
             // A creature notice carries the creature identity after the text: put the profile name of the
-            // creature card in front of it. No creature lookup, the creature may already be gone.
+            // creature card in front of it. No creature lookup, the creature may already be gone. The text of a
+            // reference starts without the space that a plain text of an older game has.
             if(!packetReceived.endOfPacket())
             {
                 std::string creatureName;
@@ -873,7 +883,7 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 bool worker = false;
                 OD_ASSERT_TRUE(packetReceived >> creatureName >> className >> worker);
                 evtMsg = social::SocialProfileCache::getSingleton().getProfile(
-                    creatureName, className, worker).getFullName() + evtMsg;
+                    creatureName, className, worker).getFullName() + (isReferenceText ? " " : "") + evtMsg;
             }
             addEventMessage(new EventMessage(evtMsg, type));
             break;
@@ -1509,11 +1519,11 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             OD_ASSERT_TRUE(packetReceived >> playerFightingId);
             if(getPlayer()->getId() == playerFightingId)
             {
-                addEventMessage(new EventMessage("You are under attack!", EventShortNoticeType::majorGameEvent));
+                addEventMessage(new EventMessage(Translation::tr("ui.attack.you"), EventShortNoticeType::majorGameEvent));
             }
             else
             {
-                addEventMessage(new EventMessage("An ally is under attack!", EventShortNoticeType::majorGameEvent));
+                addEventMessage(new EventMessage(Translation::tr("ui.attack.ally"), EventShortNoticeType::majorGameEvent));
             }
 
             std::string fightMusic = gameMap->getLevelFightMusicFile();
@@ -2408,7 +2418,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 break;
             }
             std::string text;
-            OD_ASSERT_TRUE(packetReceived >> text);            
+            OD_ASSERT_TRUE(packetReceived >> text);
+            // The server sends a text reference; each client shows it in its own language
+            text = Translation::resolve(text);
             if(frameListener->getModeManager()->getCurrentModeType() == ModeManager::ModeType::GAME )
             {
                 GameMode* gm = static_cast<GameMode*>(frameListener->getModeManager()->getCurrentMode());
@@ -2696,9 +2708,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 GameMode* gm = static_cast<GameMode*>(frameListener->getModeManager()->getCurrentMode());
                 gm->notifyPossessionEnded();
                 if(creatureLost)
-                    gm->displayText(POSSESSION_LOST_COLOUR, POSSESSION_LOST_TEXT);
+                    gm->displayText(POSSESSION_LOST_COLOUR, Translation::tr(POSSESSION_LOST_TEXT));
                 else
-                    gm->displayText(POSSESSION_END_COLOUR, POSSESSION_END_TEXT);
+                    gm->displayText(POSSESSION_END_COLOUR, Translation::tr(POSSESSION_END_TEXT));
             }
             break;
         }

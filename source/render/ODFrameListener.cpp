@@ -57,6 +57,7 @@
 #include "utils/LogManager.h"
 #include "utils/RunLevelTest.h"
 #include "utils/MakeUnique.h"
+#include "utils/Translation.h"
 
 #include <OgreCamera.h>
 #include <OgreEntity.h>
@@ -454,7 +455,7 @@ void ODFrameListener::returnToMenuAfterLostServer()
 {
     OD_LOG_WRN("The connection to the server was lost, returning to the main menu");
     const std::string refusal = ODClient::getSingleton().consumeRefusalMessage();
-    mModeManager->setMainMenuNotice(refusal.empty() ? std::string(MultiplayerClientRules::LOST_SERVER_MESSAGE) : refusal);
+    mModeManager->setMainMenuNotice(refusal.empty() ? Translation::tr(MultiplayerClientRules::LOST_SERVER_MESSAGE) : refusal);
     mModeManager->requestMainMenuWithMultiplayerSubMenu();
 }
 
@@ -801,7 +802,7 @@ void ODFrameListener::printDebugInfo()
     std::stringstream infoSS;
     if (getModeManager()->getCurrentModeType() == ModeManager::GAME && mGameMap->getTurnNumber() == -1)
     {
-        infoSS << "Waiting for players...\n";
+        infoSS << Translation::tr("ui.waitingforplayers") << "\n";
     }
     if (mShowDebugInfo)
     {

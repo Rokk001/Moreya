@@ -51,6 +51,7 @@ import sys
 sys.path.insert(0, str(repo / 'scripts'))
 import room_packages  # noqa: E402
 import content_packages  # noqa: E402
+import language_package_texts  # noqa: E402
 
 #: The assets of the ghost room come from its room package (scripts/room_packages.py); without the package only the code
 #: side is checked
@@ -265,7 +266,10 @@ def catch_timing():
     manager = read("source/game/SkillManager.cpp")
     has(manager, "CatchTime research is based on the transfer and the beam seconds",
         '{SkillType::roomGhostRoom, "CatchTime", ResearchBaseSource::rooms, "GhostTransferSeconds", "GhostBeamSeconds"}',
-        'texts[ResearchEffect::CatchTime] = "Beam and transfer time";')
+        '"research.effect." + lowerText(effect)')
+    # the effect text is the English entry research.effect.catchtime of the language package
+    if CONTENT:
+        assert language_package_texts.english(repo).get("research.effect.catchtime") == "Beam and transfer time"
     restore = body(action, "void CreatureActionHuntGhost::restore()")
     has(restore, "a loaded snap resumes with the beam lowered", "if(mState==10) mCreature.setAnimationState(EntityAnimation::idle_anim,")
     creature = read("source/entities/Creature.cpp")
@@ -470,12 +474,13 @@ def small_textured_box():
     dwarf_positions, _ = mesh("RunelordDwarf")
     hunter = max(p[2] for p in dwarf_positions) - min(p[2] for p in dwarf_positions)
     # Build 41: 0.25 x 0.25 x 0.20, larger than the mug (0.18) and more than a quarter of the dwarf hunter (0.74).
-    assert max(size) <= mug and max(size) <= 0.2 * hunter, ("box larger than a hand", [round(s, 3) for s in size], mug, hunter)
+    # The technical trap of 2026-11-28 is 0.18 long by the owner's size (0.242 of the dwarf), still within the mug
+    assert max(size) <= mug and max(size) <= 0.25 * hunter, ("box larger than a hand", [round(s, 3) for s in size], mug, hunter)
     assert min(size) >= 0.06, ("box too small to read", [round(s, 3) for s in size])
     assert abs(min(p[2] for p in positions)) < 1e-4, "the box origin stays on its floor so it lies on the ground"
     scripts = material_scripts()
     areas = {}
-    glow_front = glow_back = 0.0
+    glow_front = glow_back = glow_top = 0.0
     front, back = max(p[1] for p in positions), min(p[1] for p in positions)
     for material, indices in zip(materials, submeshes):
         assert material in scripts, ("box material without a definition", material)
@@ -491,15 +496,21 @@ def small_textured_box():
                 glow_front += area
             if glow and max(a[1], b[1], c[1]) < back + 0.2 * size[1]:
                 glow_back += area
+            top = max(p[2] for p in positions)
+            if glow and min(a[2], b[2], c[2]) > top - 0.25 * size[2]:
+                glow_top += area
     # Build 41: GhostIron covered the box; its baked texture is a nearly flat dark grey (luminance 52, deviation 3.4).
     main = max(areas, key=areas.get)
     texture = re.search(r"^\s*texture\s+(\S+\.png)", scripts[main], re.M)
     assert texture, ("main box surface without texture", main)
     mean, deviation = png_luminance(room_file("materials/textures/" + texture.group(1)))
-    assert mean >= 90 and deviation >= 10, ("main box surface is dark or flat", main, round(mean, 1), round(deviation, 1))
-    assert len(set(materials)) >= 3, ("box needs case, fittings and glow", materials)
-    # Build 41: one translucent slit on the front only, no opaque glow on the back.
-    assert glow_front > 0.0 and glow_back > 0.0, ("opaque green glowing windows front and back", glow_front, glow_back)
+    # Since 2026-11-28 the box is the technical trap (Meshy model of the approved template): worn dark metal with brass
+    # and warning stripes in one texture (luminance 70.2, deviation 27.2), its seam and lamps glowing
+    assert mean >= 65 and deviation >= 10, ("main box surface is dark or flat", main, round(mean, 1), round(deviation, 1))
+    assert len(set(materials)) >= 2, ("box needs its textured case with fittings, and glow", materials)
+    # Build 41: one translucent slit on the front only, no opaque glow on the back. The technical trap of 2026-11-28
+    # glows in the seam between its shut flaps on top (and in its lamps), which the hunter and the camera see from above.
+    assert glow_top > 0.0, ("opaque green glowing seam between the flaps on top", glow_top, glow_front, glow_back)
     creature = read("source/entities/Creature.cpp")
     update = body(creature, "void Creature::updateGhostHuntVisuals(double seconds)")
     has(update, "the held box middle sits in the palm",
@@ -568,7 +579,8 @@ def beam_from_capture_cannon():
     low = [min(p[i] for p in positions) for i in range(3)]
     high = [max(p[i] for p in positions) for i in range(3)]
     size = [high[i] - low[i] for i in range(3)]
-    assert abs(low[2]) < 1e-4 and size[2] > 3.0 * max(size[0], size[1]), ("cannon barrel along +z from the grip", size)
+    # The wand of the approved gear (2026-11-28) has a front handle under its barrel: 0.425 long, 0.173 deep
+    assert abs(low[2]) < 1e-4 and size[2] > 2.4 * max(size[0], size[1]), ("cannon barrel along +z from the grip", size)
     assert abs(low[0] + high[0]) < 1e-3 and abs(low[1] + high[1]) < 1e-3, ("emitter tip on the barrel axis", low, high)
     scripts = material_scripts()
     _, top = material_areas("GhostCaptureGun", (high[2] - 0.05 * size[2], high[2] + 1.0, 2))
@@ -674,14 +686,16 @@ def textured_backpack_sized_to_hunter():
     texture = re.search(r"^\s*texture\s+(\S+\.png)", scripts[main], re.M)
     assert texture, ("main pack surface without texture", main)
     mean, deviation = png_luminance(room_file("materials/textures/" + texture.group(1)))
-    assert mean >= 90 and deviation >= 10, ("main pack surface is dark or flat", main, round(mean, 1), round(deviation, 1))
+    # Since 2026-11-28 the pack is the approved Meshy gear: riveted dark iron, brass and leather in one texture
+    # (luminance 56.3, deviation 31.4), its green cells glowing
+    assert mean >= 55 and deviation >= 10, ("main pack surface is dark or flat", main, round(mean, 1), round(deviation, 1))
     assert areas[main] >= 0.4 * sum(areas.values()), ("the textured main surface covers the pack", main)
     assert not {"GhostLeather", "GhostIron"} & set(areas), ("no near-black leather or iron on the worn pack", sorted(areas))
-    assert len(areas) >= 5, ("canvas, steel, straps, fittings and glow", sorted(areas))
+    assert len(areas) >= 2, ("the textured pack with straps and fittings, and its glowing cells", sorted(areas))
     # The straps lie on the +y side (turned to the hunter's back), the green power cells glow on the outer -y face.
     assert any(glowing(scripts[name]) for name in outer), ("green power cells on the outer face", sorted(outer))
     assert not any(glowing(scripts[name]) for name in inner), ("no glow against the hunter's back", sorted(inner))
-    assert "GhostPackRubber" in inner, ("padded straps on the hunter's side", sorted(inner))
+    assert "GhostGearMeshy" in inner, ("the straps on the hunter's side", sorted(inner))
     assert abs(low[2]) < 1e-4, "the pack origin is its bottom"
     for name in ("GhostPackCanvas", "GhostPackSteel", "GhostPackRubber"):
         assert any("materials/textures/%s.png" % name in row and room_packages.licence_ok(repo, row, "GPL")
@@ -692,15 +706,31 @@ def textured_backpack_sized_to_hunter():
     update = body(creature, "void Creature::updateGhostHuntVisuals(double seconds)")
     has(update, "the pack moves with the hunter, is worn on the back, turned with its straps to the hunter and sized to it",
         '"GhostBackpack.mesh"', "const Ogre::Real fit=0.36f*creatureHeight/packSize.z;",
-        "const Ogre::Real back=std::min(creatureBounds.getMaximum().y,0.12f*creatureHeight);",
+        "const Ogre::Real back=ghostMeshBackY(creatureEntity->getMesh(),0.3f*fit*packSize.x,bottom+0.05f*fit*packSize.z,",
         'mGhostBackpackNode=getEntityNode()->createChildSceneNode(getName()+"_GhostPackNode",\n'
-        "            Ogre::Vector3(0.0f,back+0.5f*fit*packSize.y,0.38f*creatureHeight),\n"
+        "            Ogre::Vector3(0.0f,back+fit*(packBounds.getMinimum().y+GHOST_PACK_PLATE*packSize.y),bottom),\n"
         "            Ogre::Quaternion(Ogre::Degree(180.0f),Ogre::Vector3::UNIT_Z));",
         "mGhostBackpackNode->setScale(Ogre::Vector3(fit,fit,fit));")
+    # Owner decision of 2026-11-28: the pack lies on the back in every clip. Its back plate (0.54 of the pack's depth,
+    # measured once) lies on the rearmost point of the hunter's own mesh behind it; the node follows the chest bone
+    # every frame and rests on the nearest skinned point of the back (at most 400 points, the back's last 10 % of the
+    # height), so there is no gap and the body does not poke into the pack.
+    has(creature, "back plate, chest bone and contact", "static const Ogre::Real GHOST_PACK_PLATE=0.54f;",
+        "static const size_t GHOST_PACK_CONTACTS=400;", "if(contact.mPosition.y>=back-depth) rear.push_back(contact);")
+    has(update, "the pack follows the chest bone and rests on the back",
+        'const char* names[]={"Spine","Spine1","Chest","spine","chest","Spine01","Spine02"};',
+        "mGhostPackBoneTurn=bone->_getBindingPoseInverseOrientation()*mGhostBackpackNode->getOrientation();",
+        "mGhostPackBoneOffset=bone->_getBindingPoseInverseOrientation()*",
+        "Ogre::Vector3 position=bone->_getDerivedPosition()+bone->_getDerivedOrientation()*mGhostPackBoneOffset;",
+        "skeleton->getBone(weight.first)->_getOffsetTransform(offset);",
+        "nearest=std::min(nearest,(posed-plate).dotProduct(inward));",
+        "if(nearest<Ogre::Math::POS_INFINITY) position+=inward*nearest;",
+        "mGhostBackpackNode->setPosition(position);", "mGhostBackpackNode->setOrientation(turn);")
+    assert update.index("mGhostBackpackNode->attachObject(pack);") < update.index("mGhostBackpackNode->setPosition(position);")
     # Build 45: a fixed 0.3 behind the centre (the skeleton's back is at 0.075) and the mesh size for every hunter.
     assert "Ogre::Vector3(0.0f,0.3f," not in update and "Ogre::Vector3(0.0f,-0.3f," not in update, "the pack sits on the back"
     # With the authored proportions the pack is 36 % of the hunter's height and lies against its back (the dwarf: 0.27
-    # of 0.74, build 45: 0.50).
+    # of 0.74, build 45: 0.50); the bounds rule below is the fallback for a mesh without a point behind the plate.
     for hunter, height, rear in (("RunelordDwarf", 0.745, 0.125), ("skeleton", 1.377, 0.075), ("PitDemon", 1.172, 0.618)):
         fit = 0.36 * height / (high[2] - low[2])
         front = min(rear, 0.12 * height)
@@ -722,12 +752,13 @@ def hook_pack_like_worn_pack():
         'scene->createEntity(getName()+"_GhostHookPack","GhostBackpack.mesh");',
         'scene->createEntity(getName()+"_GhostHookPackGun","GhostCaptureGun.mesh");',
         "const Ogre::Real packHeight=0.30f,packBackY=0.03f,packTopZ=0.56f;", "const Ogre::Real fit=packHeight/packSize.z;",
-        "packBackY+fit*packBounds.getMaximum().y,packTopZ-fit*packBounds.getMaximum().z),",
+        "packBackY+fit*0.5f*packSize.y,packTopZ-fit*packBounds.getMaximum().z),",
         "Ogre::Quaternion(Ogre::Degree(180.0f),Ogre::Vector3::UNIT_Z));", "mGhostHookPackNode->setScale(Ogre::Vector3(fit,fit,fit));",
         "mGhostHookPackNode->attachObject(pack);", "holsterNode->attachObject(gun);")
     # The holster is the one of the worn pack, line for line
     worn = body(read("source/entities/Creature.cpp"), "void Creature::updateGhostHuntVisuals(double seconds)")
-    for line in ("const Ogre::Real holster=0.85f*packSize.z/", "Ogre::Vector3(-0.5f*packSize.x-0.045f,0.0f,0.05f*packSize.z));",
+    for line in ("const Ogre::Real holster=0.89f*packSize.z/",
+            "Ogre::Vector3(packBounds.getMinimum().x+0.108f*packSize.x,packBounds.getMinimum().y+0.068f*packSize.y,0.24f*packSize.z));",
             "holsterNode->setScale(Ogre::Vector3(holster,holster,holster));"):
         assert line in worn and line in hook, ("same holster as the worn pack", line)
     has(body(building, "void BuildingObject::destroyMeshLocal("), "the pack, the holster and the cannon are released",
@@ -737,13 +768,14 @@ def hook_pack_like_worn_pack():
     assert "GhostLeather" not in submesh_materials("GhostHookEmpty"), "the bare hook has no old leather pack"
     assert "GhostLeather" in submesh_materials("GhostHook"), "the old hook mesh is the one with the dark pack"
     worn_materials = set(submesh_materials("GhostBackpack"))
-    assert {"GhostPackCanvas", "GhostPackSteel", "GhostPackRubber"} <= worn_materials and "GhostLeather" not in worn_materials, worn_materials
+    assert {"GhostGearMeshy", "GhostGearMeshyGlow"} <= worn_materials and "GhostLeather" not in worn_materials, worn_materials
     # The pack hangs on the hook: the hook tip reaches into its strap side and its top, and it stays inside the hook object
     positions, _ = mesh("GhostBackpack")
     low = [min(p[i] for p in positions) for i in range(3)]
     high = [max(p[i] for p in positions) for i in range(3)]
     fit = 0.30 / (high[2] - low[2])
-    top, bottom, back, front = 0.56, 0.56 - fit * (high[2] - low[2]), 0.03, 0.03 + fit * (high[1] - low[1])
+    # (the back plate at half the pack's depth rests on the hook, the strap loops reach on behind it, 2026-11-28)
+    top, bottom, back, front = 0.56, 0.56 - fit * (high[2] - low[2]), 0.03, 0.03 + fit * (0.5 * (high[1] - low[1]) - low[1])
     hook_positions, _ = mesh("GhostHookEmpty")
     tip = [p for p in hook_positions if p[1] > 0.04]
     assert max(p[1] for p in tip) > back and min(p[2] for p in tip) < top and max(p[2] for p in tip) > top - 0.1, "the hook holds the pack"

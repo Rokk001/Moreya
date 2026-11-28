@@ -446,6 +446,7 @@ set(OD_SOURCEFILES
     ${SRC}/entities/MapLight.cpp
     ${SRC}/entities/MissileBoulder.cpp
     ${SRC}/entities/MissileBlast.cpp
+    ${SRC}/entities/MissileBomb.cpp
     ${SRC}/entities/MissileStone.cpp
     ${SRC}/entities/MissileObject.cpp
     ${SRC}/entities/MissileOneHit.cpp
@@ -681,6 +682,7 @@ set(OD_SOURCEFILES
 
     ${SRC}/sound/MusicPlayer.cpp
     ${SRC}/sound/SoundEffectsManager.cpp
+    ${SRC}/sound/VoiceLanguage.cpp
 
     ${SRC}/spawnconditions/SpawnCondition.cpp
     ${SRC}/spawnconditions/SpawnConditionCreature.cpp
@@ -743,6 +745,7 @@ set(OD_SOURCEFILES
     ${SRC}/utils/NameAliases.cpp
     ${SRC}/utils/Random.cpp
     ${SRC}/utils/ResourceManager.cpp
+    ${SRC}/utils/Translation.cpp
     ${SRC}/utils/RaidSimulation.cpp
     ${SRC}/utils/RaidSimGoalPlayer.cpp
     ${SRC}/utils/RunLevelTest.cpp
