@@ -160,6 +160,17 @@ static CEGUI::String getVideoOptionLabel(const std::string& optionName)
     return Gui::toCeguiText(optionName);
 }
 
+//! \brief Returns the shown text of a value of a video option of the render system ("Yes", "No" and the like): the
+//! text "mode.settings.value.<value>" of the language files, else the value itself (a resolution, a number). The
+//! value given to the render system and saved stays the raw value (SettingsWindow::getCustomVideoValue).
+static CEGUI::String getVideoValueText(const std::string& value)
+{
+    const std::string key = "mode.settings.value." + Translation::toKeyPart(value);
+    if(Translation::hasText(key))
+        return Gui::trCegui(key);
+    return Gui::toCeguiText(value);
+}
+
 //! \brief Fills a three-step combo box with the shown texts and selects the item of the given saved value.
 static void fillStepCombo(CEGUI::Combobox* combo, const CEGUI::Image* selImg, const std::string& current)
 {
@@ -360,8 +371,8 @@ SettingsWindow::SettingsWindow(CEGUI::Window* rootWindow, Gui& gui, bool menuPag
 }
 
 //! \brief Writes the texts set from code again after the language changed: page title, the shown values of the
-//! three-step combo boxes, the texts of the sliders and the labels of the video options. The saved values and the
-//! selections stay as they are.
+//! three-step combo boxes, the texts of the sliders and the labels and shown values of the video options. The saved
+//! values and the selections stay as they are.
 void SettingsWindow::onLanguageChanged()
 {
     if((mSettingsWindow == nullptr) || (mRootWindow == nullptr))
@@ -409,6 +420,32 @@ void SettingsWindow::onLanguageChanged()
             name.erase(name.size() - textSuffix.size());
         label->setText(getVideoOptionLabel(name) + ": ");
     }
+    // The values of the render system's options: the list item ids are the indexes of the raw values
+    for(CEGUI::Window* window : mCustomVideoComboBoxes)
+    {
+        CEGUI::Combobox* combo = static_cast<CEGUI::Combobox*>(window);
+        const std::vector<std::string>& rawValues = mCustomVideoValues[combo->getName().c_str()];
+        for(size_t i = 0; i < combo->getItemCount(); ++i)
+        {
+            CEGUI::ListboxItem* item = combo->getListboxItemFromIndex(i);
+            if(item->getID() < rawValues.size())
+                item->setText(getVideoValueText(rawValues[item->getID()]));
+        }
+        if(combo->getSelectedItem() != nullptr)
+            combo->setText(combo->getSelectedItem()->getText());
+    }
+}
+
+//! \brief The raw value of the render system chosen in a combo box of the video options (by the id of the selected
+//! list item), or the shown text when no item is selected.
+std::string SettingsWindow::getCustomVideoValue(CEGUI::Window* window)
+{
+    CEGUI::Combobox* combo = static_cast<CEGUI::Combobox*>(window);
+    const std::vector<std::string>& rawValues = mCustomVideoValues[combo->getName().c_str()];
+    const CEGUI::ListboxItem* selected = combo->getSelectedItem();
+    if(selected != nullptr && selected->getID() < rawValues.size())
+        return rawValues[selected->getID()];
+    return combo->getText().c_str();
 }
 
 SettingsWindow::~SettingsWindow()
@@ -439,6 +476,8 @@ SettingsWindow::~SettingsWindow()
     }
 }
 
+//! \brief Sets the widgets from the configuration and creates the combo boxes of the other video options of the
+//! render system, with translated value texts and the raw values kept by item id.
 void SettingsWindow::initConfig()
 {
     ConfigManager& config = ConfigManager::getSingleton();
@@ -670,6 +709,7 @@ void SettingsWindow::initConfig()
         winMgr.destroyWindow(win);
     }
     mCustomVideoTexts.clear();
+    mCustomVideoValues.clear();
 
     // Find every other config options and add them to the config
     CEGUI::Window* videoTab = mSettingsWindow->getChild("MainTabControl/Video/VideoSP/");
@@ -710,11 +750,13 @@ void SettingsWindow::initConfig()
         mCustomVideoTexts.push_back(videoCbText);
         mCustomVideoComboBoxes.push_back(videoCb);
 
-        // Fill the combobox with possible values.
+        // Fill the combobox with possible values: the shown text is translated, the item id is the index of the raw
+        // value that the render system gets
+        mCustomVideoValues[optionName] = config.possibleValues;
         uint32_t cbIndex = 0;
         for(const std::string& value : config.possibleValues)
         {
-            CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(value, cbIndex);
+            CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(getVideoValueText(value), cbIndex);
             item->setSelectionBrushImage(selImg);
             videoCb->addItem(item);
             // Set the combobox to the current value
@@ -731,6 +773,7 @@ void SettingsWindow::initConfig()
     mGui.registerWindowHierarchy(mSettingsWindow);
 }
 
+//! \brief Applies and saves the chosen settings; the video options of the render system get their raw values.
 bool SettingsWindow::saveConfig()
 {
     Ogre::Root* ogreRoot = Ogre::Root::getSingletonPtr();
@@ -867,7 +910,7 @@ bool SettingsWindow::saveConfig()
     selectedVideoOptions[Config::VIDEO_MODE] = resCb->getSelectedItem()->getText().c_str();
     selectedVideoOptions[Config::VSYNC] = vsCheckBox->isSelected() ? "Yes" : "No";
     for (CEGUI::Window* combo : mCustomVideoComboBoxes)
-        selectedVideoOptions[combo->getName().c_str()] = combo->getText().c_str();
+        selectedVideoOptions[combo->getName().c_str()] = getCustomVideoValue(combo);
 
     const Ogre::ConfigOptionMap initialRendererOptions = renderer->getConfigOptions();
     std::map<std::string, std::string> previousRendererOptions;
@@ -900,7 +943,7 @@ bool SettingsWindow::saveConfig()
         renderer->setConfigOption(Config::VIDEO_MODE, selectedVideoOptions[Config::VIDEO_MODE]);
         renderer->setConfigOption(Config::VSYNC, selectedVideoOptions[Config::VSYNC]);
         for (CEGUI::Window* combo : mCustomVideoComboBoxes)
-            renderer->setConfigOption(combo->getName().c_str(), combo->getText().c_str());
+            renderer->setConfigOption(combo->getName().c_str(), getCustomVideoValue(combo));
 
         for(const std::pair<const std::string, std::string>& selected : selectedVideoOptions)
             config.setVideoValue(selected.first, selected.second);

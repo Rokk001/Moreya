@@ -24,6 +24,7 @@
 
 
 #include <functional>
+#include <map>
 #include <vector>
 #include <string>
 
@@ -93,12 +94,17 @@ private:
     //! \brief The temporary video comboboxes and texts created depending on the video settings.
     std::vector<CEGUI::Window*> mCustomVideoComboBoxes;
     std::vector<CEGUI::Window*> mCustomVideoTexts;
+    //! \brief The raw values of the render system per video option name; the id of a list item is its index.
+    std::map<std::string, std::vector<std::string>> mCustomVideoValues;
 
     //! \brief Id of the language change listener (Translation::addListener), 0 when none is registered.
     unsigned int mLanguageListener = 0;
 
     //! \brief Writes the texts set from code again after the language changed.
     void onLanguageChanged();
+
+    //! \brief The raw value of the render system chosen in a combo box of the video options.
+    std::string getCustomVideoValue(CEGUI::Window* combo);
 
     //! \brief Updates the page title when another settings tab is selected (in game window).
     bool onSelectedTabChanged(const CEGUI::EventArgs&);
