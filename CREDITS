@@ -6,7 +6,7 @@ This file is listing each files present in this repository, its author and its c
 Each corresponding license is fully described in the licenses/ folder.
 Other text files (.txt, .cpp, .h, .sh, ...), except licensing, are licensed using the GPLv3+ license.
 
-Latest update: 2026/10/03
+Latest update: 2026/11/28
 
 
 =============================
@@ -59,7 +59,6 @@ multiplayer/
 -> TestMultiplayerSmallAlliance.level  OD Team                 GPLv3+
 -> TestMultiplayerSmallFreeForAll.level OD Team                GPLv3+
 -> TheBridge.level                     OD Team                 GPLv3+
--> UnitTest.level                      OD Team                 GPLv3+
 
 campaign/
 -> Bonus1.level                        OD Team                 GPLv3+
@@ -76,7 +75,6 @@ skirmish/
 -> DuelToDeath.level                   OD Team                 GPLv3+
 -> FallingKeeper.level                 OD Team                 GPLv3+
 -> ForgottenTreasures.level            OD Team                 GPLv3+
--> StonekeepSiege.level                OD Team                 GPLv3+
 -> TestCleaning.level                  OD Team                 GPLv3+
 -> TestLegacy.level                    OD Team                 GPLv3+
 -> TestLevelScripting.level            OD Team                 GPLv3+
@@ -124,9 +122,7 @@ textures/
 -> Farm*.png
 -> FlyingSkull*.png                    piacenti                CC0                     http://opengameart.org/content/skull-prop
 -> Forge*.png                          Nobiax                  CC0                     http://forum.freegamedev.net/viewtopic.php?p=59714#p59714
--> forest-monster-*.png                CDmir                   CC0                     http://opengameart.org/content/forest-monster
 -> Foundry*.png                        Daniel74, Nobiax        CC0                     http://forum.freegamedev.net/viewtopic.php?p=59775#p59775
--> GemsNormal.png                      Dirt.png's author, Akien , Danimal
 -> Gnome.png
 -> Goblin{,Normal}.png                 xGhostx7                CC0                     http://www.blendswap.com/blends/view/72394
 -> GoblinKnife*.png                    Wind astella            CC-BY 3.0               http://opengameart.org/content/wind-weapon-pack-1
@@ -136,7 +132,6 @@ textures/
 -> WorkerBed.png                       OD Plus project     CC0                     tools/room-objects/generate_beds.py (private tools repository) (original, procedural)
 -> Knight.png
 -> Kobold.png
--> Kreator*.png
 -> LavaSpawn*.png                      piacenti                CC-BY-SA 3.0            http://opengameart.org/content/lava-spawn-animated
 -> Library*.png
 -> Lizardman{,Normal}.png
@@ -171,7 +166,6 @@ textures/
 
 Name                                   Author                  License                 Source URL
 ------------------------------------------------------------------------------------------------------------------------
-Arena.mesh                             Danimal, hwoarangmy     CC-BY-SA 3.0            http://forum.freegamedev.net/viewtopic.php?p=60771#p60771
 Cre_vision_indicator.mesh              Andrew Buck             CC-BY-SA 3.0
 Dormitory.mesh                         Skorpio                 CC-BY-SA 3.0, GPLv3+
 Farm.mesh                              Danimal                 CC-BY-SA 3.0            (Texture by nobiax - CC0) - http://forum.freegamedev.net/viewtopic.php?p=59058#p59058
@@ -219,15 +213,6 @@ TheDarkAmulet_MP.ogg                   Matthew Pablo           CC-BY 3.0        
 Searching_yd.ogg                       yd                      CC0                     http://opengameart.org/content/searching
 
 
-====================================
-== Angel scripts: scripts/ ==
-====================================
-
-Name                                   Author                  License                 Source URL
-------------------------------------------------------------------------------------------------------------------------
-*.as                                   OD Team                 GPLv3+
-
-
 =======================
 ==  Sounds: sounds/  ==
 =======================
@@ -237,7 +222,7 @@ Name                                   Author                  License          
 Spatial/Creatures/Default/Attack/
 -> SwordBlock*.ogg                     Svenskmand              CC-BY-SA 3.0                  own recordings of a former OpenDungeons member, no public source
 Spatial/Creatures/Default/Die/
--> Die*.ogg, die*.ogg                           remaxim                 CC-BY-SA 3.0            http://opengameart.org/content/2-male-death-voices
+-> die*.ogg                                     remaxim                 CC-BY-SA 3.0            http://opengameart.org/content/2-male-death-voices
 Spatial/Creatures/Default/Dig/
 -> Digging*.ogg                        Svenskmand              CC-BY-SA 3.0                  own recordings of a former OpenDungeons member, no public source
 Spatial/Creatures/Default/Drop/
@@ -247,7 +232,7 @@ Spatial/Creatures/Default/Pickup/
 Spatial/Creatures/Default/Slap/
 -> zombie-*.ogg                        artisticdude            CC0                     http://opengameart.org/content/zombies-sound-pack
 Spatial/Creatures/Keeper/Workers\Die/
--> Die*.ogg, die*.ogg                           remaxim                 CC-BY-SA 3.0            http://opengameart.org/content/2-male-death-voices
+-> die*.ogg                                     remaxim                 CC-BY-SA 3.0            http://opengameart.org/content/2-male-death-voices
 
 Spatial/Game/BuildRoom/
 -> default_build_room.ogg              remaxim                 CC-BY-SA 3.0, GPLv3+    http://opengameart.org/content/falling-body
@@ -458,12 +443,6 @@ tools/hatchery/gen_hatchery_sounds.py  OD Team                 GPLv3+           
 Name                                   Author                  License                 Source URL
 ------------------------------------------------------------------------------------------------------------------------
 tools/gen_room_effect_sounds.py        OD Team                 GPLv3+                  Original work, AI-assisted: script written with an AI assistant
-
-====================================
-==  Test fixtures: source/tests  ==
-====================================
-
-source/tests/fixtures/portraits/    OD Team    GPLv3+    Solid colour test images and manifests, generated by script for the unit tests, no external source
 
 
 =============================================================
