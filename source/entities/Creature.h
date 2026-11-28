@@ -2529,6 +2529,10 @@ private:
     //! its inward axis.
     std::vector<GhostPackContact> mGhostPackContacts;
     Ogre::Real mGhostPackPlate = 0.0f;
+    //! \brief The hip bone the cable bundle's waypoint follows while the cannon is in the hand (owner review of
+    //! 2026-11-28), empty without a skeleton, and the waypoint beside the hip in that bone's frame.
+    std::string mGhostHipBone;
+    Ogre::Vector3 mGhostHipOffset = Ogre::Vector3::ZERO;
     Ogre::SceneNode* mGhostBeamNode = nullptr;
     Ogre::BillboardChain* mGhostBeamChain = nullptr;
     Ogre::SceneNode* mGhostSparkNode = nullptr;

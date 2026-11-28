@@ -490,7 +490,7 @@ has(visuals, 'steel fittings created once and transformed every frame',
     'coupling->setPosition(end==0?port:rear);',
     'coupling->setOrientation(Ogre::Vector3::UNIT_Z.getRotationTo(direction));',
     'coupling->setScale(Ogre::Vector3::UNIT_SCALE*(GHOST_BUNDLE_COUPLING*radius));',
-    'const Ogre::Vector3 direction=(end==0?portOut:rearOut)*reach+sag;')
+    'const Ogre::Vector3 direction=end==0?portEnd:rearEnd;')
 assert visuals.index('coupling->setPosition(') < visuals.index('if(mGhostBeamSample<flickerSeconds) return;')
 has(clear, 'fittings and child nodes released with the hose', 'scene->destroyEntity(name);',
     'mGhostHoseNode->removeAndDestroyAllChildren();')
@@ -504,15 +504,23 @@ bundle = body(creature_source, 'static void shapeGhostCableBundle(')
 has(creature_source, 'six-sided cables and three clamps of the template', 'static const size_t GHOST_HOSE_WIRE_SIDES=6;',
     'static const std::vector<Ogre::Real> GHOST_BUNDLE_CLAMPS={0.25f,0.5f,0.75f};',
     'static const size_t GHOST_BUNDLE_CLAMP_SIDES=16;', 'static const Ogre::Real GHOST_BUNDLE_CLAMP_LENGTH=0.9f;',
-    'static const Ogre::Real GHOST_BUNDLE_CLAMP_MARGIN=0.8f;', 'static const Ogre::Real GHOST_BUNDLE_LANE_REPEAT=256.0f/16.0f;')
+    'static const Ogre::Real GHOST_BUNDLE_CLAMP_MARGIN=0.8f;', 'static const Ogre::Real GHOST_BUNDLE_LANE_REPEAT=256.0f/16.0f;',
+    'static const Ogre::Real GHOST_BUNDLE_HIP_CLEARANCE=0.12f;')
 has(bundle, 'cables in section 0 and brass clamps in section 1 on the hose curve, rebuilt in place every frame',
     'if(bundle.getNumSections()==0) bundle.begin("GhostCableBundle",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");',
     'else bundle.beginUpdate(0);',
     'if(bundle.getNumSections()<2) bundle.begin("GhostCableClamp",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");',
     'else bundle.beginUpdate(1);',
     'const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);',
-    'return port*(u*u*u)+control1*(3.0f*u*u*t)+control2*(3.0f*u*t*t)+rear*(t*t*t);',
-    'const Ogre::Real speedPort=3.0f*(control1-port).length(),speedRear=3.0f*(rear-control2).length();',
+    'return p0*(u*u*u)+p1*(3.0f*u*u*s)+p2*(3.0f*u*s*s)+p3*(s*s*s);',
+    'const Ogre::Real speedPort=3.0f*(a1-a0).length()/std::max(1.0e-6f,split);',
+    'const Ogre::Real speedRear=split<1.0f?3.0f*(b3-b2).length()/(1.0f-split):3.0f*(a3-a2).length();',
+    # owner review of 2026-11-28: the flat side faces the camera; with the cannon in the hand two curves joined beside
+    # the hip, so the bundle runs round the body
+    'side=view.squaredLength()>1.0e-8f?tangent.crossProduct(view):Ogre::Vector3::ZERO;',
+    'a1=port+portOut*(0.4f*first+2.0f*radius);a2=*via-through*(0.35f*first);a3=*via;',
+    'b0=*via;b1=*via+through*(0.35f*second);b2=rear+rearOut*(0.4f*second+2.0f*radius);b3=rear;',
+    'split=first+second>1.0e-6f?first/(first+second):0.5f;',
     'const Ogre::Real first=speedPort>1.0e-6f?std::min(0.25f,look.mEndInset*radius/speedPort):0.0f;',
     'const Ogre::Real last=speedRear>1.0e-6f?std::max(0.75f,1.0f-look.mEndInset*radius/speedRear):1.0f;',
     'const Ogre::Real thickness=radius*look.mWireRadius;',
@@ -531,6 +539,16 @@ for removed in ('mTwist', 'GhostHoseWireTwist', '"GhostHoseColour"', 'wearGhostC
                 '"GhostHoseGlow"', 'GhostHoseWireColour'):
     assert removed not in creature_source, ('no wound wires, vertex colours or glow of the bundle any more', removed)
 has(visuals, 'brass couplings of the template', 'coupling->setMaterialName("GhostCableCoupling","Graphics");')
+# With the cannon in the hand the bundle passes beside the hip, outside the hunter's own mesh on the port's side; the
+# waypoint follows the hip bone; the bundle faces the camera
+has(visuals, 'the waypoint beside the hip and the view of the camera',
+    'const Ogre::Real reach=ghostMeshSideReach(creatureEntity->getMesh(),sign,hipPlace.z-0.08f*creatureHeight,',
+    'const Ogre::Vector3 waypoint(sign*(reach+GHOST_BUNDLE_HIP_CLEARANCE*creatureHeight),hipPlace.y,hipPlace.z);',
+    'mGhostHipOffset=hip->_getBindingPoseInverseOrientation()*(waypoint+hip->_getBindingPoseInversePosition());',
+    'if(beaming && !mGhostHipBone.empty() && body->hasSkeleton() && body->getSkeleton()->hasBone(mGhostHipBone))',
+    'waypoint=getEntityNode()->_getFullTransform()*(hip->_getDerivedPosition()+hip->_getDerivedOrientation()*mGhostHipOffset);',
+    'viewport->getCamera()->getDerivedDirection():Ogre::Vector3::ZERO;',
+    'shapeGhostCableBundle(*mGhostHose,port,portOut,rear,rearOut,radius,via,view,portEnd,rearEnd);')
 has(body(creature_source, 'static Ogre::ColourValue shadeGhostHose('), 'glow plus light from above for other cables',
     'const Ogre::Real light=glow+(1.0f-glow)*(0.5f+0.5f*normal.z);')
 look_source = body(creature_source, 'static const GhostHoseLook& ghostHoseLook()')
@@ -553,22 +571,23 @@ wire_share = float(config_value('GhostHoseWireRadius'))
 end_inset = float(config_value('GhostHoseWireEndInset'))
 for key in ('GhostHoseWireCount', 'GhostHoseWireRadius', 'GhostHoseWireEndInset'):
     documented(key)
-# Fixed for the approved gear template: four cables, each 0.17 hose radii thick: the hose radius is 2.5 % of the
-# hunter's height and the pack 36 % of it, about 0.385 of it wide, so a cable is about a 48th of the pack's width across,
-# as in the template (12 to 13 pixels of a 580 pixel wide pack)
+# Fixed for the approved gear template: four cables, each 0.2 hose radii thick. Measured on geistergeraet.png the
+# bundle of four is 71 pixels across and the pack, holster to strap, about 700 wide (its box 580): a tenth of it. The
+# hose radius is 2.5 % of the hunter's height and the pack 36 % of it high, 0.508 / 0.46 of that wide.
 assert wire_count == 4, wire_count
-assert abs(wire_share - 0.17) < 1e-9, wire_share
+assert abs(wire_share - 0.2) < 1e-9, wire_share
 pack_width = 0.36 * (0.508 / 0.46)
-assert 1 / 56 < 2 * 0.025 * wire_share / pack_width < 1 / 40, ('as thick as the cables of the template', 2 * 0.025 * wire_share / pack_width)
-# The couplings are GHOST_BUNDLE_COUPLING (0.6) hose radii in size: their sleeve reaches 1.35 x 0.6 hose radii out and
-# 2 x 0.6 along (check_ghost_assets.py: bounds -1.35..1.35 across, -0.3..2.0 along); the flat bundle fits inside it
+bundle_share = 2 * wire_count * 0.025 * wire_share / pack_width
+assert abs(bundle_share - 71 / 700) < 0.01, ('the bundle as wide as in the template', bundle_share)
+# The couplings are GHOST_BUNDLE_COUPLING (0.7) hose radii in size: their sleeve reaches 1.35 x 0.7 hose radii out and
+# 2 x 0.7 along (check_ghost_assets.py: bounds -1.35..1.35 across, -0.3..2.0 along); the flat bundle fits inside it
 # and the cables end inside it
-has(creature_source, 'couplings sized to the bundle', 'static const Ogre::Real GHOST_BUNDLE_COUPLING=0.6f;')
-assert wire_count * wire_share <= 1.35 * 0.6, ('the bundle fits inside the coupling', wire_share)
-assert 1.35 * 0.6 <= 1.25 * wire_count * wire_share, 'the coupling only a little wider than the bundle, as in the template'
-assert 0.0 < end_inset < 2.0 * 0.6, ('the cables end inside the coupling sleeve', end_inset)
-# The clamps of the template: about 2.7 cable widths long, reaching about 0.8 cable radii beyond the bundle
-assert abs(0.9 / (2 * wire_share) - 2.65) < 0.1
+has(creature_source, 'couplings sized to the bundle', 'static const Ogre::Real GHOST_BUNDLE_COUPLING=0.7f;')
+assert wire_count * wire_share <= 1.35 * 0.7, ('the bundle fits inside the coupling', wire_share)
+assert 1.35 * 0.7 <= 1.25 * wire_count * wire_share, 'the coupling only a little wider than the bundle, as in the template'
+assert 0.0 < end_inset < 2.0 * 0.7, ('the cables end inside the coupling sleeve', end_inset)
+# The clamps of the template: about 38 pixels long on cables of 18, about 2.1 cable widths
+assert abs(0.9 / (2 * wire_share) - 2.1) < 0.2
 
 
 def hose_frame(port, port_out, rear, rear_out, radius, t):
