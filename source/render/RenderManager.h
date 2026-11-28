@@ -1229,6 +1229,14 @@ private:
     //! \brief Removes the clip prop of the figure with that entity name, if it has one.
     void removeClipProp(const std::string& objectName);
 
+    //! \brief Adds the bubbles of the alchemy cauldron's brew to its node: the weak systems run all the time, the
+    //! brewing systems start switched off. Nothing happens when the alchemy lab package lacks the particle systems.
+    void createCauldronBrewBubbles(Ogre::SceneNode* node, const std::string& objectName);
+    //! \brief Removes the brew bubbles of the cauldron with that entity name, if it has them.
+    void destroyCauldronBrewBubbles(const std::string& objectName);
+    //! \brief Switches the strong brew bubbles of the cauldron with that entity name on (brewing) or off (at rest).
+    void setCauldronBrewing(const std::string& objectName, bool brewing);
+
     //! \brief Hold of a clip prop that follows its hand in every frame: the prop sits in the frame of the hand bone
     //! with this offset and rotation, at this scale, and its base ring never goes below the rest height.
     struct FollowingClipProp
