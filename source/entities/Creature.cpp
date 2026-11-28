@@ -14913,6 +14913,20 @@ static Ogre::Vector3 limitGhostCannonPitch(const Ogre::Vector3& direction, const
 //! down, and it follows the ghost smoothly from the direction it showed the frame before (`shown`, zero at the start of
 //! the beam) with the time constant GhostCannonAimSeconds, so it never snaps. The mount is the tag point on the hand
 //! bone, or the fallback hand node.
+//! Middle of the wand's pistol grip as shares of the mesh bounds of models/GhostCaptureGun.mesh (measured once on the
+//! export: the round grip bar below the barrel, -0.07 to -0.08 to the side (-y) of -0.086 to 0.086 and 0.13 to 0.22 of
+//! 0.425 along the barrel axis, parallel to it), and the end of the wand's rear stock where the cable bundle enters it
+//! (0.72 to the side at its rear end). Owner review of 2026-11-28: the fist is closed round the grip.
+static const Ogre::Vector3 GHOST_CANNON_GRIP(0.5f,0.065f,0.41f);
+static const Ogre::Real GHOST_CANNON_STOCK=0.72f;
+
+//! \brief Returns the middle of the wand's pistol grip in the wand mesh's own space (GHOST_CANNON_GRIP).
+static Ogre::Vector3 ghostCannonGrip(const Ogre::Entity& cannon)
+{
+    const Ogre::AxisAlignedBox& bounds=cannon.getMesh()->getBounds();
+    return bounds.getMinimum()+bounds.getSize()*GHOST_CANNON_GRIP;
+}
+
 static void aimGhostCannon(Ogre::Entity& body, Ogre::Entity& cannon, Ogre::TagPoint* grip, Ogre::SceneNode* handNode,
     const std::string& bone, const Ogre::Vector3& aim, Ogre::Vector3& shown, double seconds)
 {
@@ -14943,11 +14957,23 @@ static void aimGhostCannon(Ogre::Entity& body, Ogre::Entity& cannon, Ogre::TagPo
         pitch+=follow*(std::asin(std::max(-1.0f,std::min(1.0f,target.z)))-pitch);
         shown=Ogre::Vector3(std::cos(pitch)*std::cos(yaw),std::cos(pitch)*std::sin(yaw),std::sin(pitch));
     }
-    const Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);
+    Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);
     if(grip!=nullptr && !bone.empty() && body.hasSkeleton() && body.getParentNode()!=nullptr && body.getSkeleton()->hasBone(bone))
     {
         const Ogre::Quaternion parent=body.getParentNode()->_getDerivedOrientation()*body.getSkeleton()->getBone(bone)->_getDerivedOrientation();
+        // Turned about the barrel so that the barrel lies above the grip bar in the fist (the wand's +y up), never
+        // through the back of the hand
+        const Ogre::Vector3 above=Ogre::Vector3::UNIT_Z-shown*shown.z;
+        const Ogre::Vector3 barrelSide=wanted*Ogre::Vector3::UNIT_Y;
+        if(above.squaredLength()>1.0e-6f)
+        {
+            const Ogre::Vector3 target=above.normalisedCopy();
+            const Ogre::Real angle=std::atan2(barrelSide.crossProduct(target).dotProduct(shown),barrelSide.dotProduct(target));
+            wanted=Ogre::Quaternion(Ogre::Radian(angle),shown)*wanted;
+        }
         grip->setOrientation(parent.Inverse()*wanted);
+        // The wand turns about its pistol grip, which stays in the fist
+        grip->setPosition(-(grip->getOrientation()*(ghostCannonGrip(cannon)*grip->getScale())));
     }
     else if(handNode!=nullptr && handNode->getParentSceneNode()!=nullptr)
         handNode->setOrientation(handNode->getParentSceneNode()->_getDerivedOrientation().Inverse()*wanted);
@@ -14958,38 +14984,26 @@ static const size_t GHOST_HOSE_RINGS=128;
 static const size_t GHOST_HOSE_SIDES=8;
 //! Every coloured wire on the hose (decision 998) is a thin tube with as many rings as the hose and six sides.
 static const size_t GHOST_HOSE_WIRE_SIDES=6;
+//! A brass ferrule on a cable is this many cable radii long and this many cable radii wide.
+static const Ogre::Real GHOST_FERRULE_LENGTH=2.5f;
+static const Ogre::Real GHOST_FERRULE_WIDTH=1.3f;
 
-//! \brief The look of the hose and of the coloured wires wound round it (owner decision 998), read once from rooms.cfg.
+//! \brief The look of the cable bundle from the pack to the cannon (owner decision 998, since the owner decision of
+//! 2026-11-28 the flat bundle of the approved gear template), read once from rooms.cfg, and of other cables shaped by
+//! shapeGhostHose with their own look.
 struct GhostHoseLook
 {
-    //! GhostHoseColour: tint of the ribbed rubber texture
+    //! The tint of a cable tube of shapeGhostHose, set by its own look (e.g. the black rubber of the trap's cable)
     Ogre::ColourValue mHose;
-    //! GhostHoseWireColour1 to GhostHoseWireColour<GhostHoseWireCount>: one bright colour per wire
-    std::vector<Ogre::ColourValue> mWires;
-    //! GhostHoseWireRadius: thickness of a wire as a share of the hose radius
+    //! GhostHoseWireCount: cables of the bundle, one lane each of the GhostCableBundle texture (red, blue, green, yellow)
+    size_t mCables = 0;
+    //! GhostHoseWireRadius: radius of a cable of the bundle as a share of the hose radius (the size of the couplings)
     Ogre::Real mWireRadius = 0.0f;
-    //! GhostHoseWireTwist: turns every wire makes round the hose from the pack to the cannon
-    Ogre::Real mTwist = 0.0f;
-    //! GhostHoseGlow: share of the colour that shines whatever the light, the rest is lit from above
+    //! The share of a tube's colour of shapeGhostHose that shines whatever the light, set by its own look
     Ogre::Real mGlow = 0.0f;
-    //! GhostHoseWireEndInset: hose radii from each end, inside the steel coupling, where the wires end
+    //! GhostHoseWireEndInset: hose radii from each end, inside the steel coupling, where the cables end
     Ogre::Real mEndInset = 0.0f;
 };
-
-//! \brief Reads a colour "red,green,blue" (0 to 1 each) of the room configuration; white with an error for a bad value.
-static Ogre::ColourValue ghostHoseConfigColour(const std::string& key)
-{
-    const std::string& text=ConfigManager::getSingleton().getRoomConfigString(key);
-    std::istringstream stream(text);
-    float red=1.0f,green=1.0f,blue=1.0f;
-    char comma1=0,comma2=0;
-    if(!(stream>>red>>comma1>>green>>comma2>>blue) || comma1!=',' || comma2!=',')
-    {
-        OD_LOG_ERR("Invalid colour " + key + "=" + text);
-        return Ogre::ColourValue::White;
-    }
-    return Ogre::ColourValue(red,green,blue,1.0f);
-}
 
 //! \brief Returns the hose look of the room configuration, read at the first use (the configuration does not change).
 static const GhostHoseLook& ghostHoseLook()
@@ -14998,13 +15012,8 @@ static const GhostHoseLook& ghostHoseLook()
     {
         const ConfigManager& config=ConfigManager::getSingleton();
         GhostHoseLook result;
-        result.mHose=ghostHoseConfigColour("GhostHoseColour");
-        const uint32_t wires=config.getRoomConfigUInt32("GhostHoseWireCount");
-        for(uint32_t wire=1;wire<=wires;++wire)
-            result.mWires.push_back(ghostHoseConfigColour("GhostHoseWireColour"+std::to_string(wire)));
+        result.mCables=config.getRoomConfigUInt32("GhostHoseWireCount");
         result.mWireRadius=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseWireRadius"));
-        result.mTwist=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseWireTwist"));
-        result.mGlow=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseGlow"));
         result.mEndInset=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseWireEndInset"));
         return result;
     }();
@@ -15021,14 +15030,17 @@ static Ogre::ColourValue shadeGhostHose(const Ogre::ColourValue& colour, const O
 
 //! \brief Re-shapes the flexible hose (decision 894) as a tube along a cubic curve from the pack's port to the rear end of
 //! the cannon. Both ends leave along the given directions and the middle sags, so the hose follows every movement of the
-//! hunter and of the cannon; the textured corrugations reach the given radius in world units. Coloured wires (decision
-//! 998, second section, material GhostHoseWire) wind round the ribs along the same curve every frame, from inside the
-//! steel coupling at the pack to inside the coupling at the cannon. Both materials are looked up in the Graphics resource
-//! group where Ghost.material is loaded; Ogre's default group does not hold them and would leave the hose white.
+//! hunter and of the cannon; the textured corrugations reach the given radius in world units. The material is looked up
+//! in the Graphics resource group where Ghost.material is loaded; Ogre's default group does not hold it and would leave
+//! the hose white. Since the owner decision of 2026-11-28 the pack's cannon is joined by the flat cable bundle of
+//! shapeGhostCableBundle instead (no ribbed hose, no wound wires); this tube shapes other cables with their own look
+//! (custom: colour) and their own material for the tube (set after it is built, same resource group), e.g. the cable
+//! of the technical trap (owner decision of 2026-11-28; its brass ferrules: shapeGhostCableFerrules).
 static void shapeGhostHose(Ogre::ManualObject& hose, const Ogre::Vector3& port, const Ogre::Vector3& portOut,
-    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius)
+    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius, const GhostHoseLook* custom=nullptr,
+    const char* material=nullptr)
 {
-    const GhostHoseLook& look=ghostHoseLook();
+    const GhostHoseLook& look=custom!=nullptr?*custom:ghostHoseLook();
     const Ogre::Real span=(rear-port).length();
     const Ogre::Real reach=0.4f*span+4.0f*radius;
     const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
@@ -15074,53 +15086,248 @@ static void shapeGhostHose(Ogre::ManualObject& hose, const Ogre::Vector3& port, 
             hose.triangle(b,c,d);
         }
     hose.end();
-    if(look.mWires.empty()) return;
-    // The wires lie on the crests of the ribs and end GhostHoseWireEndInset hose radii inside both couplings (the curve
-    // leaves each end at the speed 3 x the distance to its control point)
-    if(hose.getNumSections()<2) hose.begin("GhostHoseWire",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
-    else hose.beginUpdate(1);
-    const Ogre::Real speedPort=3.0f*(control1-port).length(),speedRear=3.0f*(rear-control2).length();
+    if(material!=nullptr) hose.setMaterialName(0,material,"Graphics");
+}
+
+//! \brief Shapes brass ferrules (GhostBrass, the next section of the cable's object) round a cable of shapeGhostHose
+//! without wires: short sleeves a little wider than the cable, GHOST_FERRULE_LENGTH cable radii long, at the given shares
+//! of its length, on the same cubic curve with sag as the cable (owner decision of 2026-11-28, the trap's cable).
+static void shapeGhostCableFerrules(Ogre::ManualObject& cable, const Ogre::Vector3& port, const Ogre::Vector3& portOut,
+    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius, const std::vector<Ogre::Real>& ferrules)
+{
+    const Ogre::Real span=(rear-port).length();
+    const Ogre::Real reach=0.4f*span+4.0f*radius;
+    const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
+    const Ogre::Vector3 control1=port+portOut*reach+sag,control2=rear+rearOut*reach+sag;
+    const Ogre::Real half=span>1.0e-6f?0.5f*GHOST_FERRULE_LENGTH*radius/span:0.0f;
+    if(cable.getNumSections()<2) cable.begin("GhostBrass",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
+    else cable.beginUpdate(1);
+    Ogre::uint32 base=0;
+    for(Ogre::Real share : ferrules)
+    {
+        for(size_t ring=0;ring<2;++ring)
+        {
+            const Ogre::Real t=std::max(0.0f,std::min(1.0f,share+(ring==0?-half:half))),u=1.0f-t;
+            Ogre::Vector3 tangent=(control1-port)*(3.0f*u*u)+(control2-control1)*(6.0f*u*t)+(rear-control2)*(3.0f*t*t);
+            if(tangent.squaredLength()<1.0e-8f) tangent=rear-port;
+            if(tangent.squaredLength()<1.0e-8f) tangent=Ogre::Vector3::UNIT_X;
+            tangent.normalise();
+            Ogre::Vector3 side=tangent.crossProduct(Ogre::Vector3::UNIT_Z);
+            if(side.squaredLength()<1.0e-6f) side=tangent.crossProduct(Ogre::Vector3::UNIT_X);
+            side.normalise();
+            const Ogre::Vector3 up=tangent.crossProduct(side);
+            const Ogre::Vector3 centre=port*(u*u*u)+control1*(3.0f*u*u*t)+control2*(3.0f*u*t*t)+rear*(t*t*t);
+            for(size_t k=0;k<=GHOST_HOSE_SIDES;++k)
+            {
+                const Ogre::Real angle=2.0f*Ogre::Math::PI*static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_HOSE_SIDES);
+                const Ogre::Vector3 normal=side*std::cos(angle)+up*std::sin(angle);
+                cable.position(centre+normal*(radius*GHOST_FERRULE_WIDTH));
+                cable.normal(normal);
+                cable.textureCoord(static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_HOSE_SIDES),static_cast<Ogre::Real>(ring));
+            }
+        }
+        for(size_t k=0;k<GHOST_HOSE_SIDES;++k)
+        {
+            const Ogre::uint32 a=base+static_cast<Ogre::uint32>(k),b=a+1;
+            const Ogre::uint32 c=a+static_cast<Ogre::uint32>(GHOST_HOSE_SIDES+1),d=c+1;
+            cable.triangle(a,c,b);
+            cable.triangle(b,c,d);
+        }
+        base+=static_cast<Ogre::uint32>(2*(GHOST_HOSE_SIDES+1));
+    }
+    cable.end();
+}
+
+//! The cable bundle of the pack (owner decision of 2026-11-28, the approved gear template): brass clamps round the bundle
+//! at these shares of the curve, each this many hose radii long, reaching this many cable radii beyond the cables (the
+//! clamps of the template: about 2.7 cable widths long, reaching about 0.8 cable radii beyond the bundle).
+static const std::vector<Ogre::Real> GHOST_BUNDLE_CLAMPS={0.25f,0.5f,0.75f};
+static const Ogre::Real GHOST_BUNDLE_CLAMP_LENGTH=0.9f;
+static const Ogre::Real GHOST_BUNDLE_CLAMP_MARGIN=0.8f;
+//! Texels of one cable lane of GhostCableBundle across and along: a lane spans the visible half of its cable, so one
+//! repeat along the cable is this many times half its circumference long.
+static const Ogre::Real GHOST_BUNDLE_LANE_REPEAT=256.0f/16.0f;
+//! Size of the steel-and-brass couplings at both ends of the bundle in hose radii: as in the template, a little wider
+//! than the flat bundle of four cables (its sleeve reaches 1.35 x 0.7 hose radii out and 2 x 0.7 along).
+static const Ogre::Real GHOST_BUNDLE_COUPLING=0.7f;
+//! How far outside the hunter's mesh, as a share of his height, the bundle passes his hip with the cannon in the hand
+//! (measured once for the six hunters in the Beam clip: the bundle then keeps clear of body and legs).
+static const Ogre::Real GHOST_BUNDLE_HIP_CLEARANCE=0.12f;
+//! Faces of a clamp: a flat brass band round the flat bundle (top, side, bottom, side), like the riveted bands of the
+//! template (owner review of 2026-11-28).
+static const size_t GHOST_BUNDLE_CLAMP_FACES=4;
+
+//! \brief Re-shapes the cable bundle from the pack's port to the rear end of the cannon (owner decision of 2026-11-28,
+//! the approved gear template, in place of the ribbed hose with wound wires of decision 998): GhostHoseWireCount round
+//! cables lie flat side by side along the hose curve of shapeGhostHose (both ends leave along the given directions, the
+//! middle sags), each GhostHoseWireRadius hose radii thick, from inside the coupling at the pack to inside the coupling
+//! at the cannon (section 0, material GhostCableBundle: matt rubber cut from the template, one lane per cable, the
+//! lane's top edge on the cable's top, repeating along it). Brass clamps of the template hold them together at
+//! GHOST_BUNDLE_CLAMPS (section 1, material GhostCableClamp). Both materials come from the Graphics resource group
+//! where the ghost room's material scripts are loaded. Since the owner's review of 2026-11-28 the flat side of the
+//! bundle faces the camera (view: the camera's direction; zero keeps it level), so its four cables read in every pose,
+//! and with a waypoint (via, beside the hunter's hip) the bundle runs from the port down past the hip to the cannon in
+//! two joined curves instead of one, outside the body; portEnd and rearEnd get the directions the bundle leaves its two
+//! ends in, for the couplings.
+static void shapeGhostCableBundle(Ogre::ManualObject& bundle, const Ogre::Vector3& port, const Ogre::Vector3& portOut,
+    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius, const Ogre::Vector3* via,
+    const Ogre::Vector3& view, Ogre::Vector3& portEnd, Ogre::Vector3& rearEnd)
+{
+    const GhostHoseLook& look=ghostHoseLook();
+    // The path: one cubic curve from the port to the cannon that sags between them, or two cubic curves joined at the
+    // waypoint, passing it along the line from the port to the cannon (a0..a3 the first, b0..b3 the second; split the
+    // share of the whole path where they join)
+    Ogre::Vector3 a0=port,a1,a2,a3=rear,b0=rear,b1=rear,b2=rear,b3=rear;
+    Ogre::Real split=1.0f;
+    if(via==nullptr)
+    {
+        const Ogre::Real span=(rear-port).length();
+        const Ogre::Real reach=0.4f*span+4.0f*radius;
+        const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
+        a1=port+portOut*reach+sag;a2=rear+rearOut*reach+sag;
+    }
+    else
+    {
+        const Ogre::Real first=(*via-port).length(),second=(rear-*via).length();
+        Ogre::Vector3 through=(rear-port);
+        if(through.squaredLength()<1.0e-8f) through=Ogre::Vector3::NEGATIVE_UNIT_Y;
+        through.normalise();
+        a1=port+portOut*(0.4f*first+2.0f*radius);a2=*via-through*(0.35f*first);a3=*via;
+        b0=*via;b1=*via+through*(0.35f*second);b2=rear+rearOut*(0.4f*second+2.0f*radius);b3=rear;
+        split=first+second>1.0e-6f?first/(first+second):0.5f;
+    }
+    // The centre of the path at t and the two axes across it: side lies across the path and the camera's view, so the
+    // flat bundle shows the camera its face (level when there is no view or the path runs along it)
+    std::function<Ogre::Vector3(Ogre::Real, Ogre::Vector3&, Ogre::Vector3&, Ogre::Vector3&)> frame=[&](Ogre::Real t,Ogre::Vector3& tangent,Ogre::Vector3& side,Ogre::Vector3& up)
+    {
+        const bool second=t>split && split<1.0f;
+        const Ogre::Vector3& p0=second?b0:a0;const Ogre::Vector3& p1=second?b1:a1;
+        const Ogre::Vector3& p2=second?b2:a2;const Ogre::Vector3& p3=second?b3:a3;
+        const Ogre::Real s=second?(t-split)/(1.0f-split):(split>0.0f?std::min(1.0f,t/split):0.0f);
+        const Ogre::Real u=1.0f-s;
+        tangent=(p1-p0)*(3.0f*u*u)+(p2-p1)*(6.0f*u*s)+(p3-p2)*(3.0f*s*s);
+        if(tangent.squaredLength()<1.0e-8f) tangent=rear-port;
+        if(tangent.squaredLength()<1.0e-8f) tangent=Ogre::Vector3::UNIT_X;
+        tangent.normalise();
+        side=view.squaredLength()>1.0e-8f?tangent.crossProduct(view):Ogre::Vector3::ZERO;
+        if(side.squaredLength()<1.0e-4f) side=tangent.crossProduct(Ogre::Vector3::UNIT_Z);
+        if(side.squaredLength()<1.0e-6f) side=tangent.crossProduct(Ogre::Vector3::UNIT_X);
+        side.normalise();
+        up=tangent.crossProduct(side);
+        return p0*(u*u*u)+p1*(3.0f*u*u*s)+p2*(3.0f*u*s*s)+p3*(s*s*s);
+    };
+    portEnd=a1-a0;
+    rearEnd=split<1.0f?b2-b3:a2-a3;
+    // The whole path's length, for the clamps' length along it
+    Ogre::Real span=0.0f;
+    {
+        Ogre::Vector3 tangent,side,up;
+        Ogre::Vector3 previous=frame(0.0f,tangent,side,up);
+        for(size_t step=1;step<=32;++step)
+        {
+            const Ogre::Vector3 next=frame(static_cast<Ogre::Real>(step)/32.0f,tangent,side,up);
+            span+=(next-previous).length();
+            previous=next;
+        }
+    }
+    const size_t cables=std::max<size_t>(1,look.mCables);
+    const Ogre::Real thickness=radius*look.mWireRadius;
+    // The cables end GhostHoseWireEndInset hose radii inside both couplings (the curve leaves each end at the speed 3 x
+    // the distance to its control point)
+    const Ogre::Real speedPort=3.0f*(a1-a0).length()/std::max(1.0e-6f,split);
+    const Ogre::Real speedRear=split<1.0f?3.0f*(b3-b2).length()/(1.0f-split):3.0f*(a3-a2).length();
     const Ogre::Real first=speedPort>1.0e-6f?std::min(0.25f,look.mEndInset*radius/speedPort):0.0f;
     const Ogre::Real last=speedRear>1.0e-6f?std::max(0.75f,1.0f-look.mEndInset*radius/speedRear):1.0f;
-    const Ogre::Real thickness=radius*look.mWireRadius;
-    const size_t wireVertices=(GHOST_HOSE_RINGS+1)*(GHOST_HOSE_WIRE_SIDES+1);
-    for(size_t wire=0;wire<look.mWires.size();++wire)
+    // The cables' length, for the texture to repeat at the same rate on every cable whatever the span
+    Ogre::Real length=0.0f;
     {
+        Ogre::Vector3 tangent,side,up;
+        Ogre::Vector3 previous=frame(first,tangent,side,up);
+        for(size_t step=1;step<=32;++step)
+        {
+            const Ogre::Vector3 next=frame(first+(last-first)*static_cast<Ogre::Real>(step)/32.0f,tangent,side,up);
+            length+=(next-previous).length();
+            previous=next;
+        }
+    }
+    const Ogre::Real repeat=GHOST_BUNDLE_LANE_REPEAT*Ogre::Math::PI*thickness;
+    if(bundle.getNumSections()==0) bundle.begin("GhostCableBundle",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
+    else bundle.beginUpdate(0);
+    const size_t cableVertices=(GHOST_HOSE_RINGS+1)*(GHOST_HOSE_WIRE_SIDES+1);
+    for(size_t cable=0;cable<cables;++cable)
+    {
+        // Side by side across the bundle, touching each other, the bundle centred on the curve
+        const Ogre::Real offset=(static_cast<Ogre::Real>(cable)-0.5f*static_cast<Ogre::Real>(cables-1))*2.0f*thickness;
         for(size_t ring=0;ring<=GHOST_HOSE_RINGS;++ring)
         {
             const Ogre::Real share=static_cast<Ogre::Real>(ring)/static_cast<Ogre::Real>(GHOST_HOSE_RINGS);
             Ogre::Vector3 tangent,side,up;
-            const Ogre::Vector3 centre=frame(first+(last-first)*share,tangent,side,up);
-            // Evenly spread round the hose, every wire turning GhostHoseWireTwist times from the pack to the cannon
-            const Ogre::Real turn=2.0f*Ogre::Math::PI*(static_cast<Ogre::Real>(wire)/static_cast<Ogre::Real>(look.mWires.size())+
-                look.mTwist*share);
-            const Ogre::Vector3 out=side*std::cos(turn)+up*std::sin(turn);
-            const Ogre::Vector3 across=tangent.crossProduct(out);
-            const Ogre::Vector3 core=centre+out*(radius+thickness);
+            const Ogre::Vector3 core=frame(first+(last-first)*share,tangent,side,up)+side*offset;
             for(size_t k=0;k<=GHOST_HOSE_WIRE_SIDES;++k)
             {
                 const Ogre::Real angle=2.0f*Ogre::Math::PI*static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_HOSE_WIRE_SIDES);
-                const Ogre::Vector3 normal=out*std::cos(angle)+across*std::sin(angle);
-                hose.position(core+normal*thickness);
-                hose.normal(normal);
-                hose.colour(shadeGhostHose(look.mWires[wire],normal,look.mGlow));
-                hose.textureCoord(0.0f,share);
+                const Ogre::Vector3 normal=side*std::cos(angle)+up*std::sin(angle);
+                bundle.position(core+normal*thickness);
+                bundle.normal(normal);
+                // The cable's lane: its top edge on the cable's top, its bottom edge underneath, mirrored on both sides
+                const Ogre::Real across=0.5f-0.5f*std::sin(angle);
+                bundle.textureCoord((static_cast<Ogre::Real>(cable)+0.06f+0.88f*across)/static_cast<Ogre::Real>(cables),
+                    share*length/repeat);
             }
         }
         for(size_t ring=0;ring<GHOST_HOSE_RINGS;++ring)
             for(size_t k=0;k<GHOST_HOSE_WIRE_SIDES;++k)
             {
-                const Ogre::uint32 a=static_cast<Ogre::uint32>(wire*wireVertices+ring*(GHOST_HOSE_WIRE_SIDES+1)+k),b=a+1;
+                const Ogre::uint32 a=static_cast<Ogre::uint32>(cable*cableVertices+ring*(GHOST_HOSE_WIRE_SIDES+1)+k),b=a+1;
                 const Ogre::uint32 c=a+static_cast<Ogre::uint32>(GHOST_HOSE_WIRE_SIDES+1),d=c+1;
-                hose.triangle(a,c,b);
-                hose.triangle(b,c,d);
+                bundle.triangle(a,c,b);
+                bundle.triangle(b,c,d);
             }
     }
-    hose.end();
+    bundle.end();
+    // The brass clamps: a flat band round the flat bundle at each share; the face towards the camera and the one behind
+    // show the template's clamp with its two rivets across the bundle, the narrow sides a strip of it
+    if(bundle.getNumSections()<2) bundle.begin("GhostCableClamp",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
+    else bundle.beginUpdate(1);
+    const Ogre::Real wide=static_cast<Ogre::Real>(cables)*thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;
+    const Ogre::Real high=thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;
+    const Ogre::Real half=span>1.0e-6f?0.5f*GHOST_BUNDLE_CLAMP_LENGTH*radius/span:0.0f;
+    Ogre::uint32 base=0;
+    for(Ogre::Real share : GHOST_BUNDLE_CLAMPS)
+    {
+        Ogre::Vector3 centres[2],sides[2],ups[2];
+        for(size_t ring=0;ring<2;++ring)
+        {
+            Ogre::Vector3 tangent;
+            centres[ring]=frame(std::max(0.0f,std::min(1.0f,share+(ring==0?-half:half))),tangent,sides[ring],ups[ring]);
+        }
+        for(size_t face=0;face<GHOST_BUNDLE_CLAMP_FACES;++face)
+        {
+            // corners of the face across the band (a then b) and its outward direction
+            const Ogre::Real sa[4]={-1.0f,1.0f,1.0f,-1.0f},ua[4]={1.0f,1.0f,-1.0f,-1.0f};
+            const Ogre::Real sb[4]={1.0f,1.0f,-1.0f,-1.0f},ub[4]={1.0f,-1.0f,-1.0f,1.0f};
+            const Ogre::Real u0=face%2==0?0.0f:0.45f,u1=face%2==0?1.0f:0.55f;
+            for(size_t ring=0;ring<2;++ring)
+            {
+                const Ogre::Vector3 normal=face==0?ups[ring]:(face==1?sides[ring]:(face==2?-ups[ring]:-sides[ring]));
+                for(size_t corner=0;corner<2;++corner)
+                {
+                    const Ogre::Real x=corner==0?sa[face]:sb[face],y=corner==0?ua[face]:ub[face];
+                    bundle.position(centres[ring]+sides[ring]*(x*wide)+ups[ring]*(y*high));
+                    bundle.normal(normal);
+                    bundle.textureCoord(corner==0?u0:u1,static_cast<Ogre::Real>(ring));
+                }
+            }
+            bundle.triangle(base,base+2,base+1);
+            bundle.triangle(base+1,base+2,base+3);
+            base+=4;
+        }
+    }
+    bundle.end();
 }
 
-//! \brief Returns the middle of the ectoplasm in the mouth of the client cauldron nearest to a delivery device, or the
-//! device itself when no cauldron is drawn.
+//! \brief Returns the mouth of the suction nozzle of the client cauldron nearest to a delivery device, or the device
+//! itself when no cauldron is drawn.
 static Ogre::Vector3 ghostCauldronMouthNear(const GameMap& map, const Ogre::Vector3& device)
 {
     const RenderedMovableEntity* best=nullptr;Ogre::Real distance=std::numeric_limits<Ogre::Real>::max();
@@ -15317,6 +15524,244 @@ static void showGhostBoxEntity(GameMap& map, const std::string& name, bool shown
     if(box!=nullptr && box->getEntityNode()!=nullptr) box->getEntityNode()->setVisible(shown);
 }
 
+//! Where the cable leaves the trap (models/GhostBox.mesh, the plug at its -y end) and where it enters the pedal
+//! (models/GhostTrapPedal.mesh, the socket on its -x side), measured on the exports; the pedal lies at the hunter's
+//! front right foot, in the units of his node; the cable's radius in tiles
+static const Ogre::Vector3 GHOST_TRAP_PLUG(0.0077f,-0.0885f,0.0275f);
+static const Ogre::Vector3 GHOST_PEDAL_SOCKET(-0.0488f,-0.0589f,0.0087f);
+static const Ogre::Vector3 GHOST_PEDAL_PLACE(0.22f,-0.18f,0.0f);
+static const Ogre::Real GHOST_TRAP_CABLE_RADIUS=0.006f;
+
+void Creature::updateGhostTrapCable(Ogre::SceneManager& scene, bool shown)
+{
+    if(!shown)
+    {
+        if(mGhostPedalNode!=nullptr) mGhostPedalNode->setVisible(false);
+        if(mGhostTrapCableNode!=nullptr) mGhostTrapCableNode->setVisible(false);
+        return;
+    }
+    if(mGhostPedalNode==nullptr)
+    {
+        Ogre::Entity* pedal=scene.createEntity(getName()+"_GhostTrapPedal","GhostTrapPedal.mesh");
+        pedal->setQueryFlags(0);pedal->setCastShadows(true);
+        mGhostPedalNode=getEntityNode()->createChildSceneNode(getName()+"_GhostTrapPedalNode",GHOST_PEDAL_PLACE);
+        mGhostPedalNode->attachObject(pedal);
+        mGhostTrapCable=scene.createManualObject(getName()+"_GhostTrapCable");
+        mGhostTrapCable->setDynamic(true);mGhostTrapCable->setCastShadows(false);mGhostTrapCable->setQueryFlags(0);
+        mGhostTrapCableNode=scene.getRootSceneNode()->createChildSceneNode(getName()+"_GhostTrapCableNode");
+        mGhostTrapCableNode->attachObject(mGhostTrapCable);
+    }
+    mGhostPedalNode->setVisible(true);mGhostTrapCableNode->setVisible(true);
+    // The pedal keeps the trap's size: only the hunter's own scale applies through his node, as for the trap
+    const Ogre::Vector3 plug=mGhostBoxNode->_getFullTransform()*GHOST_TRAP_PLUG;
+    const Ogre::Vector3 plugOut=mGhostBoxNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_Y;
+    const Ogre::Vector3 socket=mGhostPedalNode->_getFullTransform()*GHOST_PEDAL_SOCKET;
+    const Ogre::Vector3 socketOut=mGhostPedalNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_X;
+    // Black rubber in its own material (GhostTrapCable), no coloured wires, brass ferrules at both ends and in the middle,
+    // as in the approved design
+    static const GhostHoseLook rubber=[]()
+    {
+        GhostHoseLook result;
+        result.mHose=Ogre::ColourValue(0.16f,0.16f,0.17f,1.0f);
+        result.mGlow=0.35f;
+        return result;
+    }();
+    static const std::vector<Ogre::Real> ferrules={0.04f,0.5f,0.96f};
+    const Ogre::Real radius=GHOST_TRAP_CABLE_RADIUS*mGhostBoxNode->_getDerivedScale().z;
+    shapeGhostHose(*mGhostTrapCable,plug,plugOut,socket,socketOut,radius,&rubber,"GhostTrapCable");
+    shapeGhostCableFerrules(*mGhostTrapCable,plug,plugOut,socket,socketOut,radius,ferrules);
+}
+
+//! The suction stream from the trap into the nozzle (owner decision of 2026-11-28): it leaves the trap at this share of
+//! the trap's height (inside its opening) and goes this far in tiles on up into the nozzle beyond its mouth, where the
+//! nozzle hides it; its width in tiles at the trap (the soft glow fills the whole opening of the 0.18 long trap, like
+//! a broad waterfall running upwards) and in the nozzle; the elements of each band, the wavering strands,
+//! the rising motes, how fast the light runs up the stream and how fast the motes rise (shares of the way a second).
+static const Ogre::Real GHOST_STREAM_INSET=0.8f;
+static const Ogre::Real GHOST_STREAM_DEPTH=0.1f;
+static const Ogre::Real GHOST_STREAM_BASE_WIDTH=0.32f;
+static const Ogre::Real GHOST_STREAM_TOP_WIDTH=0.1f;
+static const size_t GHOST_STREAM_SEGMENTS=16;
+static const size_t GHOST_STREAM_STRANDS=4;
+static const size_t GHOST_STREAM_MOTES=24;
+static const double GHOST_STREAM_FLOW=1.6;
+static const double GHOST_STREAM_MOTE_SPEED=0.9;
+
+//! Share of the pack mesh's depth, from its outer face, at which its back plate lies (models/GhostBackpack.mesh, measured
+//! once on the export: the plate of the box at 0.229 of 0.435; beyond it only the straps reach round the wearer).
+static const Ogre::Real GHOST_PACK_PLATE=0.54f;
+
+//! At most this many points of the hunter's back are kept as contacts of the pack (every frame they are skinned).
+static const size_t GHOST_PACK_CONTACTS=400;
+
+//! \brief Returns the rearmost point (largest y, creatures face -y) of a creature mesh in the binding pose within a
+//! box behind its back: at most halfWidth to either side of its middle and between bottom and top; the given fallback
+//! when no vertex lies there. The ghost pack's back plate is laid on it (owner decision of 2026-11-28). The vertices
+//! in that box at most depth in front of that point (the back, not the chest), with their bone weights, are the
+//! contacts of the pack (at most GHOST_PACK_CONTACTS, evenly picked).
+static Ogre::Real ghostMeshBackY(const Ogre::MeshPtr& mesh, Ogre::Real halfWidth, Ogre::Real bottom, Ogre::Real top,
+    Ogre::Real depth, Ogre::Real fallback, std::vector<GhostPackContact>& contacts)
+{
+    Ogre::Real back=-Ogre::Math::POS_INFINITY;
+    std::vector<GhostPackContact> found;
+    for(unsigned int sub=0;sub<mesh->getNumSubMeshes();++sub)
+    {
+        Ogre::SubMesh* part=mesh->getSubMesh(sub);
+        Ogre::VertexData* data=part->useSharedVertices?mesh->sharedVertexData:part->vertexData;
+        if(data==nullptr) continue;
+        const Ogre::VertexElement* element=data->vertexDeclaration->findElementBySemantic(Ogre::VES_POSITION);
+        if(element==nullptr) continue;
+        const Ogre::Mesh::VertexBoneAssignmentList& assignments=part->useSharedVertices?
+            mesh->getBoneAssignments():part->getBoneAssignments();
+        Ogre::HardwareVertexBufferSharedPtr buffer=data->vertexBufferBinding->getBuffer(element->getSource());
+        Ogre::HardwareBufferLockGuard lock(buffer,Ogre::HardwareBuffer::HBL_READ_ONLY);
+        unsigned char* bytes=static_cast<unsigned char*>(lock.pData);
+        for(size_t index=0;index<data->vertexCount;++index)
+        {
+            float* vertex=nullptr;
+            element->baseVertexPointerToElement(bytes+(data->vertexStart+index)*buffer->getVertexSize(),&vertex);
+            if(std::fabs(vertex[0])>halfWidth || vertex[2]<bottom || vertex[2]>top) continue;
+            if(vertex[1]>back) back=vertex[1];
+            GhostPackContact contact;
+            contact.mPosition=Ogre::Vector3(vertex[0],vertex[1],vertex[2]);
+            typedef Ogre::Mesh::VertexBoneAssignmentList::const_iterator AssignmentIterator;
+            std::pair<AssignmentIterator,AssignmentIterator> range=assignments.equal_range(index);
+            for(AssignmentIterator it=range.first;it!=range.second;++it)
+                contact.mBones.push_back(std::make_pair(it->second.boneIndex,it->second.weight));
+            if(!contact.mBones.empty()) found.push_back(contact);
+        }
+    }
+    std::vector<GhostPackContact> rear;
+    for(const GhostPackContact& contact : found)
+        if(contact.mPosition.y>=back-depth) rear.push_back(contact);
+    contacts.clear();
+    const size_t step=rear.size()>GHOST_PACK_CONTACTS?(rear.size()+GHOST_PACK_CONTACTS-1)/GHOST_PACK_CONTACTS:1;
+    for(size_t index=0;index<rear.size();index+=step) contacts.push_back(rear[index]);
+    return back>-Ogre::Math::POS_INFINITY?back:fallback;
+}
+
+//! \brief Returns how far a creature mesh reaches out to one side (sign -1 for -x, 1 for +x) in the binding pose
+//! between bottom and top, at least 0: the cable bundle passes the hip outside it (owner review of 2026-11-28).
+static Ogre::Real ghostMeshSideReach(const Ogre::MeshPtr& mesh, Ogre::Real sign, Ogre::Real bottom, Ogre::Real top)
+{
+    Ogre::Real reach=0.0f;
+    for(unsigned int sub=0;sub<mesh->getNumSubMeshes();++sub)
+    {
+        Ogre::SubMesh* part=mesh->getSubMesh(sub);
+        Ogre::VertexData* data=part->useSharedVertices?mesh->sharedVertexData:part->vertexData;
+        if(data==nullptr) continue;
+        const Ogre::VertexElement* element=data->vertexDeclaration->findElementBySemantic(Ogre::VES_POSITION);
+        if(element==nullptr) continue;
+        Ogre::HardwareVertexBufferSharedPtr buffer=data->vertexBufferBinding->getBuffer(element->getSource());
+        Ogre::HardwareBufferLockGuard lock(buffer,Ogre::HardwareBuffer::HBL_READ_ONLY);
+        unsigned char* bytes=static_cast<unsigned char*>(lock.pData);
+        for(size_t index=0;index<data->vertexCount;++index)
+        {
+            float* vertex=nullptr;
+            element->baseVertexPointerToElement(bytes+(data->vertexStart+index)*buffer->getVertexSize(),&vertex);
+            if(vertex[2]>=bottom && vertex[2]<=top) reach=std::max(reach,sign*vertex[0]);
+        }
+    }
+    return reach;
+}
+
+void Creature::updateGhostSuctionStream(Ogre::SceneManager& scene, double share, const Ogre::Vector3& opening,
+    const Ogre::Vector3& mouth, double seconds)
+{
+    const GhostTransferPath::Stream stream=GhostTransferPath::stream(std::max(0.0,share));
+    if(share<0.0 || stream.head<=stream.tail || stream.density<=0.0)
+    {
+        if(mGhostStreamNode!=nullptr) mGhostStreamNode->setVisible(false);
+        return;
+    }
+    if(mGhostStreamNode==nullptr)
+    {
+        mGhostStreamNode=scene.getRootSceneNode()->createChildSceneNode(getName()+"_GhostStreamNode");
+        // Chain 0 the soft glow of the stream, chain 1 its bright core, then the wavering strands
+        mGhostStreamChain=scene.createBillboardChain(getName()+"_GhostStream");
+        mGhostStreamChain->setNumberOfChains(2+GHOST_STREAM_STRANDS);mGhostStreamChain->setMaxChainElements(GHOST_STREAM_SEGMENTS+1);
+        mGhostStreamChain->setMaterialName("GhostBeam");mGhostStreamChain->setCastShadows(false);mGhostStreamChain->setQueryFlags(0);
+        mGhostStreamNode->attachObject(mGhostStreamChain);
+        mGhostStreamMotes=scene.createBillboardSet(getName()+"_GhostStreamMotes",GHOST_STREAM_MOTES);
+        mGhostStreamMotes->setMaterialName("GhostBeam");mGhostStreamMotes->setCastShadows(false);mGhostStreamMotes->setQueryFlags(0);
+        for(size_t mote=0;mote<GHOST_STREAM_MOTES;++mote) mGhostStreamMotes->createBillboard(Ogre::Vector3::ZERO);
+        mGhostStreamNode->attachObject(mGhostStreamMotes);
+    }
+    mGhostStreamNode->setVisible(true);
+    mGhostStreamClock+=seconds*getGameMap()->getGameSpeedFactor();
+    const Ogre::Vector3 end=mouth+Ogre::Vector3(0.0f,0.0f,GHOST_STREAM_DEPTH);
+    const Ogre::Real density=static_cast<Ogre::Real>(stream.density);
+    const double tau=2.0*Ogre::Math::PI;
+    // Two directions across the stream for the wavering of the strands and the swirl of the motes
+    Ogre::Vector3 up=end-opening;
+    if(up.squaredLength()<1.0e-8f) up=Ogre::Vector3::UNIT_Z;
+    up.normalise();
+    const Ogre::Vector3 side=up.perpendicular();
+    const Ogre::Vector3 across=up.crossProduct(side);
+    for(size_t chain=0;chain<2+GHOST_STREAM_STRANDS;++chain)
+    {
+        mGhostStreamChain->clearChain(chain);
+        const double phase=static_cast<double>(chain)*0.37;
+        for(size_t i=0;i<=GHOST_STREAM_SEGMENTS;++i)
+        {
+            // Only the part between the tail and the head is there; it narrows from the trap up into the nozzle
+            const double way=stream.tail+(stream.head-stream.tail)*static_cast<double>(i)/static_cast<double>(GHOST_STREAM_SEGMENTS);
+            const Ogre::Real along=static_cast<Ogre::Real>(way);
+            const Ogre::Real width=GHOST_STREAM_BASE_WIDTH+(GHOST_STREAM_TOP_WIDTH-GHOST_STREAM_BASE_WIDTH)*along;
+            // Light runs up the stream in bands, the ends of the stream fade out softly
+            const double pulse=0.5+0.5*std::sin(tau*(4.0*way-GHOST_STREAM_FLOW*mGhostStreamClock+phase));
+            const double ends=std::min(1.0,std::min(static_cast<double>(i),static_cast<double>(GHOST_STREAM_SEGMENTS-i))/3.0);
+            Ogre::Vector3 point=opening+(end-opening)*along;
+            Ogre::ColourValue colour;
+            Ogre::Real thickness;
+            if(chain==0)
+            {
+                colour=Ogre::ColourValue(0.2f,1.0f,0.3f,static_cast<float>(0.7*(0.75+0.25*pulse)*ends)*density);
+                thickness=width;
+            }
+            else if(chain==1)
+            {
+                colour=Ogre::ColourValue(0.45f,1.0f,0.5f,static_cast<float>(0.8*(0.6+0.4*pulse)*ends)*density);
+                thickness=0.4f*width;
+            }
+            else
+            {
+                // Each strand runs on its own side of the stream, spread over its width, wavers there and carries its
+                // own streaks of light upwards
+                const double sway=std::sin(tau*(1.5*way-0.8*mGhostStreamClock+phase));
+                const double turn=tau*static_cast<double>(chain-2)/static_cast<double>(GHOST_STREAM_STRANDS);
+                const Ogre::Real offset=static_cast<Ogre::Real>(0.25+0.12*sway)*width;
+                point+=(side*static_cast<Ogre::Real>(std::cos(turn))+across*static_cast<Ogre::Real>(std::sin(turn)))*offset;
+                colour=Ogre::ColourValue(0.3f,1.0f,0.4f,static_cast<float>(0.9*pulse*pulse*ends)*density);
+                thickness=0.22f*width;
+            }
+            mGhostStreamChain->addChainElement(chain,Ogre::BillboardChain::Element(point,thickness,0.5f,colour,Ogre::Quaternion::IDENTITY));
+        }
+    }
+    // Motes rise along the stream in a slow swirl, each on its own place of the way; only those inside the stream shine
+    for(size_t mote=0;mote<GHOST_STREAM_MOTES;++mote)
+    {
+        Ogre::Billboard* billboard=mGhostStreamMotes->getBillboard(static_cast<unsigned int>(mote));
+        const double start=std::fmod(static_cast<double>(mote)*0.618034,1.0);
+        const double way=std::fmod(start+GHOST_STREAM_MOTE_SPEED*mGhostStreamClock,1.0);
+        if(way<stream.tail || way>stream.head)
+        {
+            billboard->setColour(Ogre::ColourValue(0.0f,0.0f,0.0f,0.0f));
+            continue;
+        }
+        const Ogre::Real along=static_cast<Ogre::Real>(way);
+        const Ogre::Real width=GHOST_STREAM_BASE_WIDTH+(GHOST_STREAM_TOP_WIDTH-GHOST_STREAM_BASE_WIDTH)*along;
+        const double angle=tau*(static_cast<double>(mote)*0.381966+2.0*way);
+        const Ogre::Real radius=0.3f*width;
+        billboard->setPosition(opening+(end-opening)*along+(side*static_cast<Ogre::Real>(std::cos(angle))+
+            across*static_cast<Ogre::Real>(std::sin(angle)))*radius);
+        const Ogre::Real size=0.02f*(1.0f-0.4f*along);
+        billboard->setDimensions(size,size);
+        const double fade=std::min(1.0,std::min(way-stream.tail,stream.head-way)*12.0);
+        billboard->setColour(Ogre::ColourValue(0.5f,1.0f,0.55f,static_cast<float>(fade)*density));
+    }
+}
+
 void Creature::clearGhostHuntVisuals()
 {
     if(getIsOnServerMap()) return;
@@ -15326,7 +15771,7 @@ void Creature::clearGhostHuntVisuals()
     if(!mGhostShrinkTarget.empty())
     {
         GhostEntity* ghost=static_cast<GhostEntity*>(getGameMap()->getEntityFromTypeAndName(GameEntityType::ghostEntity,mGhostShrinkTarget));
-        if(ghost!=nullptr) { ghost->setCaptureProgress(0.0);ghost->setTransferProgress(0.0); }
+        if(ghost!=nullptr) ghost->setCaptureProgress(0.0);
         mGhostShrinkTarget.clear();
     }
     if(mGhostBoxNode!=nullptr)
@@ -15337,6 +15782,21 @@ void Creature::clearGhostHuntVisuals()
             mGhostBoxNode->detachObject(object);scene->destroyMovableObject(object);
         }
         scene->destroySceneNode(mGhostBoxNode);mGhostBoxNode=nullptr;
+    }
+    // The trap's pedal and its cable go with the trap
+    if(mGhostPedalNode!=nullptr)
+    {
+        while(mGhostPedalNode->numAttachedObjects()>0)
+        {
+            Ogre::MovableObject* object=mGhostPedalNode->getAttachedObject(static_cast<unsigned short>(0));
+            mGhostPedalNode->detachObject(object);scene->destroyMovableObject(object);
+        }
+        scene->destroySceneNode(mGhostPedalNode);mGhostPedalNode=nullptr;
+    }
+    if(mGhostTrapCable!=nullptr)
+    {
+        mGhostTrapCable->detachFromParent();scene->destroyManualObject(mGhostTrapCable);mGhostTrapCable=nullptr;
+        scene->destroySceneNode(mGhostTrapCableNode);mGhostTrapCableNode=nullptr;
     }
     if(mGhostHeldBox!=nullptr)
     {
@@ -15383,6 +15843,11 @@ void Creature::clearGhostHuntVisuals()
     if(mGhostTrapGlow!=nullptr) { scene->destroyBillboardSet(mGhostTrapGlow);mGhostTrapGlow=nullptr; }
     if(mGhostTrapCone!=nullptr) { scene->destroyBillboardChain(mGhostTrapCone);mGhostTrapCone=nullptr; }
     if(mGhostTrapNode!=nullptr) { scene->destroySceneNode(mGhostTrapNode);mGhostTrapNode=nullptr; }
+    // The suction stream goes with the box
+    if(mGhostStreamChain!=nullptr) { scene->destroyBillboardChain(mGhostStreamChain);mGhostStreamChain=nullptr; }
+    if(mGhostStreamMotes!=nullptr) { scene->destroyBillboardSet(mGhostStreamMotes);mGhostStreamMotes=nullptr; }
+    if(mGhostStreamNode!=nullptr) { scene->destroySceneNode(mGhostStreamNode);mGhostStreamNode=nullptr; }
+    mGhostStreamClock=0.0;
     if(mGhostBeamSound!=0) { SoundEffectsManager::getSingleton().stopSpatialLoop(mGhostBeamSound);mGhostBeamSound=0; }
     if(mGhostBeamSparks!=nullptr) { scene->destroyParticleSystem(mGhostBeamSparks);mGhostBeamSparks=nullptr; }
     if(mGhostSparkNode!=nullptr) { scene->destroySceneNode(mGhostSparkNode);mGhostSparkNode=nullptr; }
@@ -15425,30 +15890,122 @@ void Creature::updateGhostHuntVisuals(double seconds)
         const Ogre::Real creatureHeight=creatureBounds.getSize().z;
         // Sized to the hunter (decision 791): the pack is 36 % of the hunter's height and sits between 38 % and 74 % of
         // it, whatever the size of the creature mesh; the creature's level growth applies through the entity node.
-        const Ogre::Vector3 packSize=pack->getMesh()->getBounds().getSize();
+        const Ogre::AxisAlignedBox packBounds=pack->getMesh()->getBounds();
+        const Ogre::Vector3 packSize=packBounds.getSize();
         const Ogre::Real fit=0.36f*creatureHeight/packSize.z;
         // Worn on the back (decision 733): creatures face the negative y axis of their node, so the back is +y. The
-        // pack's straps sit on its +y side and turn half round to lie against the hunter's back. The back is the rear
-        // of the body bounds, but at most 12 % of the height behind the centre, so wings or tails do not push it away.
-        const Ogre::Real back=std::min(creatureBounds.getMaximum().y,0.12f*creatureHeight);
+        // pack's straps sit on its +y side and turn half round to lie against the hunter's back. Since the owner
+        // decision of 2026-11-28 the pack's back plate (GHOST_PACK_PLATE) lies on the rearmost point of the hunter's own
+        // mesh behind it (the middle 60 % of the pack's width, over its height), without a gap and without the body
+        // poking into it; without such a point on the rear of the body bounds, at most 12 % of the height behind the
+        // centre, so wings or tails do not push it away.
+        const Ogre::Real bottom=0.38f*creatureHeight;
+        const Ogre::Real back=ghostMeshBackY(creatureEntity->getMesh(),0.3f*fit*packSize.x,bottom+0.05f*fit*packSize.z,
+            bottom+0.95f*fit*packSize.z,0.1f*creatureHeight,std::min(creatureBounds.getMaximum().y,0.12f*creatureHeight),
+            mGhostPackContacts);
+        mGhostPackPlate=fit*(packBounds.getMinimum().y+GHOST_PACK_PLATE*packSize.y);
         mGhostBackpackNode=getEntityNode()->createChildSceneNode(getName()+"_GhostPackNode",
-            Ogre::Vector3(0.0f,back+0.5f*fit*packSize.y,0.38f*creatureHeight),
+            Ogre::Vector3(0.0f,back+fit*(packBounds.getMinimum().y+GHOST_PACK_PLATE*packSize.y),bottom),
             Ogre::Quaternion(Ogre::Degree(180.0f),Ogre::Vector3::UNIT_Z));
         mGhostBackpackNode->setScale(Ogre::Vector3(fit,fit,fit));
         mGhostBackpackNode->attachObject(pack);
-        // The capture cannon waits upright in its holster on the pack's side, at the end of the pack's hose.
+        // The capture cannon waits upright in the holster cup on the pack's side, at the end of the pack's hose: its rear
+        // end where the docked wand of the approved gear stands (0.108 of the pack's width from its holster side, 0.068
+        // of its depth from the outer face, 0.24 of its height), as long as 0.89 of the pack's height.
         mGhostPackGun=scene->createEntity(getName()+"_GhostPackGun","GhostCaptureGun.mesh");
         mGhostPackGun->setQueryFlags(0);mGhostPackGun->setCastShadows(true);
-        const Ogre::Real holster=0.85f*packSize.z/mGhostPackGun->getMesh()->getBounds().getSize().z;
+        const Ogre::Real holster=0.89f*packSize.z/mGhostPackGun->getMesh()->getBounds().getSize().z;
         Ogre::SceneNode* holsterNode=mGhostBackpackNode->createChildSceneNode(getName()+"_GhostHolsterNode",
-            Ogre::Vector3(-0.5f*packSize.x-0.045f,0.0f,0.05f*packSize.z));
+            Ogre::Vector3(packBounds.getMinimum().x+0.108f*packSize.x,packBounds.getMinimum().y+0.068f*packSize.y,0.24f*packSize.z));
         holsterNode->setScale(Ogre::Vector3(holster,holster,holster));
         holsterNode->attachObject(mGhostPackGun);
+        // The pack is strapped to the chest bone (owner decision of 2026-11-28: it lies on the back in every clip, the
+        // straps over the shoulders): the place above is its place in the binding pose, kept as an offset in the frame
+        // of that bone; below, the node follows the bone every frame, so the pack bends and turns with the torso
+        mGhostPackBone.clear();
+        if(creatureEntity->hasSkeleton())
+        {
+            const char* names[]={"Spine","Spine1","Chest","spine","chest","Spine01","Spine02"};
+            for(const char* name : names)
+                if(creatureEntity->getSkeleton()->hasBone(name)) { mGhostPackBone=name;break; }
+        }
+        // The waypoint of the cable bundle while the cannon is in the hand (owner review of 2026-11-28): beside the hip
+        // on the side of the pack's port, GHOST_BUNDLE_HIP_CLEARANCE of the height outside the hunter's own mesh at the
+        // hip bone's height, kept in the frame of the hip bone, so the bundle runs round the body, not through it
+        mGhostHipBone.clear();
+        if(creatureEntity->hasSkeleton())
+        {
+            const char* hips[]={"Hips","hips","Pelvis","pelvis"};
+            for(const char* name : hips)
+                if(creatureEntity->getSkeleton()->hasBone(name)) { mGhostHipBone=name;break; }
+        }
+        if(!mGhostHipBone.empty())
+        {
+            const Ogre::Bone* hip=creatureEntity->getSkeleton()->getBone(mGhostHipBone);
+            const Ogre::Vector3 hipPlace=-hip->_getBindingPoseInversePosition();
+            const Ogre::Vector3 portPlace=mGhostBackpackNode->getPosition()+mGhostBackpackNode->getOrientation()*
+                (Ogre::Vector3(packBounds.getMinimum().x+0.727f*packSize.x,packBounds.getMinimum().y+0.103f*packSize.y,
+                packBounds.getMinimum().z+0.16f*packSize.z)*fit);
+            const Ogre::Real sign=portPlace.x<0.0f?-1.0f:1.0f;
+            const Ogre::Real reach=ghostMeshSideReach(creatureEntity->getMesh(),sign,hipPlace.z-0.08f*creatureHeight,
+                hipPlace.z+0.08f*creatureHeight);
+            const Ogre::Vector3 waypoint(sign*(reach+GHOST_BUNDLE_HIP_CLEARANCE*creatureHeight),hipPlace.y,hipPlace.z);
+            mGhostHipOffset=hip->_getBindingPoseInverseOrientation()*(waypoint+hip->_getBindingPoseInversePosition());
+        }
+        if(!mGhostPackBone.empty())
+        {
+            const Ogre::Bone* bone=creatureEntity->getSkeleton()->getBone(mGhostPackBone);
+            mGhostPackBoneTurn=bone->_getBindingPoseInverseOrientation()*mGhostBackpackNode->getOrientation();
+            mGhostPackBoneOffset=bone->_getBindingPoseInverseOrientation()*
+                (mGhostBackpackNode->getPosition()+bone->_getBindingPoseInversePosition());
+        }
+    }
+    // The pack follows its chest bone in every clip (a hunter entity built anew has its own skeleton, looked up by name)
+    if(!mGhostPackBone.empty() && scene->hasEntity(getOgreNamePrefix()+getName()))
+    {
+        Ogre::Entity* wearer=scene->getEntity(getOgreNamePrefix()+getName());
+        if(wearer->hasSkeleton() && wearer->getSkeleton()->hasBone(mGhostPackBone))
+        {
+            Ogre::Skeleton* skeleton=wearer->getSkeleton();
+            const Ogre::Bone* bone=skeleton->getBone(mGhostPackBone);
+            Ogre::Vector3 position=bone->_getDerivedPosition()+bone->_getDerivedOrientation()*mGhostPackBoneOffset;
+            const Ogre::Quaternion turn=bone->_getDerivedOrientation()*mGhostPackBoneTurn;
+            // The back bends over several bones: the points of the back behind the plate are skinned as the clip poses
+            // them and the pack moves along its inward axis until the nearest one touches the plate, so there is no
+            // gap and the body never pokes into the pack
+            if(!mGhostPackContacts.empty())
+            {
+                const Ogre::Vector3 inward=turn*Ogre::Vector3::UNIT_Y;
+                const Ogre::Vector3 plate=position+inward*mGhostPackPlate;
+                std::map<unsigned short,Ogre::Affine3> offsets;
+                Ogre::Real nearest=Ogre::Math::POS_INFINITY;
+                for(const GhostPackContact& contact : mGhostPackContacts)
+                {
+                    Ogre::Vector3 posed=Ogre::Vector3::ZERO;
+                    for(const std::pair<unsigned short,float>& weight : contact.mBones)
+                    {
+                        if(weight.first>=skeleton->getNumBones()) continue;
+                        std::map<unsigned short,Ogre::Affine3>::iterator found=offsets.find(weight.first);
+                        if(found==offsets.end())
+                        {
+                            Ogre::Affine3 offset;
+                            skeleton->getBone(weight.first)->_getOffsetTransform(offset);
+                            found=offsets.insert(std::make_pair(weight.first,offset)).first;
+                        }
+                        posed+=(found->second*contact.mPosition)*weight.second;
+                    }
+                    nearest=std::min(nearest,(posed-plate).dotProduct(inward));
+                }
+                if(nearest<Ogre::Math::POS_INFINITY) position+=inward*nearest;
+            }
+            mGhostBackpackNode->setPosition(position);
+            mGhostBackpackNode->setOrientation(turn);
+        }
     }
     if(!mGhostShrinkTarget.empty() && mGhostShrinkTarget!=mGhostThrowTarget)
     {
         GhostEntity* previous=static_cast<GhostEntity*>(getGameMap()->getEntityFromTypeAndName(GameEntityType::ghostEntity,mGhostShrinkTarget));
-        if(previous!=nullptr) { previous->setCaptureProgress(0.0);previous->setTransferProgress(0.0); }
+        if(previous!=nullptr) previous->setCaptureProgress(0.0);
         mGhostShrinkTarget.clear();
     }
     // The carried box sits in the hunter's hand: it hangs on the free hand bone and follows every arm movement.
@@ -15507,6 +16064,8 @@ void Creature::updateGhostHuntVisuals(double seconds)
             Ogre::TagPoint* grip=body->attachObjectToBone(bone,mGhostCaptureGun,mount,Ogre::Vector3::ZERO);
             grip->setInheritScale(false);
             grip->setScale(Ogre::Vector3(scale,scale,scale));
+            // The pistol grip in the fist (owner review of 2026-11-28), not the wand's rear end
+            grip->setPosition(-(mount*(ghostCannonGrip(*mGhostCaptureGun)*scale)));
             mGhostCaptureGrip=grip;
         }
         else
@@ -15526,8 +16085,11 @@ void Creature::updateGhostHuntVisuals(double seconds)
         ghostCannonHandBone(body->hasSkeleton()?body->getSkeleton():nullptr),ghostBeamAimPoint(scene,*target),
         mGhostCannonAim,seconds*getGameMap()->getGameSpeedFactor());
     else mGhostCannonAim=Ogre::Vector3::ZERO;
-    // Decision 894: the flexible hose runs from the port on the pack's side to the rear end of the cannon, in its
-    // holster or in the hand, and follows both
+    // Decision 894: the flexible hose runs from the port on the pack to the rear end of the cannon, in its holster or in
+    // the hand, and follows both; since the owner decision of 2026-11-28 it is the flat bundle of four coloured cables
+    // with brass clamps of the approved gear template (shapeGhostCableBundle). The port is the round cable outlet at the
+    // lower corner of the pack's outer face opposite the holster (0.727 of the width, 0.103 of the depth, 0.16 of the
+    // height); the bundle leaves it outward.
     Ogre::Entity* hoseGun=beaming?mGhostCaptureGun:mGhostPackGun;
     if(hoseGun!=nullptr && mGhostBackpackNode!=nullptr && scene->hasEntity(getName()+"_GhostBackpack"))
     {
@@ -15541,31 +16103,47 @@ void Creature::updateGhostHuntVisuals(double seconds)
             {
                 const std::string name=getName()+"_GhostHoseCoupling"+std::to_string(end);
                 Ogre::Entity* coupling=scene->createEntity(name,"GhostHoseCoupling.mesh");
+                // Knurled brass like the wand's coupling in the approved gear template (owner decision of 2026-11-28)
+                coupling->setMaterialName("GhostCableCoupling","Graphics");
                 coupling->setCastShadows(false);coupling->setQueryFlags(0);
                 mGhostHoseNode->createChildSceneNode(name+"Node")->attachObject(coupling);
             }
         }
         const Ogre::AxisAlignedBox packBounds=scene->getEntity(getName()+"_GhostBackpack")->getMesh()->getBounds();
-        const Ogre::Vector3 port=mGhostBackpackNode->_getFullTransform()*Ogre::Vector3(packBounds.getMinimum().x,packBounds.getCenter().y,
-            packBounds.getMinimum().z+0.7f*packBounds.getSize().z);
-        const Ogre::Vector3 portOut=mGhostBackpackNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_X;
+        const Ogre::Vector3 port=mGhostBackpackNode->_getFullTransform()*Ogre::Vector3(packBounds.getMinimum().x+0.727f*packBounds.getSize().x,
+            packBounds.getMinimum().y+0.103f*packBounds.getSize().y,packBounds.getMinimum().z+0.16f*packBounds.getSize().z);
+        const Ogre::Vector3 portOut=mGhostBackpackNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_Y;
         const Ogre::AxisAlignedBox gunBounds=hoseGun->getMesh()->getBounds();
         const Ogre::Matrix4 gunTransform=hoseGun->_getParentNodeFullTransform();
-        const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,gunBounds.getCenter().y,gunBounds.getMinimum().z);
+        // The bundle enters the wand at the end of its rear stock, behind the fist (the template: into the wand's lower end)
+        const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,
+            gunBounds.getMinimum().y+GHOST_CANNON_STOCK*gunBounds.getSize().y,gunBounds.getMinimum().z);
         const Ogre::Vector3 barrel=gunTransform*Ogre::Vector3::UNIT_Z-gunTransform*Ogre::Vector3::ZERO;
         const Ogre::Real radius=0.025f*body->getBoundingBox().getSize().z*getEntityNode()->_getDerivedScale().z;
-        shapeGhostHose(*mGhostHose,port,portOut,rear,barrel.squaredLength()>1.0e-8f?-barrel.normalisedCopy():Ogre::Vector3::NEGATIVE_UNIT_Z,radius);
-        // The steel fittings follow the actual endpoint tangents, including the hose's downward sag (decision 936).
-        const Ogre::Real span=(rear-port).length(),reach=0.4f*span+4.0f*radius;
-        const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
         const Ogre::Vector3 rearOut=barrel.squaredLength()>1.0e-8f?-barrel.normalisedCopy():Ogre::Vector3::NEGATIVE_UNIT_Z;
+        // With the cannon in the hand the bundle passes the hip outside the body (its waypoint follows the hip bone)
+        Ogre::Vector3 waypoint=Ogre::Vector3::ZERO;
+        const Ogre::Vector3* via=nullptr;
+        if(beaming && !mGhostHipBone.empty() && body->hasSkeleton() && body->getSkeleton()->hasBone(mGhostHipBone))
+        {
+            const Ogre::Bone* hip=body->getSkeleton()->getBone(mGhostHipBone);
+            waypoint=getEntityNode()->_getFullTransform()*(hip->_getDerivedPosition()+hip->_getDerivedOrientation()*mGhostHipOffset);
+            via=&waypoint;
+        }
+        // The flat bundle turns its face to the camera
+        Ogre::Viewport* viewport=RenderManager::getSingleton().getViewport();
+        const Ogre::Vector3 view=viewport!=nullptr && viewport->getCamera()!=nullptr?
+            viewport->getCamera()->getDerivedDirection():Ogre::Vector3::ZERO;
+        Ogre::Vector3 portEnd,rearEnd;
+        shapeGhostCableBundle(*mGhostHose,port,portOut,rear,rearOut,radius,via,view,portEnd,rearEnd);
+        // The couplings sit on both ends, along the bundle's own ends (decision 936)
         for(size_t end=0;end<2;++end)
         {
             Ogre::SceneNode* coupling=scene->getSceneNode(getName()+"_GhostHoseCoupling"+std::to_string(end)+"Node");
-            const Ogre::Vector3 direction=(end==0?portOut:rearOut)*reach+sag;
+            const Ogre::Vector3 direction=end==0?portEnd:rearEnd;
             coupling->setPosition(end==0?port:rear);
             coupling->setOrientation(Ogre::Vector3::UNIT_Z.getRotationTo(direction));
-            coupling->setScale(Ogre::Vector3(radius,radius,radius));
+            coupling->setScale(Ogre::Vector3::UNIT_SCALE*(GHOST_BUNDLE_COUPLING*radius));
         }
     }
     if(beaming) { setGhostHunterWeaponsVisible(scene,*this,false);mGhostOwnWeaponsHidden=true; }
@@ -15611,10 +16189,14 @@ void Creature::updateGhostHuntVisuals(double seconds)
     if(mGhostBoxNode!=nullptr) mGhostBoxNode->setScale(getEntityNode()->getScale());
     // How far the trap is open and how bright its light shines this frame (decisions 801 and 806)
     double lidTarget=0.0,trapLight=0.0;
+    // The share of the suction into the cauldron shown this frame, below 0 while there is none
+    double suction=-1.0;
     const ConfigManager& config=ConfigManager::getSingleton();
     if(mGhostBoxNode!=nullptr)
     {
         mGhostBoxNode->setVisible(lyingBox);
+        // no trap on the floor, no pedal and cable (they are shown again below while it lies there for the catch)
+        updateGhostTrapCable(*scene,false);
         GhostEntity* ghost=static_cast<GhostEntity*>(getGameMap()->getEntityFromTypeAndName(GameEntityType::ghostEntity,mGhostThrowTarget));
         // Decision 936 point 2, state 8: the hunter lifts a previously dropped lying box (GhostBoxEntity) from the floor.
         // Its own mesh is hidden while his trap shows the lift from the place where it lay; once the server has taken
@@ -15676,10 +16258,12 @@ void Creature::updateGhostHuntVisuals(double seconds)
                 // (RoomGhostRoom::getTrapSocketPosition) lies within reach of his hand, where the server keeps the
                 // ghost. Over the first GhostPutInSeconds the hunter reaches out with the shut trap and sets it down onto
                 // the seat by hand (decision 936 point 3: his generated reach pose, the trap leaves his hand only near the
-                // seat and comes down onto it from above, eased, bottom on the seat); then the ghost flows out of the
-                // trap over the rim into the cauldron (GhostEntity::updateLook). The trap stays shut, the glow of the
-                // seat shines. The whole delivery of one ghost is the transfer time, GhostTransferSeconds times the
-                // CatchTime research (20, 16, 13.3 s). Further ghosts of the pack follow without a new put-in.
+                // seat and comes down onto it from above, eased, bottom on the seat); then the trap opens on the shelf,
+                // the ghost stays inside and the content of the trap is drawn straight up out of it into the suction
+                // nozzle as a green stream (updateGhostSuctionStream) until the trap is empty, and the trap shuts again
+                // (owner decisions of 2026-11-28); the glow of the seat shines. The whole delivery of one
+                // ghost is the transfer time, GhostTransferSeconds times the CatchTime research (20, 16, 13.3 s).
+                // Further ghosts of the pack follow without a new put-in.
                 const Ogre::Vector3 seat=ghost->getPosition();
                 const double putIn=config.getRoomConfigDouble("GhostPutInSeconds");
                 const double transferSeconds=SkillManager::getResearchValue(getSeat(),SkillType::roomGhostRoom,
@@ -15735,11 +16319,16 @@ void Creature::updateGhostHuntVisuals(double seconds)
                     share=(mGhostFlowClock-putIn)/(transferSeconds-putIn);
                 if(inserted<1.0f) share=0.0;
                 mGhostTransferShown=std::max(mGhostTransferShown,std::max(0.0,std::min(1.0,share)));
-                // Once shut the trap stays shut (decision 865); the glow of the seat shines while the ghost flows
-                mGhostLidShown=0.0;
+                // At the cauldron the trap opens for each ghost and shuts after it (owner decision of 2026-11-28, in place
+                // of decision 865's shut trap there; caught traps elsewhere stay shut), with the lid clip of the catch;
+                // the glow of the seat shines while the ghost flows
+                mGhostLidShown=inserted>=1.0f?GhostTransferPath::lid(mGhostTransferShown):0.0;
+                lidTarget=mGhostLidShown;
                 trapLight=inserted>=1.0f?1.0:0.0;
                 mGhostCaptureShown=0.0;
-                ghost->setTransferTarget(mGhostDeliveryMouth);
+                // The ghost stays in the trap: while the flaps are open its content is drawn up into the nozzle as the
+                // green stream (owner decision of 2026-11-28), from the trap's opening to the nozzle's mouth
+                if(inserted>=1.0f) suction=mGhostTransferShown;
             }
             else if(mGhostBoxMode==7)
             {
@@ -15789,8 +16378,11 @@ void Creature::updateGhostHuntVisuals(double seconds)
             if(ghost!=nullptr)
             {
                 ghost->setCaptureProgress(mGhostCaptureShown);mGhostShrinkTarget=mGhostThrowTarget;
-                ghost->setTransferProgress(mGhostBoxMode==5?mGhostTransferShown:0.0);
             }
+            // The trap's cable (owner decision of 2026-11-28): while the trap lies on the floor for the catch - the beam,
+            // the snap, lying shut and the pick-up - its foot pedal lies at the hunter's feet and the cable runs from the
+            // trap to it, as long as the distance is
+            updateGhostTrapCable(*scene,mGhostBoxMode==3 || mGhostBoxMode==4 || mGhostBoxMode==6 || mGhostBoxMode==7);
             // The hinged lid of the box mesh turns open on its "Open" clip: 0 shut, the clip end fully open.
             Ogre::Entity* trap=static_cast<Ogre::Entity*>(mGhostBoxNode->getAttachedObject(static_cast<unsigned short>(0)));
             if(trap->hasSkeleton() && trap->hasAnimationState("Open"))
@@ -15799,6 +16391,10 @@ void Creature::updateGhostHuntVisuals(double seconds)
                 open->setEnabled(true);open->setLoop(false);
                 open->setTimePosition(static_cast<Ogre::Real>(mGhostLidShown)*open->getLength());
             }
+            // The suction stream rises out of the trap's opening, just below its top, into the nozzle's mouth
+            const Ogre::Real trapTop=trap->getMesh()->getBounds().getMaximum().z*mGhostBoxNode->getScale().z;
+            updateGhostSuctionStream(*scene,suction,position+Ogre::Vector3(0.0f,0.0f,GHOST_STREAM_INSET*trapTop),
+                mGhostDeliveryMouth,seconds);
             // The open trap lights up in the green-white of the beam (decision 806): a bright glow in its opening and a
             // light cone shining up out of it, for the whole time it is open, fading when the lid snaps shut.
             if(trapLight>0.0)
@@ -15841,6 +16437,7 @@ void Creature::updateGhostHuntVisuals(double seconds)
         }
     }
     if(trapLight<=0.0 && mGhostTrapNode!=nullptr) mGhostTrapNode->setVisible(false);
+    if(suction<0.0 && mGhostStreamNode!=nullptr) mGhostStreamNode->setVisible(false);
     // Decision 936 points 2 and 3: the generated pose layer over the Idle clip, built when its phase begins (again if the
     // hunter has turned since), eased in and out by its weight every frame, removed when its phase ends
     // (the state is looked up by its name every frame: a hunter entity built anew has lost it and gets it again)

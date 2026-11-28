@@ -22,6 +22,15 @@ Owner decision 894 replaces the dynamic device beside the hunter by the permanen
 (models/GhostCauldron.mesh, bone DeliverySocket): RoomGhostRoom::getTrapSocketPosition(anchor) is the middle of the 2x2
 block plus the offset (0.5, 0.82, 1.1); the hunter stands on RoomGhostRoom::getTrapStandingTile, the tile on the +Y side
 0.68 from the seat, and faces -Y; reserveCauldron sends him to that one tile. No device, hinge or arm is built any more.
+The owner decision of 2026-11-28 (the approved closed cauldron): the seat is the cauldron's stone shelf, offset
+(-0.4935, 0.5779, 0.4433), the hunter stands on the +Y tile in front of the block's left tile, 0.922 from it. There the
+trap opens with the lid clip of the catch (in place of decision 865's shut trap at the cauldron), its content is drawn
+into the suction nozzle over the shelf (RoomGhostRoom::getCauldronMouthPosition, offset (-0.4792, 0.5706, 0.7515)), and
+the trap shuts again. A later owner decision of the same day replaces the rising ghost: the ghost stays hidden in the
+trap and is never shown again; the content goes up out of the open trap as a glowing green stream, like a waterfall
+running upwards (GhostTransferPath::stream drawn by Creature::updateGhostSuctionStream): its head rises into the nozzle,
+it grows denser, thins out, its tail leaves the trap and rises into the nozzle (the trap is sucked empty), and only then
+the flaps shut. The stream ends inside the nozzle, which hides it.
 """
 from pathlib import Path
 import math
@@ -142,12 +151,13 @@ socket_body = body(room, 'Ogre::Vector3 RoomGhostRoom::getTrapSocketPosition(con
 has(socket_body, 'the exact offset of the seat',
     'return Ogre::Vector3(static_cast<float>(anchor.getX())+0.5f+TRAP_SOCKET_OFFSET_X,',
     'static_cast<float>(anchor.getY())+0.5f+TRAP_SOCKET_OFFSET_Y,TRAP_SOCKET_OFFSET_Z);')
-has(room, 'the measured offset', 'static const float TRAP_SOCKET_OFFSET_X=0.5f;', 'static const float TRAP_SOCKET_OFFSET_Y=0.82f;',
-    'static const float TRAP_SOCKET_OFFSET_Z=1.1f;')
+# Since 2026-11-28 the seat is the stone shelf of the approved closed cauldron, under its suction nozzle
+has(room, 'the measured offset', 'static const float TRAP_SOCKET_OFFSET_X=-0.4935f;',
+    'static const float TRAP_SOCKET_OFFSET_Y=0.5779f;', 'static const float TRAP_SOCKET_OFFSET_Z=0.4433f;')
 for old in ('TRAP_SOCKET_HEIGHT', '1.574', 'GhostDeliveryHandReach', 'GhostDeliveryHeight', 'standing.getX()'):
     assert old not in room, ('no socket over the middle of the mouth, no device beside the hunter', old)
 standing_body = body(room, 'Tile* RoomGhostRoom::getTrapStandingTile(GameMap& map, const Tile& anchor)')
-has(standing_body, 'the +Y side of the block', 'return map.getTile(anchor.getX()+1,anchor.getY()+2);')
+has(standing_body, 'the +Y side of the block', 'return map.getTile(anchor.getX(),anchor.getY()+2);')
 reserve = body(room, 'Tile* RoomGhostRoom::reserveCauldron(Creature& hunter)')
 has(reserve, 'the hunter walks to the one place beside the seat', 'Tile* best=getTrapStandingTile(*getGameMap(),*cauldron.anchor);')
 assert 'for(int y=-1;y<=2;++y)' not in reserve, 'no choice of any ring tile any more'
@@ -155,10 +165,12 @@ has(read('source/rooms/RoomGhostRoom.h'), 'declarations', 'static Ogre::Vector3 
     'static Tile* getTrapStandingTile(GameMap& map, const Tile& anchor);',
     'static Ogre::Vector3 getCauldronMouthPosition(const Ogre::Vector3& cauldron);', 'static float getCauldronRimRadius();')
 # Measured once on the export of models/GhostCauldron.mesh (rim and top of the pot, ectoplasm top of the state file)
-has(body(room, 'Ogre::Vector3 RoomGhostRoom::getCauldronMouthPosition('), 'mouth on the mesh', 'static const float ECTOPLASM_SURFACE_HEIGHT=1.049f;')
+has(body(room, 'Ogre::Vector3 RoomGhostRoom::getCauldronMouthPosition('), 'suction nozzle on the mesh',
+    'static const float NOZZLE_OFFSET_X=-0.4792f,NOZZLE_OFFSET_Y=0.5706f,NOZZLE_HEIGHT=0.7515f;',
+    'return Ogre::Vector3(cauldron.x+NOZZLE_OFFSET_X,cauldron.y+NOZZLE_OFFSET_Y,NOZZLE_HEIGHT);')
 has(body(room, 'float RoomGhostRoom::getCauldronRimRadius()'), 'rim on the mesh', 'static const float RIM_RADIUS=0.68f;')
-rim_radius, rim_top, surface_height = 0.68, 1.14, 1.049
-seat_offset = (0.5, 0.82, 1.1)
+seat_offset = (-0.4935, 0.5779, 0.4433)
+nozzle_offset = (-0.4792, 0.5706, 0.7515)
 
 
 # Model of getTrapSocketPosition and getTrapStandingTile for the block with its anchor in (0, 0); the middle of the block is (0.5, 0.5)
@@ -166,18 +178,19 @@ def device_for(anchor_x, anchor_y):
     return anchor_x + 0.5 + seat_offset[0], anchor_y + 0.5 + seat_offset[1], seat_offset[2]
 
 
-stand = (1, 2)
+stand = (0, 2)
 hand_reach = math.hypot(device_for(0, 0)[0] - stand[0], device_for(0, 0)[1] - stand[1])
-assert abs(hand_reach - 0.68) < 1e-9, hand_reach
-assert abs(device_for(0, 0)[0] - stand[0]) < 1e-9 and device_for(0, 0)[1] < stand[1], 'the hunter faces -Y towards the seat'
-assert 0 < hand_reach <= 0.7, 'the hand reaches the seat without a step'
+# The shelf lies 0.42 inside the block's front edge: measured once, 0.922 from the middle of the nearest outside tile
+assert abs(hand_reach - 0.9221) < 1e-4, hand_reach
+assert abs(device_for(0, 0)[0] - stand[0]) < 0.01 and device_for(0, 0)[1] < stand[1], 'the hunter faces -Y towards the seat'
 dx, dy, dz = device_for(0, 0)
-assert math.hypot(dx - 0.5, dy - 0.5) > rim_radius, 'the seat lies on the rim neck, outside the rolled rim, not over the mouth'
-assert dz <= rim_top and dz >= 1.0, dz
+assert abs(dz - 0.4433) < 1e-9, 'the seat is the top of the stone shelf'
+nx, ny, nz = nozzle_offset
+assert math.hypot(nx - seat_offset[0], ny - seat_offset[1]) < 0.02 and nz - dz > 0.25, 'the nozzle hangs over the seat'
 assert stand not in [(x, y) for x in range(2) for y in range(2)], 'the standing tile lies outside the block'
 has(body(room, 'void RoomGhostRoom::createCauldronObjects()'), 'cauldron centred on its block', 'tile->getX()+0.5f,tile->getY()+0.5f,0.0f,0.0f,false);')
 assets = read('source/tests/check_ghost_assets.py')
-has(assets, 'the seat marker of the export is checked there', 'zip(offset,(.5,.82,1.1))')
+has(assets, 'the seat marker of the export is checked there', 'zip(offset,(-.4935,.5779,.4433))')
 if ROOM_ASSETS:
     mesh = room_file('models/GhostCauldron.mesh').read_bytes()
     assert b'GhostEctoplasm\n' in mesh
@@ -190,7 +203,8 @@ has(refresh, 'transferred share sent', 'else if(boxMode==5)', 'const double tran
 visuals = body(creature, 'void Creature::updateGhostHuntVisuals(double seconds)')
 has(visuals, 'the shut trap put into the device beside the hunter',
     'const bool lyingBox=mGhostBoxMode==1 || mGhostBoxMode==3 || mGhostBoxMode==4 || mGhostBoxMode==5 || mGhostBoxMode==6 || mGhostBoxMode==7;',
-    'ghost->setTransferProgress(mGhostBoxMode==5?mGhostTransferShown:0.0);', 'mGhostHeldBox->setVisible(mGhostBoxMode==2);')
+    'updateGhostSuctionStream(*scene,suction,position+Ogre::Vector3(0.0f,0.0f,GHOST_STREAM_INSET*trapTop),',
+    'mGhostDeliveryMouth,seconds);', 'mGhostHeldBox->setVisible(mGhostBoxMode==2);')
 delivery = visuals[visuals.index('else if(mGhostBoxMode==5)'):visuals.index('else if(mGhostBoxMode==6)')]
 ordered_parts = ('const Ogre::Vector3 seat=ghost->getPosition();',
     'const double putIn=config.getRoomConfigDouble("GhostPutInSeconds");',
@@ -213,7 +227,9 @@ ordered_parts = ('const Ogre::Vector3 seat=ghost->getPosition();',
     'share=(mGhostFlowClock-putIn)/(transferSeconds-putIn);',
     'if(inserted<1.0f) share=0.0;',
     'mGhostTransferShown=std::max(mGhostTransferShown,std::max(0.0,std::min(1.0,share)));',
-    'mGhostLidShown=0.0;', 'trapLight=inserted>=1.0f?1.0:0.0;', 'ghost->setTransferTarget(mGhostDeliveryMouth);')
+    # the trap opens on the shelf for each ghost and shuts after it (owner decision of 2026-11-28)
+    'mGhostLidShown=inserted>=1.0f?GhostTransferPath::lid(mGhostTransferShown):0.0;', 'lidTarget=mGhostLidShown;',
+    'trapLight=inserted>=1.0f?1.0:0.0;', 'if(inserted>=1.0f) suction=mGhostTransferShown;')
 position = -1
 for part in ordered_parts:
     found = delivery.find(part, position + 1)
@@ -222,114 +238,115 @@ for part in ordered_parts:
 assert 'mGhostTransferShown+=(share-mGhostTransferShown)' not in delivery, 'decision 936: no chase of the 1.4 Hz server share'
 for removed in ('Hinge', 'buildGhostDeliveryDevice', 'swing', 'GHOST_DEVICE', 'yaw'):
     assert removed not in delivery, ('no device is built or swung any more', removed)
-for removed in ('lidTarget', 'poured', 'GhostLidOpenSeconds'):
-    assert removed not in delivery, ('the trap no longer opens in the device', removed)
+for removed in ('poured', 'GhostLidOpenSeconds'):
+    assert removed not in delivery, ('the trap opens only on the transfer path, not on the catch timing', removed)
 for removed in ('destroyGhostDelivery', 'buildGhostDeliveryDevice', 'addGhostDeviceBox', 'mGhostDeliveryHinge', 'mGhostDeliveryNode', 'mGhostDeliveryDevice'):
     assert removed not in creature and removed not in read('source/entities/Creature.h'), ('the dynamic device is removed', removed)
 mouth_body = body(creature, 'static Ogre::Vector3 ghostCauldronMouthNear(')
 has(mouth_body, 'the ghost flows into the nearest cauldron', 'entity->getMeshName()!="GhostCauldron"',
     'RoomGhostRoom::getCauldronMouthPosition(best->getPosition())')
-has(body(creature, 'void Creature::clearGhostHuntVisuals()'), 'reset', 'ghost->setTransferProgress(0.0);', 'mGhostTransferShown=0.0;',
+has(body(creature, 'void Creature::clearGhostHuntVisuals()'), 'reset', 'mGhostStreamClock=0.0;', 'mGhostTransferShown=0.0;',
+    'if(mGhostStreamChain!=nullptr) { scene->destroyBillboardChain(mGhostStreamChain);mGhostStreamChain=nullptr; }',
+    'if(mGhostStreamMotes!=nullptr) { scene->destroyBillboardSet(mGhostStreamMotes);mGhostStreamMotes=nullptr; }',
     'mGhostDeliveryGhost.clear();mGhostDeliveryClock=0.0;')
 ghost = read('source/entities/GhostEntity.cpp')
 look = body(ghost, 'void GhostEntity::updateLook()')
-has(look, 'transfer look', 'if(mState == GhostState::boxed && transfer > 0.0)',
-    'const Ogre::Vector3 mouth = mHasTransferTarget ? mTransferTarget : mPosition;',
-    'const GhostTransferPath::Point point = GhostTransferPath::at(transfer, mPosition, mouth);',
-    'node->setPosition(point.position);', 'alpha = 0.45f * static_cast<float>(point.visible);', 'node->setVisible(true);')
-# Decision 936 point 4: one smooth path of the share (the model below mirrors it with the constants of the header)
-path_code = body(ghost, 'GhostTransferPath::Point GhostTransferPath::at(')
-has(path_code, 'the smooth path',
-    'const double radius = (start + (RADIUS - start) * ease(0.03, APPROACH, t)) * (1.0 - ease(CLOSE, 1.0, t));',
-    'const double angle = startAngle + TURNS * 2.0 * Ogre::Math::PI *',
-    '(t < EASE_IN ? t * t / (2.0 * EASE_IN) : t - 0.5 * EASE_IN) / (1.0 - 0.5 * EASE_IN);',
-    'const double top = std::max(trap.z, mouth.z) + RISE;',
-    'const double height = trap.z + (top - trap.z) * ease(0.0, 0.1, t) - (top - mouth.z) * even(0.08, 0.92, 0.12, t) -',
-    'SINK * ease(0.9, 1.0, t);',
-    'point.visible = ease(0.0, 0.05, t) * (1.0 - ease(0.9, 0.99, t));')
-has(body(ghost, 'double GhostTransferPath::ease('), 'smooth step', 'return x * x * (3.0 - 2.0 * x);')
-has(body(ghost, 'double GhostTransferPath::even('), 'even rate with eased ends', 'return x * x / (2.0 * e) / total;',
-    'return (total - (1.0 - x) * (1.0 - x) / (2.0 * e)) / total;', 'return (x - 0.5 * e) / total;')
 ghost_header = read('source/entities/GhostEntity.h')
+# The ghost stays hidden in the trap at the cauldron: nothing of the transfer shows the ghost itself any more
+has(look, 'the boxed ghost stays hidden', 'node->setVisible(mState != GhostState::boxed);', 'alpha = 0.0f;')
+for removed in ('mTransferProgress', 'mTransferTarget', 'GhostTransferPath::at', 'node->setVisible(true);'):
+    assert removed not in look and removed not in ghost_header, ('no ghost rises out of the trap any more', removed)
+for removed in ('setTransferProgress', 'setTransferTarget'):
+    assert removed not in ghost_header and removed not in creature, ('the ghost gets no transfer share any more', removed)
+# The stream: one smooth function of the share (the model below mirrors it with the constants of the header)
+stream_code = body(ghost, 'GhostTransferPath::Stream GhostTransferPath::stream(')
+has(stream_code, 'the stream of the share',
+    'const double head = std::max(0.0, std::min(1.0, (t - LID_OPEN) / (STREAM_REACH - LID_OPEN)));',
+    'const double tail = std::max(0.0, std::min(1.0, (t - STREAM_EMPTY) / (STREAM_GONE - STREAM_EMPTY)));',
+    'stream.head = head * head;', 'stream.tail = tail * tail;',
+    'stream.density = ease(LID_OPEN, STREAM_DENSE, t) * (1.0 - ease(STREAM_THIN, STREAM_GONE, t));')
+has(body(ghost, 'double GhostTransferPath::lid('), 'the lid of the trap', 'return ease(0.0, LID_OPEN, t) * (1.0 - ease(LID_SHUT, 1.0, t));')
+has(body(ghost, 'double GhostTransferPath::ease('), 'smooth step', 'return x * x * (3.0 - 2.0 * x);')
 path_constants = {name: float(value) for name, value in
                   re.findall(r'static constexpr double (\w+) = ([\d.]+);', ghost_header)}
-assert set(path_constants) >= {'RADIUS', 'TURNS', 'APPROACH', 'CLOSE', 'EASE_IN', 'RISE', 'SINK'}, path_constants
-has(read('source/entities/GhostEntity.h'), 'the mouth the ghost flows into',
-    'void setTransferTarget(const Ogre::Vector3& mouth) { mTransferTarget = mouth; mHasTransferTarget = true; }')
-assert look.index('if(mState == GhostState::boxed && transfer > 0.0)') < look.index('setMeshOpacity(alpha);')
+# Fixed for the suction stream: the head is in the nozzle after 0.06 of the transfer, densest from 0.35 to 0.7, the trap
+# empty from 0.78, the stream gone at 0.9, before the lid shuts from 0.93
+assert path_constants == {'LID_OPEN': 0.04, 'LID_SHUT': 0.93, 'STREAM_REACH': 0.1, 'STREAM_DENSE': 0.35,
+                          'STREAM_THIN': 0.7, 'STREAM_EMPTY': 0.78, 'STREAM_GONE': 0.9}, path_constants
+# The hunter draws the stream: glowing bands and rising motes in the beam's green, from the trap's opening up to
+# GHOST_STREAM_DEPTH inside the nozzle, hidden without a suction
+stream_draw = body(creature, 'void Creature::updateGhostSuctionStream(')
+has(stream_draw, 'the drawn stream',
+    'const GhostTransferPath::Stream stream=GhostTransferPath::stream(std::max(0.0,share));',
+    'if(share<0.0 || stream.head<=stream.tail || stream.density<=0.0)',
+    'if(mGhostStreamNode!=nullptr) mGhostStreamNode->setVisible(false);',
+    'mGhostStreamChain->setMaterialName("GhostBeam");', 'mGhostStreamMotes->setMaterialName("GhostBeam");',
+    'const Ogre::Vector3 end=mouth+Ogre::Vector3(0.0f,0.0f,GHOST_STREAM_DEPTH);',
+    'const double way=stream.tail+(stream.head-stream.tail)*static_cast<double>(i)/static_cast<double>(GHOST_STREAM_SEGMENTS);',
+    'if(way<stream.tail || way>stream.head)')
+assert 'Random::' not in stream_draw, 'the stream is the same every frame for the same clock'
+has(creature, 'the stream constants', 'static const Ogre::Real GHOST_STREAM_INSET=0.8f;',
+    'static const Ogre::Real GHOST_STREAM_DEPTH=0.1f;', 'static const Ogre::Real GHOST_STREAM_BASE_WIDTH=0.32f;',
+    'static const Ogre::Real GHOST_STREAM_TOP_WIDTH=0.1f;')
+has(visuals, 'no stream outside the suction', 'if(suction<0.0 && mGhostStreamNode!=nullptr) mGhostStreamNode->setVisible(false);')
 
 
-# 5. Model of the timeline: 20 s at 1.4 turns per second; the put-in first, then the ghost visible for the whole flow,
-# out of the trap in the seat over the rim into the mouth, ends in the ectoplasm; the trap stays shut. The model is the
-# smooth path of decision 936 (GhostTransferPath::at with the constants of the header).
+# 5. Model of the timeline: 20 s at 1.4 turns per second; the put-in first, then the trap opens, the ghost is drawn
+# straight up out of it into the nozzle, visible until it is in the nozzle, and the trap shuts. The model is the
+# smooth path of decision 936 (GhostTransferPath::at and ::lid with the constants of the header).
 def ease(a, b, t):
     x = max(0.0, min(1.0, (t - a) / (b - a)))
     return x * x * (3.0 - 2.0 * x)
 
 
-def even(a, b, soft, t):
-    x = max(0.0, min(1.0, (t - a) / (b - a)))
-    total = 1.0 - soft
-    if x < soft:
-        return x * x / (2.0 * soft) / total
-    if x > 1.0 - soft:
-        return (total - (1.0 - x) ** 2 / (2.0 * soft)) / total
-    return (x - 0.5 * soft) / total
-
-
-def ghost_at(share, device, mouth):
+def stream_at(share):
+    """(head, tail, density) of the suction stream at a share."""
     c = path_constants
     t = max(0.0, min(1.0, share))
-    start = math.hypot(device[0] - mouth[0], device[1] - mouth[1])
-    start_angle = math.atan2(device[1] - mouth[1], device[0] - mouth[0])
-    radius = (start + (c['RADIUS'] - start) * ease(0.03, c['APPROACH'], t)) * (1.0 - ease(c['CLOSE'], 1.0, t))
-    ramp = t * t / (2.0 * c['EASE_IN']) if t < c['EASE_IN'] else t - 0.5 * c['EASE_IN']
-    angle = start_angle + c['TURNS'] * 2.0 * math.pi * ramp / (1.0 - 0.5 * c['EASE_IN'])
-    top = max(device[2], mouth[2]) + c['RISE']
-    lift = device[2] + (top - device[2]) * ease(0.0, 0.1, t) - (top - mouth[2]) * even(0.08, 0.92, 0.12, t) - \
-        c['SINK'] * ease(0.9, 1.0, t)
-    visible = ease(0.0, 0.05, t) * (1.0 - ease(0.9, 0.99, t))
-    return 0.45 * visible, mouth[0] + radius * math.cos(angle), mouth[1] + radius * math.sin(angle), lift, t
+    head = max(0.0, min(1.0, (t - c['LID_OPEN']) / (c['STREAM_REACH'] - c['LID_OPEN'])))
+    tail = max(0.0, min(1.0, (t - c['STREAM_EMPTY']) / (c['STREAM_GONE'] - c['STREAM_EMPTY'])))
+    return head * head, tail * tail, ease(c['LID_OPEN'], c['STREAM_DENSE'], t) * (1.0 - ease(c['STREAM_THIN'], c['STREAM_GONE'], t))
+
+
+def lid_at(share):
+    t = max(0.0, min(1.0, share))
+    return ease(0.0, path_constants['LID_OPEN'], t) * (1.0 - ease(path_constants['LID_SHUT'], 1.0, t))
 
 
 turns_per_second = float(re.search(r'double ODApplication::turnsPerSecond = ([\d.]+);', read('source/ODApplication.cpp')).group(1))
 if CONTENT:
     duration = transfer_seconds * turns_per_second
     assert abs(duration - 28.0) < 1e-9, duration
-surface = surface_height
-mouth = (0.5, 0.5, surface)
 for x, y in [(0, 0)]:
     device = device_for(x, y)
-    for step in range(1, 1000):
-        alpha, gx, gy, lift, spiral = ghost_at(step / 1000.0, device, mouth)
-        if step < 990:
-            assert alpha > 0.0, ('ghost visible during the whole flow until it is sucked in', step)
-        from_mouth = math.hypot(gx - 0.5, gy - 0.5)
-        if spiral >= path_constants['APPROACH']:
-            assert from_mouth <= path_constants['RADIUS'] + 1e-9 <= 0.53, ('inside the cauldron mouth once over it', x, y, step, from_mouth)
-        if from_mouth > rim_radius:
-            assert lift > rim_top or math.hypot(gx - device[0], gy - device[1]) <= 0.11, ('over the rim, not through it', x, y, step)
-    start = ghost_at(0.001, device, mouth)
-    assert math.hypot(start[1] - device[0], start[2] - device[1]) <= 0.11, ('it leaves the device', x, y)
-    end = ghost_at(1.0, device, mouth)
-    assert end[0] < 1e-9 and end[3] < surface and math.hypot(end[1] - 0.5, end[2] - 0.5) <= 0.11, ('ends faded in the ectoplasm', end)
-    assert ghost_at(0.9, device, mouth)[3] < ghost_at(0.5, device, mouth)[3] < ghost_at(0.1, device, mouth)[3]
+    mouth = (x + 0.5 + nozzle_offset[0], y + 0.5 + nozzle_offset[1], nozzle_offset[2])
+    # The stream goes straight up from the trap on the shelf into the nozzle over it
+    assert math.hypot(mouth[0] - device[0], mouth[1] - device[1]) < 0.02 and mouth[2] > device[2] + 0.25, (device, mouth)
+    previous = (0.0, 0.0)
+    for step in range(0, 1001):
+        share = step / 1000.0
+        head, tail, density = stream_at(share)
+        if head > tail or density > 0.0:
+            assert lid_at(share) > 0.999, ('the stream flows only while the lid is fully open', step)
+        assert 0.0 <= tail <= head <= 1.0, ('the tail follows the head', step)
+        assert head >= previous[0] and tail >= previous[1], ('the stream only rises', step)
+        previous = (head, tail)
+        if share <= path_constants['LID_OPEN'] or share >= path_constants['STREAM_GONE']:
+            assert head == tail or density == 0.0, ('no stream before the lid is open or after the trap is empty', step)
+        if path_constants['STREAM_DENSE'] <= share <= path_constants['STREAM_THIN']:
+            assert head == 1.0 and tail == 0.0 and density == 1.0, ('the full stream from the trap into the nozzle', step)
+    assert lid_at(0.0) == 0.0 and lid_at(1.0) == 0.0 and lid_at(0.5) == 1.0, 'shut, open for the stream, shut again'
+    assert stream_at(0.0) == (0.0, 0.0, 0.0), 'nothing flows before the trap is open'
+    assert stream_at(path_constants['STREAM_GONE'])[1] == 1.0, 'the trap is empty, the tail is in the nozzle'
+    assert path_constants['STREAM_GONE'] < path_constants['LID_SHUT'], 'the flaps shut only after the trap is empty'
     if CONTENT:
-        # Decision 936 point 4, smooth: the flow of 18 s drawn at 60 frames a second has no jump and no sudden change of
-        # speed; it circles with one even angular speed from the end of the ease-in until it is sucked in
+        # Decision 936 point 4, smooth: the flow of 18 s drawn at 60 frames a second has no jump of the head, the tail or
+        # the density
         frames = int((transfer_seconds - put_in) * 60)
-        points = [ghost_at(i / frames, device, mouth) for i in range(frames + 1)]
-        speeds = [math.dist(points[i][1:4], points[i + 1][1:4]) * 60 for i in range(frames)]
-        assert max(speeds) < 2.0, ('no jump', max(speeds))
-        assert max(abs(speeds[i + 1] - speeds[i]) * 60 for i in range(frames - 1)) < 3.0, 'no sudden change of speed'
-        middle = speeds[frames // 5:frames * 7 // 10]
-        assert max(middle) < 1.6 * min(middle), ('an even speed on the circle', min(middle), max(middle))
-        angles = [math.atan2(p[2] - 0.5, p[1] - 0.5) for p in points]
-        steps = [(angles[i + 1] - angles[i] + math.pi) % (2 * math.pi) - math.pi for i in range(frames)]
-        even_steps = steps[int(frames * path_constants['EASE_IN']) + 2:int(frames * 0.99)]
-        assert max(even_steps) - min(even_steps) < 1e-6, 'one even angular speed'
-        # (the last frame ends in the middle, where no angle is left)
-        assert abs(sum(steps[:-1]) / (2 * math.pi) - path_constants['TURNS']) < 0.01, 'five turns'
+        points = [stream_at(i / frames) for i in range(frames + 1)]
+        for k, limit in ((0, 0.05), (1, 0.05), (2, 0.01)):
+            jump = max(abs(points[i + 1][k] - points[i][k]) for i in range(frames))
+            assert jump < limit, ('no jump', k, jump)
 if CONTENT:
     # The put-in comes first and the whole delivery keeps the transfer time: 20, 16 and 13.3 s by the research
     for seconds in (20.0, 16.0, 20.0 * 0.667):
@@ -412,4 +429,4 @@ if CONTENT:
     assert [round(s, 1) for s in seconds_by_level] == [20.0, 16.0, 13.3], seconds_by_level
 else:
     content_packages.unchecked('check_ghost_transfer', ['CatchTime research line of config/skills.cfg'])
-print('ghost transfer: trap seat of the cauldron, hunter walks to its side, put-in, trap shut, 20 s, visible, resumed, CatchTime only: ok')
+print('ghost transfer: trap seat of the cauldron, hunter walks to its side, put-in, trap opens, green stream into the nozzle until the trap is empty, trap shuts, 20 s, resumed, CatchTime only: ok')

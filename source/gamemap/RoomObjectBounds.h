@@ -49,7 +49,7 @@ static const MeshBounds meshBounds[] = {
     {"FenceCorner", -.52f, -.52f, .52f, .52f},
     {"FenceStraight", -.52f, -.510148f, .52f, -.44942f},
     {"GhostBell", -.2889f, -.17f, .2889f, .397543f, .873001f},
-    {"GhostCauldron", -1.0f, -1.0f, 1.0f, 1.0f, 1.14f},
+    {"GhostCauldron", -1.0f, -1.0f, 1.0f, 1.0f, 1.5944f},
     {"GhostCauldronFill", -.2f, -.025f, .2f, .025f, .6f},
     {"GhostHook", -.2f, -.155f, .2f, .155f, .8000001f},
     {"GhostHookEmpty", -.028991f, -.1f, .028991f, .09f, .632913f},

@@ -49,6 +49,14 @@ enum class RelationshipEvent;
 struct RelationshipCreatureState;
 struct RelationshipSettings;
 class Building;
+//! \brief A point of a ghost hunter's back behind his pack (owner decision of 2026-11-28): its place in the binding pose
+//! and its bone weights (skeleton bone handle, weight), skinned every frame to keep the pack on the back.
+struct GhostPackContact
+{
+    Ogre::Vector3 mPosition;
+    std::vector<std::pair<unsigned short, float>> mBones;
+};
+
 class Creature;
 class CreatureAction;
 class CreatureActionHuntGhost;
@@ -1108,6 +1116,12 @@ public:
     void updateGhostHuntVisuals(double seconds);
     //! \brief Destroys this hunter's cosmetic scene objects and looping sound.
     void clearGhostHuntVisuals();
+    //! \brief Shows or hides the trap's foot pedal at the hunter's feet and shapes the cable from the trap's plug to it.
+    void updateGhostTrapCable(Ogre::SceneManager& scene, bool shown);
+    //! \brief Shows the green suction stream at a share of the transfer (owner decision of 2026-11-28, see
+    //! GhostTransferPath::stream) from the trap's opening up into the nozzle's mouth, or hides it for a share below 0.
+    void updateGhostSuctionStream(Ogre::SceneManager& scene, double share, const Ogre::Vector3& opening,
+        const Ogre::Vector3& mouth, double seconds);
     //! \brief Ends the generated pose layer of decision 936 (pick-up or put-in) and restores the skeleton blend mode.
     void stopGhostPose();
     //! \brief Pins all saved occupied cauldrons before the global equipment rebind pass.
@@ -2478,6 +2492,11 @@ private:
     double mGhostThrowTurns = 0.0;
     double mGhostThrowClientTurns = 0.0;
     Ogre::SceneNode* mGhostBoxNode = nullptr;
+    //! \brief The foot pedal of the technical trap at the hunter's feet and the cable from the trap on the floor to it
+    //! (owner decision of 2026-11-28), shown while the trap lies on the floor for the catch.
+    Ogre::SceneNode* mGhostPedalNode = nullptr;
+    Ogre::ManualObject* mGhostTrapCable = nullptr;
+    Ogre::SceneNode* mGhostTrapCableNode = nullptr;
     //! \brief The box held in the hunter's hand, attached to a hand bone (or to mGhostHandNode without hand bones).
     Ogre::Entity* mGhostHeldBox = nullptr;
     Ogre::SceneNode* mGhostHandNode = nullptr;
@@ -2493,9 +2512,9 @@ private:
     //! \brief The world direction the cannon's barrel points in this frame of the beam (decision 998): it follows the
     //! ghost smoothly and never pitches below GhostCannonMaxDownDegrees; zero while no beam is on.
     Ogre::Vector3 mGhostCannonAim = Ogre::Vector3::ZERO;
-    //! \brief The flexible hose from the pack to the cannon (decision 894): a textured tube re-shaped every frame between
-    //! the pack's port and the rear end of the cannon, wherever the cannon is (holster or hand), wound with coloured wires
-    //! (decision 998).
+    //! \brief The flexible hose from the pack to the cannon (decision 894): re-shaped every frame between the pack's port
+    //! and the rear end of the cannon, wherever the cannon is (holster or hand); since the owner decision of 2026-11-28
+    //! the flat bundle of four coloured cables (decision 998) with brass clamps of the approved gear template.
     Ogre::SceneNode* mGhostHoseNode = nullptr;
     Ogre::ManualObject* mGhostHose = nullptr;
     bool mGhostOwnWeaponsHidden = false;
@@ -2504,6 +2523,20 @@ private:
     double mGhostBeamSample = 0.0;
     uint32_t mGhostBeamSound = 0;
     Ogre::SceneNode* mGhostBackpackNode = nullptr;
+    //! \brief The chest bone the pack is strapped to (owner decision of 2026-11-28), empty without a skeleton, and the
+    //! pack node's place and turn in that bone's frame, taken from the binding pose; the node follows the bone every frame.
+    std::string mGhostPackBone;
+    Ogre::Vector3 mGhostPackBoneOffset = Ogre::Vector3::ZERO;
+    Ogre::Quaternion mGhostPackBoneTurn = Ogre::Quaternion::IDENTITY;
+    //! \brief The points of the hunter's back behind the pack's back plate in the binding pose with their bone weights,
+    //! skinned every frame so that the plate rests on the nearest one, and the plate's distance from the pack node along
+    //! its inward axis.
+    std::vector<GhostPackContact> mGhostPackContacts;
+    Ogre::Real mGhostPackPlate = 0.0f;
+    //! \brief The hip bone the cable bundle's waypoint follows while the cannon is in the hand (owner review of
+    //! 2026-11-28), empty without a skeleton, and the waypoint beside the hip in that bone's frame.
+    std::string mGhostHipBone;
+    Ogre::Vector3 mGhostHipOffset = Ogre::Vector3::ZERO;
     Ogre::SceneNode* mGhostBeamNode = nullptr;
     Ogre::BillboardChain* mGhostBeamChain = nullptr;
     Ogre::SceneNode* mGhostSparkNode = nullptr;
@@ -2515,6 +2548,13 @@ private:
     Ogre::SceneNode* mGhostTrapNode = nullptr;
     Ogre::BillboardSet* mGhostTrapGlow = nullptr;
     Ogre::BillboardChain* mGhostTrapCone = nullptr;
+    //! \brief The green suction stream from the trap on the cauldron's shelf up into the nozzle (owner decision of
+    //! 2026-11-28): glowing bands and wavering strands on mGhostStreamChain, rising motes on mGhostStreamMotes, and the
+    //! client seconds that move the light and the motes up the stream.
+    Ogre::SceneNode* mGhostStreamNode = nullptr;
+    Ogre::BillboardChain* mGhostStreamChain = nullptr;
+    Ogre::BillboardSet* mGhostStreamMotes = nullptr;
+    double mGhostStreamClock = 0.0;
     //! \brief Open share of the lying box's lid shown on the client, 0 closed, 1 open (decision 801).
     double mGhostLidShown = 0.0;
     //! \brief Client-smoothed share of the transfer of the ghost from the delivery device into the cauldron (decisions 845, 865).
