@@ -97,9 +97,9 @@ namespace
 //! The room ambience events that show the end of a possession: the keeper returns, or the creature fell
 static const std::string POSSESSION_END_EVENT = "SpellFxPossessEnd";
 static const std::string POSSESSION_LOST_EVENT = "SpellFxPossessLost";
-//! The messages shown when a possession ends, and their colours
-static const std::string POSSESSION_END_TEXT = "Your mind returns to the keeper's view.";
-static const std::string POSSESSION_LOST_TEXT = "Your creature fell. Your mind is torn back to the keeper's view.";
+//! The messages shown when a possession ends (text keys of the language files), and their colours
+static const std::string POSSESSION_END_TEXT = "ui.possession.end";
+static const std::string POSSESSION_LOST_TEXT = "ui.possession.lost";
 static const Ogre::ColourValue POSSESSION_END_COLOUR(0.75f, 0.7f, 1.0f);
 static const Ogre::ColourValue POSSESSION_LOST_COLOUR(1.0f, 0.55f, 0.5f);
 
@@ -249,7 +249,9 @@ void ODClient::playerDisconnected()
         mServerLost = true;
         return;
     }
-    std::string message = getPlayer() ? getPlayer()->getNick() + " disconnected from the server." : "A player disconnected.";
+    std::string message = getPlayer() ?
+        Translation::tr("ui.multiplayer.player_disconnected", {{"nick", Translation::resolve(getPlayer()->getNick())}}) :
+        Translation::tr("ui.multiplayer.someone_disconnected");
     // Place an event in the queue to inform the user about the disconnection.
     addEventMessage(new EventMessage(message));
     // TODO : try to reconnect to the server
@@ -630,7 +632,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 int32_t id;
                 OD_ASSERT_TRUE(packetReceived >> nick >> id);
                 mode->addPlayer(nick, id);
-                addEventMessage(new EventMessage(nick + " is now connected."));
+                addEventMessage(new EventMessage(Translation::tr("ui.multiplayer.player_connected",
+                    {{"nick", Translation::resolve(nick)}})));
             }
             break;
         }
@@ -721,8 +724,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             std::vector<std::string> missingPackages;
             if(ContentPackageCheck::readList(packetReceived, missingPackages) && !missingPackages.empty())
             {
-                mRefusalMessage = ContentPackageCheck::missingMessage(missingPackages);
-                OD_LOG_WRN("The server refused the join: " + mRefusalMessage);
+                mRefusalMessage = Translation::tr("ui.multiplayer.missing_packages",
+                    {{"packages", ContentPackageCheck::joinNames(missingPackages)}});
+                OD_LOG_WRN("The server refused the join: " + ContentPackageCheck::missingMessage(missingPackages));
                 disconnect();
                 mServerLost = true;
                 break;
@@ -1515,11 +1519,11 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             OD_ASSERT_TRUE(packetReceived >> playerFightingId);
             if(getPlayer()->getId() == playerFightingId)
             {
-                addEventMessage(new EventMessage("You are under attack!", EventShortNoticeType::majorGameEvent));
+                addEventMessage(new EventMessage(Translation::tr("ui.attack.you"), EventShortNoticeType::majorGameEvent));
             }
             else
             {
-                addEventMessage(new EventMessage("An ally is under attack!", EventShortNoticeType::majorGameEvent));
+                addEventMessage(new EventMessage(Translation::tr("ui.attack.ally"), EventShortNoticeType::majorGameEvent));
             }
 
             std::string fightMusic = gameMap->getLevelFightMusicFile();
@@ -2704,9 +2708,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 GameMode* gm = static_cast<GameMode*>(frameListener->getModeManager()->getCurrentMode());
                 gm->notifyPossessionEnded();
                 if(creatureLost)
-                    gm->displayText(POSSESSION_LOST_COLOUR, POSSESSION_LOST_TEXT);
+                    gm->displayText(POSSESSION_LOST_COLOUR, Translation::tr(POSSESSION_LOST_TEXT));
                 else
-                    gm->displayText(POSSESSION_END_COLOUR, POSSESSION_END_TEXT);
+                    gm->displayText(POSSESSION_END_COLOUR, Translation::tr(POSSESSION_END_TEXT));
             }
             break;
         }

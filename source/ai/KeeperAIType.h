@@ -46,7 +46,7 @@ namespace KeeperAITypes
 
     KeeperAIType fromString(const std::string& type);
     const std::string& toString(KeeperAIType type);
-    const std::string& toDisplayableString(KeeperAIType type);
+    std::string toDisplayableString(KeeperAIType type);
 }
 
 

@@ -30,23 +30,25 @@ namespace MultiplayerClientRules
 //! \brief Highest valid network port.
 const uint32_t MAX_PORT = 65535;
 
+// The messages below are text keys of the language files; the menus show them with Translation::tr.
+
 //! \brief Message shown in the main menu after the connection to the server was lost.
-const char* const LOST_SERVER_MESSAGE = "The connection to the server was lost.";
+const char* const LOST_SERVER_MESSAGE = "ui.multiplayer.lost_server";
 
 //! \brief Message shown in the lobby when not every seat has a player, a team and a faction.
-const char* const SEATS_NOT_FILLED_MESSAGE = "Every seat needs a player, a team and a faction before the game can start.";
+const char* const SEATS_NOT_FILLED_MESSAGE = "ui.multiplayer.seats_not_filled";
 
 //! \brief Message shown in the lobby when the server refused the start because the client is not the host.
-const char* const NOT_HOST_MESSAGE = "Only the host can start the game.";
+const char* const NOT_HOST_MESSAGE = "ui.multiplayer.not_host";
 
 //! \brief Message shown in the lobby when the server refused the start because it no longer configures the seats.
-const char* const WRONG_STATE_MESSAGE = "The game cannot be started now.";
+const char* const WRONG_STATE_MESSAGE = "ui.multiplayer.wrong_state";
 
 //! \brief Message shown in the lobby when the server refused the start with a reason this client does not know.
-const char* const START_REFUSED_MESSAGE = "The server did not start the game.";
+const char* const START_REFUSED_MESSAGE = "ui.multiplayer.start_refused";
 
 //! \brief Message shown in the join menu for a port that is not a number from 1 to 65535.
-const char* const INVALID_PORT_MESSAGE = "Please enter a port from 1 to 65535.";
+const char* const INVALID_PORT_MESSAGE = "ui.multiplayer.invalid_port";
 
 //! \brief Tells whether the client takes part in a multiplayer game: it talks to a server over the
 //! network, and that server is either remote (no local server runs) or the local multiplayer host.
@@ -107,8 +109,8 @@ inline bool areSeatsFilled(const std::vector<LobbySeatChoice>& seats)
     return true;
 }
 
-//! \brief Returns the lobby message for the reason code the server sent with startGameRefused. A value that is
-//! not a StartGameRefusal::Reason gives the general START_REFUSED_MESSAGE.
+//! \brief Returns the lobby message (its text key) for the reason code the server sent with startGameRefused. A value
+//! that is not a StartGameRefusal::Reason gives the general START_REFUSED_MESSAGE.
 inline const char* startRefusedMessage(int32_t reasonValue)
 {
     if(!StartGameRefusal::isReasonValue(reasonValue))

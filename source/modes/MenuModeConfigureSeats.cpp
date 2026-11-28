@@ -703,7 +703,7 @@ void MenuModeConfigureSeats::activate()
         combo->setSortingEnabled(false);
         if(seat->getPlayerType().compare(Seat::PLAYER_TYPE_INACTIVE) == 0)
         {
-            CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(Seat::PLAYER_TYPE_INACTIVE, Seat::PLAYER_TYPE_INACTIVE_ID);
+            CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(Gui::trCegui("ui.player.type.inactive"), Seat::PLAYER_TYPE_INACTIVE_ID);
             item->setSelectionBrushImage(selImg);
             combo->addItem(item);
             combo->setText(item->getText());
@@ -715,7 +715,7 @@ void MenuModeConfigureSeats::activate()
             {
                 KeeperAIType type = KeeperAITypes::displayOrder[i];
                 int32_t id = Seat::aITypeToPlayerId(type);
-                CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(KeeperAITypes::toDisplayableString(type), id);
+                CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(Gui::toCeguiText(KeeperAITypes::toDisplayableString(type)), id);
                 item->setSelectionBrushImage(selImg);
                 combo->addItem(item);
             }
@@ -726,7 +726,7 @@ void MenuModeConfigureSeats::activate()
             {
                 KeeperAIType type = KeeperAITypes::displayOrder[i];
                 int32_t id = Seat::aITypeToPlayerId(type);
-                CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(KeeperAITypes::toDisplayableString(type), id);
+                CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(Gui::toCeguiText(KeeperAITypes::toDisplayableString(type)), id);
                 item->setSelectionBrushImage(selImg);
                 combo->addItem(item);
             }
@@ -796,7 +796,7 @@ bool MenuModeConfigureSeats::launchSelectedButtonPressed(const CEGUI::EventArgs&
         if(!MultiplayerClientRules::areSeatsFilled(collectSeatChoices()))
         {
             OD_LOG_INF("The game is not started: not every seat has a player, a team and a faction");
-            showLobbyMessage(MultiplayerClientRules::SEATS_NOT_FILLED_MESSAGE);
+            showLobbyMessage(Translation::tr(MultiplayerClientRules::SEATS_NOT_FILLED_MESSAGE));
             return true;
         }
         showLobbyMessage("");
@@ -819,7 +819,7 @@ bool MenuModeConfigureSeats::launchSelectedButtonPressed(const CEGUI::EventArgs&
 void MenuModeConfigureSeats::showStartRefused(int32_t reasonValue)
 {
     LoadingScreen::finish();
-    showLobbyMessage(MultiplayerClientRules::startRefusedMessage(reasonValue));
+    showLobbyMessage(Translation::tr(MultiplayerClientRules::startRefusedMessage(reasonValue)));
 }
 
 //! \brief Reads for every seat of the lobby whether its player, team and faction are chosen (their combo shows a value).
