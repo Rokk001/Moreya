@@ -186,6 +186,16 @@ std::string tr(const std::string& key, const std::map<std::string, std::string>&
     }
     return text;
 }
+//! \brief A text reference "@<key>" with its values "|<name>=<value>" (the probes compare no references).
+std::string makeReference(const std::string& key, const std::map<std::string, std::string>& values = {}) {
+    std::string text = "@" + key;
+    for(const std::pair<const std::string, std::string>& value : values) text += "|" + value.first + "=" + value.second;
+    return text;
+}
+//! \brief A text reference with the fallback name as its value "_".
+std::string makeNameReference(const std::string& key, const std::string& fallback) {
+    return makeReference(key, {{"_", fallback}});
+}
 }
 namespace Random {
 std::mt19937 engine(20261024);
@@ -199,6 +209,8 @@ struct Weapon {
     std::string name="BasicAxeOrc", type="axe"; uint32_t hands=2;
     //! \brief Returns the fixture spawn equipment id.
     const std::string& getName() const { return name; }
+    //! \brief Returns the key of the name in the language files, as Weapon::getNameKey does.
+    std::string getNameKey() const { return DisplayText::makeKey("equipment", name); }
     //! \brief Returns the name the player reads of the fixture equipment: the id split into words, as
     //! Weapon::makeReadableName does for equipment without a DisplayName.
     std::string getDisplayName() const

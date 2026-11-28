@@ -598,8 +598,10 @@ for needle in ('NAV_SKILLS_BUTTON = "NavSkills"', 'skills->setEnabled(hasSkillTr
 # The keeper mark of the list (INGAME-QS-7 U-2) is filled from the roster entry, the row tooltip names it whole
 rows_fill = social_cpp[social_cpp.index('void SocialWindow::refreshListRows()'):]
 rows_fill = rows_fill[:rows_fill.index('\n}\n')]
-check('setFittedText(row->getChild("Keeper"), entry->keeper, false, "");' in rows_fill and
-      'rowValues["keeper"] = entry->keeper;' in rows_fill and '"ui.dungeonbook.row.tooltip"' in rows_fill and
+# (the keeper name may be a text reference of a computer player, resolved in the chosen language)
+check('const std::string keeper = Translation::resolve(entry->keeper);' in rows_fill and
+      'setFittedText(row->getChild("Keeper"), keeper, false, "");' in rows_fill and
+      'rowValues["keeper"] = keeper;' in rows_fill and '"ui.dungeonbook.row.tooltip"' in rows_fill and
       (english is None or english.get('ui.dungeonbook.row.tooltip') == '{name} ({class}), keeper {keeper}'),
       'every list entry marks the keeper of its creature')
 
