@@ -330,12 +330,12 @@ EXCEPTIONS = {
     ('source/gamemap/TileContainer.cpp', ', val='): 'log',
     ('source/gamemap/TileContainer.cpp', 'TileDistance x='): 'log',
     ('source/main.cpp', 'Allowed options'): 'tool',
-    ('source/main.cpp', 'An exception has occurred!'): 'exception',
-    ('source/main.cpp', 'An unkownn exception has occurred!'): 'exception',
+    ('source/main.cpp', 'An exception has occurred!'): 'fallback',
+    ('source/main.cpp', 'An unkownn exception has occurred!'): 'fallback',
     ('source/main.cpp', 'Help'): 'tool',
     ('source/main.cpp', 'Moreya'): 'name',
     ('source/main.cpp', 'Moreya version: '): 'tool',
-    ('source/main.cpp', 'Unkown Exception'): 'exception',
+    ('source/main.cpp', 'Unkown Exception'): 'fallback',
     ('source/main.cpp', 'produce help message'): 'tool',
     ('source/main.cpp', 'unknown exception'): 'exception',
     ('source/modes/EditorMode.cpp', 'Moreya '): 'identifier',
@@ -619,7 +619,7 @@ EXCEPTIONS = {
     ('source/utils/Translation.cpp', ": no '=' in the line"): 'log',
 }
 # Exceptions per reason, counted once for this branch
-EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 5, 'fallback': 17, 'identifier': 46, 'log': 140, 'name': 3, 'save': 74, 'tool': 91}
+EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 2, 'fallback': 20, 'identifier': 46, 'log': 140, 'name': 3, 'save': 74, 'tool': 91}
 
 
 def main():

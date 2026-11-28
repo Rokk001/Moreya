@@ -20,6 +20,7 @@
  */
 
 #include <iostream>
+#include <string>
 #include <cstring>
 
 #ifndef _GNU_SOURCE
@@ -34,6 +35,7 @@
 #include "utils/ResourceManager.h"
 #include "utils/RunLevelTest.h"
 #include "utils/StackTracePrint.h"
+#include "utils/Translation.h"
 #include "ODApplication.h"
 
 #include <OgrePlatform.h>
@@ -46,8 +48,26 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+//! \brief A UTF-8 text as UTF-16 for the wide message boxes.
+static std::wstring toWide(const std::string& text)
+{
+    std::wstring wide(text.size() + 1, L'\0');
+    const int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, &wide[0], static_cast<int>(wide.size()));
+    wide.resize(length > 0 ? static_cast<size_t>(length - 1) : 0);
+    return wide;
+}
+
+//! \brief A text of the crash dialog in the chosen language: the text of the key, or the English fallback when no
+//! language is loaded (the crash happened before the language files were read).
+static std::wstring crashText(const std::string& key, const char* fallback)
+{
+    return toWide(Translation::hasText(key) ? Translation::tr(key) : std::string(fallback));
+}
+
+//! \brief Starts the game; an exception that ends it is shown in a message box whose title is in the chosen language.
 INT WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR strCmdLine, INT)
 #else
+//! \brief Starts the game; an exception that ends it is written to the error output.
 int main(int argc, char** argv)
 #endif
 {
@@ -116,7 +136,8 @@ int main(int argc, char** argv)
         if(RunLevelTest::isActive())
             return RunLevelTest::reportException(e.what());
 #if OGRE_PLATFORM == OGRE_PLATFORM_WIN32
-        MessageBox(0, e.what(), "An exception has occurred!", MB_OK | MB_ICONERROR | MB_TASKMODAL);
+        MessageBoxW(0, toWide(e.what()).c_str(), crashText("ui.crash.title", "An exception has occurred!").c_str(),
+            MB_OK | MB_ICONERROR | MB_TASKMODAL);
 #else
         std::cerr << "An exception has occurred: " << e.what();
 #endif
@@ -126,7 +147,8 @@ int main(int argc, char** argv)
         if(RunLevelTest::isActive())
             return RunLevelTest::reportException(e.what());
 #if OGRE_PLATFORM == OGRE_PLATFORM_WIN32
-        MessageBox(0, e.what(), "An exception has occurred!", MB_OK | MB_ICONERROR | MB_TASKMODAL);
+        MessageBoxW(0, toWide(e.what()).c_str(), crashText("ui.crash.title", "An exception has occurred!").c_str(),
+            MB_OK | MB_ICONERROR | MB_TASKMODAL);
 #else
         std::cerr << "An exception has occurred: " << e.what();
 #endif
@@ -136,7 +158,9 @@ int main(int argc, char** argv)
         if(RunLevelTest::isActive())
             return RunLevelTest::reportException("unknown exception");
 #if OGRE_PLATFORM == OGRE_PLATFORM_WIN32
-        MessageBox(0, "Unkown Exception", "An unkownn exception has occurred!", MB_OK | MB_ICONERROR | MB_TASKMODAL);
+        MessageBoxW(0, crashText("ui.crash.unknown", "Unkown Exception").c_str(),
+            crashText("ui.crash.unknown_title", "An unkownn exception has occurred!").c_str(),
+            MB_OK | MB_ICONERROR | MB_TASKMODAL);
 #else
         std::cerr << "An unkownn exception has occurred: " << std::endl;
 #endif
