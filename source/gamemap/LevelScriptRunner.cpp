@@ -44,6 +44,7 @@
 #include "rooms/FencedRoom.h"
 #include "rooms/RoomManager.h"
 #include "rooms/RoomType.h"
+#include "sound/KeeperLines.h"
 #include "spells/Spell.h"
 #include "spells/SpellCallToWar.h"
 #include "spells/SpellType.h"
@@ -1333,6 +1334,7 @@ void removeCreature(GameMap& gameMap, const std::string& name)
 }
 
 //! \brief Executes actions, mission door locks, campaign shards and identified goal updates without objective notices; stone attachment requires a living carrier.
+//! A scripted objective that is reached or failed plays the keeper line GoalMet or GoalFailed (no text notice).
 //! The raid registry actions register the named creatures and the leader of a raid group. raidopen opens the Moreya
 //! gate early and raidcountdown sets the time until the next raid group.
 void runAction(GameMap& gameMap, LevelScript& script, const LevelScriptAction& action,
@@ -1357,8 +1359,17 @@ void runAction(GameMap& gameMap, LevelScript& script, const LevelScriptAction& a
                    (gameMap.seatIsAWinner(player->getSeat()) ||
                     script.getObjectiveState(player->getSeat()->getId(), action.mObjectiveId) == LevelScriptObjectiveState::failed))
                     continue;
-                script.setObjectiveState(player->getSeat()->getId(), action.mObjectiveId,
-                    static_cast<LevelScriptObjectiveState>(action.mNumber));
+                const LevelScriptObjectiveState state = static_cast<LevelScriptObjectiveState>(action.mNumber);
+                const LevelScriptObjectiveState before = script.getObjectiveState(player->getSeat()->getId(),
+                    action.mObjectiveId);
+                script.setObjectiveState(player->getSeat()->getId(), action.mObjectiveId, state);
+                // A scripted objective that is reached or failed now speaks like a goal of the [Goals] block
+                if((state == before) || player->getHasLost())
+                    continue;
+                if(state == LevelScriptObjectiveState::reached)
+                    gameMap.fireKeeperLine(player, SoundRelativeKeeperStatements::GoalMet);
+                else if(state == LevelScriptObjectiveState::failed)
+                    gameMap.fireKeeperLine(player, SoundRelativeKeeperStatements::GoalFailed);
             }
             break;
         case LevelScriptActionType::spawn:

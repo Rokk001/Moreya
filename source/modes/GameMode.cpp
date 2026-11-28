@@ -1057,6 +1057,8 @@ void GameMode::activate()
     else
     {
         mGameMap->setGamePaused(false);
+        // A new dungeon: the keeper greets the level start
+        SoundEffectsManager::getSingleton().playRelativeSound(SoundRelativeKeeperStatements::LevelStart);
     }
 
     // The sandbox panel is only available in a sandbox level

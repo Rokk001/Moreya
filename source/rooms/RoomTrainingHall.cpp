@@ -32,6 +32,7 @@
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -445,9 +446,13 @@ bool RoomTrainingHall::hasOpenCreatureSpot(Creature* c)
         ConfigManager::getSingleton().getRoomConfigUInt32("TrainHallMaxTrainingLevel"), ResearchEffect::LevelCap)))
         return false;
 
-    // Training costs gold, so nobody trains when the treasury is empty
+    // Training costs gold, so nobody trains when the treasury is empty (the keeper says so, with the repeat pause)
     if(getSeat()->getGold() <= 0)
+    {
+        if((getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
+            getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::TrainingNoGold);
         return false;
+    }
 
     // We accept all creatures as soon as there are free dummies
     return mUnusedDummies.size() > 0;

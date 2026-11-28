@@ -37,12 +37,14 @@ HAS_CONTENT = content_packages.has_content(repo)
 EXPECTED_CASES = 7
 # Languages of the game at the start (plan D1) and entries of each language, counted once for this branch
 EXPECTED_LANGUAGES = {'de': 'Deutsch', 'en': 'English'}
-EXPECTED_ENTRIES = 9465
+# (9464: the text of the removed keeper voice selection left both languages)
+EXPECTED_ENTRIES = 9464
 # Keys of the server messages and goal texts (prefixes msg. and goal.) that the code of source/ names, counted once for
 # this branch (localization plan R5): 85 messages and 20 goal texts
 EXPECTED_SERVER_KEYS = 105
 # Text keys of the layouts (prefix "layout.") in each language, counted once for this branch
-EXPECTED_LAYOUT_KEYS = 631
+# (630: the label of the removed keeper voice selection left the settings layout)
+EXPECTED_LAYOUT_KEYS = 630
 # The literal Text/TooltipText values with letters (two or more ASCII letters) that stay in the layouts, counted once
 # for this branch and named by the three rules below. All other values are "@<key>" or have no letters.
 EXPECTED_LAYOUT_LITERALS = {

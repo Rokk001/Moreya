@@ -83,7 +83,7 @@ OWN_ROW_TABLES = {
     'gui/WindowMultiplayerSubMenu.layout': 5,
     'gui/WindowObjectives.layout': 3,
     'gui/WindowQuit.layout': 5,
-    'gui/WindowSettings.layout': 49,
+    'gui/WindowSettings.layout': 47,
     'gui/WindowSkillTree.layout': 190,
     'gui/WindowSkirmishSubMenu.layout': 3,
     'gui/WindowStats.layout': 1,

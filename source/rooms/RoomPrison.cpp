@@ -38,6 +38,7 @@
 #include "ODApplication.h"
 #include "rooms/RoomManager.h"
 #include "rooms/RoomTorture.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -373,6 +374,7 @@ void RoomPrison::doUpkeep()
                 const std::string msg = Translation::makeReference("msg.prison.starved");
                 serverNotification->mPacket << msg << EventShortNoticeType::aboutCreatures;
                 ODServer::getSingleton().queueServerNotification(serverNotification);
+                getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::PrisonerStarved);
             }
 
             // The skeleton starts at the level of the dead prisoner plus the research bonus
@@ -400,6 +402,8 @@ void RoomPrison::doUpkeep()
             newCreature->setPosition(Ogre::Vector3(creatureTile->getX(), creatureTile->getY(), 0.0f));
             newCreature->createMesh();
             getSeat()->notifyCreatureArrival(className);
+            if((getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
+                getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::PrisonerSkeleton);
         }
     }
 }
@@ -575,6 +579,7 @@ void RoomPrison::freePrisonersIfLiberated()
         const std::string msg = Translation::makeReference("msg.prison.jailbreak");
         serverNotification->mPacket << msg << EventShortNoticeType::aboutCreatures;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::Jailbreak);
     }
 }
 
@@ -806,7 +811,12 @@ bool RoomPrison::hasOpenCreatureSpot(Creature* creature)
     uint32_t nbCreatures = countPrisoners();
     nbCreatures += mPendingPrisoners.size();
     if(nbCreatures >= getCapacity())
+    {
+        // A new prisoner has to wait outside: the keeper says that the prison is full (with the repeat pause)
+        if((getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
+            getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::PrisonFull);
         return false;
+    }
 
     return true;
 }

@@ -121,6 +121,7 @@ void SpellCallToWar::checkSpellCast(GameMap* gameMap, const InputManager& inputM
     if(playerMana < price)
     {
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("spell.hint.not_enough_mana", {{"text", formatCastSpell(SpellType::callToWar, price)}}));
+        playNotEnoughManaLine(inputManager);
         return;
     }
     inputCommand.displayText(Ogre::ColourValue::White, formatCastSpell(SpellType::callToWar, price));

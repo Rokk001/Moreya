@@ -680,6 +680,7 @@ set(OD_SOURCEFILES
     ${SRC}/rooms/WallTorchConfig.cpp
     ${SRC}/rooms/WallTorches.cpp
 
+    ${SRC}/sound/KeeperLines.cpp
     ${SRC}/sound/MusicPlayer.cpp
     ${SRC}/sound/SoundEffectsManager.cpp
     ${SRC}/sound/VoiceLanguage.cpp

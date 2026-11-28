@@ -167,6 +167,7 @@
 #include "rooms/RoomSpa.h"
 #include "rooms/RoomTavern.h"
 #include "rooms/RoomToilet.h"
+#include "sound/KeeperLines.h"
 #include "sound/SoundEffectsManager.h"
 #include "spells/Spell.h"
 #include "spells/SpellType.h"
@@ -3446,6 +3447,10 @@ void Creature::doUpkeep()
                 ghost->addToGameMap();
                 ghost->createMesh();
                 ghost->setPosition(ghost->getPosition());
+                // The keeper of the creature hears that its ghost haunts the dungeon (with the long repeat pause)
+                Player* owner = getSeat()->getPlayer();
+                if((owner != nullptr) && !owner->getHasLost())
+                    getGameMap()->fireKeeperLine(owner, SoundRelativeKeeperStatements::CreatureGhost);
             }
             mDeathCounter = 1;
         }
@@ -10497,6 +10502,7 @@ void Creature::fireChatMsgLeavingDungeon()
     }
 
     getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.leaving"));
+    getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::CreatureLeaving);
 }
 
 //! \brief Reports the creature notice to its human keeper or queues the matching AI event.
@@ -10515,6 +10521,7 @@ void Creature::fireChatMsgBecameRogue()
     }
 
     getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.uncontrolled"));
+    getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::CreatureUncontrolled);
 }
 
 //! \brief Reports the rampage of the creature to its human keeper.
@@ -10528,6 +10535,7 @@ void Creature::fireChatMsgRampaging()
         return;
 
     getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.rampaging"));
+    getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::CreatureRampaging);
 }
 
 //! \brief Reports the creature notice to its human keeper or queues the matching AI event.
@@ -10546,6 +10554,7 @@ void Creature::fireChatMsgUnhappy()
     }
 
     getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.unhappy"));
+    getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::CreatureUnhappy);
 }
 
 //! \brief Reports the creature notice to its human keeper or queues the matching AI event.
@@ -10564,6 +10573,7 @@ void Creature::fireChatMsgFurious()
     }
 
     getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.furious"));
+    getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::CreatureFurious);
 }
 
 //! \brief Resolves the definition and builds authoritative server stats while preserving received client summaries.

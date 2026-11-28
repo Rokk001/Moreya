@@ -32,6 +32,7 @@
 #include "network/ServerNotification.h"
 #include "rooms/PortalWaveRules.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "spells/SpellCallToWar.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
@@ -454,6 +455,7 @@ void RoomPortalWave::warnHeroesComing()
         const std::string msg = Translation::makeReference("msg.heroes.coming");
         serverNotification->mPacket << msg << EventShortNoticeType::majorGameEvent;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        getGameMap()->fireKeeperLine(player, SoundRelativeKeeperStatements::HeroesComing);
     }
 }
 

@@ -114,6 +114,7 @@ void SpellCreatureSlow::checkSpellCast(GameMap* gameMap, const InputManager& inp
     if(playerMana < pricePerTarget)
     {
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("spell.hint.not_enough_mana", {{"text", formatCastSpell(SpellType::creatureSlow, pricePerTarget)}}));
+        playNotEnoughManaLine(inputManager);
         return;
     }
 

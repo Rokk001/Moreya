@@ -158,64 +158,53 @@
 <!--#@own 34-->
                         <Property name="Text" value="" />
                     </Window>
-                    <Window type="OD/StaticText" name="KeeperVoiceText" >
-<!--#@own 35-->
-                        <Property name="MaxSize" value="{{1,0},{1,0}}" />
-                        <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.game.game_sp.keeper_voice_text.text" />
-                        <Property name="BackgroundEnabled" value="False" />
-                        <Property name="FrameEnabled" value="False" />
-                    </Window>
-                    <Window type="OD/Combobox" name="KeeperVoice" >
-<!--#@own 36-->
-                        <Property name="ReadOnly" value="True" />
-                    </Window>
                     <Window type="OD/StaticText" name="MinimapText" >
-<!--#@own 37-->
+<!--#@own 35-->
                         <Property name="MaxSize" value="{{1,0},{1,0}}" />
                         <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.game.game_sp.minimap_text.text" />
                         <Property name="BackgroundEnabled" value="False" />
                         <Property name="FrameEnabled" value="False" />
                     </Window>
                     <Window type="OD/Combobox" name="MiniMapType" >
-<!--#@own 38-->
+<!--#@own 36-->
                         <Property name="ReadOnly" value="True" />
                     </Window>
                     <Window type="OD/StaticText" name="LightText" >
-<!--#@own 39-->
+<!--#@own 37-->
                         <Property name="MaxSize" value="{{1,0},{1,0}}" />
                         <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.game.game_sp.light_text.text" />
                         <Property name="BackgroundEnabled" value="False" />
                         <Property name="FrameEnabled" value="False" />
                     </Window>
-<!--#@own 40-->
+<!--#@own 38-->
                         <Property name="Text" value="" />
                         <Property name="VerticalSlider" value="False" />
                         <Property name="AutoRenderingSurface" value="True" />
                         <Property name="MaximumValue" value="250" />
                         <Property name="ClickStepSize" value="5" />
                     </Window>
+<!--#@own 39-->
+                        <Property name="MaxSize" value="{{1,0},{1,0}}" />
+<!--#@own 40-->
+                        <Property name="BackgroundEnabled" value="False" />
+                        <Property name="FrameEnabled" value="False" />
+                    </Window>
 <!--#@own 41-->
-                        <Property name="MaxSize" value="{{1,0},{1,0}}" />
+                        <Property name="ReadOnly" value="True" />
 <!--#@own 42-->
-                        <Property name="BackgroundEnabled" value="False" />
-                        <Property name="FrameEnabled" value="False" />
-                    </Window>
-<!--#@own 43-->
-                        <Property name="ReadOnly" value="True" />
-<!--#@own 44-->
                         <Property name="MaxSize" value="{{1,0},{1,0}}" />
-<!--#@own 45-->
+<!--#@own 43-->
                         <Property name="BackgroundEnabled" value="False" />
                         <Property name="FrameEnabled" value="False" />
                     </Window>
-<!--#@own 46-->
+<!--#@own 44-->
                         <Property name="ReadOnly" value="True" />
-<!--#@own 47-->
+<!--#@own 45-->
                     <Window type="OD/Checkbox" name="KOCreatureCheckbox" >
-<!--#@own 48-->
+<!--#@own 46-->
                         <Property name="Visible" value="False" />
                         <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.game.game_sp.ko_creature_checkbox.text" />
-<!--#@own 49-->
+<!--#@own 47-->
                     <!-- Language of all texts of the game (localization plan R2); the texts are keys of the language files.
                          It sits below the light slider, where its drop list opens inside the visible part of the pane. -->
                     <Window type="OD/StaticText" name="LanguageText" >

@@ -24,6 +24,7 @@
 #include "rooms/RoomManager.h"
 #include "rooms/RoomMerchant.h"
 #include "rooms/RoomType.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include <iterator>
 #include "utils/MakeUnique.h"
@@ -114,6 +115,7 @@ bool usableSize(const PotionDefinition& potion, uint32_t highestLevel)
 
 //! \brief Creates the empty laboratory without introducing any ingredient or recipe defaults.
 RoomAlchemyLab::RoomAlchemyLab(GameMap* map) : Room(map),
+    mStandsStill(true),
     mBangSeconds(Random::Double(ConfigManager::getSingleton().getRoomConfigDoubleOrDefault("AlchemyLabBangMinSeconds", 60.0), ConfigManager::getSingleton().getRoomConfigDoubleOrDefault("AlchemyLabBangMaxSeconds", 120.0)))
 { setMeshName("AlchemyLab"); }
 
@@ -402,7 +404,8 @@ void RoomAlchemyLab::notifyCarryingStateChanged(Creature* carrier, GameEntity* c
     }
 }
 
-//! \brief Keeps paused recipes intact and chooses the next recipe only from current state.
+//! \brief Keeps paused recipes intact and chooses the next recipe only from current state; the keeper says when a
+//! working lab comes to a stop.
 void RoomAlchemyLab::doUpkeep()
 {
     Room::doUpkeep();
@@ -418,6 +421,11 @@ void RoomAlchemyLab::doUpkeep()
             data.mPotion = potion == nullptr ? "" : potion->getId();
         }
     }
+    // The lab stands still when its potion store is full or it has nothing to brew (the red dot of the room manager)
+    const bool standsStill = (getRoomManagerDot() == RoomManagerDot::red);
+    if(standsStill && !mStandsStill && (getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
+        getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::AlchemyIdle);
+    mStandsStill = standsStill;
     mBangSeconds -= 1.0/ODApplication::turnsPerSecond;
     if(mBangSeconds <= 0.0)
     {

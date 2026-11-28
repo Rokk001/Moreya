@@ -256,35 +256,10 @@ Relative/Default/Interface/Click/
 -> click.ogg                           Allacrost               GPL 2.0+
 Relative/Default/Interface/PickSelector/
 -> PickSelector.ogg                    cameronmusic            CC0                     https://www.freesound.org/people/cameronmusic/sounds/138412/
-Relative/Default/Keeper/AllyDefeated/
--> OD_voice_keeper(neutral)_allydefeated*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/CreatureNew/
--> OD_voice_keeper(neutral)_creaturenew*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/CreatureNoBed/
--> OD_voice_keeper(neutral)_creaturebed*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/CreatureNoFood/
--> OD_voice_keeper(neutral)_creaturehungry*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/Defeat/
--> OD_voice_keeper(neutral)_defeat*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/GoalFailed/
--> OD_voice_keeper(neutral)_objectivefailed*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/GoalMet/
--> OD_voice_keeper(neutral)_objectivemet*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/Lost/
--> OD_voice_keeper(neutral)_defeat*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/Victory/
--> OD_voice_keeper(neutral)_victory*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
-Relative/Default/Keeper/WeAreUnderAttack/
--> OD_voice_keeper(neutral)_weareunderattack*.oggCommunity voice actor   GPLv3+                  New keeper voice added 2026 (first commit 3dea011d2), spoken by a member of the project community
 
 Relative/Old/Interface/
 -> Click/click.ogg                     Allacrost               GPL 2.0+
 -> PickSelector/PickSelector.ogg       cameronmusic            CC0                     https://www.freesound.org/people/cameronmusic/sounds/138412/
-Relative/Old/Keeper/{AllyDefeated,CreatureNew,CreatureNoBed,CreatureNoFood,Defeat,GoalFailed,GoalMet,Lost,Victory,WeAreUnderAttack}/
--> OD_voice_keeper(neutral)_*.ogg      eugeneloza              CC-BY-SA 3.0            http://opengameart.org/content/voice-acting-sketch-open-dungeons (previous keeper voice set, kept as the Old sound set)
-
-Relative/KeeperGroan/Keeper/Lost
--> OD_voice_keeper(groan)_defeat*.ogg            eugeneloza    CC-BY-SA 3.0            http://opengameart.org/content/voice-acting-sketch-open-dungeons
 
 =======================================================
 ==  Creature reactions: icons, particles, tools      ==

@@ -38,6 +38,7 @@
 #include "network/CosmeticEvent.h"
 #include "network/ODServer.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -705,6 +706,11 @@ void RoomCasino::sendGameResult(Creature& winner, Creature& loser)
 
         ODServer::getSingleton().sendCosmeticEvent(seat->getPlayer(), event);
     }
+
+    // The keeper of the casino hears that a creature won (with the long repeat pause)
+    Player* owner = getSeat()->getPlayer();
+    if((owner != nullptr) && !owner->getHasLost())
+        getGameMap()->fireKeeperLine(owner, SoundRelativeKeeperStatements::CasinoWin);
 }
 
 //! \brief Counts unreserved gambling positions independently of payout and creature purses.

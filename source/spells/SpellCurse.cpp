@@ -118,6 +118,7 @@ void SpellCurse::checkSpellCast(GameMap* gameMap, const InputManager& inputManag
     if(playerMana < price)
     {
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("spell.hint.not_enough_mana", {{"text", formatCastSpell(SpellType::curse, price)}}));
+        playNotEnoughManaLine(inputManager);
         return;
     }
 

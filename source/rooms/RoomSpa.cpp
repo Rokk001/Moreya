@@ -36,6 +36,7 @@
 #include "network/ServerNotification.h"
 #include "rooms/RoomManager.h"
 #include "rooms/RoomTavern.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -273,6 +274,7 @@ class RoomSpaFactory : public RoomFactory
             const std::string msg = Translation::makeReference("msg.spa.size", {{"width", side}, {"height", side}});
             serverNotification->mPacket << msg << EventShortNoticeType::genericGameInfo;
             ODServer::getSingleton().queueServerNotification(serverNotification);
+            gameMap->fireKeeperLine(player, SoundRelativeKeeperStatements::SpaTooSmall);
             return false;
         }
 

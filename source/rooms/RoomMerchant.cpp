@@ -19,6 +19,7 @@
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -942,7 +943,7 @@ bool RoomMerchant::handleRequest(GameMap& map, Player& player, ClientNotificatio
     return false;
 }
 
-//! \brief Records the owner deal byte and uses the existing profile-resolved Epic notices.
+//! \brief Records the owner deal byte and uses the existing profile-resolved Epic notices with their keeper lines.
 void RoomMerchant::announceDeal(Creature& creature, const ItemInstance& item, uint8_t deal)
 {
     const std::string name = item.getDisplayName(creature.getGameMap());
@@ -959,4 +960,7 @@ void RoomMerchant::announceDeal(Creature& creature, const ItemInstance& item, ui
     if(item.mQuality != Quality::epic || player == nullptr || !player->getIsHuman() || deal == 4) return;
     if(deal == 5) player->notifyCreatureEvent(creature, Translation::makeReference("msg.merchant.found", {{"item", itemName}}));
     else player->notifyCreatureEvent(creature, Translation::makeReference("msg.merchant.bought", {{"item", itemName}}));
+    if(!player->getHasLost())
+        creature.getGameMap()->fireKeeperLine(player, (deal == 5) ? SoundRelativeKeeperStatements::MerchantEpicFound
+            : SoundRelativeKeeperStatements::MerchantEpicBought);
 }

@@ -122,7 +122,7 @@ template<> SoundEffectsManager* Ogre::Singleton<SoundEffectsManager>::msSingleto
 
 //! \brief Loads the normal sound families and the named infirmary recordings, from the game data and from the sounds
 //! folder of every found room package and content package (the same layout as the game data), and the voice lines
-//! of every language from the game data and from the language packages.
+//! of every language from the game data and from the language packages. The only voice is the default voice.
 SoundEffectsManager::SoundEffectsManager() :
     mNextLoopHandle(1)
 {
@@ -177,11 +177,10 @@ SoundEffectsManager::SoundEffectsManager() :
     // ("Relative/<voice>/<language>/...", key "<voice>/<language>/<family>"); the recordings below the voice folder
     // are English. The language packages bring their recordings without a language folder.
     std::map<std::string, std::vector<std::string>> relativeFiles;
-    for(const std::string& keeper : ConfigManager::getSingleton().getKeeperVoices())
-    {
-        if(!VoiceLanguage::collectFiles(soundFolderPath + "Relative/" + keeper, keeper, relativeFiles))
-            OD_LOG_INF("Could not find sounds in directory=" + soundFolderPath + "Relative/" + keeper);
-    }
+    // There is no keeper voice to choose any more: only the default voice is read
+    const std::string& keeper = ConfigManager::DEFAULT_KEEPER_VOICE;
+    if(!VoiceLanguage::collectFiles(soundFolderPath + "Relative/" + keeper, keeper, relativeFiles))
+        OD_LOG_INF("Could not find sounds in directory=" + soundFolderPath + "Relative/" + keeper);
     for(const Translation::LanguageInfo& language : Translation::getLanguages())
         VoiceLanguage::collectPackageFiles(language.mDirectory, language.mCode, relativeFiles);
     for(std::map<std::string, std::vector<std::string>>::const_iterator files = relativeFiles.begin();
@@ -267,7 +266,8 @@ void SoundEffectsManager::readSounds(std::map<std::string, std::vector<GameSound
     }
 }
 
-//! \brief Moves the listener to the camera position and direction and starts the next queued relative sound.
+//! \brief Moves the listener to the camera position and direction, lets the time of the keeper line gate pass and
+//! starts the next queued keeper line.
 void SoundEffectsManager::updateListener(float timeSinceLastFrame,
         const Ogre::Vector3& position, const Ogre::Quaternion& orientation)
 {
@@ -278,12 +278,14 @@ void SoundEffectsManager::updateListener(float timeSinceLastFrame,
     Ogre::Vector3 vDir = orientation.zAxis();
     sf::Listener::setDirection(sf::Vector3f(-vDir.x, -vDir.y, -vDir.z));
 
-    // We launch the next pending relative sound if any
+    mKeeperLineGate.advance(static_cast<double>(timeSinceLastFrame));
+
+    // We launch the next pending keeper line if any
     if(mRelativeSoundQueue.empty())
         return;
 
-    std::vector<GameSound*>::iterator it = mRelativeSoundQueue.begin();
-    GameSound* sound = *it;
+    std::vector<std::pair<std::string, GameSound*>>::iterator it = mRelativeSoundQueue.begin();
+    GameSound* sound = it->second;
     if(sound->isPlaying())
         return;
 
@@ -291,7 +293,7 @@ void SoundEffectsManager::updateListener(float timeSinceLastFrame,
     if(mRelativeSoundQueue.empty())
         return;
 
-    mRelativeSoundQueue[0]->play();
+    mRelativeSoundQueue[0].second->play();
 }
 
 void SoundEffectsManager::playSpatialSound(const std::string& family,
@@ -363,15 +365,15 @@ void SoundEffectsManager::stopSpatialLoop(uint32_t handle)
     mSpatialLoops.erase(it);
 }
 
-//! \brief Plays a voice line in the chosen language: the recording of the chosen voice in the chosen language, else
-//! its English recording, else the same for the default voice. The language is read at every call, so a language
-//! change applies to the next line.
+//! \brief Plays a voice line in the chosen language: the recording of the voice in the chosen language, else its
+//! English recording. The language is read at every call, so a language change applies to the next line. A keeper
+//! line is queued behind the keeper line that plays (never over it) unless the keeper line gate drops it; an interface
+//! sound plays at once.
 void SoundEffectsManager::playRelativeSound(const std::string& family)
 {
-    // We search for the selected sound in the currently selected voice group. If we cannot
-    // find it, we fall down to the default group. That allows to create new voice groups that
-    // do not have to have sound for every event
-    std::string keeperVoice = ConfigManager::getSingleton().getGameValue(Config::KEEPERVOICE);
+    // We search for the selected sound in the voice. There is only the default voice (the voice selection was
+    // removed); the lookup keeps the fallback from the chosen language to English
+    const std::string& keeperVoice = ConfigManager::DEFAULT_KEEPER_VOICE;
     const std::vector<std::string> keys = VoiceLanguage::getLookupKeys(keeperVoice, ConfigManager::DEFAULT_KEEPER_VOICE,
         Translation::getLanguage(), family);
     std::function<bool(const std::string&)> hasKey = [this](const std::string& key) -> bool
@@ -392,10 +394,24 @@ void SoundEffectsManager::playRelativeSound(const std::string& family)
 
     unsigned int soundId = Random::Uint(0, sounds.size() - 1);
     GameSound* sound = sounds[soundId];
+    // Interface sounds answer the hand at once; they do not wait for the keeper
+    if(!KeeperLines::isKeeperLine(family))
+    {
+        sound->play();
+        return;
+    }
+
+    // No constant talk: the gate drops a line that waits already, repeats too soon or finds the queue full
+    std::vector<std::string> queuedFamilies;
+    for(const std::pair<std::string, GameSound*>& queued : mRelativeSoundQueue)
+        queuedFamilies.push_back(queued.first);
+    if(!mKeeperLineGate.accept(family, queuedFamilies))
+        return;
+
     if(mRelativeSoundQueue.empty())
         sound->play();
 
-    mRelativeSoundQueue.push_back(sound);
+    mRelativeSoundQueue.push_back(std::make_pair(family, sound));
 }
 
 GameSound* SoundEffectsManager::getGameSound(const std::string& filename, bool spatialSound)

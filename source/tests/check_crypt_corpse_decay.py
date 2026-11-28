@@ -54,7 +54,11 @@ struct BuildingObject {};
 namespace EntityAnimation {const std::string rot_anim="Rot",die_anim="Die";}
 struct Room;
 struct Tile {int x,y;Room* room=nullptr;int getX(){return x;}int getY(){return y;}Room* getCoveringRoom(){return room;}};
+struct Player {bool getHasLost()const{return false;}};
+struct Seat {Player* getPlayer(){return nullptr;}};
+namespace SoundRelativeKeeperStatements {const std::string CryptFull="Keeper/CryptFull";}
 struct GameMap {Tile destination{4,5};std::map<std::pair<int,int>,Tile*> extra;
+ void fireKeeperLine(Player*,const std::string&){}
  Tile* getTile(int x,int y){if(x==4&&y==5)return &destination;std::map<std::pair<int,int>,Tile*>::iterator i=extra.find({x,y});return i==extra.end()?nullptr:i->second;}};
 struct GameEntity {GameEntityType type=GameEntityType::creature;GameEntityType getObjectType(){return type;}
  std::string getName(){return "test";}};
@@ -83,7 +87,7 @@ struct Creature:GameEntity {
 enum class ActiveSpotPlace {activeSpotCenter,other};
 struct Room {void notifyActiveSpotRemoved(ActiveSpotPlace,Tile*){}};
 struct RoomCrypt:Room {
- GameMap map;std::map<Tile*,Creature*> mRottingCreatures;
+ GameMap map;Seat seat;Seat* getSeat(){return &seat;}std::map<Tile*,Creature*> mRottingCreatures;
  std::map<Tile*,BuildingObject*> objects;const std::map<Tile*,BuildingObject*>& getBuildingObjects(){return objects;}
  RoomCrypt(){map.destination.room=this;}
  GameMap* getGameMap(){return &map;}std::string getName(){return "crypt";}

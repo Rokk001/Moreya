@@ -295,6 +295,9 @@ private:
     //! text reference (Translation::makeReference) that each client shows in its own language.
     void tellKeepers(const std::string& text) const;
 
+    //! \brief Sends the keeper line of the family (SoundRelativeKeeperStatements) to the keepers tellKeepers tells.
+    void speakToKeepers(const std::string& family) const;
+
     GameMap& mGameMap;
     //! \brief True when the level has a gate (and so a raid).
     bool mHasGate;

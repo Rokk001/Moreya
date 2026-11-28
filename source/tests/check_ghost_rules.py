@@ -104,12 +104,18 @@ enum class GhostState{rising,floating,beamed,boxed,dissolving};
 //! \brief Exposes action eligibility flags.
 enum class CreatureActionType{flee,fight,buyItem};
 //! \brief Supplies keeper-notification eligibility.
-struct Player{bool human=true;int deaths=0;
+struct Player{bool human=true;int deaths=0;bool lost=false;
  //! \brief Reports whether this keeper is human.
  bool getIsHuman()const{return human;}
+ //! \brief Reports whether this keeper has lost (no keeper lines then).
+ bool getHasLost()const{return lost;}
  //! \brief Counts the original death notice.
  void notifyCreatureKilled(Creature&){++deaths;}
 };
+//! \brief Supplies the keeper line families the production bodies send.
+namespace SoundRelativeKeeperStatements{const std::string CreatureGhost="Keeper/CreatureGhost";
+ const std::string GhostBoxBurst="Keeper/GhostBoxBurst";const std::string LichAwakes="Keeper/LichAwakes";
+ const std::string CryptFull="Keeper/CryptFull";}
 //! \brief Supplies ownership, visibility and configurable research levels.
 struct Seat{int id=1,tier=1;double mana=100000,bar=0,points=0;bool revive=true;GhostProduct product=GhostProduct::research;Player player;std::set<Tile*> seen;
  //! \brief Returns this keeper's stable identifier.
@@ -229,7 +235,10 @@ struct CreatureDefinition{bool worker=false,afraid=false,undead=false,vanishPile
  std::string getMeshName()const{return name+".mesh";}
 };
 //! \brief Supplies only the world lookups and independent visibility list consumed by ghosts.
-struct GameMap{std::map<std::pair<int,int>,Tile> tiles;std::vector<Creature*> creatures;std::vector<GhostEntity*> ghosts;std::vector<Seat*> seats;std::vector<Tile*> visible;CreatureDefinition definition;int turn=0;
+struct GameMap{std::vector<std::string> keeperLines;
+ //! \brief Records the keeper lines the production bodies send.
+ void fireKeeperLine(Player*,const std::string& family){keeperLines.push_back(family);}
+ std::map<std::pair<int,int>,Tile> tiles;std::vector<Creature*> creatures;std::vector<GhostEntity*> ghosts;std::vector<Seat*> seats;std::vector<Tile*> visible;CreatureDefinition definition;int turn=0;
  //! \brief Returns an existing tile without inventing map geometry.
  Tile* getTile(int x,int y){std::map<std::pair<int,int>,Tile>::iterator it=tiles.find({x,y});return it==tiles.end()?nullptr:&it->second;}
  //! \brief Returns the controlled line-of-sight result.

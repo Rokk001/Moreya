@@ -18,6 +18,8 @@
 #ifndef SOUNDEFFECTSMANAGER_H_
 #define SOUNDEFFECTSMANAGER_H_
 
+#include "sound/KeeperLines.h"
+
 #include <OgreSingleton.h>
 #include <Ogre.h>
 #include <SFML/Audio.hpp>
@@ -37,20 +39,6 @@ namespace SoundRelativeInterface
 {
     const std::string Click = "Interface/Click";
     const std::string PickSelector = "Interface/PickSelector";
-}
-
-namespace SoundRelativeKeeperStatements
-{
-    const std::string AllyDefeated = "Keeper/AllyDefeated";
-    const std::string Defeat = "Keeper/Defeat";
-    const std::string Lost = "Keeper/Lost";
-    const std::string Victory = "Keeper/Victory";
-    const std::string GoalFailed = "Keeper/GoalFailed";
-    const std::string GoalMet = "Keeper/GoalMet";
-    const std::string CreatureNew = "Keeper/CreatureNew";
-    const std::string CreatureNoFood = "Keeper/CreatureNoFood";
-    const std::string CreatureNoBed = "Keeper/CreatureNoBed";
-    const std::string WeAreUnderAttack = "Keeper/WeAreUnderAttack";
 }
 
 // The Z value to use for tile positioned sounds.
@@ -118,6 +106,8 @@ public:
     //! \brief Deletes both sound caches.
     virtual ~SoundEffectsManager();
 
+    //! \brief Moves the listener to the camera, lets the time of the keeper line gate pass and starts the next queued
+    //! keeper line.
     void updateListener(float timeSinceLastFrame,
         const Ogre::Vector3& position, const Ogre::Quaternion& orientation);
 
@@ -135,7 +125,9 @@ public:
     //! \brief Stops and frees a loop started with startSpatialLoop. Unknown handles (and 0) are ignored.
     void stopSpatialLoop(uint32_t handle);
 
-    //! \brief Proxy used for sounds that aren't spatial and can be heard everywhere.
+    //! \brief Proxy used for sounds that aren't spatial and can be heard everywhere. A keeper line ("Keeper/...")
+    //! waits until the keeper line before it has ended and is dropped by the rules of KeeperLines (no constant
+    //! talk); every other relative sound (interface) plays at once.
     void playRelativeSound(const std::string& family);
 
 private:
@@ -158,8 +150,12 @@ private:
     //! \brief The GameSounds here must be deleted at destruction.
     std::map<std::string, GameSound*> mGameSoundCache;
 
-    //! \brief Stores the relative sounds to play. Once a sound has stopped playing, the next one will start
-    std::vector<GameSound*> mRelativeSoundQueue;
+    //! \brief Stores the keeper lines to play with their families, the playing one first. Once a line has stopped
+    //! playing, the next one will start
+    std::vector<std::pair<std::string, GameSound*>> mRelativeSoundQueue;
+
+    //! \brief Decides which keeper lines are queued and which are dropped (no constant talk)
+    KeeperLineGate mKeeperLineGate;
 
     //! \brief Returns a game sounds from the cache.
     //! \param filename The sound filename.

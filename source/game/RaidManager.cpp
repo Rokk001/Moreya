@@ -37,6 +37,7 @@
 #include "rooms/Room.h"
 #include "rooms/RoomPortalWave.h"
 #include "rooms/RoomType.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -330,6 +331,9 @@ void RaidManager::update()
 void RaidManager::advanceSchedule(double seconds)
 {
     const bool wasOpen = mSchedule.mGateOpen;
+    // About ten seconds before the gate opens for a raid group the keeper warns (Easy and Medium have no countdown)
+    if(RaidRules::warningDue(mSchedule, seconds, KeeperLines::RAID_WARNING_SECONDS))
+        speakToKeepers(SoundRelativeKeeperStatements::RaidGateOpensSoon);
     if(RaidRules::advance(mSchedule, seconds, intervalSeconds()))
         spawnGroup(mSchedule.mNextGroup - 1);
     else if(RaidRules::shouldCloseAgain(mSchedule) && !isRaidMemberInGate())
@@ -657,6 +661,7 @@ void RaidManager::spawnGroup(uint32_t index)
         tellKeepers(Translation::makeReference("msg.raid.arrived"));
     else
         tellKeepers(Translation::makeReference("msg.raid.arrived.led", {{"leader", group.mLeaderSpawned}}));
+    speakToKeepers(SoundRelativeKeeperStatements::RaidArrives);
 }
 
 //! \brief The treasuries and dungeon hearts holding gold of every keeper that is an enemy of the raid.
@@ -740,7 +745,10 @@ void RaidManager::plunder()
             mGameMap.getLevelScript().recordEvent(name, "steals");
             OD_LOG_INF("Raid member " + name + " plunders " + Helper::toString(taken) + " gold from " + room->getName());
             if(firstInRoom)
+            {
                 tellKeepers(Translation::makeReference("msg.raid.plunder"));
+                speakToKeepers(SoundRelativeKeeperStatements::RaidPlunder);
+            }
         }
     }
 }
@@ -826,6 +834,7 @@ void RaidManager::updateLeaders()
             + Helper::toString(fallen) + " of " + Helper::toString(others) + ", followers "
             + Helper::toString(static_cast<uint32_t>(group.mFollowers.size())));
         tellKeepers(Translation::makeReference("msg.raid.flees", {{"leader", group.mLeaderSpawned}}));
+        speakToKeepers(SoundRelativeKeeperStatements::RaidLeaderFlees);
     }
 }
 
@@ -1040,6 +1049,7 @@ void RaidManager::escape(RaidGroupData& group, Creature& leader)
     leader.deleteYourself();
 
     tellKeepers(Translation::makeReference("msg.raid.escaped", {{"leader", group.mLeaderSpawned}}));
+    speakToKeepers(SoundRelativeKeeperStatements::RaidLeaderEscaped);
     if(mLost)
         return;
 
@@ -1123,6 +1133,22 @@ void RaidManager::tellKeepers(const std::string& text) const
             ServerNotificationType::chatServer, player);
         serverNotification->mPacket << text << EventShortNoticeType::majorGameEvent;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+    }
+}
+
+//! \brief Sends the keeper line to the same keepers as tellKeepers: the attacked keeper, or every human keeper
+//! without one.
+void RaidManager::speakToKeepers(const std::string& family) const
+{
+    for(Player* player : mGameMap.getPlayers())
+    {
+        if(!player->getIsHuman() || (player->getSeat() == nullptr))
+            continue;
+
+        if((mTargetSeatId >= 0) && (player->getSeat()->getId() != mTargetSeatId))
+            continue;
+
+        mGameMap.fireKeeperLine(player, family);
     }
 }
 

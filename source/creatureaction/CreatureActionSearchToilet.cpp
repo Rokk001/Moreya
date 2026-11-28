@@ -20,7 +20,11 @@
 #include "creatureaction/CreatureActionUseToilet.h"
 #include "entities/Creature.h"
 #include "entities/Tile.h"
+#include "game/Player.h"
+#include "game/Seat.h"
+#include "gamemap/GameMap.h"
 #include "rooms/RoomToilet.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
 #include "utils/MakeUnique.h"
@@ -67,7 +71,13 @@ bool CreatureActionSearchToilet::handleSearchToilet(Creature& creature)
     bool waiting = false;
     Tile* waitTile = RoomToilet::findWaitTile(creature, waiting);
     if(waiting)
+    {
+        // They queue at the toilet: the keeper says so (with the long repeat pause)
+        Player* owner = (creature.getSeat() == nullptr) ? nullptr : creature.getSeat()->getPlayer();
+        if((owner != nullptr) && !owner->getHasLost())
+            creature.getGameMap()->fireKeeperLine(owner, SoundRelativeKeeperStatements::ToiletQueue);
         return false;
+    }
 
     // Nothing reachable to wait at: the creature goes on with its day until it cannot hold it any longer
     if((waitTile == nullptr) || !creature.setDestination(waitTile))

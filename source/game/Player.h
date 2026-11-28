@@ -20,6 +20,7 @@
 
 #include <OgrePrerequisites.h>
 
+#include <map>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -240,6 +241,10 @@ public:
     inline const std::vector<GameEntity*>& getObjectsInHand()
     { return mObjectsInHand; }
 
+    //! \brief True when the keeper line of the family may be sent to this player at the given turn, that is when it was
+    //! not sent within its repeat pause (KeeperLines::getRepeatPauseSeconds); the turn is then remembered.
+    bool takeKeeperLineTurn(const std::string& family, int64_t turn);
+
     inline bool getHasLost() const
     { return mHasLost; }
 
@@ -271,8 +276,9 @@ public:
     //! \brief Notify the player that a creature cannot find a bed
     void notifyCreatureCannotFindBed(Creature& creature);
 
-    //! \brief Notifies the player that a creature cannot find food using its client profile name.
-    void notifyCreatureCannotFindFood(Creature& creature);
+    //! \brief Notifies the player that a creature cannot find food using its client profile name. hatcheryEmpty is true
+    //! when the creature stands at a hatchery without a chicken left: the keeper then says that the hatchery is empty.
+    void notifyCreatureCannotFindFood(Creature& creature, bool hatcheryEmpty = false);
 
     //! \brief Notify the player that a build or purchase failed for lack of gold
     //! Should be called on the server game map
@@ -442,6 +448,9 @@ private:
 
     //! \brief Time left before the player is told again that a creature has died.
     float mCreatureKilledTime;
+
+    //! \brief The turn each keeper line family was last sent to this player (see takeKeeperLineTurn).
+    std::map<std::string, int64_t> mKeeperLineTurns;
 
     bool mHasLost;
     //! \brief Server-side subscription to live merchant stock, reset with a new player.

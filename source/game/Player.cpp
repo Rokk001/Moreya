@@ -39,6 +39,7 @@
 #include "rooms/Room.h"
 #include "rooms/RoomDungeonTemple.h"
 #include "rooms/RoomType.h"
+#include "sound/KeeperLines.h"
 #include "sound/SoundEffectsManager.h"
 #include "spells/SpellManager.h"
 #include "spells/SpellSummonWorker.h"
@@ -770,7 +771,10 @@ void Player::notifyDefeat(bool hasTeamLost)
                 serverNotification->mPacket << Translation::makeReference("msg.lost") << EventShortNoticeType::majorGameEvent;
                 ODServer::getSingleton().queueServerNotification(serverNotification);
 
-                mGameMap->fireRelativeSound(seats, SoundRelativeKeeperStatements::Defeat);
+                // The defeat line is for the defeated player only; the allies hear AllyDefeated below
+                std::vector<Seat*> defeatedSeats;
+                defeatedSeats.push_back(seat);
+                mGameMap->fireRelativeSound(defeatedSeats, SoundRelativeKeeperStatements::Defeat);
                 continue;
             }
 
@@ -870,9 +874,11 @@ void Player::notifyTeamFighting(Player* player, Tile* tile)
         serverNotification->mPacket << player->getId();
         ODServer::getSingleton().queueServerNotification(serverNotification);
 
+        // The keeper names whose fight it is, as the message of the client does
         std::vector<Seat*> seats;
         seats.push_back(getSeat());
-        mGameMap->fireRelativeSound(seats, SoundRelativeKeeperStatements::WeAreUnderAttack);
+        mGameMap->fireRelativeSound(seats, (player == this) ? SoundRelativeKeeperStatements::WeAreUnderAttack
+            : SoundRelativeKeeperStatements::AllyUnderAttack);
     }
 
     // We add the fight event
@@ -906,6 +912,7 @@ void Player::notifyNoSkillInQueue()
             ServerNotificationType::chatServer, this);
         serverNotification->mPacket << chatMsg << EventShortNoticeType::aboutSkills;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::ResearchNothing);
     }
 }
 
@@ -933,6 +940,7 @@ void Player::notifyNoWorker()
         ServerNotificationType::chatServer, this);
     serverNotification->mPacket << chatMsg << EventShortNoticeType::genericGameInfo;
     ODServer::getSingleton().queueServerNotification(serverNotification);
+    mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::NoZiv);
 }
 
 //! \brief Reports missing treasury capacity after the existing notice interval.
@@ -958,6 +966,7 @@ void Player::notifyNoTreasuryAvailable()
             ServerNotificationType::chatServer, this);
         serverNotification->mPacket << chatMsg << EventShortNoticeType::genericGameInfo;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::TreasuryFull);
     }
 }
 
@@ -987,8 +996,9 @@ void Player::notifyCreatureCannotFindBed(Creature& creature)
     }
 }
 
-//! \brief Reports a failed food search after the existing notice interval.
-void Player::notifyCreatureCannotFindFood(Creature& creature)
+//! \brief Reports a failed food search after the existing notice interval; at an empty hatchery the keeper says that
+//! the hatchery is empty instead of the general food line.
+void Player::notifyCreatureCannotFindFood(Creature& creature, bool hatcheryEmpty)
 {
     if(mHasLost)
         return;
@@ -1009,7 +1019,8 @@ void Player::notifyCreatureCannotFindFood(Creature& creature)
 
         std::vector<Seat*> seats;
         seats.push_back(getSeat());
-        mGameMap->fireRelativeSound(seats, SoundRelativeKeeperStatements::CreatureNoFood);
+        mGameMap->fireRelativeSound(seats, hatcheryEmpty ? SoundRelativeKeeperStatements::HatcheryEmpty
+            : SoundRelativeKeeperStatements::CreatureNoFood);
     }
 }
 
@@ -1037,6 +1048,7 @@ void Player::notifyNotEnoughGold()
         ServerNotificationType::chatServer, this);
     serverNotification->mPacket << chatMsg << EventShortNoticeType::genericGameInfo;
     ODServer::getSingleton().queueServerNotification(serverNotification);
+    mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::NotEnoughGold);
 }
 
 //! \brief Reports a killed creature after the existing notice interval.
@@ -1093,6 +1105,7 @@ void Player::notifyInfirmaryEvent()
     ServerNotification* notification = new ServerNotification(ServerNotificationType::chatServer, this);
     notification->mPacket << Translation::makeReference("msg.infirmary.nomana") << EventShortNoticeType::aboutCreatures;
     ODServer::getSingleton().queueServerNotification(notification);
+    mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::InfirmaryNoMana);
 }
 
 void Player::notifyNewCreatureType(const std::string& creatureClassName)
@@ -1137,6 +1150,7 @@ void Player::notifyDirtEvent(DirtEventKind kind, const std::string& roomName, Cr
         }
 
         notifyCreatureEvent(*creature, Translation::makeReference("msg.creature.relieved"), EventShortNoticeType::aboutCreatures);
+        mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::CreatureRelieved);
         return;
     }
 
@@ -1184,6 +1198,19 @@ void Player::notifyTavernEvent()
         ServerNotificationType::chatServer, this);
     serverNotification->mPacket << chatMsg << EventShortNoticeType::aboutCreatures;
     ODServer::getSingleton().queueServerNotification(serverNotification);
+    mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::TavernMissing);
+}
+
+//! \brief The repeat pause of the family in game turns decides; the first line of a family is always due.
+bool Player::takeKeeperLineTurn(const std::string& family, int64_t turn)
+{
+    const double pauseTurns = KeeperLines::getRepeatPauseSeconds(family) * static_cast<double>(ODApplication::turnsPerSecond);
+    std::map<std::string, int64_t>::iterator last = mKeeperLineTurns.find(family);
+    if((last != mKeeperLineTurns.end()) && (static_cast<double>(turn - last->second) < pauseTurns))
+        return false;
+
+    mKeeperLineTurns[family] = turn;
+    return true;
 }
 
 //! \brief Sends the current event list only to a human client.
