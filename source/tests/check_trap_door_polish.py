@@ -52,9 +52,12 @@ for family in sorted(families):
         problems.append("no sound file for family %s" % family)
 
 for kind in ("Traps", "Doors"):
-    for path in content_packages.data_glob(ROOT, "sounds/Spatial/" + kind, "*/*/Fx*.ogg"):
+    for path in content_packages.data_glob(ROOT, "sounds/Spatial/" + kind, "*/*/*.ogg"):
         relative = content_packages.relative_path(ROOT, path)
         family = "/".join(relative.split("/")[2:5])
+        # The shot of the cannon is a sound of the server, which has its own CREDITS rows
+        if family == "Traps/Cannon/Fire":
+            continue
         if family not in families:
             problems.append("sound %s is not used by the config" % relative)
         if relative not in credits:

@@ -11,7 +11,8 @@ What is checked
   icons       the painted 256 x 256 sources of TavernButton and BeerButton (the atlas entries are pinned by
               check_forged_icons.py)
   particles   TavernSmoke and DuelBirds, each defined once; the materials they use exist; the bird atlas is 2048 x 2048
-  sounds      Pour, Murmur, Clink, Slap and Cheer exist as mono 22050 Hz Vorbis, the two ambience families are loadable,
+  sounds      the own recordings of Pour, Murmur, Clink, Slap and Cheer exist as mono 44100 Hz Vorbis, the two ambience
+              families are loadable,
               the ambience entries name them; scripts/check_sound_sources.py is green
   clips       Drink, Slap, ArmWrestle, Dice, KnockedOut, GetUp, Stagger, Vomit and Hangover in every skeleton a creature
               type uses (the clip names are listed once, the client asks for them in EntityAnimation)
@@ -98,9 +99,14 @@ OBJECT_TEXTURE_SIZE = 128
 OBJECT_TEXTURE_SIZES = {'TavernWood': 512, 'TavernIron': 512, 'TavernStone': 1024}
 ICON_SOURCE_SIZE = 256
 BIRD_ATLAS_SIZE = 2048
-# Format of the tavern sounds
+# Format of the tavern sounds (the own recordings: mono 44100 Hz)
 SOUND_CHANNELS = 1
-SOUND_RATE = 22050
+SOUND_RATE = 44100
+# The own recordings the tavern plays, by family below sounds/Spatial (fixed counts of the approved families)
+TAVERN_SOUND_FAMILIES = (('Rooms/Tavern/Pour', 2), ('Rooms/Tavern/Murmur', 1), ('Rooms/Tavern/Clink', 2),
+                         ('Creatures/Default/Slap', 6), ('Creatures/Default/Cheer', 2))
+TAVERN_SOUNDS = ['sounds/Spatial/%s/%02d.ogg' % (family, number) for family, count in TAVERN_SOUND_FAMILIES
+                 for number in range(1, count + 1)]
 
 
 # Returns the text of a repository file (an asset source from the asset source folder); a mixed table comes with its
@@ -272,17 +278,16 @@ else:
     assert 'System      TavernSmoke' in ambience and 'Match       TavernCounter' in ambience, 'the counter smoke is wired in roomAmbience.cfg'
 assert 'DuelBirds' in read('source/render/RenderManager.cpp'), 'the bird particle is attached by the render code'
 
-# 5. Sounds: the five files as mono 22050 Hz Vorbis, the two ambience families, the ambience entries
-for sound in ('sounds/Rooms/Tavern/Pour.ogg', 'sounds/Rooms/Tavern/Murmur.ogg', 'sounds/Rooms/Tavern/Clink.ogg',
-              'sounds/Creatures/Default/Slap.ogg', 'sounds/Creatures/Default/Cheer.ogg',
-              'sounds/Spatial/Rooms/Tavern/Murmur/Murmur.ogg', 'sounds/Spatial/Rooms/Tavern/Clink/Clink.ogg'):
+# 5. Sounds: the own recordings of the five families as mono 44100 Hz Vorbis, the two ambience families, the
+# ambience entries
+for sound in TAVERN_SOUNDS:
     if room_packages.is_missing_packaged(root, sound):
         continue
     if missing_content(sound):
         content_packages.unchecked('check_tavern_assets', [sound])
         continue
     assert room_file(sound).is_file(), sound + ' missing'
-    assert vorbis_format(sound) == (SOUND_CHANNELS, SOUND_RATE), sound + ' must be mono 22050 Hz Vorbis, found ' + str(vorbis_format(sound))
+    assert vorbis_format(sound) == (SOUND_CHANNELS, SOUND_RATE), sound + ' must be mono 44100 Hz Vorbis, found ' + str(vorbis_format(sound))
 for family in ('Rooms/Tavern/Murmur', 'Rooms/Tavern/Clink') if ambience is not None else ():
     assert 'Family      ' + family in ambience, 'roomAmbience.cfg needs the family ' + family
 if ambience is not None:
@@ -360,9 +365,7 @@ files += ['materials/textures/tavern/' + name + '.png' for name in ('TavernWood'
                                                                       'TavernWoodNormal', 'TavernIronNormal', 'TavernStoneNormal',
                                                                       'TavernTableWoodNormal', 'TavernKegWoodNormal')]
 files += ['models/TavernStool.mesh']
-files += ['sounds/Rooms/Tavern/Pour.ogg', 'sounds/Rooms/Tavern/Murmur.ogg', 'sounds/Rooms/Tavern/Clink.ogg',
-          'sounds/Creatures/Default/Slap.ogg', 'sounds/Creatures/Default/Cheer.ogg',
-          'sounds/Spatial/Rooms/Tavern/Murmur/Murmur.ogg', 'sounds/Spatial/Rooms/Tavern/Clink/Clink.ogg']
+files += TAVERN_SOUNDS
 for path in files:
     # The rows of the tavern package and of its sources stand in the CREDITS of the content repository
     if room_packages.is_missing_packaged(root, path) or (not ROOM_ASSETS and path.startswith('assets-src/rooms/tavern/')):
@@ -381,15 +384,16 @@ if content_packages.has_content(root):
     for skeleton in sorted(visiting):
         assert re.search(r'^models/' + re.escape(skeleton) + r' \(new Sit, SitDrink, SitSlap, SitSlapped, SitArmWrestle, SitDice, SitSlumped tracks\)',
                          credits, re.M), 'CREDITS has no row for the seated clips in ' + skeleton
-# Every sound row names a source address and the licence CC0 (the recordings are real, never generated)
-for sound in ('Pour', 'Murmur', 'Clink', 'Slap', 'Cheer') if ROOM_ASSETS else ('Slap', 'Cheer'):
-    if sound in ('Slap', 'Cheer') and missing_content('sounds/Creatures/Default/' + sound + '.ogg'):
-        content_packages.unchecked('check_tavern_assets', ['the CREDITS row of ' + sound + '.ogg'])
+# Every sound row marks the own recording as generated with ElevenLabs, all rights reserved
+for sound in TAVERN_SOUNDS:
+    if (sound.startswith('sounds/Spatial/Rooms/Tavern/') and not ROOM_ASSETS) or missing_content(sound):
+        content_packages.unchecked('check_tavern_assets', ['the CREDITS row of ' + sound])
         continue
-    row = [l for l in credits.splitlines() if re.search(r'/' + sound + r'\.ogg\s', l)]
-    assert row, 'CREDITS has no row for ' + sound + '.ogg'
+    row = [l for l in credits.splitlines() if l.startswith(sound + ' ')]
+    assert row, 'CREDITS has no row for ' + sound
     for line in row:
-        assert 'https://freesound.org/' in line and 'CC0' in line, sound + ' row needs a source address and CC0: ' + line[:80]
+        assert 'AI-generated with ElevenLabs' in line and 'All rights reserved' in line, \
+            sound + ' row needs the own recording marks: ' + line[:80]
 
 
 if not ROOM_ASSETS:

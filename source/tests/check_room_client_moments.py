@@ -24,9 +24,10 @@ import content_packages  # noqa: E402
 # Effects the config file must contain
 EXPECTED = ("TempleGongRing", "TempleBellSparks", "ConvertedFlash", "ConvertedRing", "ConvertedSparks", "HeartHurtPulse", "HeartHurtDrops", "HeartLowBeatSound")
 # Files below the repository root that the group brings
-FILES = ("sounds/Spatial/Rooms/Temple/Gong/Gong01.ogg", "materials/textures/RoomAmbSoftRing.png")
-# Files that need a CREDITS line (the CREDITS file lists the sounds by their folder below sounds/)
-MESHES = ("Spatial/Rooms/Temple/Gong/",)
+FILES = ("sounds/Spatial/Rooms/Temple/Gong/01.ogg", "sounds/Spatial/Rooms/Temple/Gong/02.ogg",
+         "materials/textures/RoomAmbSoftRing.png")
+# Files that need a CREDITS line (the CREDITS file lists the own gong sounds one row per file)
+MESHES = ("Spatial/Rooms/Temple/Gong/01.ogg", "Spatial/Rooms/Temple/Gong/02.ogg")
 
 
 def read(*parts):

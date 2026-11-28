@@ -214,19 +214,20 @@ if not missing_content:
                    "RoomAmbTortureLinks", "RoomAmbCannonMuzzle", "RoomAmbCannonSmokeRing", "RoomAmbDoorRuneCracks",
                    "RoomAmbDoorRuneFlicker", "RoomAmbHandCastSpark"):
         need(systems.get(system) == "RoomAmbienceFixEffects.particle", "particle system %s missing" % system)
-for family, name in (("Prison/Clang", "FxPrisonClang01"), ("Torture/Shackles", "FxTortureShackles01"),
-                     ("Crypt/Raise", "FxCryptRaise01"), ("WavePortal/Surge", "FxWavePortalSurge01"),
-                     ("Heart/Hit", "FxHeartHit01")):
+# Each family has two own recordings (01.ogg and 02.ogg), credited as AI-generated, all rights reserved
+for family in ("Prison/Clang", "Torture/Shackles", "Crypt/Raise", "WavePortal/Surge", "Heart/Hit"):
     if missing_content:
         continue
-    need("sounds/Spatial/Rooms/%s/%s.ogg" % (family, name) in credits, "CREDITS entry for %s missing" % name)
-    # The sound of the public tree or of a content or room package
-    path = content_packages.data_file(ROOT, "sounds/Spatial/Rooms/%s/%s.ogg" % (family, name))
-    need(path is not None and os.path.getsize(path) > 1000, "sound %s missing" % family)
+    for name in ("01", "02"):
+        sound = "sounds/Spatial/Rooms/%s/%s.ogg" % (family, name)
+        rows = [line for line in credits.splitlines() if line.startswith(sound + " ")]
+        need(bool(rows), "CREDITS entry for %s missing" % sound)
+        need(bool(rows) and "AI-generated with ElevenLabs" in rows[0] and "All rights reserved" in rows[0],
+             "the own sound %s must be marked as AI-generated, all rights reserved in CREDITS" % sound)
+        # The sound of the public tree or of a content or room package
+        path = content_packages.data_file(ROOT, sound)
+        need(path is not None and os.path.getsize(path) > 1000, "sound %s missing" % sound)
     need(any(e.get("Family") == ["Rooms/" + family] for e in fx.values()), "no effect plays Rooms/%s" % family)
-if not missing_content:
-    need(re.search(r"Real recording", credits[credits.index("FxHeartHit01"):credits.index("FxHeartHit01") + 400]) is not None,
-         "the new sounds must be marked as real recordings in CREDITS")
 generator = read("tools", "gen_room_effect_sounds.py")
 for function in ("prison_clang", "torture_shackles", "crypt_raise", "wave_portal_surge", "heart_hit"):
     need("def %s(" % function in generator, "tools/gen_room_effect_sounds.py lacks %s" % function)

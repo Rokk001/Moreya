@@ -50,10 +50,12 @@ else:
     assert 'material        ReactionParticleCoin' in particles
     # Assets are credited (the rows of the moved files stand in the CREDITS of the content repository).
     credits = room_packages.credits_text(repo)
-    assert 'TreasuryCoins.particle' in credits and 'CoinStep*.ogg' in credits
-    for number in (1, 2, 3):
-        assert content_packages.data_file(repo, 'sounds/Spatial/Rooms/Treasury/CoinStep/CoinStep%d.ogg' % number) \
-            is not None
+    assert 'TreasuryCoins.particle' in credits
+    # The four own coin step recordings, each with its CREDITS row
+    for number in (1, 2, 3, 4):
+        coin_step = 'sounds/Spatial/Rooms/Treasury/CoinStep/%02d.ogg' % number
+        assert coin_step + ' ' in credits, 'no CREDITS row for ' + coin_step
+        assert content_packages.data_file(repo, coin_step) is not None
 assert (repo / 'tools/treasury-gold/generate_coin_step.py').exists()
 
 probe = r"""

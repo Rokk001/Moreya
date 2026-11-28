@@ -134,8 +134,11 @@ else:
     imageset = read('gui/ODIcons.imageset')
     assert 'name="ToiletButton"' in imageset, 'icon ToiletButton missing in ODIcons.imageset'
     assert data_path('gui/ODIcons.png').is_file()
-for sound in ['Creatures/Default/Relieve/FxRelieve01.ogg', 'Creatures/Default/Clean/FxClean01.ogg',
-              'Rooms/Toilet/Flush/FxToiletFlush01.ogg', 'Rooms/Toilet/Drip/FxToiletDrip01.ogg']:
+# The own sounds: two recordings per family
+DIRT_SOUNDS = ['%s/%02d.ogg' % (family, number) for family in ('Creatures/Default/Relieve', 'Creatures/Default/Clean',
+                                                                'Rooms/Toilet/Flush', 'Rooms/Toilet/Drip')
+               for number in (1, 2)]
+for sound in DIRT_SOUNDS:
     if (sound.startswith('Rooms/Toilet/') and not TOILET) or not HAS_CONTENT:
         continue
     assert data_path('sounds/Spatial/' + sound).is_file(), 'sounds/Spatial/' + sound + ' missing'
@@ -197,9 +200,7 @@ files = ['models/Pile_Orc.mesh', 'assets-src/dirt/Pile_Orc.blend', 'materials/te
          'models/DirtStage3.mesh', 'assets-src/dirt/DirtStage2.blend', 'materials/textures/DirtStage1.png',
          'materials/textures/DirtStage3.png', 'materials/scripts/DirtPiles.material', 'materials/scripts/DirtStage.material',
          'materials/scripts/ToiletSeat.material', 'particles/DirtFlies.particle', 'tools/gen_pile_textures.py',
-         'tools/gen_dirt_decals.py',
-         'sounds/Spatial/Creatures/Default/Relieve/FxRelieve01.ogg', 'sounds/Spatial/Creatures/Default/Clean/FxClean01.ogg',
-         'sounds/Spatial/Rooms/Toilet/Flush/FxToiletFlush01.ogg', 'sounds/Spatial/Rooms/Toilet/Drip/FxToiletDrip01.ogg']
+         'tools/gen_dirt_decals.py'] + ['sounds/Spatial/' + sound for sound in DIRT_SOUNDS]
 for path in files:
     # The rows of the toilet seat and its source stand in the CREDITS of the content repository
     if room_packages.is_missing_packaged(root, path) or (not TOILET and 'ToiletSeat' in path):

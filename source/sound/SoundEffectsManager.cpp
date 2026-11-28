@@ -32,6 +32,8 @@
 
 #include <boost/filesystem.hpp>
 
+#include <set>
+
 namespace
 {
 //! \brief Volume of a positioned loop (the same as the other spatial sounds)
@@ -40,6 +42,29 @@ const float SPATIAL_LOOP_VOLUME = 100.0f;
 const float SPATIAL_LOOP_ATTENUATION = 3.0f;
 //! \brief Distance within which a positioned loop plays at full volume (the same as the other spatial sounds)
 const float SPATIAL_LOOP_MIN_DISTANCE = 3.0f;
+
+//! \brief Adds the interface sounds of the content packages to the relative sound files. They do not depend on the
+//! language, so they lie in a content package that is no language package, below "sounds/Relative/<voice>" in the
+//! same layout as in the game data, and get the key "<voice>/<family>" (the English recordings without a language
+//! folder, the last key of the lookup). The language packages are left out: their voice folders are read with their
+//! language by VoiceLanguage::collectPackageFiles.
+//! \param contentPackages The folders of the found content packages.
+//! \param relativeFiles The relative sound files by key, extended here.
+void collectPackageInterfaceSounds(const std::vector<std::string>& contentPackages,
+    std::map<std::string, std::vector<std::string>>& relativeFiles)
+{
+    std::set<std::string> languageDirectories;
+    for(const Translation::LanguageInfo& language : Translation::getLanguages())
+        languageDirectories.insert(language.mDirectory);
+
+    const std::string& voice = ConfigManager::DEFAULT_KEEPER_VOICE;
+    for(const std::string& package : contentPackages)
+    {
+        if(languageDirectories.count(package) != 0)
+            continue;
+        VoiceLanguage::collectFiles(package + "/sounds/Relative/" + voice, voice, relativeFiles);
+    }
+}
 }
 
 // class GameSound
@@ -122,7 +147,8 @@ template<> SoundEffectsManager* Ogre::Singleton<SoundEffectsManager>::msSingleto
 
 //! \brief Loads the normal sound families and the named infirmary recordings, from the game data and from the sounds
 //! folder of every found room package and content package (the same layout as the game data), and the voice lines
-//! of every language from the game data and from the language packages. The only voice is the default voice.
+//! of every language from the game data and from the language packages, and the interface sounds of the content
+//! packages that are no language packages. The only voice is the default voice.
 SoundEffectsManager::SoundEffectsManager() :
     mNextLoopHandle(1)
 {
@@ -144,8 +170,9 @@ SoundEffectsManager::SoundEffectsManager() :
         packageSoundFolders.push_back(packageSounds);
         readSounds(mSpatialSounds, packageSounds + "Spatial/", "", true);
     }
-    // These room recordings are individual files rather than per-family directories. The package of the room holds
-    // them, so they are looked up there first; a recording that is in no folder is left out.
+    // These room recordings may also be individual files rather than per-family directories (the own infirmary
+    // sounds are family directories, read above, which take precedence). The package of the room holds them, so they
+    // are looked up there first; a recording that is in no folder is left out.
     static const char* const infirmarySounds[] = {"Admit", "Discharge", "Chant", "Rattle"};
     for(const std::string& packageSounds : packageSoundFolders)
     {
@@ -183,6 +210,8 @@ SoundEffectsManager::SoundEffectsManager() :
         OD_LOG_INF("Could not find sounds in directory=" + soundFolderPath + "Relative/" + keeper);
     for(const Translation::LanguageInfo& language : Translation::getLanguages())
         VoiceLanguage::collectPackageFiles(language.mDirectory, language.mCode, relativeFiles);
+    // The interface sounds of the content packages do not depend on the language
+    collectPackageInterfaceSounds(contentPackages, relativeFiles);
     for(std::map<std::string, std::vector<std::string>>::const_iterator files = relativeFiles.begin();
         files != relativeFiles.end(); ++files)
     {

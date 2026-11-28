@@ -219,47 +219,6 @@ Searching_yd.ogg                       yd                      CC0              
 
 Name                                   Author                  License                 Source URL
 ------------------------------------------------------------------------------------------------------------------------
-Spatial/Creatures/Default/Attack/
--> SwordBlock*.ogg                     Svenskmand              CC-BY-SA 3.0                  own recordings of a former OpenDungeons member, no public source
-Spatial/Creatures/Default/Die/
--> die*.ogg                                     remaxim                 CC-BY-SA 3.0            http://opengameart.org/content/2-male-death-voices
-Spatial/Creatures/Default/Dig/
--> Digging*.ogg                        Svenskmand              CC-BY-SA 3.0                  own recordings of a former OpenDungeons member, no public source
-Spatial/Creatures/Default/Drop/
--> falling1.ogg                        remaxim                 CC-BY-SA 3.0            http://opengameart.org/content/falling-body
-Spatial/Creatures/Default/Pickup/
--> inventory*.ogg                      artisticdude            CC-BY-SA 3.0            http://opengameart.org/content/inventory-sound-effects
-Spatial/Creatures/Default/Slap/
--> zombie-*.ogg                        artisticdude            CC0                     http://opengameart.org/content/zombies-sound-pack
-Spatial/Creatures/Keeper/Workers\Die/
--> die*.ogg                                     remaxim                 CC-BY-SA 3.0            http://opengameart.org/content/2-male-death-voices
-
-Spatial/Game/BuildRoom/
--> default_build_room.ogg              remaxim                 CC-BY-SA 3.0, GPLv3+    http://opengameart.org/content/falling-body
-Spatial/Game/BuildTrap/
--> default_build_trap.ogg              Svenskmand              CC-BY-SA 3.0                  own recordings of a former OpenDungeons member, no public source
-Spatial/Game/ClaimTile/
--> Claim01.ogg                         Svenskmand              CC-BY-SA 3.0                  own recordings of a former OpenDungeons member, no public source
-Spatial/Game/RocksFalling/
--> RocksFalling*.ogg                   Svenskmand              CC-BY-SA 3.0                  own recordings of a former OpenDungeons member, no public source
-
-
-Spatial/Rooms/Treasury/DepositGold/
--> DepositGold*.ogg                    jalastram               CC-BY 3.0               http://opengameart.org/content/coins-sounds
-
-Spatial/Spells/Heal/
--> healspell*.ogg                      DoKashiteru             CC-BY-SA 3.0            http://opengameart.org/content/3-heal-spells
-Spatial/Traps/Cannon/Fire/
--> cannon_firing.ogg                rubberduck                CC0                     https://opengameart.org/content/25-cc0-bang-firework-sfx (cannon_01.ogg, converted to mono Ogg Vorbis; not AI generated)
-
-Relative/Default/Interface/Click/
--> click.ogg                           Allacrost               GPL 2.0+
-Relative/Default/Interface/PickSelector/
--> PickSelector.ogg                    cameronmusic            CC0                     https://www.freesound.org/people/cameronmusic/sounds/138412/
-
-Relative/Old/Interface/
--> Click/click.ogg                     Allacrost               GPL 2.0+
--> PickSelector/PickSelector.ogg       cameronmusic            CC0                     https://www.freesound.org/people/cameronmusic/sounds/138412/
 
 =======================================================
 ==  Creature reactions: icons, particles, tools      ==
@@ -317,10 +276,7 @@ source/tests/check_spell_tier_c.py      OD Team                 GPLv3+
 
 Name                                   Author                  License                 Source URL
 ------------------------------------------------------------------------------------------------------------------------
-sounds/Spatial/Spells/Hen/FxHen01.ogg                Nokia ST                CC-BY-SA 3.0            Real recording "Voice of Poland chicken" by Nokia ST (CC-BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Voice_of_Poland_chicken.ogg); cut, filtered, normalised to the level of the previous file, converted to mono Ogg Vorbis. Attribution: Nokia ST, Wikimedia Commons, CC BY-SA 3.0
 tools/gen_spell_sounds.py              OD Team                 GPLv3+
-sounds/Spatial/Spells/HexenHenCast/FxHexenHenCast01.ogg Nokia ST                CC-BY-SA 3.0            Real recording "Voice of Poland chicken" by Nokia ST (CC-BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Voice_of_Poland_chicken.ogg); cut, filtered; pitch raised with a fast tremolo so the spell sounds like an excited hen, normalised to the level of the previous file, converted to mono Ogg Vorbis. Attribution: Nokia ST, Wikimedia Commons, CC BY-SA 3.0
-sounds/Spatial/Spells/HexenHenEnd/FxHexenHenEnd01.ogg Nokia ST                CC-BY-SA 3.0            Real recording "Voice of Poland chicken" by Nokia ST (CC-BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Voice_of_Poland_chicken.ogg); cut, filtered; pitch lowered and faded out so the spell ends in a sinking cluck, normalised to the level of the previous file, converted to mono Ogg Vorbis. Attribution: Nokia ST, Wikimedia Commons, CC BY-SA 3.0
 tools/gen_spell_sounds_individual.py    OD Team                 GPLv3+
 
 =============================================================
@@ -407,8 +363,6 @@ models/Pile_Skeleton.mesh              OD Team                 GPLv3+           
 
 Name                                   Author                  License                 Source URL
 ------------------------------------------------------------------------------------------------------------------------
-sounds/Spatial/Rooms/Hatchery/Peep/Peep01.ogg        Ready Street            CC-BY-SA 4.0            Real recording "Chicks and Cock Sound" by Ready Street (CC-BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chicks_and_Cock_Sound.ogg); cut, filtered, normalised to the level of the previous file, converted to mono Ogg Vorbis. Attribution: Ready Street, Wikimedia Commons, CC BY-SA 4.0
-sounds/Spatial/Rooms/Hatchery/Peep/Peep02.ogg        Ready Street            CC-BY-SA 4.0            Real recording "Chicks and Cock Sound" by Ready Street (CC-BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chicks_and_Cock_Sound.ogg); cut, filtered, normalised to the level of the previous file, converted to mono Ogg Vorbis. Attribution: Ready Street, Wikimedia Commons, CC BY-SA 4.0
 tools/hatchery/gen_hatchery_sounds.py  OD Team                 GPLv3+                  Original work
 
 =============================================================

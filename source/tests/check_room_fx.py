@@ -27,9 +27,12 @@ CHECK = "check_room_fx"
 # Effects the config file must contain
 EXPECTED = ("HeartLowFlare", "HeartLowPulse", "HeartLowBurst", "HeartLowCritical", "HeartLowPulseHard", "CasinoWinCoins", "CasinoWinFlash", "CasinoWinRain", "CasinoWinSound", "CasinoLossSmoke", "CasinoLossSparks", "CasinoLossGroan", "ArenaCheerConfetti", "ArenaCheerSound")
 # Files below the repository root that the group brings
-FILES = ("particles/RoomAmbienceRoomFx.particle", "sounds/Spatial/Rooms/Casino/Win/FxCasinoWin01.ogg", "sounds/Spatial/Rooms/Casino/Loss/FxCasinoLoss01.ogg", "sounds/Spatial/Rooms/Arena/Cheer/FxArenaCheer01.ogg")
+# The own sounds: two recordings per family
+SOUNDS = tuple("sounds/Spatial/Rooms/%s/%02d.ogg" % (family, number)
+               for family in ("Casino/Win", "Casino/Loss", "Arena/Cheer") for number in (1, 2))
+FILES = ("particles/RoomAmbienceRoomFx.particle",) + SOUNDS
 # Meshes that need a CREDITS line
-MESHES = ("sounds/Spatial/Rooms/Casino/Win/FxCasinoWin01.ogg", "sounds/Spatial/Rooms/Casino/Loss/FxCasinoLoss01.ogg", "sounds/Spatial/Rooms/Arena/Cheer/FxArenaCheer01.ogg")
+MESHES = SOUNDS
 # Folders of game data that may lie in a content package instead of the public tree
 DATA_FOLDERS = ("config/", "gui/", "levels/", "materials/", "models/", "particles/", "sounds/")
 
