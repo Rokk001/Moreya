@@ -49,6 +49,14 @@ enum class RelationshipEvent;
 struct RelationshipCreatureState;
 struct RelationshipSettings;
 class Building;
+//! \brief A point of a ghost hunter's back behind his pack (owner decision of 2026-11-28): its place in the binding pose
+//! and its bone weights (skeleton bone handle, weight), skinned every frame to keep the pack on the back.
+struct GhostPackContact
+{
+    Ogre::Vector3 mPosition;
+    std::vector<std::pair<unsigned short, float>> mBones;
+};
+
 class Creature;
 class CreatureAction;
 class CreatureActionHuntGhost;
@@ -2511,6 +2519,16 @@ private:
     double mGhostBeamSample = 0.0;
     uint32_t mGhostBeamSound = 0;
     Ogre::SceneNode* mGhostBackpackNode = nullptr;
+    //! \brief The chest bone the pack is strapped to (owner decision of 2026-11-28), empty without a skeleton, and the
+    //! pack node's place and turn in that bone's frame, taken from the binding pose; the node follows the bone every frame.
+    std::string mGhostPackBone;
+    Ogre::Vector3 mGhostPackBoneOffset = Ogre::Vector3::ZERO;
+    Ogre::Quaternion mGhostPackBoneTurn = Ogre::Quaternion::IDENTITY;
+    //! \brief The points of the hunter's back behind the pack's back plate in the binding pose with their bone weights,
+    //! skinned every frame so that the plate rests on the nearest one, and the plate's distance from the pack node along
+    //! its inward axis.
+    std::vector<GhostPackContact> mGhostPackContacts;
+    Ogre::Real mGhostPackPlate = 0.0f;
     Ogre::SceneNode* mGhostBeamNode = nullptr;
     Ogre::BillboardChain* mGhostBeamChain = nullptr;
     Ogre::SceneNode* mGhostSparkNode = nullptr;

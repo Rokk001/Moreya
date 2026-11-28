@@ -702,15 +702,31 @@ def textured_backpack_sized_to_hunter():
     update = body(creature, "void Creature::updateGhostHuntVisuals(double seconds)")
     has(update, "the pack moves with the hunter, is worn on the back, turned with its straps to the hunter and sized to it",
         '"GhostBackpack.mesh"', "const Ogre::Real fit=0.36f*creatureHeight/packSize.z;",
-        "const Ogre::Real back=std::min(creatureBounds.getMaximum().y,0.12f*creatureHeight);",
+        "const Ogre::Real back=ghostMeshBackY(creatureEntity->getMesh(),0.3f*fit*packSize.x,bottom+0.05f*fit*packSize.z,",
         'mGhostBackpackNode=getEntityNode()->createChildSceneNode(getName()+"_GhostPackNode",\n'
-        "            Ogre::Vector3(0.0f,back+0.5f*fit*packSize.y,0.38f*creatureHeight),\n"
+        "            Ogre::Vector3(0.0f,back+fit*(packBounds.getMinimum().y+GHOST_PACK_PLATE*packSize.y),bottom),\n"
         "            Ogre::Quaternion(Ogre::Degree(180.0f),Ogre::Vector3::UNIT_Z));",
         "mGhostBackpackNode->setScale(Ogre::Vector3(fit,fit,fit));")
+    # Owner decision of 2026-11-28: the pack lies on the back in every clip. Its back plate (0.54 of the pack's depth,
+    # measured once) lies on the rearmost point of the hunter's own mesh behind it; the node follows the chest bone
+    # every frame and rests on the nearest skinned point of the back (at most 400 points, the back's last 10 % of the
+    # height), so there is no gap and the body does not poke into the pack.
+    has(creature, "back plate, chest bone and contact", "static const Ogre::Real GHOST_PACK_PLATE=0.54f;",
+        "static const size_t GHOST_PACK_CONTACTS=400;", "if(contact.mPosition.y>=back-depth) rear.push_back(contact);")
+    has(update, "the pack follows the chest bone and rests on the back",
+        'const char* names[]={"Spine","Spine1","Chest","spine","chest","Spine01","Spine02"};',
+        "mGhostPackBoneTurn=bone->_getBindingPoseInverseOrientation()*mGhostBackpackNode->getOrientation();",
+        "mGhostPackBoneOffset=bone->_getBindingPoseInverseOrientation()*",
+        "Ogre::Vector3 position=bone->_getDerivedPosition()+bone->_getDerivedOrientation()*mGhostPackBoneOffset;",
+        "skeleton->getBone(weight.first)->_getOffsetTransform(offset);",
+        "nearest=std::min(nearest,(posed-plate).dotProduct(inward));",
+        "if(nearest<Ogre::Math::POS_INFINITY) position+=inward*nearest;",
+        "mGhostBackpackNode->setPosition(position);", "mGhostBackpackNode->setOrientation(turn);")
+    assert update.index("mGhostBackpackNode->attachObject(pack);") < update.index("mGhostBackpackNode->setPosition(position);")
     # Build 45: a fixed 0.3 behind the centre (the skeleton's back is at 0.075) and the mesh size for every hunter.
     assert "Ogre::Vector3(0.0f,0.3f," not in update and "Ogre::Vector3(0.0f,-0.3f," not in update, "the pack sits on the back"
     # With the authored proportions the pack is 36 % of the hunter's height and lies against its back (the dwarf: 0.27
-    # of 0.74, build 45: 0.50).
+    # of 0.74, build 45: 0.50); the bounds rule below is the fallback for a mesh without a point behind the plate.
     for hunter, height, rear in (("RunelordDwarf", 0.745, 0.125), ("skeleton", 1.377, 0.075), ("PitDemon", 1.172, 0.618)):
         fit = 0.36 * height / (high[2] - low[2])
         front = min(rear, 0.12 * height)

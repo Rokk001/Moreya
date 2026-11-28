@@ -8,16 +8,15 @@ The check resolves every material the way Ogre does at run time: the group named
 default "General" when none is named) must hold a .material script that defines it, read from the resource groups of
 cmake/config/resources.cfg.in. A material that is not found becomes BaseWhite. On that resolved material it computes the
 colour the player sees:
-- cable bundle (owner decision of 2026-11-28, the approved gear template: flat coloured cables with brass clamps, no
-  ribbed hose): the fragment program of the cable material on the vertex colours that shadeGhostHose gives the
-  configured GhostHoseWireColour1..N, at the lit top and the dark underside; every cable is clearly coloured, never
-  white; the clamps use the brass material;
+- cable bundle (owner decisions of 2026-11-28, the approved gear template: flat cables with brass clamps, no ribbed
+  hose): the cables wear the matt rubber texture cut from the template (four lanes: red, blue, green, yellow), lit and
+  without gloss or glow; the clamps and the couplings are textured brass of the template; none is white;
 - outlet: the production builder buildGhostCauldronOutlet is executed in Python (its loops, vertices, texture
   coordinates and triangles); every section uses a material of the shipped GhostCauldron.mesh, resolves in its group,
   has a texture with surface detail, and every triangle covers texture area, so no face is flat or untextured.
 The code before the fix is run too and must fail, so the check tells the fixed outcome from the reported one.
-Fixed values counted once on this branch: 2 bundle sections (cables, clamps), 4 cables, 3 outlet sections with 150, 50
-and 8 vertices.
+Fixed values counted once on this branch: 2 bundle sections (cables, clamps), a 64 x 256 cable texture of 4 lanes, 3
+outlet sections with 150, 50 and 8 vertices.
 """
 from pathlib import Path
 import importlib.util
@@ -130,59 +129,35 @@ def texture_detail(group, material):
 config = dict(re.findall(r'^(\w+)\s+(\S+)\s*$', content_packages.read_text(repo, 'config/rooms.cfg'), re.M))
 
 
-def colour(key):
-    """Reads a configured red,green,blue colour like ghostHoseConfigColour."""
-    return tuple(float(part) for part in config[key].split(','))
-
-
-def hose_colours(creature):
-    """Colours the player sees on every cable of the bundle, at the lit top and the dark underside."""
+def check_hose(creature):
+    """The cable bundle (owner decisions of 2026-11-28): its cables and clamps find their materials in the group where
+    the ghost room's scripts are loaded; the cables are matt rubber cut from the approved gear template, one lane each
+    in red, blue, green and yellow, lit, without gloss or glow; the clamps and the couplings are textured brass."""
     shape = body(creature, 'static void shapeGhostCableBundle(')
     sections = begins(shape)
-    assert [material for material, _ in sections] == ['GhostHoseWire', 'GhostBrass'], sections
-    assert resolve('GhostBrass', sections[1][1]) == 'GhostBrass', 'the clamps find the brass material'
-    sections = sections[:1]
-    light = re.search(r'const Ogre::Real light=(.*?);', body(creature, 'static Ogre::ColourValue shadeGhostHose(')).group(1)
-    light = re.sub(r'(\d)f\b', r'\1', light).replace('normal.z', 'up')
-    glow = float(config['GhostHoseGlow'])
-    wires = [colour('GhostHoseWireColour%d' % n) for n in range(1, int(config['GhostHoseWireCount']) + 1)]
-    seen = {}
-    for (material, group), inputs in zip(sections, (wires,)):
-        rendered = resolve(material, group)
-        result = []
-        for vertex in inputs:
-            for up in (1.0, -1.0):
-                shade = eval(light, {'__builtins__': {}}, {'glow': glow, 'up': up})
-                shaded = tuple(channel * shade for channel in vertex)
-                if rendered == 'BaseWhite':
-                    # Ogre's fallback: lit white, the vertex colours are not used
-                    result.append((1.0, 1.0, 1.0))
-                    continue
-                block = materials_in(group)[rendered][0]
-                assert 'vertex_program_ref GhostHoseVertex' in block and 'lighting off' in block, rendered
-                fragment = re.search(r'fragment_program_ref (\w+)', block).group(1)
-                program_file = re.search(r'fragment_program ' + fragment + r' glsl\s*\{\s*source (\S+)',
-                                         materials_in(group)[rendered][1]).group(1)
-                program = file_in(group, program_file).read_text(encoding='utf-8')
-                if 'texture(rubberMap, hoseUV).rgb * hoseColour.rgb' in program:
-                    rubber = texture_detail(group, rendered)[1]
-                    result.append(tuple(t * c for t, c in zip(rubber, shaded)))
-                else:
-                    assert 'fragColour = vec4(hoseColour.rgb, 1.0);' in program, program_file
-                    result.append(shaded)
-        seen[material] = result
-    return seen
-
-
-def check_hose(creature):
-    """Every cable of the bundle shows its own strong colour, never white."""
-    seen = hose_colours(creature)
-    assert len(seen['GhostHoseWire']) == 2 * 4, 'four cables, each at the lit top and the dark underside'
-    for pixel in seen['GhostHoseWire']:
-        # muted and worn (owner decision of 2026-11-28), but still its own colour: clearly saturated, never grey
-        assert max(pixel) - min(pixel) > 0.5 * max(pixel), ('cable is clearly coloured, not white or grey', pixel)
-    hues = {max(range(3), key=lambda channel: pixel[channel]) for pixel in seen['GhostHoseWire']}
-    assert len(hues) == 3, ('cables show red, green and blue leading channels', hues)
+    assert [material for material, _ in sections] == ['GhostCableBundle', 'GhostCableClamp'], sections
+    assert 'coupling->setMaterialName("GhostCableCoupling","Graphics");' in creature, 'brass couplings'
+    for name, group in sections + [('GhostCableCoupling', 'Graphics')]:
+        rendered = resolve(name, group)
+        assert rendered == name, (name, 'found in its group, not the white fallback', rendered)
+        block = materials_in(group)[rendered][0]
+        assert 'lighting off' not in block and 'emissive' not in block, (name, 'lit like the pack, no glow')
+        stddev, mean = texture_detail(group, rendered)
+        assert max(stddev) > 12, (name, 'a texture with surface detail, not a flat colour', stddev)
+        assert max(mean) < 0.85, (name, 'never white', mean)
+    cable_block = materials_in('Graphics')['GhostCableBundle'][0]
+    assert re.search(r'specular 0 0 0 1 1\b', cable_block), 'the rubber has no gloss'
+    texture = re.search(r'^\s*texture\s+(\S+)', cable_block, re.M).group(1)
+    image = Image.open(file_in('Graphics', texture)).convert('RGB')
+    width, height = image.size
+    assert (width, height) == (64, 256), image.size
+    hues = []
+    for lane in range(4):
+        r, g, b = (value / 255.0 for value in ImageStat.Stat(image.crop((16 * lane, 0, 16 * lane + 16, height))).mean)
+        top = max(r, g, b)
+        assert top - min(r, g, b) > 0.3 * top, ('the lane is clearly coloured', lane, (r, g, b))
+        hues.append('yellow' if b < 0.4 * top and min(r, g) > 0.75 * top else ('red', 'green', 'blue')[(r, g, b).index(top)])
+    assert hues == ['red', 'blue', 'green', 'yellow'], hues
 
 
 # --- K4: the cauldron outlet, executed ---------------------------------------------------------------------------------
@@ -391,7 +366,7 @@ def main():
         pass
     else:
         raise AssertionError('a liquid on one texel must fail')
-    print('ghost hose and outlet materials: 2 bundle sections, 4 cables coloured, brass clamps, 1 outlet section textured: ok')
+    print('ghost hose and outlet materials: textured matt cables in 4 lanes, brass clamps and couplings, 1 outlet section textured: ok')
 
 
 if __name__ == '__main__':
