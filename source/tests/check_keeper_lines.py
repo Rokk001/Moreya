@@ -256,11 +256,13 @@ def check_static():
     check('mOpenByKeeper' in body(read('source/game/RaidRules.cpp'), 'bool warningDue('),
           'no warning without a countdown (Easy and Medium)')
 
+    # The interface sounds of the voices Default and Old moved to the content package core-sounds, so the game data
+    # holds no recording below sounds/Relative any more (the folder itself is gone)
     relative = ROOT / 'sounds/Relative'
     check(not any(path.name == 'Keeper' for path in relative.rglob('*') if path.is_dir()),
           'the game data holds no keeper recordings')
-    check(sorted(path.name for path in relative.iterdir() if path.is_dir()) == ['Default', 'Old'],
-          'the voices of the game data are Default and Old (their interface sounds only)')
+    check(not any(path.is_file() for path in relative.rglob('*')),
+          'the game data holds no recording below sounds/Relative (the interface sounds are in core-sounds)')
 
     for path in ('gui/WindowSettings.layout', 'source/modes/SettingsWindow.cpp', 'source/utils/ConfigManager.cpp',
                  'source/utils/ConfigManager.h', 'global_config/config.cfg'):
