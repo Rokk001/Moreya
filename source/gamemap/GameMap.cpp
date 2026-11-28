@@ -5344,6 +5344,64 @@ void GameMap::fireGameSound(Tile& tile, const std::string& soundFamily)
     }
 }
 
+namespace
+{
+//! \brief Orders the tiles of a build action by their squared distance to the middle; equal distances keep their order
+struct NearerBuildTile
+{
+    //! \brief True if the first tile is nearer to the middle than the second
+    bool operator()(const std::pair<double, Tile*>& first, const std::pair<double, Tile*>& second) const
+    {
+        return first.first < second.first;
+    }
+};
+}
+
+//! \brief One sound per human seat for the whole build action, at its seen tile nearest to the middle of the tiles.
+void GameMap::fireBuildSound(const std::vector<Tile*>& tiles, const std::string& soundFamily)
+{
+    if(!isServerGameMap() || tiles.empty())
+        return;
+
+    double middleX = 0.0;
+    double middleY = 0.0;
+    for(Tile* tile : tiles)
+    {
+        middleX += static_cast<double>(tile->getX());
+        middleY += static_cast<double>(tile->getY());
+    }
+    middleX /= static_cast<double>(tiles.size());
+    middleY /= static_cast<double>(tiles.size());
+
+    // The tiles from the middle outwards; a seat hears the sound at the first tile it sees
+    std::vector<std::pair<double, Tile*>> order;
+    for(Tile* tile : tiles)
+    {
+        const double dx = static_cast<double>(tile->getX()) - middleX;
+        const double dy = static_cast<double>(tile->getY()) - middleY;
+        order.push_back(std::make_pair(dx * dx + dy * dy, tile));
+    }
+    std::stable_sort(order.begin(), order.end(), NearerBuildTile());
+
+    const std::string sound = "Game/" + soundFamily;
+    std::set<Seat*> served;
+    for(const std::pair<double, Tile*>& entry : order)
+    {
+        Tile* tile = entry.second;
+        for(Seat* seat : tile->getSeatsWithVision())
+        {
+            if((seat->getPlayer() == nullptr) || !seat->getPlayer()->getIsHuman() || (served.count(seat) != 0))
+                continue;
+
+            served.insert(seat);
+            ServerNotification *serverNotification = new ServerNotification(
+                ServerNotificationType::playSpatialSound, seat->getPlayer());
+            serverNotification->mPacket << sound << tile->getX() << tile->getY();
+            ODServer::getSingleton().queueServerNotification(serverNotification);
+        }
+    }
+}
+
 void GameMap::fireRelativeSound(const std::vector<Seat*>& seats, const std::string& soundFamily)
 {
     for(Seat* seat : seats)

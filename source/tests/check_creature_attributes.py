@@ -867,7 +867,9 @@ def check_part_g():
     feedback = function(visuals, 'void showCriticalFeedback(')
     assert 'Creature* shown = (target != nullptr) ? target : attacker;' in feedback
     assert 'queueReaction(reactions, shown->getName(), CRITICAL_REACTION_EVENT, CRITICAL_DELAY)' in feedback
-    assert 'playSpatialSound(CRITICAL_SOUND_FAMILY' in feedback
+    # The sound lies in playCriticalSound, which also plays it when the creature reactions are not "full"
+    assert 'playCriticalSound(target, attacker);' in feedback
+    assert 'playSpatialSound(CRITICAL_SOUND_FAMILY' in function(visuals, 'void playCriticalSound(')
     assert 'CRITICAL_REACTION_EVENT = "CriticalHit"' in visuals and 'CRITICAL_SOUND_FAMILY = "Creatures/Default/Critical"' in visuals
     hit_result = function(visuals, 'void noteHitResult(')
     case = hit_result[hit_result.index('CosmeticHitResult::critical'):]

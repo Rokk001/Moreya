@@ -582,7 +582,11 @@ int32_t Trap::getReloadPrice() const
     return static_cast<int32_t>(std::max(0.0, price));
 }
 
-//! \brief Sets the trap up on the tiles; every tile starts with the reload time of the trap.
+//! Family of the build sound below "sounds/Spatial/Game": played once per build action (GameMap::fireBuildSound)
+static const std::string TRAP_BUILD_SOUND = "BuildTrap";
+
+//! \brief Sets the trap up on the tiles; every tile starts with the reload time of the trap. The build sound plays
+//! once for all tiles of the build action.
 void Trap::setupTrap(const std::string& name, Seat* seat, const std::vector<Tile*>& tiles)
 {
     setIsOnMap(true);
@@ -605,6 +609,8 @@ void Trap::setupTrap(const std::string& name, Seat* seat, const std::vector<Tile
         if(getGameMap()->isInEditorMode())
             activate(tile);
     }
+    // One build sound for all tiles of the build action
+    getGameMap()->fireBuildSound(tiles, TRAP_BUILD_SOUND);
 }
 
 bool Trap::hasCarryEntitySpot(GameEntity* carriedEntity)

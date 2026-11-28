@@ -42,6 +42,26 @@ const float SPATIAL_LOOP_VOLUME = 100.0f;
 const float SPATIAL_LOOP_ATTENUATION = 3.0f;
 //! \brief Distance within which a positioned loop plays at full volume (the same as the other spatial sounds)
 const float SPATIAL_LOOP_MIN_DISTANCE = 3.0f;
+//! \brief Own volume of a spatial sound, before the factor of its volume group
+const float SPATIAL_SOUND_VOLUME = 100.0f;
+//! \brief Own volume of a relative sound (interface, keeper lines), before the factor of its volume group; it
+//! prevents these sounds from being too loud
+const float RELATIVE_SOUND_VOLUME = 30.0f;
+
+//! \brief Gives every sound of the families the factor of the volume group of its family.
+//! \param families The sounds by family (spatial or relative).
+//! \param groupOf The volume group of a family (SoundVolumes::getSpatialGroup or getRelativeGroup).
+void applyFamilyVolumes(const std::map<std::string, std::vector<GameSound*>>& families,
+    SoundVolumes::Group (*groupOf)(const std::string&))
+{
+    for(std::map<std::string, std::vector<GameSound*>>::const_iterator family = families.begin();
+        family != families.end(); ++family)
+    {
+        const float factor = SoundVolumes::getFactor(groupOf(family->first));
+        for(GameSound* sound : family->second)
+            sound->setVolumeFactor(factor);
+    }
+}
 
 //! \brief Adds the interface sounds of the content packages to the relative sound files. They do not depend on the
 //! language, so they lie in a content package that is no language package, below "sounds/Relative/<voice>" in the
@@ -71,7 +91,8 @@ void collectPackageInterfaceSounds(const std::vector<std::string>& contentPackag
 //! \brief Loads the sound buffer and creates the sound constructed with it.
 GameSound::GameSound(const std::string& filename, bool spatialSound):
     mSoundBuffer(nullptr),
-    mSound(nullptr)
+    mSound(nullptr),
+    mBaseVolume(spatialSound ? SPATIAL_SOUND_VOLUME : RELATIVE_SOUND_VOLUME)
 {
     // Loads the buffer
     mSoundBuffer = new sf::SoundBuffer();
@@ -93,7 +114,7 @@ GameSound::GameSound(const std::string& filename, bool spatialSound):
     if (spatialSound == true)
     {
         // Set convenient spatial fading unit.
-        mSound->setVolume(100.0f);
+        mSound->setVolume(mBaseVolume);
         mSound->setAttenuation(3.0f);
         mSound->setMinDistance(3.0f);
     }
@@ -101,7 +122,7 @@ GameSound::GameSound(const std::string& filename, bool spatialSound):
     {
         // Prevents the sound from being too loud
         mSound->setRelativeToListener(true);
-        mSound->setVolume(30.0f);
+        mSound->setVolume(mBaseVolume);
         mSound->setAttenuation(0.0f);
     }
 }
@@ -119,6 +140,13 @@ GameSound::~GameSound()
 
     if (mSoundBuffer != nullptr)
         delete mSoundBuffer;
+}
+
+//! \brief The own volume times the factor of the volume group.
+void GameSound::setVolumeFactor(float factor)
+{
+    if(mSound != nullptr)
+        mSound->setVolume(mBaseVolume * factor);
 }
 
 //! \brief Plays the sound at the given position unless it is too far from the listener.
@@ -240,6 +268,7 @@ SoundEffectsManager::~SoundEffectsManager()
         delete loopIt->second;
     }
     mSpatialLoops.clear();
+    mSpatialLoopGroups.clear();
 
     // Clear up every cached sounds...
     std::map<std::string, GameSound*>::iterator it = mGameSoundCache.begin();
@@ -322,6 +351,8 @@ void SoundEffectsManager::updateListener(float timeSinceLastFrame,
     if(mRelativeSoundQueue.empty())
         return;
 
+    // The keeper lines go by the slider of the keeper voice
+    mRelativeSoundQueue[0].second->setVolumeFactor(SoundVolumes::getFactor(SoundVolumes::Group::keeperLines));
     mRelativeSoundQueue[0].second->play();
 }
 
@@ -343,6 +374,8 @@ void SoundEffectsManager::playSpatialSound(const std::string& family,
     }
 
     unsigned int soundId = Random::Uint(0, sounds.size() - 1);
+    // Room sounds and effects go by their sliders (SoundVolumes::getSpatialGroup)
+    sounds[soundId]->setVolumeFactor(SoundVolumes::getFactor(SoundVolumes::getSpatialGroup(family)));
     sounds[soundId]->play(XPos, YPos, height);
 }
 
@@ -361,10 +394,11 @@ uint32_t SoundEffectsManager::startSpatialLoop(const std::string& family,
     if(buffer == nullptr)
         return 0;
 
-    // Same fall-off as the other spatial sounds
+    // Same fall-off as the other spatial sounds; the volume goes by the slider of the group of the family
+    const SoundVolumes::Group group = SoundVolumes::getSpatialGroup(family);
     sf::Sound* sound = new sf::Sound(*buffer);
     sound->setLooping(true);
-    sound->setVolume(SPATIAL_LOOP_VOLUME);
+    sound->setVolume(SPATIAL_LOOP_VOLUME * SoundVolumes::getFactor(group));
     sound->setAttenuation(SPATIAL_LOOP_ATTENUATION);
     sound->setMinDistance(SPATIAL_LOOP_MIN_DISTANCE);
     sound->setPosition(sf::Vector3f(XPos, YPos, height));
@@ -372,6 +406,7 @@ uint32_t SoundEffectsManager::startSpatialLoop(const std::string& family,
 
     uint32_t handle = mNextLoopHandle++;
     mSpatialLoops[handle] = sound;
+    mSpatialLoopGroups[handle] = group;
     return handle;
 }
 
@@ -392,6 +427,7 @@ void SoundEffectsManager::stopSpatialLoop(uint32_t handle)
     it->second->stop();
     delete it->second;
     mSpatialLoops.erase(it);
+    mSpatialLoopGroups.erase(handle);
 }
 
 //! \brief Plays a voice line in the chosen language: the recording of the voice in the chosen language, else its
@@ -453,6 +489,8 @@ void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
         Random::Uint(0, static_cast<unsigned int>(lines - 1)));
     const std::string& chosenFamily = choiceFamilies[chosen.first];
     GameSound* sound = (*choiceSounds[chosen.first])[chosen.second];
+    // The keeper lines go by the slider of the keeper voice, the interface sounds by the slider of the effects
+    sound->setVolumeFactor(SoundVolumes::getFactor(SoundVolumes::getRelativeGroup(chosenFamily)));
     // Interface sounds answer the hand at once; they do not wait for the keeper
     if(!KeeperLines::isKeeperLine(chosenFamily))
     {
@@ -467,6 +505,21 @@ void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
         sound->play();
 
     mRelativeSoundQueue.push_back(std::make_pair(chosenFamily, sound));
+}
+
+//! \brief Gives the loaded sounds of every family and the running loops the volume of their groups. A file that
+//! belongs to two families takes the group of the last one; its next play sets the group of the family it plays for.
+void SoundEffectsManager::applyVolumes()
+{
+    applyFamilyVolumes(mSpatialSounds, &SoundVolumes::getSpatialGroup);
+    applyFamilyVolumes(mRelativeSounds, &SoundVolumes::getRelativeGroup);
+    for(std::map<uint32_t, sf::Sound*>::iterator loop = mSpatialLoops.begin(); loop != mSpatialLoops.end(); ++loop)
+    {
+        std::map<uint32_t, SoundVolumes::Group>::const_iterator group = mSpatialLoopGroups.find(loop->first);
+        const SoundVolumes::Group loopGroup = (group != mSpatialLoopGroups.end()) ? group->second :
+            SoundVolumes::Group::effects;
+        loop->second->setVolume(SPATIAL_LOOP_VOLUME * SoundVolumes::getFactor(loopGroup));
+    }
 }
 
 GameSound* SoundEffectsManager::getGameSound(const std::string& filename, bool spatialSound)

@@ -1508,19 +1508,14 @@ void Tile::setCoveringBuilding(Building *building)
     mCoveringBuilding = building;
     if(getIsOnServerMap())
         getGameMap()->markWallTorchesDirty();
+    // The build sound is played once per build action by the room or trap (GameMap::fireBuildSound), not per tile
     mIsRoom = false;
     if(getCoveringRoom() != nullptr)
-    {
         mIsRoom = true;
-        fireTileSound(TileSound::BuildRoom);
-    }
 
     mIsTrap = false;
     if(getCoveringTrap() != nullptr)
-    {
         mIsTrap = true;
-        fireTileSound(TileSound::BuildTrap);
-    }
 
     if(mCoveringBuilding != nullptr)
     {

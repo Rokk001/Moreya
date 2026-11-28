@@ -39,7 +39,8 @@ public:
     ODMusic(const std::string& filename);
 
     ODMusic():
-        mMusicState(UNLOADED)
+        mMusicState(UNLOADED),
+        mFadeVolume(0.0f)
     {}
 
     ~ODMusic()
@@ -68,12 +69,22 @@ public:
     //! This is used to make the fade in/out framerate independent.
     void update(float timeSinceLastUpdate);
 
+    //! \brief Sets the volume of the music again from its fade volume and the slider of the music
+    //! (SoundVolumes::Group::music), so a change of the slider is heard at once.
+    void applyVolume();
+
 private:
     //! \brief The SFML music object
     sf::Music mMusic;
 
     //! \brief The music current state
     MusicState mMusicState;
+
+    //! \brief The volume of the fade in/out (0 to the max music volume) before the factor of the music slider
+    float mFadeVolume;
+
+    //! \brief Sets the fade volume and gives the music that volume times the factor of the music slider.
+    void setFadeVolume(float volume);
 };
 
 //! \brief Class to manage playing of music.
@@ -101,6 +112,10 @@ public:
 
     //! \brief Stops the currently played music with a fade out.
     void stop();
+
+    //! \brief Gives every track the volume of the music slider (SoundVolumes::Group::music). Called after the
+    //! slider changed.
+    void applyVolume();
 
 private:
     //! \brief The tracks names and corresponding list

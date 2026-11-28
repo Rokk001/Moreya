@@ -226,6 +226,8 @@ struct LaterReaction
     std::string mEventName;
     double mDelay;
     double mWaited;
+    //! True once the sound of the event played; the visual reaction may be tried again, the sound plays once
+    bool mSoundPlayed;
 };
 
 //! A place and a time, remembered for a while
@@ -245,6 +247,9 @@ std::vector<Spot> sDeaths;
 double sTickTimer = 0.0;
 //! True once the server has sent a roomTakeover event: it then tells the end of every takeover once per room
 bool sServerTellsTakeover = false;
+//! The time from which the sound of an event may play again for a creature, by "<creature>|<event>" (the cooldown of
+//! the event, see WorkerReactions::playEventSound)
+std::map<std::string, double> sSoundCooldownEnd;
 
 //! \brief Returns what is remembered of the worker with this name (created on first use)
 WorkerState& getState(const std::string& name)
@@ -308,9 +313,10 @@ int32_t goldLevelOf(int32_t gold, int32_t maxGold)
 
 }
 
+//! \brief The workers are followed in every mode (for their sounds) once the config is loaded.
 bool WorkerReactions::isActive(const CreatureReactions& reactions)
 {
-    return (reactions.mMode != CreatureReactions::Mode::off) && reactions.mConfigLoaded;
+    return reactions.mConfigLoaded;
 }
 
 bool WorkerReactions::isWorker(const Creature* creature)
@@ -323,11 +329,37 @@ bool WorkerReactions::show(CreatureReactions& reactions, Creature* creature, con
     if((creature == nullptr) || !creature->isAlive() || !creature->getIsOnMap())
         return false;
 
+    // The sound does not depend on the setting of the creature reactions, the visual reaction does (trigger starts
+    // nothing with the setting off)
+    playEventSound(reactions, creature, eventName);
     bool started = reactions.trigger(creature, eventName);
-    if(started && (reactions.mMode == CreatureReactions::Mode::full))
-        WorkerExtras::playSound(eventName, creature, reactions.mTime);
 
     return started;
+}
+
+//! \brief The sound of the event with the cooldown and the chance of the event, the same in every mode.
+bool WorkerReactions::playEventSound(CreatureReactions& reactions, Creature* creature, const std::string& eventName)
+{
+    if((creature == nullptr) || WorkerExtras::getSoundFamily(eventName).empty() ||
+       !reactions.isCreatureNearCamera(creature))
+        return false;
+
+    const ReactionEvent* event = reactions.mConfig.getEvent(eventName);
+    if(event == nullptr)
+        return false;
+
+    const double now = reactions.mTime;
+    const std::string key = creature->getName() + "|" + eventName;
+    std::map<std::string, double>::const_iterator cooldown = sSoundCooldownEnd.find(key);
+    if((cooldown != sSoundCooldownEnd.end()) && (cooldown->second > now))
+        return false;
+
+    if(workerRandom(0.0, 1.0) >= event->mProbability)
+        return false;
+
+    sSoundCooldownEnd[key] = now + event->mCooldown;
+    WorkerExtras::playSound(eventName, creature, now);
+    return true;
 }
 
 void WorkerReactions::later(CreatureReactions& reactions, Creature* creature, const std::string& eventName,
@@ -348,6 +380,7 @@ void WorkerReactions::later(CreatureReactions& reactions, Creature* creature, co
     reaction.mEventName = eventName;
     reaction.mDelay = delay;
     reaction.mWaited = 0.0;
+    reaction.mSoundPlayed = false;
     sLater.push_back(reaction);
 }
 
@@ -363,8 +396,14 @@ void WorkerReactions::processLater(CreatureReactions& reactions)
         }
 
         Creature* creature = reactions.mGameMap->getCreature(it->mCreatureName);
-        bool done = (creature == nullptr) || !creature->isAlive() || !creature->getIsOnMap() ||
-            show(reactions, creature, it->mEventName);
+        bool done = (creature == nullptr) || !creature->isAlive() || !creature->getIsOnMap();
+        if(!done)
+        {
+            // The visual reaction is tried again for a while, its sound plays once (show() would play it again)
+            if(!it->mSoundPlayed)
+                it->mSoundPlayed = playEventSound(reactions, creature, it->mEventName);
+            done = reactions.trigger(creature, it->mEventName);
+        }
         if(!done)
         {
             it->mWaited += RETRY_INTERVAL;
@@ -397,9 +436,12 @@ void WorkerReactions::noteAnimation(CreatureReactions& reactions, Creature* crea
         if(isWorker(creature) && (itDead != sStates.end()) && (itDead->second.mGold > 0))
         {
             itDead->second.mGold = 0;
-            if(reactions.isCreatureNearCamera(creature) && reactions.trigger(creature, "WorkerDeathCoins", true) &&
-               (reactions.mMode == CreatureReactions::Mode::full))
+            // The coins are heard in every mode of the creature reactions, the cloud is seen as the mode allows
+            if(reactions.isCreatureNearCamera(creature))
+            {
+                reactions.trigger(creature, "WorkerDeathCoins", true);
                 WorkerExtras::playSound("WorkerDeathCoins", creature, now);
+            }
         }
         return;
     }
@@ -1119,6 +1161,15 @@ void WorkerReactions::update(CreatureReactions& reactions, double timeSinceLastF
 
     while(!sDeaths.empty() && ((now - sDeaths.front().mTime) > LOOT_MEMORY))
         sDeaths.erase(sDeaths.begin());
+
+    // The cooldowns of the sounds that are over are forgotten
+    for(std::map<std::string, double>::iterator it = sSoundCooldownEnd.begin(); it != sSoundCooldownEnd.end();)
+    {
+        if(it->second <= now)
+            it = sSoundCooldownEnd.erase(it);
+        else
+            ++it;
+    }
 }
 
 void WorkerReactions::stopAll(CreatureReactions& reactions)
@@ -1131,4 +1182,5 @@ void WorkerReactions::stopAll(CreatureReactions& reactions)
     sDeaths.clear();
     sTickTimer = 0.0;
     sServerTellsTakeover = false;
+    sSoundCooldownEnd.clear();
 }

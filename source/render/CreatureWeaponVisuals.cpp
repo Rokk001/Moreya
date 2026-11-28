@@ -687,6 +687,22 @@ void noteBlow(CreatureReactions& reactions, const CosmeticEvent& event)
         startTrail(reactions, attacker);
 }
 
+//! \brief Plays the critical hit sound on the target creature, or on the attacker when the target is a building or a
+//! wall. It plays in every mode of the creature reactions (the setting changes only the sparks) and goes by the volume
+//! slider of the effects.
+//! \param target The creature that was hit, or nullptr for a building or a wall.
+//! \param attacker The creature that landed the critical hit, or nullptr if the client does not know it.
+void playCriticalSound(Creature* target, Creature* attacker)
+{
+    Creature* shown = (target != nullptr) ? target : attacker;
+    if((shown == nullptr) || (SoundEffectsManager::getSingletonPtr() == nullptr))
+        return;
+
+    const Ogre::Vector3 position = shown->getPosition();
+    SoundEffectsManager::getSingleton().playSpatialSound(CRITICAL_SOUND_FAMILY, static_cast<float>(position.x),
+        static_cast<float>(position.y));
+}
+
 //! \brief Shows a critical hit: the ReactionSparks particle system and the critical hit sound, on the target
 //! creature, or on the attacker when the target is a building or a wall (no target creature in the event).
 //! \param reactions The creature reactions of the game.
@@ -699,12 +715,7 @@ void showCriticalFeedback(CreatureReactions& reactions, Creature* target, Creatu
         return;
 
     queueReaction(reactions, shown->getName(), CRITICAL_REACTION_EVENT, CRITICAL_DELAY);
-    if(SoundEffectsManager::getSingletonPtr() == nullptr)
-        return;
-
-    const Ogre::Vector3 position = shown->getPosition();
-    SoundEffectsManager::getSingleton().playSpatialSound(CRITICAL_SOUND_FAMILY, static_cast<float>(position.x),
-        static_cast<float>(position.y));
+    playCriticalSound(target, attacker);
 }
 
 //! \brief Shows server hit, miss and avoidance results with the existing combat reactions.
@@ -894,7 +905,13 @@ bool CreatureWeaponVisuals::noteCosmeticEvent(CreatureReactions& reactions, cons
         sHitEvents = true;
 
     if(!CreatureWeaponVisuals::isActive(reactions))
+    {
+        // The sound of a critical hit does not depend on the setting of the creature reactions, only its sparks do
+        if(result && (event.mValue == static_cast<int32_t>(CosmeticHitResult::critical)))
+            playCriticalSound(CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mObject),
+                CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mSubject));
         return true;
+    }
 
     if(result)
         noteHitResult(reactions, event);

@@ -229,7 +229,9 @@ check(reduced_parts == 3 and part_distances[1] == show_distance and part_distanc
 check("mSettings.mActiveLights" in refresh and "mSettings.mActiveLightsReduced" in refresh and
       "i < nbLights" in refresh and "NearerTorch(lookDistances)" in refresh,
       "nearest-N real-light budgets must remain configured and sorted")
-check("cameraDistances.push_back((shown[i]->second.mPosition - cameraPosition).length());" in refresh,
+# The crackling goes to the torches in view at the distance of the mode "full" (audible), also with the room
+# ambience off: the setting changes no sound
+check("cameraDistances.push_back((audible[i]->second.mPosition - cameraPosition).length());" in refresh,
       "the visibility fix must preserve camera-distance ordering of crackling sounds")
 for height in (3.0, 16.0, 32.0):
     # A diagonal downward camera keeps the same floor focus when zooming out.

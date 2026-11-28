@@ -648,6 +648,17 @@ add_boost_test(00-KeeperLines
         LIBRARIES
         Threads::Threads)
 
+# Volume groups of the audio settings: every sound family goes by exactly one slider
+add_boost_test(00-SoundVolumes
+        SOURCES
+        test_SoundVolumes.cpp
+        ${SRC}/sound/SoundVolumes.h
+        ${SRC}/sound/SoundVolumes.cpp
+        ${SRC}/sound/KeeperLines.h
+        ${SRC}/sound/KeeperLines.cpp
+        LIBRARIES
+        Threads::Threads)
+
 # Voice lines of the chosen language with the English fallback (localization plan R9)
 add_boost_test(00-VoiceLanguage
         SOURCES

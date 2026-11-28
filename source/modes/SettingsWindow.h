@@ -130,11 +130,14 @@ private:
     //! \brief Called when pushing the apply button on the change appliance popup.
     bool onPopupApplySettings(const CEGUI::EventArgs&);
 
-    //! \brief Called when changing the music volume value.
-    bool onMusicVolumeChanged(const CEGUI::EventArgs&);
+    //! \brief Called when changing one of the five volume sliders of the Audio tab (overall, music, keeper voice,
+    //! room sounds, effects): applies the value of that slider at once.
+    bool onVolumeChanged(const CEGUI::EventArgs& e);
 
-    //! \brief Set the volume value in the volume setting text and slider.
-    void setMusicVolumeValue(float volume);
+    //! \brief Set the volume value of the volume slider with the given index (0 overall, 1 music, 2 keeper voice,
+    //! 3 room sounds, 4 effects) in its setting text and slider, and apply it: the overall volume to the listener,
+    //! the others to their volume group (SoundVolumes) and to the sounds and music that play.
+    void setVolumeValue(uint32_t index, float volume);
 
     //! \brief Called when changing the ambient light factor value.
     bool onLightFactorChanged(const CEGUI::EventArgs&);

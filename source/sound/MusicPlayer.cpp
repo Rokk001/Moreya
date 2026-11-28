@@ -22,15 +22,34 @@
 
 #include "sound/MusicPlayer.h"
 
+#include "sound/SoundVolumes.h"
 #include "utils/LogManager.h"
 
 //! \brief The max music volume value.
 const float MAX_VOLUME = 25.0f;
 
 // ODMusic class
-ODMusic::ODMusic(const std::string& filename)
+ODMusic::ODMusic(const std::string& filename) :
+    mMusicState(UNLOADED),
+    mFadeVolume(0.0f)
 {
     loadFromFile(filename);
+}
+
+//! \brief The fade volume times the factor of the music slider.
+void ODMusic::setFadeVolume(float volume)
+{
+    mFadeVolume = volume;
+    mMusic.setVolume(mFadeVolume * SoundVolumes::getFactor(SoundVolumes::Group::music));
+}
+
+//! \brief Applies the music slider to the current fade volume.
+void ODMusic::applyVolume()
+{
+    if(mMusicState == UNLOADED)
+        return;
+
+    setFadeVolume(mFadeVolume);
 }
 
 bool ODMusic::loadFromFile(const std::string& filename)
@@ -42,7 +61,7 @@ bool ODMusic::loadFromFile(const std::string& filename)
     }
 
     // Set convenient values for our use.
-    mMusic.setVolume(MAX_VOLUME);
+    setFadeVolume(MAX_VOLUME);
     mMusic.setAttenuation(0);
     mMusic.setLooping(true);
 
@@ -57,7 +76,7 @@ void ODMusic::play()
     if (mMusicState != STOPPED && mMusicState != FADE_OUT)
         return;
 
-    mMusic.setVolume(MAX_VOLUME);
+    setFadeVolume(MAX_VOLUME);
     mMusic.play();
     mMusicState = PLAYING;
 }
@@ -69,7 +88,7 @@ void ODMusic::stop()
     if (mMusicState != PLAYING && mMusicState != FADE_IN)
         return;
 
-    mMusic.setVolume(0.0f);
+    setFadeVolume(0.0f);
     mMusic.stop();
     mMusicState = STOPPED;
 }
@@ -93,7 +112,7 @@ void ODMusic::fadeOut()
     if (mMusicState != PLAYING && mMusicState != FADE_IN)
         return;
 
-    if (mMusic.getVolume() > 0.0f)
+    if (mFadeVolume > 0.0f)
     {
         mMusicState = FADE_OUT;
     }
@@ -113,36 +132,36 @@ void ODMusic::update(float timeSinceLastUpdate)
     if (mMusicState == FADE_IN)
     {
         // Make the music volume gradually fade in
-        float volume = mMusic.getVolume();
+        float volume = mFadeVolume;
 
         volume += timeSinceLastUpdate * 10.0f;
         if (volume >= MAX_VOLUME)
         {
-            mMusic.setVolume(MAX_VOLUME);
+            setFadeVolume(MAX_VOLUME);
             mMusicState = PLAYING;
             return;
         }
         else
         {
-            mMusic.setVolume(volume);
+            setFadeVolume(volume);
         }
     }
     else if (mMusicState == FADE_OUT)
     {
         // Make the music volume gradually fade in
-        float volume = mMusic.getVolume();
+        float volume = mFadeVolume;
 
         volume -= timeSinceLastUpdate * 10.0f;
         if (volume <= 0.0f)
         {
-            mMusic.setVolume(0.0f);
+            setFadeVolume(0.0f);
             mMusic.stop();
             mMusicState = STOPPED;
             return;
         }
         else
         {
-            mMusic.setVolume(volume);
+            setFadeVolume(volume);
         }
     }
 }
@@ -225,4 +244,11 @@ void MusicPlayer::stop()
 
     mTracks[mCurrentTrack]->fadeOut();
     mIsPlaying = false;
+}
+
+//! \brief Every track takes the volume of the music slider.
+void MusicPlayer::applyVolume()
+{
+    for(std::pair<const std::string, std::unique_ptr<ODMusic>>& pair : mTracks)
+        pair.second->applyVolume();
 }
