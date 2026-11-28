@@ -45,6 +45,8 @@ public:
     double getEffect(const std::string& id) const;
     //! \brief Returns the catalogue name of the item or potion.
     std::string getDisplayName(const GameMap* map = nullptr) const;
+    //! \brief Returns the catalogue name as a text reference for a text the server sends to the clients.
+    std::string getDisplayNameReference(const GameMap* map = nullptr) const;
     //! \brief Returns the base merchant price, including rolled bonus count pricing.
     double getPrice(const GameMap* map = nullptr) const;
     //! \brief Returns the minimum required level.

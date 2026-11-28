@@ -412,6 +412,8 @@ Command::Result cSrvAddCreature(const Command::ArgumentList_t& args, ConsoleInte
     return Command::Result::SUCCESS;
 }
 
+//! \brief The console command "list": prints the creatures, classes, players (their names resolved, a computer
+//! player's name is a text reference), the network state, the rooms, the colours or the goals.
 Command::Result cList(const Command::ArgumentList_t& args, ConsoleInterface& c, AbstractModeManager& mm)
 {
     ODFrameListener* frameListener = ODFrameListener::getSingletonPtr();
@@ -452,9 +454,10 @@ Command::Result cList(const Command::ArgumentList_t& args, ConsoleInterface& c, 
 
         stringStr << Translation::tr("console.list.player");
 
+        // The name of a computer player is a text reference
         for (Player* player : gameMap->getPlayers())
         {
-            stringStr << player->getId() << "\t\t" << player->getNick() << "\t"
+            stringStr << player->getId() << "\t\t" << Translation::resolve(player->getNick()) << "\t"
                     << player->getSeat()->getId() << "\t"
                     << player->getSeat()->getTeamId() << "\n\n";
         }

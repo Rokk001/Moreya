@@ -138,7 +138,9 @@ namespace
         {
             const Seat* owner = creature->getSeat();
             const Player* keeper = owner->getPlayer();
-            const std::string keeperName = keeper == nullptr ? "Seat " + std::to_string(owner->getId()) : keeper->getNick();
+            // A text reference (a seat without player, a computer player) is shown in the language of each client
+            const std::string keeperName = keeper == nullptr ?
+                Translation::makeReference("ui.player.seat", {{"seat", std::to_string(owner->getId())}}) : keeper->getNick();
             const uint32_t moodBits = creature->getOverlayMoodValue();
             const bool unhappy = (moodBits & (CreatureMoodValues::Hungry | CreatureMoodValues::Tired)) != 0 ||
                 static_cast<int32_t>(creature->getMoodValue()) >= static_cast<int32_t>(CreatureMoodLevel::Upset);
@@ -713,8 +715,9 @@ bool ODServer::startServer(const std::string& creator, const std::string& levelF
         LevelInfo info;
         if(!MapHandler::getMapInfo(levelFilename, info))
         {
-            info.mLevelName = "No name";
-            info.mLevelDescription = "No description";
+            // Text references, which the join list of every client shows in its own language
+            info.mLevelName = Translation::makeReference("ui.level.no_name");
+            info.mLevelDescription = Translation::makeReference("ui.level.no_description");
         }
 
         const std::string& label = info.mLevelName;
@@ -2203,8 +2206,10 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                 if(playerId == Seat::PLAYER_TYPE_INACTIVE_ID)
                 {
                     // It is an inactive player
+                    // The names of computer players are text references, which every client shows in its own language
                     Player* inactivePlayer = new Player(gameMap, 0);
-                    inactivePlayer->setNick("Inactive AI " + Helper::toString(seatId));
+                    inactivePlayer->setNick(Translation::makeReference("ui.player.inactive_ai",
+                        {{"seat", Helper::toString(seatId)}}));
                     gameMap->addPlayer(inactivePlayer);
                     seat->setPlayer(inactivePlayer);
                 }
@@ -2223,7 +2228,9 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                     // We set player id = 0 for AI players. ID is only used during seat configuration phase
                     // During the game, one should use the seat ID to identify a player
                     Player* aiPlayer = new Player(gameMap, 0);
-                    aiPlayer->setNick("Keeper AI " + KeeperAITypes::toString(aiType) + " " + Helper::toString(seatId));
+                    aiPlayer->setNick(Translation::makeReference("ui.player.keeper_ai_level",
+                        {{"level", Translation::makeReference("ui.ai.level." + KeeperAITypes::toString(aiType))},
+                        {"seat", Helper::toString(seatId)}}));
                     gameMap->addPlayer(aiPlayer);
                     seat->setPlayer(aiPlayer);
                     seat->setAiLevel(aiType);

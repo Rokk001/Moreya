@@ -557,6 +557,24 @@ std::vector<std::string> splitStatisticsValue(const std::string& value)
     }
 }
 
+//! \brief A value of the roster or of a creature built of text references ("none", the names of templates, skills and
+//! items; Creature::getSkillListText and the like) in the chosen language: every part between the separators is
+//! resolved on its own (Translation::resolve), a plain part stays as it is.
+std::string resolveValueParts(const std::string& value, const std::string& separator)
+{
+    std::string result;
+    std::string::size_type start = 0;
+    while(true)
+    {
+        const std::string::size_type found = value.find(separator, start);
+        result += Translation::resolve(value.substr(start, found == std::string::npos ? std::string::npos : found - start));
+        if(found == std::string::npos)
+            return result;
+        result += separator;
+        start = found + separator.size();
+    }
+}
+
 //! \brief The statistics value with every part that is a plain number rounded to at most two decimals and its
 //! thousands grouped (formatProfileValue, owner decision 830). The server already writes the values rounded; a text
 //! of an older server with the raw sum (51.59700000000005) is rounded here as well.
@@ -1363,6 +1381,7 @@ void SocialWindow::rebuildCreatureList()
     rebuildFeed();
 }
 
+//! \brief Fills the visible rows of the creature list of the home page (portrait, name, level, mood, keeper).
 void SocialWindow::refreshListRows()
 {
     CEGUI::Window* home = mWindow->getChild("HomePage");
@@ -1392,12 +1411,13 @@ void SocialWindow::refreshListRows()
         row->getChild("MoodIcon")->setProperty("Image", icon);
         setFullText(row->getChild("Mood"), mood);
         // The keeper the creature serves (INGAME-QS-7 U-2): a nick longer than its place is shortened, the tooltip of
-        // the row names it whole
-        setFittedText(row->getChild("Keeper"), entry->keeper, false, "");
+        // the row names it whole. The name of a computer player or of a seat without player is a text reference.
+        const std::string keeper = Translation::resolve(entry->keeper);
+        setFittedText(row->getChild("Keeper"), keeper, false, "");
         std::map<std::string, std::string> rowValues;
         rowValues["name"] = profile.getFullName();
         rowValues["class"] = CreatureDefinition::getDisplayNameOf(entry->className);
-        rowValues["keeper"] = entry->keeper;
+        rowValues["keeper"] = keeper;
         row->getChild("Button")->setTooltipText(Gui::toCeguiText(Translation::tr("ui.dungeonbook.row.tooltip", rowValues)));
     }
 }
@@ -1578,6 +1598,9 @@ void SocialWindow::refreshProfile(const social::DungeonbookEntry& entry)
         path = creature->getSkillPathText();
     if(skills.empty() && creature != nullptr)
         skills = creature->getSkillListText();
+    // Both are built of text references (the names of the template and of the skills, "none")
+    path = resolveValueParts(path, ", ");
+    skills = resolveValueParts(skills, ", ");
     const char* const rowWindows[] = {"AgeValue", "GenderValue", "RelationshipValue", "OriginValue", "JobValue",
         "PathValue"};
     const std::string values[] = {profile.mAgeText, profile.mGender, relationship, profile.mHometown, profile.mJob, path};
@@ -1724,8 +1747,9 @@ void SocialWindow::refreshValues(const social::DungeonbookEntry& entry)
         {"DamagePerSecond", "damage_per_second", false}, {"SkillPoints", "skill_points", false}};
     for(const StatisticsLine& line : lines)
     {
-        const std::string value = known ? findStatisticsValue(entry.stats, Creature::statsLabel(line.label)) :
-            std::string();
+        // The item names of the slots are text references
+        const std::string value = known ?
+            resolveValueParts(findStatisticsValue(entry.stats, Creature::statsLabel(line.label)), " / ") : std::string();
         CEGUI::Window* valueWindow = page->getChild(std::string(line.window) + "Value");
         // The item names of the potion and inventory slots and the meaning of the skill points stay readable
         std::string tooltip = value;
@@ -1773,7 +1797,9 @@ void SocialWindow::refreshValues(const social::DungeonbookEntry& entry)
     const char* const tiles[] = {"Equipment", "Path", "Skills"};
     const char* const tileKeys[] = {"ui.dungeonbook.values.equipment", "ui.dungeonbook.values.path",
         "ui.dungeonbook.values.skills"};
-    const std::string tileValues[] = {entry.equipment, entry.path, entry.skills};
+    // "none" and the names of the template and of the skills are text references
+    const std::string tileValues[] = {resolveValueParts(entry.equipment, " / "), resolveValueParts(entry.path, ", "),
+        resolveValueParts(entry.skills, ", ")};
     for(std::size_t i = 0; i < 3; ++i)
     {
         const std::string value = (known && !tileValues[i].empty()) ? tileValues[i] : std::string("-");

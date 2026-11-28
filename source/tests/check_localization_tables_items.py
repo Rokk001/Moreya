@@ -186,8 +186,11 @@ checks = {
                                                  'DisplayText::makeKey("skill.template", mGroup, std::to_string(mIndex))'],
     'source/creatureskill/CreatureSkillTreeView.cpp': ['lines.push_back(skill.getDisplayText());',
                                                       'DisplayText::makeKey("skill.path", *it)'],
-    'source/entities/Creature.cpp': ['skillName = skill->getDisplayText();', 'skillName = tierFour->getDisplayText();',
-                                     'return templ->getDisplayText();'],
+    # the skill and template names of the Dungeonbook roster are text references of the same keys (the server builds
+    # them, every client shows them in its own language)
+    'source/entities/Creature.cpp': ['skillName = Translation::makeNameReference(skill->getNameKey(), skill->mName);',
+                                     'skillName = Translation::makeNameReference(tierFour->getNameKey(), tierFour->mName);',
+                                     'return Translation::makeNameReference(templ->getNameKey(), templ->mName);'],
     'source/modes/EditorMode.cpp': ['definition->getDisplayText(quality) + " ("'],
     'source/modes/GameModeAlchemy.cpp': ['recipe->getDisplayText()', 'void GameMode::refreshItemNameTexts()',
                                          'setLabWindowData(mLabWindowData);'],

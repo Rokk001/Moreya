@@ -212,16 +212,15 @@
 //! \brief Number of hand slots visible when the viewing seat does not own the creature.
 static const std::size_t VISIBLE_ITEM_HAND_SLOTS = 2;
 
-//! \brief Returns a slot's catalogue name and quality, with a dash for an empty slot.
+//! \brief Returns a slot's catalogue name as a text reference (ItemInstance::getDisplayNameReference), which every
+//! client shows in its own language, with a dash for an empty slot. The quality is not part of it: the Dungeonbook
+//! drops the bracket tags of a statistics line ("[Common]" was never shown).
 static std::string getItemSlotDisplayText(const ItemInstance* item, const GameMap* gameMap)
 {
     if(item == nullptr)
         return "-";
 
-    if(!item->mPotionId.empty())
-        return item->getDisplayName(gameMap);
-    const std::string description = item->describe(gameMap);
-    return description.substr(0, description.find('\n')) + " [" + qualityName(item->mQuality) + "]";
+    return item->getDisplayNameReference(gameMap);
 }
 
 static const Ogre::Real CANNON_MISSILE_HEIGHT = 0.3;
@@ -5180,8 +5179,12 @@ std::string Creature::getSkillTemplateName() const
     return templ->mName;
 }
 
-//! \brief Text shown for an empty template, skill list or hand in the displays.
-static const std::string DISPLAY_NONE_TEXT = "none";
+//! \brief Text shown for an empty template, skill list or hand in the displays: the text reference of
+//! "creature.stats.none" (English "none"), as the server builds these texts for the Dungeonbook of every client.
+static std::string displayNoneText()
+{
+    return Creature::statsLabel("none");
+}
 //! \brief Number of decimals of the attribute values and the critical chance in the displays.
 static const int32_t DISPLAY_DECIMALS = 1;
 //! \brief Text a value with DISPLAY_DECIMALS decimals ends with when the decimals are zero.
@@ -5244,13 +5247,13 @@ std::string Creature::formatRoundedNumber(double value)
     return mantissa + suffix;
 }
 
-//! \brief Returns the template name for the displays, in the chosen language ("none" while the creature follows no
-//! template).
+//! \brief Returns the template name for the displays as a text reference ("none" while the creature follows no
+//! template), which every client shows in its own language (Translation::resolve).
 std::string Creature::getSkillPathText() const
 {
     const std::string templateName = getSkillTemplateName();
     if(templateName.empty())
-        return DISPLAY_NONE_TEXT;
+        return displayNoneText();
 
     // The internal name identifies the template; the player reads the name of the language files
     const CreatureSkillTree::TemplateDef* templ = ConfigManager::getSingleton().getCreatureSkillTree().findTemplate(
@@ -5258,11 +5261,11 @@ std::string Creature::getSkillPathText() const
     if(templ == nullptr)
         return templateName;
 
-    return templ->getDisplayText();
+    return Translation::makeNameReference(templ->getNameKey(), templ->mName);
 }
 
-//! \brief Returns the ranked skills for the displays as "<name> <rank>, ..." ("none" while there are none), the
-//! names in the chosen language.
+//! \brief Returns the ranked skills for the displays as "<name> <rank>, ..." ("none" while there are none); every
+//! part between the ", " is a text reference, which every client shows in its own language (Translation::resolve).
 std::string Creature::getSkillListText() const
 {
     const CreatureSkillTree::SkillTreeConfig& config = ConfigManager::getSingleton().getCreatureSkillTree();
@@ -5277,34 +5280,40 @@ std::string Creature::getSkillListText() const
         const CreatureSkillTree::SkillDef* skill = config.findSkill(it->first);
         const CreatureSkillTree::TierFourDef* tierFour = config.findTierFourById(it->first);
         if(skill != nullptr)
-            skillName = skill->getDisplayText();
+            skillName = Translation::makeNameReference(skill->getNameKey(), skill->mName);
         else if(tierFour != nullptr)
-            skillName = tierFour->getDisplayText();
+            skillName = Translation::makeNameReference(tierFour->getNameKey(), tierFour->mName);
 
         if(!result.empty())
             result += ", ";
-        result += skillName + " " + Helper::toString(it->second);
+        result += Translation::makeReference("creature.stats.skill_rank",
+            {{"name", skillName}, {"rank", Helper::toString(it->second)}});
     }
     if(result.empty())
-        return DISPLAY_NONE_TEXT;
+        return displayNoneText();
 
     return result;
 }
 
 //! \brief Returns the attribute text of the displays as two lines so no value is split by a word wrap:
-//! "Strength s - Dexterity d - Life l" and "Mana m - Critical x.x %".
+//! "Strength s - Dexterity d - Life l" and "Mana m - Critical x.x %", in the chosen language.
 std::string Creature::getAttributeSummaryText() const
 {
-    return "Strength " + formatDisplayNumber(getStrength()) + " - Dexterity " + formatDisplayNumber(getDexterity())
-        + " - Life " + formatDisplayNumber(getLife()) + "\nMana " + formatDisplayNumber(getMana())
-        + " - Critical " + formatFixedNumber(getCritChance()) + " %";
+    std::map<std::string, std::string> values;
+    values["strength"] = formatDisplayNumber(getStrength());
+    values["dexterity"] = formatDisplayNumber(getDexterity());
+    values["life"] = formatDisplayNumber(getLife());
+    values["mana"] = formatDisplayNumber(getMana());
+    values["critical"] = formatFixedNumber(getCritChance());
+    return Translation::tr("creature.stats.attribute_summary", values);
 }
 
-//! \brief Returns the carried items for the displays as "<right> / <left>" ("none" for an empty hand).
+//! \brief Returns the carried items for the displays as "<right> / <left>" ("none" for an empty hand, a text
+//! reference).
 std::string Creature::getEquipmentText() const
 {
-    const std::string right = (mWeaponR == nullptr) ? DISPLAY_NONE_TEXT : mWeaponR->getName();
-    const std::string left = (mWeaponL == nullptr) ? DISPLAY_NONE_TEXT : mWeaponL->getName();
+    const std::string right = (mWeaponR == nullptr) ? displayNoneText() : mWeaponR->getName();
+    const std::string left = (mWeaponL == nullptr) ? displayNoneText() : mWeaponL->getName();
     return right + " / " + left;
 }
 

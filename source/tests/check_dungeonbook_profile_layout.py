@@ -376,7 +376,9 @@ for name in ATTRIBUTES:
 assert not any(re.fullmatch(r'ValuesPage/(Strength|Dexterity|Life|Mana)\w+', n) for n in boxes), 'one window per attribute'
 # The Equipment, Path and Skills tiles show symbol and title (book-variant-2); their whole text is in the tooltip and
 # path and skills are rows of the profile page (plan INGAME-QS-11 K1)
-assert 'entry.equipment, entry.path, entry.skills' in social and 'fitTextToWindow' not in social
+# (the values are built of text references and resolved part by part)
+assert 'resolveValueParts(entry.equipment, " / "), resolveValueParts(entry.path, ", "),' in social \
+    and 'resolveValueParts(entry.skills, ", ")};' in social and 'fitTextToWindow' not in social
 tiles = function_of(social, 'void SocialWindow::refreshValues(')
 for fragment in ('tileText["tile"] = Translation::tr(tileKeys[i]);', 'tileText["value"] = value;',
                  'page->getChild(std::string(tiles[i]) + "Tile")->setTooltipText(tooltip);',
