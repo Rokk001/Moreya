@@ -33,6 +33,7 @@
 #include "gamemap/Pathfinding.h"
 #include "gamemap/RoomObjectNavigation.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
 #include "utils/MakeUnique.h"
@@ -157,7 +158,12 @@ bool RoomArena::hasOpenCreatureSpot(Creature* c)
 {
     // We allow up to number central active spots creatures fighting
     if(mCreaturesFighting.size() >= mActualTiles.size())
+    {
+        // An arena below 3x3 tiles has no central fighting spot: the keeper says that it is too small
+        if(mActualTiles.empty() && (getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
+            getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::ArenaTooSmall);
         return false;
+    }
 
     // Enemy creatures (prisoners) can be dropped whatever their level
     if(!getSeat()->isAlliedSeat(c->getSeat()))

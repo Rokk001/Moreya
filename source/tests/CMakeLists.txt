@@ -637,6 +637,17 @@ if(UNIX)
         PROPERTIES RESOURCE_LOCK od-test-server)
 endif()
 
+# Keeper lines without constant talk and the warning before the Moreya gate opens
+add_boost_test(00-KeeperLines
+        SOURCES
+        test_KeeperLines.cpp
+        ${SRC}/sound/KeeperLines.h
+        ${SRC}/sound/KeeperLines.cpp
+        ${SRC}/game/RaidRules.h
+        ${SRC}/game/RaidRules.cpp
+        LIBRARIES
+        Threads::Threads)
+
 # Voice lines of the chosen language with the English fallback (localization plan R9)
 add_boost_test(00-VoiceLanguage
         SOURCES

@@ -1,7 +1,7 @@
 """Exercise the heart defence: while an enemy creature is within seven tiles of the
 living heart of the seat, the runners defend the heart, the alarm call sounds once
-when the defence starts (not the combat music), and everyone returns to work when
-the enemy leaves or the heart is destroyed."""
+when the defence starts (not the combat music; the keeper line that the heart is under
+attack), and everyone returns to work when the enemy leaves or the heart is destroyed."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -44,6 +44,7 @@ namespace Pathfinding {
 namespace SoundRelativeKeeperStatements
 {
     const std::string WeAreUnderAttack = "Keeper/WeAreUnderAttack";
+    const std::string HeartUnderAttack = "Keeper/HeartUnderAttack";
 }
 // Supplies the config value the production helper reads (the shipped value is compared in check_rebalance_config.py).
 struct ConfigManager {
@@ -137,7 +138,7 @@ int main(){
  map.mCreatures.push_back(&enemy);
  map.updateSeatHeartDefense(&owner);
  check(owner.mHeartDefenceActive,"an enemy six tiles from the heart triggers the defence");
- check(map.alarms==1&&map.lastSound=="Keeper/WeAreUnderAttack","the defence start sounds the alarm call");
+ check(map.alarms==1&&map.lastSound=="Keeper/HeartUnderAttack","the defence start sounds the alarm call");
  map.updateSeatHeartDefense(&owner);
  check(map.alarms==1,"the alarm call does not sound again while the defence is on");
 
@@ -241,7 +242,7 @@ probe = probe.replace("DEFENCE", "namespace {\n" + constants + "\n}\n" + defence
 probe = probe.replace("TARGET", target)
 
 # Static wiring checks on the production sources the fixture does not execute.
-assert "WeAreUnderAttack" in defence, "the defence start sounds the alarm call"
+assert "HeartUnderAttack" in defence, "the defence start sounds the alarm call (the heart line)"
 assert "playerIsFighting" not in defence and "playerFighting" not in defence, \
     "the defence does not start the combat music"
 assert "heartDefenceRangeSquared()" in defence, "the heart defence reach is read from the room config"

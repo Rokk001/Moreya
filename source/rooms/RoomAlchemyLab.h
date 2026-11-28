@@ -134,6 +134,9 @@ private:
     //! \brief Stored ingredients, working assignments and cosmetic-only seconds to the next bang.
     std::map<std::string, uint32_t> mHerbs;
     std::map<Creature*, Tile*> mBrewers;
+    //! \brief True while the lab stands still (store full or nothing to brew); a new lab counts as standing still, so the
+    //! keeper speaks only when a working lab comes to a stop. Not saved: after loading the first stop is not told.
+    bool mStandsStill;
     double mBangSeconds;
 };
 

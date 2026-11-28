@@ -720,8 +720,6 @@ ConfigManager::ConfigManager(const std::string& configPath, const std::string& u
 
     if (!userConfigPath.empty())
         loadUserConfig(userConfigPath);
-
-    loadKeeperVoices(soundPath);
 }
 
 //! \brief Releases all configuration-owned definitions, including item lines.
@@ -4532,35 +4530,6 @@ bool ConfigManager::initVideoConfig(Ogre::Root& ogreRoot)
     return true;
 }
 
-void ConfigManager::loadKeeperVoices(const std::string& soundPath)
-{
-    std::vector<std::string> directories;
-    std::string parentPath = soundPath + "Relative";
-    if(!Helper::fillDirList(parentPath, directories, false))
-    {
-        OD_LOG_ERR("Error while loading sounds in directory=" + parentPath);
-        return;
-    }
-
-    for(const std::string& directory : directories)
-    {
-        // We add the keeper voice
-        OD_LOG_INF("Keeper voice found=" + directory);
-        mKeeperVoices.push_back(directory);
-    }
-
-    if(mKeeperVoices.empty())
-    {
-        OD_LOG_ERR("No keeper voice found. Relative sounds will not work");
-        return;
-    }
-
-    if(std::find(mKeeperVoices.begin(), mKeeperVoices.end(), ConfigManager::DEFAULT_KEEPER_VOICE) == mKeeperVoices.end())
-    {
-        OD_LOG_ERR("No default keeper voice found");
-    }
-}
-
 
 void ConfigManager::loadDefaultValuesForUserConfig(void)
 {
@@ -4579,7 +4548,6 @@ void ConfigManager::loadDefaultValuesForUserConfig(void)
     setInputValue("Autoscroll",	"Yes");
     setInputValue("Keyboard Grab","Yes");
     setInputValue("Mouse Grab",	"Yes");
-    setGameValue("KeeperVoice",	"Default");
     setGameValue("LightFactor",	"100");
     setGameValue("MinimapType",	"MiniMapDrawn");
     setGameValue("Nickname", "Player");

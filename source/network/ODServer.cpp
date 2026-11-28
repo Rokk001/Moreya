@@ -73,6 +73,7 @@
 #include "rooms/RoomTavern.h"
 #include "rooms/RoomWorkshop.h"
 #include "rooms/RoomType.h"
+#include "sound/KeeperLines.h"
 #include "spells/Spell.h"
 #include "spells/SpellManager.h"
 #include "spells/SpellType.h"
@@ -2702,6 +2703,7 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
             const std::string msg = Translation::makeReference("msg.trap.workshop");
             serverNotification->mPacket << msg << EventShortNoticeType::genericGameInfo;
             ODServer::getSingleton().queueServerNotification(serverNotification);
+            gameMap->fireKeeperLine(player, SoundRelativeKeeperStatements::WorkshopMissing);
             break;
         }
 

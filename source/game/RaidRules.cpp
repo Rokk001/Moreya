@@ -115,6 +115,15 @@ bool allArrived(const Schedule& schedule)
     return schedule.mNextGroup >= schedule.mGroupCount;
 }
 
+//! \brief The countdown is above warningSeconds now and at or below it after the seconds.
+bool warningDue(const Schedule& schedule, double seconds, double warningSeconds)
+{
+    if(schedule.mOpenByKeeper || allArrived(schedule) || (schedule.mSecondsToNext < 0.0))
+        return false;
+
+    return (schedule.mSecondsToNext > warningSeconds) && (schedule.mSecondsToNext - seconds <= warningSeconds);
+}
+
 //! \brief fallen / others, 0 without other members.
 double fallenShare(uint32_t others, uint32_t fallen)
 {

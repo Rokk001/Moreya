@@ -95,6 +95,7 @@ void SpellCreatureExplosion::checkSpellCast(GameMap* gameMap, const InputManager
     if(playerMana < pricePerTarget)
     {
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("spell.hint.not_enough_mana", {{"text", formatCastSpell(SpellType::creatureExplosion, pricePerTarget)}}));
+        playNotEnoughManaLine(inputManager);
         return;
     }
 

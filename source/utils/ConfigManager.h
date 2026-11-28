@@ -83,7 +83,6 @@ const std::string ZOOM_MAX_HEIGHT = "Zoom Max Height";
 const std::string ZOOM_SPEED = "Zoom Speed";
 // Game
 const std::string NICKNAME = "Nickname";
-const std::string KEEPERVOICE = "KeeperVoice";
 //! Code of the language chosen in the settings (Translation); missing until the player chooses one
 const std::string LANGUAGE = "Language";
 const std::string MINIMAP_TYPE = "MinimapType";
@@ -119,6 +118,7 @@ public:
     //! \brief Loads the game configuration files.
     //! \param configPath The system configuration path.
     //! \param userConfigPath The user profile config path or empty if not used.
+    //! \param soundPath The sound folder of the game data; not read any more since there is no keeper voice to choose.
     //! \note In server mode, the configuration doesn't load the user config and thus,
     //! doesn't set the userConfigPath.
     //! \brief Loads configuration, including dodge and shield block defaults.
@@ -890,9 +890,6 @@ public:
     //! To be called at startup once the user config has been loaded.
     bool initVideoConfig(Ogre::Root& ogreRoot);
 
-    const std::vector<std::string>& getKeeperVoices() const
-    { return mKeeperVoices; }
-
 
     boost::circular_buffer<boost::filesystem::path>& getRecentlyUsedFiles()
     { return recentlyUsedLevels; }
@@ -964,8 +961,6 @@ private:
     bool readAiConfigLine(const std::string& section, const std::vector<std::string>& words);
     //! \brief Loads the user configuration values, and use default ones if it cannot do it.
     void loadUserConfig(const std::string& fileName);
-
-    void loadKeeperVoices(const std::string& soundPath);
 
    //! \brief Loads Default values for user config file    
     void loadDefaultValuesForUserConfig(void);
@@ -1243,8 +1238,6 @@ private:
     //! < category, < param, value > >
     std::vector< std::map<std::string, std::string> > mUserConfig;
 
-    //! \brief List of the found keeper voices (in the relative sound folder)
-    std::vector<std::string> mKeeperVoices;
     
     //! \brief Last opened file levels in editor mode
     boost::circular_buffer<boost::filesystem::path> recentlyUsedLevels;

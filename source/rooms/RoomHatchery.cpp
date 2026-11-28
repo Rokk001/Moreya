@@ -2168,9 +2168,9 @@ bool RoomHatchery::useRoom(Creature& creature, bool forced)
     {
         if(creature.isHungry() && (getSeat()->getPlayer() != nullptr) &&
            getSeat()->getPlayer()->getIsHuman())
-            getSeat()->getPlayer()->notifyCreatureCannotFindFood(creature);
+            getSeat()->getPlayer()->notifyCreatureCannotFindFood(creature, true);
         else if(creature.isHungry() && getSeat()->getPlayer() != nullptr)
-            getSeat()->getPlayer()->notifyCreatureCannotFindFood(creature);
+            getSeat()->getPlayer()->notifyCreatureCannotFindFood(creature, true);
         return false;
     }
 

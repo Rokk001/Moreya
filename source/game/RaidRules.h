@@ -94,6 +94,11 @@ int32_t displaySeconds(const Schedule& schedule);
 //! \brief True when every raid group of the schedule has come.
 bool allArrived(const Schedule& schedule);
 
+//! \brief True when the countdown to the next raid group passes warningSeconds while the given seconds pass: the
+//! keeper is warned that the gate opens soon, once before every raid group. Never without a countdown (mOpenByKeeper)
+//! and never for a countdown that starts at or below warningSeconds.
+bool warningDue(const Schedule& schedule, double seconds, double warningSeconds);
+
 //! \brief The share of the members of a raid group, the leader not counted, that have fallen.
 //! \param others Members of the group without the leader.
 //! \param fallen How many of them have fallen (dead, imprisoned or won over by a keeper).

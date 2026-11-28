@@ -2138,6 +2138,15 @@ bool Seat::addSkill(SkillType type, bool notify)
             {{"skill", Skills::skillTypeToReference(type)}});
         serverNotification->mPacket << msg << EventShortNoticeType::aboutSkills;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+
+        // The keeper names what the research brought by the tab of the research tree: a room, a spell, or a trap or door
+        const SkillTab tab = SkillManager::getSkillTab(type);
+        if(tab == SkillTab::rooms)
+            mGameMap->fireKeeperLine(getPlayer(), SoundRelativeKeeperStatements::NewRoom);
+        else if(tab == SkillTab::spells)
+            mGameMap->fireKeeperLine(getPlayer(), SoundRelativeKeeperStatements::NewSpell);
+        else
+            mGameMap->fireKeeperLine(getPlayer(), SoundRelativeKeeperStatements::NewTrap);
     }
 
     return true;

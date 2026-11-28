@@ -82,7 +82,8 @@ enum class RoomType {dungeonTemple, other};
 struct Tile {int x=0,y=0;Tile(int xi,int yi):x(xi),y(yi){} int getX()const{return x;} int getY()const{return y;}};
 namespace Pathfinding { template <typename T> int squaredDistanceTile(const T& a,const T& b)
  {int dx=a.getX()-b.getX(),dy=a.getY()-b.getY();return dx*dx+dy*dy;} }
-namespace SoundRelativeKeeperStatements { const std::string WeAreUnderAttack = "Keeper/WeAreUnderAttack"; }
+namespace SoundRelativeKeeperStatements { const std::string WeAreUnderAttack = "Keeper/WeAreUnderAttack";
+ const std::string HeartUnderAttack = "Keeper/HeartUnderAttack"; }
 struct ConfigManager { static ConfigManager& getSingleton(){static ConfigManager m;return m;}
  double getRoomConfigDouble(const std::string&)const{return 7.0;} };
 struct Player { bool getIsHuman()const{return true;} bool getHasLost()const{return false;} };

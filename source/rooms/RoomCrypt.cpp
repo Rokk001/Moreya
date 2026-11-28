@@ -32,6 +32,7 @@
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
 #include "utils/Random.h"
@@ -304,6 +305,8 @@ void RoomCrypt::notifyCorpseDecayed(Creature& creature)
         lich->setPosition(Ogre::Vector3(tileSpawn->getX(), tileSpawn->getY(), 0.0f));
         lich->createMesh();
         getSeat()->notifyCreatureArrival(className);
+        if((getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
+            getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::LichAwakes);
     }
 }
 
@@ -338,6 +341,9 @@ bool RoomCrypt::hasCarryEntitySpot(GameEntity* carriedEntity)
         if(p.second == nullptr && getDeliveryTile(p.first) != nullptr)
             return true;
     }
+    // Every grave is taken: the keeper says that the crypt is full (with the repeat pause)
+    if(!mRottingCreatures.empty() && (getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
+        getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::CryptFull);
     return false;
 }
 

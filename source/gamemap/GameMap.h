@@ -956,6 +956,11 @@ public:
 
     //! \brief Convenience function to send a relative sound to the human seats in the given list
     void fireRelativeSound(const std::vector<Seat*>& seats, const std::string& soundFamily);
+
+    //! \brief Sends the keeper line of the family (SoundRelativeKeeperStatements) to the player when this is the server
+    //! game map, the player is a human keeper and the same line was not sent to it within its repeat pause
+    //! (KeeperLines::getRepeatPauseSeconds).
+    void fireKeeperLine(Player* player, const std::string& family);
     //! \brief Methods to copy from/onto other gamemaps
     //! \brief Ask server to Copy the tiles from the given source gamemap -- in most cases the draggableTileContainer, it's length number of x Tiles  starting at offsetX,  width number of y Tiles starting at offsetY, to this gamemap position of point ( xx , yy)  
     bool askServerCopyTilesWithOffsetFrom(const DraggableTileContainer& dtc, unsigned int xx, unsigned yy,  unsigned int length, unsigned int width, unsigned int offsetX, unsigned int offsetY);

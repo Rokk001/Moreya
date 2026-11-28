@@ -157,7 +157,11 @@ SkillManager& getSkillManager(){static SkillManager m;return m;}
 #include "ai/AiSaveFormat.h"
 //! \brief Fixture spell name table for the saved spell cooldown block.
 struct SpellManager {static const std::string& getSpellNameFromSpellType(SpellType){static std::string n="x";return n;}static SpellType getSpellTypeFromSpellName(const std::string&){return SpellType::nullSpellType;}};
-struct GameMap {bool server=true;bool isServerGameMap()const{return server;}bool isInEditorMode()const{return false;}};
+struct Player;
+namespace SoundRelativeKeeperStatements {const std::string NewRoom="Keeper/NewRoom";const std::string NewSpell="Keeper/NewSpell";
+ const std::string NewTrap="Keeper/NewTrap";}
+struct GameMap {bool server=true;bool isServerGameMap()const{return server;}bool isInEditorMode()const{return false;}
+ std::vector<std::string> keeperLines;void fireKeeperLine(Player*,const std::string& family){keeperLines.push_back(family);}};
 struct Player {
     Seat* seat=nullptr;int warnings=0;
     Seat* getSeat()const{return seat;}

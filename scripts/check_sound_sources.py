@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that every sound has a source and a free licence in CREDITS (no compiler needed).
+"""Check that every sound has a source and a licence in CREDITS (no compiler needed).
 
     python scripts/check_sound_sources.py
     python scripts/check_sound_sources.py --self-test
@@ -7,8 +7,9 @@
 Rules:
 - every audio file under sounds/ and music/ is covered by a CREDITS entry, and every audio entry of CREDITS
   points to at least one existing file;
-- every entry for sounds/ has a source URL and the licence CC0, CC-BY, CC-BY-SA or public domain;
-- no entry for a sound names synthesised, generated or a script as its origin;
+- an entry for sounds/ is either an own AI-generated sound, marked "AI-generated with <tool>" and
+  "All rights reserved" (no source URL needed), or a recording with a source URL and the licence CC0,
+  CC-BY, CC-BY-SA or public domain;
 - music/ is only checked for the CREDITS entry.
 A few older real recordings are listed below with the reason why they are accepted differently.
 """
@@ -28,13 +29,16 @@ OWN_RECORDING_FILES = ("SwordBlock*.ogg", "Digging*.ogg", "default_build_trap.og
                        "RocksFalling*.ogg")
 
 # Older real recordings under a GPL licence: accepted without a source URL (existing recordings, owner
-# decision): the interface click and the keeper voice spoken by a project member.
-GPL_FILES = ("click.ogg", "OD_voice_keeper(neutral)_*.ogg")
+# decision): the interface click. The keeper voice spoken by a project member was replaced by the own keeper voice
+# of the language packages and is no longer accepted.
+GPL_FILES = ("click.ogg",)
 
 LICENSE_RE = re.compile(r"CC0|CC-BY-SA\s*[0-9.]+|CC-BY\s*[0-9.]+|Public domain|GPL\w*\s*[0-9.]*\+?")
 ENTRY_RE = re.compile(r"^(->\s*)?(\S*?\.(?:ogg|wav|flac|mp3))(.*)$")
 URL_RE = re.compile(r"https?://\S+")
-FORBIDDEN_RE = re.compile(r"synthesi[sz]ed|generated|\bscript\b", re.I)
+# Own sounds made with an AI tool (owner decision 2026-11-28): marked with the tool, all rights reserved
+AI_RE = re.compile(r"AI-generated with \S+")
+AI_LICENSE_TEXT = "All rights reserved"
 
 
 def expand_braces(text):
@@ -105,8 +109,11 @@ def check_entry(pattern, rest):
     """Problems of one sounds/ entry"""
     problems = []
     name = os.path.basename(pattern)
-    if FORBIDDEN_RE.search(rest.replace("not AI generated", "")):
-        problems.append("names a synthesised/generated/script origin: " + rest.strip())
+    if AI_RE.search(rest) is not None:
+        # own AI-generated sound: no public source, so no URL; the licence must be all rights reserved
+        if AI_LICENSE_TEXT not in rest:
+            problems.append("AI-generated sound needs the licence text '%s'" % AI_LICENSE_TEXT)
+        return problems
     found = LICENSE_RE.search(rest)
     license_name = found.group(0) if found is not None else ""
     has_url = URL_RE.search(rest) is not None
@@ -160,23 +167,26 @@ def self_test():
         "-> Claim01.ogg  Svenskmand  CC-BY-SA 3.0  " + OWN_RECORDING_TEXT,
         "-> bad_lic.ogg  someone  CC-BY-NC 3.0  https://example.org/y",
         "-> no_url.ogg   someone  CC0",
-        "-> synth.ogg    OD Team  CC0  https://example.org/z Synthesised by tools/x.py",
+        "-> ai_good.ogg  OD Team  AI-generated with ElevenLabs  All rights reserved",
+        "-> ai_bad.ogg   OD Team  AI-generated with ElevenLabs  CC0",
         "-> ghost.ogg    someone  CC0  https://example.org/g",
         "Spatial/B/",
         "-> {x,y}.ogg    someone  CC-BY 4.0  https://example.org/b",
     ])
     files = {"sounds": ["Spatial/A/good1.ogg", "Spatial/A/Claim01.ogg", "Spatial/A/bad_lic.ogg",
-                        "Spatial/A/no_url.ogg", "Spatial/A/synth.ogg", "Spatial/A/orphan.ogg",
+                        "Spatial/A/no_url.ogg", "Spatial/A/ai_good.ogg", "Spatial/A/ai_bad.ogg",
+                        "Spatial/A/orphan.ogg",
                         "Spatial/B/x.ogg", "Spatial/B/y.ogg"],
              "music": ["theme.ogg"]}
     found = "\n".join(run(credits, files))
-    expected = ["bad_lic.ogg: licence is not", "no_url.ogg: no source URL", "synth.ogg: names a synthesised",
+    expected = ["bad_lic.ogg: licence is not", "no_url.ogg: no source URL", "ai_bad.ogg: AI-generated sound needs",
                 "points to no existing file", "Spatial/A/orphan.ogg has no CREDITS entry"]
     for text in expected:
         if text not in found:
             print("self-test: missing finding: " + text)
             return 1
-    if "good1" in found or "Claim01" in found or "x.ogg" in found or "theme" in found:
+    if ("good1" in found or "Claim01" in found or "x.ogg" in found or "theme" in found
+            or "ai_good" in found):
         print("self-test: unexpected finding:\n" + found)
         return 1
     print("self-test: ok")

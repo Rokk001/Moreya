@@ -130,6 +130,7 @@ void SpellRevealEnemy::checkSpellCast(GameMap* gameMap, const InputManager& inpu
     if(playerMana < price)
     {
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("spell.hint.not_enough_mana", {{"text", formatCastSpell(SpellType::revealEnemy, price)}}));
+        playNotEnoughManaLine(inputManager);
         return;
     }
 

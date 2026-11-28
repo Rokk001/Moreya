@@ -2585,6 +2585,7 @@ void GameMap::updateSeatWorkerPop(Seat* seat, bool shortage, double timeSinceLas
             << Translation::makeReference("msg.ziv.vanished")
             << EventShortNoticeType::majorGameEvent;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        fireKeeperLine(seat->getPlayer(), SoundRelativeKeeperStatements::ZivsVanished);
     }
 
     seat->mManaShortageSeconds = 0.0;
@@ -2719,7 +2720,7 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         {
             std::vector<Seat*> seats;
             seats.push_back(seat);
-            fireRelativeSound(seats, SoundRelativeKeeperStatements::WeAreUnderAttack);
+            fireRelativeSound(seats, SoundRelativeKeeperStatements::HeartUnderAttack);
         }
     }
 }
@@ -4995,6 +4996,7 @@ void GameMap::checkGameDuration()
                 {{"minutes", Helper::toString(mGameDurationMinutes)}}) << EventShortNoticeType::majorGameEvent;
         }
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        fireKeeperLine(player, SoundRelativeKeeperStatements::TimeUp);
     }
 
     // When the time runs out every keeper loses, there is no winner
@@ -5355,6 +5357,21 @@ void GameMap::fireRelativeSound(const std::vector<Seat*>& seats, const std::stri
         serverNotification->mPacket << soundFamily;
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }
+}
+
+//! \brief Sends the keeper line to a human keeper unless its repeat pause (in game turns) is still running.
+void GameMap::fireKeeperLine(Player* player, const std::string& family)
+{
+    // Only the server sends keeper lines; a query of a room on a client map stays silent
+    if(!isServerGameMap() || (player == nullptr) || !player->getIsHuman() || (player->getSeat() == nullptr))
+        return;
+
+    if(!player->takeKeeperLineTurn(family, getTurnNumber()))
+        return;
+
+    std::vector<Seat*> seats;
+    seats.push_back(player->getSeat());
+    fireRelativeSound(seats, family);
 }
 
 

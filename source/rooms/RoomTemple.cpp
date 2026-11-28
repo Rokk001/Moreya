@@ -31,6 +31,7 @@
 #include "gamemap/GameMap.h"
 #include "ODApplication.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -510,5 +511,6 @@ void RoomTemple::giveSacrificeResult(const std::string& result, uint32_t average
             ServerNotificationType::chatServer, getSeat()->getPlayer());
         serverNotification->mPacket << message << EventShortNoticeType::aboutCreatures;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::TempleGift);
     }
 }

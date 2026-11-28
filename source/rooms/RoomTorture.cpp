@@ -34,6 +34,7 @@
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
 #include "rooms/RoomManager.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -404,6 +405,7 @@ void RoomTorture::revealEnemyInformation(Seat& keeperSeat, Creature& creature)
         const std::string msg = Translation::makeReference("msg.torture.revealed");
         serverNotification->mPacket << msg << EventShortNoticeType::aboutCreatures;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        keeperSeat.getGameMap()->fireKeeperLine(keeperSeat.getPlayer(), SoundRelativeKeeperStatements::TortureRevealed);
     }
 }
 
@@ -428,6 +430,7 @@ void RoomTorture::convertVictim(Creature& creature)
         const std::string msg = Translation::makeReference("msg.torture.converted");
         serverNotification->mPacket << msg << EventShortNoticeType::aboutCreatures;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        getGameMap()->fireKeeperLine(getSeat()->getPlayer(), SoundRelativeKeeperStatements::TortureConverted);
     }
 }
 

@@ -7,8 +7,11 @@ temporary folder: German and English file for one family, one family only in Eng
 today directly below the voice folder, and a language package that brings its own recordings.
 
 Fixed expected values, counted once for this branch: EXPECTED_CASES test cases with 0 failures; EXPECTED_RECORDINGS
-recordings below sounds/Relative of the game data (all English, none moved); EXPECTED_FIRE_SITES calls of
-fireRelativeSound and EXPECTED_PLAY_SITES calls of playRelativeSound outside their definitions (L0 inventory R9).
+recordings below sounds/Relative of the game data (only the interface sounds of the voices Default and Old: the old
+keeper lines were replaced by the own keeper voice of the language packages, see check_keeper_lines.py);
+EXPECTED_FIRE_SITES calls of fireRelativeSound and EXPECTED_PLAY_SITES calls of playRelativeSound outside their
+definitions (L0 inventory R9, plus the keeper lines of the own keeper voice: fireKeeperLine sends through
+fireRelativeSound, the spells and the level start play the not enough mana and the level start line on the client).
 
 Calls (from the repository root):
   python source/tests/check_voice_language.py
@@ -24,9 +27,9 @@ import tempfile
 repo = Path(__file__).resolve().parents[2]
 
 EXPECTED_CASES = 5
-EXPECTED_RECORDINGS = 64
-EXPECTED_FIRE_SITES = 12
-EXPECTED_PLAY_SITES = 4
+EXPECTED_RECORDINGS = 4
+EXPECTED_FIRE_SITES = 13
+EXPECTED_PLAY_SITES = 6
 
 boost_shim = r'''
 #include <functional>
@@ -129,7 +132,8 @@ print(output.strip())
 if code != 0 or ('%d cases, 0 failures' % EXPECTED_CASES) not in output:
     errors.append('test cases: expected %d cases with 0 failures' % EXPECTED_CASES)
 
-# R9.4: the existing recordings stay where they are (no file moved, created or removed)
+# R9.4: the remaining recordings of the game data stay where they are (no file moved or created; the old keeper lines
+# were removed with the keeper voice selection)
 recordings = [p for p in (repo / 'sounds/Relative').rglob('*') if p.is_file()]
 if len(recordings) != EXPECTED_RECORDINGS:
     errors.append('sounds/Relative: %d files, expected %d' % (len(recordings), EXPECTED_RECORDINGS))
@@ -168,5 +172,5 @@ for error in errors:
     print('FAIL: ' + error)
 if errors:
     sys.exit(1)
-print('OK: %d test cases, %d recordings unchanged, %d fire and %d play sites' % (
+print('OK: %d test cases, %d recordings of the game data, %d fire and %d play sites' % (
     EXPECTED_CASES, EXPECTED_RECORDINGS, EXPECTED_FIRE_SITES, EXPECTED_PLAY_SITES))

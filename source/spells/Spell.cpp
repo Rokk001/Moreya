@@ -23,6 +23,7 @@
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "modes/InputManager.h"
 #include "network/ODPacket.h"
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
@@ -240,6 +241,17 @@ bool Spell::isTileSeenBy(Tile& tile, const Seat* seat)
 {
     const std::vector<Seat*>& seats = tile.getSeatsWithVision();
     return std::find(seats.begin(), seats.end(), seat) != seats.end();
+}
+
+//! \brief Plays the not enough mana line only for a confirmed cast, through the keeper line queue of the client.
+void Spell::playNotEnoughManaLine(const InputManager& inputManager)
+{
+    if(inputManager.mCommandState != InputCommandState::validated)
+        return;
+
+    SoundEffectsManager* soundEffects = SoundEffectsManager::getSingletonPtr();
+    if(soundEffects != nullptr)
+        soundEffects->playRelativeSound(SoundRelativeKeeperStatements::NotEnoughMana);
 }
 
 void Spell::fireSpellSound(Tile& tile, const std::string& soundFamily)

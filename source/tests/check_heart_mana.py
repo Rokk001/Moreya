@@ -47,7 +47,7 @@ namespace Helper {template<typename T> std::string toString(T v){return std::to_
 enum class ServerNotificationType {chatServer, playerDefeated, levelStatistics};
 enum class EventShortNoticeType {majorGameEvent};
 enum class RoomType {dungeonTemple, other, library, nbRooms};
-enum class SoundRelativeKeeperStatements {Lost, Defeat, AllyDefeated};
+enum class SoundRelativeKeeperStatements {Lost, Defeat, AllyDefeated, ZivsVanished};
 enum class NodeType {MTILES_NODE};
 enum class GameEntityType {creature, other};
 struct ODPacket {std::vector<std::string> texts;std::vector<int32_t> ints;
@@ -152,6 +152,7 @@ struct GameMap {std::vector<Room*> mRooms;std::vector<Seat*> seats;uint32_t mMan
  std::vector<Room*>& getRooms(){return mRooms;}std::vector<Seat*>& getSeats(){return seats;}
  int64_t getTurnNumber()const{return 0;}NodeType getNodeType()const{return NodeType::MTILES_NODE;}
  void fireRelativeSound(std::vector<Seat*>&,SoundRelativeKeeperStatements){}
+ void fireKeeperLine(Player*,SoundRelativeKeeperStatements){}
  std::vector<Room*> getRoomsByType(RoomType type) const;void updateSeatMana(Seat* seat, uint32_t nbManaWellTiles, double timeSinceLastTurn);
  void updateSeatWorkerPop(Seat* seat, bool shortage, double timeSinceLastTurn);};
 struct SpellSummonWorker {static int32_t nextPrice;

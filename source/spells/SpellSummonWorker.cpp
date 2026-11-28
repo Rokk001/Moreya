@@ -158,6 +158,7 @@ void SpellSummonWorker::checkSpellCast(GameMap* gameMap, const InputManager& inp
     {
         inputCommand.unselectAllTiles();
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("spell.hint.not_enough_mana", {{"text", formatCastSpell(SpellType::summonWorker, getNextWorkerPriceForPlayer(gameMap, player))}}));
+        playNotEnoughManaLine(inputManager);
         return;
     }
     inputCommand.displayText(Ogre::ColourValue::White, formatCastSpell(SpellType::summonWorker, priceTotal));

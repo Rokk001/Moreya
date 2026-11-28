@@ -491,24 +491,6 @@ void SettingsWindow::initConfig()
     if (!nickname.empty())
         nicknameEb->setText(reinterpret_cast<const CEGUI::utf8*>(nickname.c_str()));
 
-    CEGUI::Combobox* keeperVoiceCb = static_cast<CEGUI::Combobox*>(
-            mRootWindow->getChild("SettingsWindow/MainTabControl/Game/GameSP/KeeperVoice"));
-    keeperVoiceCb->resetList();
-    std::string keeperVoice = config.getGameValue(Config::KEEPERVOICE, ConfigManager::DEFAULT_KEEPER_VOICE, false);
-    uint32_t cptVoice = 0;
-    for(const std::string& keeperVoiceAvailable : config.getKeeperVoices())
-    {
-        CEGUI::ListboxTextItem* item = new CEGUI::ListboxTextItem(keeperVoiceAvailable, cptVoice);
-        item->setSelectionBrushImage(selImg);
-        keeperVoiceCb->addItem(item);
-        if(keeperVoiceAvailable == keeperVoice)
-        {
-            keeperVoiceCb->setText(item->getText());
-            keeperVoiceCb->setItemSelectState(item, true);
-        }
-        ++cptVoice;
-    }
-
     // Every language package, named in its own language; the item id is the index in Translation::getLanguages()
     CEGUI::Combobox* languageCb = static_cast<CEGUI::Combobox*>(
             mRootWindow->getChild("SettingsWindow/MainTabControl/Game/GameSP/LanguageCombo"));
@@ -785,14 +767,6 @@ bool SettingsWindow::saveConfig()
             mRootWindow->getChild("SettingsWindow/MainTabControl/Game/GameSP/NicknameEdit"));
     config.setGameValue(Config::NICKNAME, usernameEb->getText().c_str());
     ODClient::getSingleton().requestNicknameChange(usernameEb->getText().c_str());
-
-    CEGUI::Combobox* keeperVoiceCb = static_cast<CEGUI::Combobox*>(
-            mRootWindow->getChild("SettingsWindow/MainTabControl/Game/GameSP/KeeperVoice"));
-    CEGUI::ListboxItem* keeperVoiceItem = keeperVoiceCb->getSelectedItem();
-    if(keeperVoiceItem != nullptr)
-        config.setGameValue(Config::KEEPERVOICE, keeperVoiceItem->getText().c_str());
-    else
-        config.setGameValue(Config::KEEPERVOICE, "");
 
     // The chosen language is saved and applies at once to every window (localization plan R2.2, R2.4)
     CEGUI::Combobox* languageCb = static_cast<CEGUI::Combobox*>(

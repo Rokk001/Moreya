@@ -117,6 +117,7 @@ void SpellBlessing::checkSpellCast(GameMap* gameMap, const InputManager& inputMa
     if(playerMana < price)
     {
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("spell.hint.not_enough_mana", {{"text", formatCastSpell(SpellType::blessing, price)}}));
+        playNotEnoughManaLine(inputManager);
         return;
     }
 

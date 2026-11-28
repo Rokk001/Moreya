@@ -117,6 +117,5 @@ Diese Pfade direkt verwenden, nie danach suchen.
 - Review fixes go into a fix branch from the tip of `main`; they are never pushed to a pull request head unless the owner orders it separately.
 - Technical test adjustments (stubs, sample texts, calls, formal adaption of a check to a new layout) are done without asking; gameplay behaviour, values and level layout are the owner's decisions.
 - Before removing a worktree: back up uncommitted and untracked files, verify the backup byte for byte, then run `git worktree remove` without `--force`. If the backup fails or HEAD is not contained in `origin/main`, remove nothing. Branches stay.
-- Sounds are real recordings under CC0 or CC-BY, with author, licence and source URL in the CREDITS entry of the same commit; never synthesized or generated files.
 - Internal planning documents, design reference images and notes are never stored in this repository and never referenced from tracked files.
 - No absolute personal paths in tracked files: use the file name, a neutral word or an environment variable.

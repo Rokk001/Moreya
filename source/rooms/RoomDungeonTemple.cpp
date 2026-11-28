@@ -46,6 +46,7 @@
 #include "rooms/RoomManager.h"
 #include "rooms/RoomTreasury.h"
 #include "rooms/TreasuryGoldLayer.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -238,6 +239,7 @@ void giveDestroyedHeartReward(GameMap* gameMap, Seat* loserSeat, Seat* winnerSea
         serverNotification->mPacket << Translation::makeReference("msg.heart.enemydestroyed",
             {{"mana", Helper::toString(mana)}}) << EventShortNoticeType::majorGameEvent;
         ODServer::getSingleton().queueServerNotification(serverNotification);
+        gameMap->fireKeeperLine(winner, SoundRelativeKeeperStatements::EnemyHeartDestroyed);
     }
 }
 
@@ -469,7 +471,8 @@ bool RoomDungeonTemple::canAttackHeart(Tile* tile, Seat* seat) const
         && getHP(nullptr) > 0.0;
 }
 
-//! \brief Applies heart damage and reports fights and the critical health warning.
+//! \brief Applies heart damage and reports fights, the critical health warning and the keeper line that the heart is
+//! under attack.
 double RoomDungeonTemple::takeHeartDamage(GameEntity* attacker, double absoluteDamage,
     double physicalDamage, double magicalDamage, double elementDamage,
     Tile* tileTakingDamage)
@@ -519,6 +522,7 @@ double RoomDungeonTemple::takeHeartDamage(GameEntity* attacker, double absoluteD
             serverNotification->mPacket << Translation::makeReference("msg.heart.critical")
                 << EventShortNoticeType::majorGameEvent;
             ODServer::getSingleton().queueServerNotification(serverNotification);
+            getGameMap()->fireKeeperLine(owner, SoundRelativeKeeperStatements::HeartCritical);
         }
         else if(owner != nullptr && !owner->getHasLost())
         {
@@ -526,6 +530,14 @@ double RoomDungeonTemple::takeHeartDamage(GameEntity* attacker, double absoluteD
                 getGameMap()->getTurnNumber() / static_cast<double>(ODApplication::turnsPerSecond)};
             getGameMap()->notifyAi(*owner, event);
         }
+    }
+    else if(!getGameMap()->isInEditorMode())
+    {
+        // Every other hit tells the owner that the heart is under attack; the repeat pause of the keeper lines keeps
+        // it from speaking at every hit
+        Player* owner = getSeat()->getPlayer();
+        if(owner != nullptr && owner->getIsHuman() && !owner->getHasLost())
+            getGameMap()->fireKeeperLine(owner, SoundRelativeKeeperStatements::HeartUnderAttack);
     }
     if(getSeat()->getPlayer() != nullptr)
         getGameMap()->playerIsFighting(getSeat()->getPlayer(), tileTakingDamage);

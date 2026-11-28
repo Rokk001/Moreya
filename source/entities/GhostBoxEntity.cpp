@@ -8,6 +8,7 @@
 #include "network/ODPacket.h"
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
+#include "sound/KeeperLines.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
 #include "ODApplication.h"
@@ -63,7 +64,8 @@ void GhostBoxEntity::refresh()
     }
 }
 
-//! \brief Opens an expired lying box and resumes every contained ghost at its last box position.
+//! \brief Opens an expired lying box and resumes every contained ghost at its last box position; the keepers that see
+//! it hear the box snap and the keeper line.
 void GhostBoxEntity::doUpkeep()
 {
     if(!getIsOnServerMap() || !getIsOnMap())
@@ -80,6 +82,9 @@ void GhostBoxEntity::doUpkeep()
             ServerNotification* notice = new ServerNotification(ServerNotificationType::playSpatialSound, seat->getPlayer());
             notice->mPacket << std::string("Rooms/GhostRoom/BoxSnap") << tile->getX() << tile->getY();
             ODServer::getSingleton().queueServerNotification(notice);
+            // The keepers that see the box hear that the ghosts are free again
+            if(!seat->getPlayer()->getHasLost())
+                getGameMap()->fireKeeperLine(seat->getPlayer(), SoundRelativeKeeperStatements::GhostBoxBurst);
         }
     for(const std::string& name : mGhostNames)
     {
