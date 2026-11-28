@@ -17,19 +17,19 @@ import content_packages  # noqa: E402
 ASSIGNMENTS = {
     'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'AdventurerSword',
     'Skeleton': 'SkeletonSword', 'Wizard': 'WizardStaff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
-    'RunelordDwarf': 'BasicHammer', 'Priestess': 'Staff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
+    'RunelordDwarf': 'RunelordHammer', 'Priestess': 'PriestessStaff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
 }
 UNCHANGED = {
     'Kobold': ('KoboldPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
     'Knight': ('KnightSword', 'KnightShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
-    'Dwarf2': ('BasicHammerDwarf2', 'RustyShield'), 'Paladin': ('none', 'PaladinShield'),
-    'DarkElf': ('Knife', 'Knife'), 'Elf': ('none', 'Bow'),
+    'Dwarf2': ('BasicHammerDwarf2', 'DwarfWarriorShield'), 'Paladin': ('none', 'PaladinShield'),
+    'DarkElf': ('DarkElfDagger', 'Knife'), 'Elf': ('none', 'Bow'),
     'Defender': ('DefenderWeapon', 'none'),
 }
 UNARMED = ('Monk', 'Hunter', 'Vampire', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
            'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'Champion')
 # Own entries of the heroes (look only) -> the entry each one copies, so a hero with an own weapon model carries the
-# values of today; DwarfWarriorShield, DarkElfDagger, PriestessStaff and RunelordHammer have no spawn row yet
+# values of today; the Dark Elf holds the DarkElfDagger in the right hand only, the left keeps the Knife
 HERO_COPIES = {
     'AdventurerSword': 'BasicSword', 'KnightSword': 'RustySword', 'KnightShield': 'RustyShield',
     'PaladinShield': 'RustyShield', 'DwarfWarriorShield': 'RustyShield', 'DarkElfDagger': 'Knife',
