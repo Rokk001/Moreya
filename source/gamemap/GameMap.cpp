@@ -82,8 +82,10 @@
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
+#include "utils/NameAliases.h"
 #include "utils/Random.h"
 #include "utils/ResourceManager.h"
+#include "utils/Translation.h"
 
 #include "ODApplication.h"
 
@@ -1054,9 +1056,13 @@ void GameMap::queueEntityForDeletion(GameEntity *ge)
     mEntitiesToDelete.push_back(ge);
 }
 
-const CreatureDefinition* GameMap::getClassDescription(const string &className)
+//! \brief Returns the class description whose name is exactly the given name (the tuned one when the level tunes it),
+//! nullptr when there is none.
+static const CreatureDefinition* findClassDescriptionByName(
+    std::vector<std::pair<const CreatureDefinition*,CreatureDefinition*> >& classDescriptions,
+    const std::string& className)
 {
-    for (std::pair<const CreatureDefinition*,CreatureDefinition*>& def : mClassDescriptions)
+    for (std::pair<const CreatureDefinition*,CreatureDefinition*>& def : classDescriptions)
     {
         if (def.second != nullptr)
         {
@@ -1068,6 +1074,48 @@ const CreatureDefinition* GameMap::getClassDescription(const string &className)
     }
 
     return nullptr;
+}
+
+//! \brief Looks the class up by its name; a removed class that older files may still name gives its successor.
+const CreatureDefinition* GameMap::getClassDescription(const string &className)
+{
+    const CreatureDefinition* definition = findClassDescriptionByName(mClassDescriptions, className);
+    if(definition != nullptr)
+        return definition;
+
+    const std::string successor = NameAliases::resolveCreatureClass(className);
+    if(successor == className)
+        return nullptr;
+
+    return findClassDescriptionByName(mClassDescriptions, successor);
+}
+
+//! \brief The name itself for a class of this map, the successor of a removed class, else the name unchanged.
+std::string GameMap::resolveClassName(const std::string& className)
+{
+    if(findClassDescriptionByName(mClassDescriptions, className) != nullptr)
+        return className;
+
+    const std::string successor = NameAliases::resolveCreatureClass(className);
+    if((successor != className) && (findClassDescriptionByName(mClassDescriptions, successor) != nullptr))
+        return successor;
+
+    return className;
+}
+
+//! \brief resolveClassName, then, while an older file is read, the side rule of the seat (keeper and rogue seats).
+std::string GameMap::resolveLoadedClassName(const std::string& className, const Seat* seat)
+{
+    const std::string resolved = resolveClassName(className);
+    if(!mLoadingOldRosterCreatures || (seat == nullptr))
+        return resolved;
+
+    const bool heroSide = (seat->getFaction() == "Hero");
+    const std::string sideClass = NameAliases::resolveOldCreatureClassForSide(resolved, heroSide);
+    if((sideClass != resolved) && (getClassDescription(sideClass) != nullptr))
+        return sideClass;
+
+    return resolved;
 }
 
 CreatureDefinition* GameMap::getClassDescriptionForTuning(const std::string& name)
@@ -1085,6 +1133,11 @@ CreatureDefinition* GameMap::getClassDescriptionForTuning(const std::string& nam
             return def.second;
         }
     }
+
+    // An older level that tunes a removed class tunes its successor
+    const std::string successor = resolveClassName(name);
+    if(successor != name)
+        return getClassDescriptionForTuning(successor);
 
     // It is a new definition
     CreatureDefinition* def = new CreatureDefinition(name);
@@ -2190,7 +2243,7 @@ unsigned long int GameMap::doMiscUpkeep(double timeSinceLastTurn)
 
             ServerNotification *serverNotification = new ServerNotification(
                 ServerNotificationType::chatServer, player);
-            serverNotification->mPacket << "It's pay day !" << EventShortNoticeType::majorGameEvent;
+            serverNotification->mPacket << Translation::makeReference("msg.payday") << EventShortNoticeType::majorGameEvent;
             ODServer::getSingleton().queueServerNotification(serverNotification);
         }
 
@@ -2529,7 +2582,7 @@ void GameMap::updateSeatWorkerPop(Seat* seat, bool shortage, double timeSinceLas
         ServerNotification* serverNotification = new ServerNotification(
             ServerNotificationType::chatServer, seat->getPlayer());
         serverNotification->mPacket
-            << "Your Zivs vanished because the mana ran out"
+            << Translation::makeReference("msg.ziv.vanished")
             << EventShortNoticeType::majorGameEvent;
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }
@@ -3640,7 +3693,7 @@ void GameMap::addWinningSeat(Seat *s, bool objectivesUpdated)
     {
         ServerNotification* serverNotification = new ServerNotification(
             ServerNotificationType::chatServer, player);
-        serverNotification->mPacket << "You Won" << EventShortNoticeType::majorGameEvent;
+        serverNotification->mPacket << Translation::makeReference("msg.won") << EventShortNoticeType::majorGameEvent;
         ODServer::getSingleton().queueServerNotification(serverNotification);
 
         // The numbers of the level at the moment of the victory (the campaign menu shows them)
@@ -4134,11 +4187,11 @@ std::string GameMap::getGoalsStringForPlayer(Player* player)
     if(hasGroups)
     {
         if(playerIsAWinner && script.areMainObjectivesReached(seat->getId()))
-            tempSS << "Victory!\n";
-        tempSS << "Main goals\n";
+            tempSS << Translation::makeReference("goal.victory") << "\n";
+        tempSS << Translation::makeReference("goal.main") << "\n";
         for(const std::string& objective : mainObjectives)
             tempSS << objective << "\n";
-        tempSS << "\nOptional goals\n";
+        tempSS << "\n" << Translation::makeReference("goal.optional") << "\n";
         for(const std::string& objective : optionalObjectives)
             tempSS << objective << "\n";
         return tempSS.str();
@@ -4146,7 +4199,7 @@ std::string GameMap::getGoalsStringForPlayer(Player* player)
 
     if (playerIsAWinner)
     {
-        tempSS << "Victory!\n";
+        tempSS << Translation::makeReference("goal.victory") << "\n";
     }
     if (seat->numFailedGoals() > 0)
     {
@@ -4192,7 +4245,7 @@ std::string GameMap::getGoalsStringForPlayer(Player* player)
                 continue;
             scriptObjectiveIds.push_back(action.mObjectiveId);
             if(action.mType == LevelScriptActionType::hint)
-                scriptObjectives.push_back("Hint: " + action.mText);
+                scriptObjectives.push_back(Translation::makeReference("goal.hint", {{"text", action.mText}}));
             else if(action.mObjectiveId.empty())
                 scriptObjectives.push_back(action.mText);
             else
@@ -4933,13 +4986,13 @@ void GameMap::checkGameDuration()
             ServerNotificationType::chatServer, player);
         if(scriptLimit >= 0)
         {
-            serverNotification->mPacket << "Time is up! The time limit of this level has run out."
+            serverNotification->mPacket << Translation::makeReference("msg.time.level")
                 << EventShortNoticeType::majorGameEvent;
         }
         else
         {
-            serverNotification->mPacket << "Time is up! The game time of " + Helper::toString(mGameDurationMinutes)
-                + " minutes has run out." << EventShortNoticeType::majorGameEvent;
+            serverNotification->mPacket << Translation::makeReference("msg.time.game",
+                {{"minutes", Helper::toString(mGameDurationMinutes)}}) << EventShortNoticeType::majorGameEvent;
         }
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }

@@ -40,6 +40,7 @@ def header(function):
 probe = r'''
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -51,6 +52,8 @@ probe = r'''
 namespace ODApplication { const std::string VERSIONSTRING="OpenDungeons_Version:VERSION.1"; const std::string VERSION="VERSION"; }
 namespace Helper { std::string toString(int value) { return std::to_string(value); } READER }
 void setLoadError(const std::string&) {}
+// The load errors are text references of the language files
+namespace Translation { std::string makeReference(const std::string& key, const std::map<std::string, std::string>&) { return "@" + key; } }
 HELPERFUNCTION
 bool load(std::stringstream& levelFile) { const std::string fileName="probe"; std::string nextParam; LOAD return true; }
 bool list(std::stringstream& levelFile) { std::string nextParam; LIST return true; }

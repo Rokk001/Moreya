@@ -88,6 +88,7 @@
 #include "utils/RunLevelTest.h"
 #include "utils/SafeSave.h"
 #include "utils/EdgePlaces.h"
+#include "utils/Translation.h"
 #include "ODApplication.h"
 
 #include <SFML/Network.hpp>
@@ -137,7 +138,9 @@ namespace
         {
             const Seat* owner = creature->getSeat();
             const Player* keeper = owner->getPlayer();
-            const std::string keeperName = keeper == nullptr ? "Seat " + std::to_string(owner->getId()) : keeper->getNick();
+            // A text reference (a seat without player, a computer player) is shown in the language of each client
+            const std::string keeperName = keeper == nullptr ?
+                Translation::makeReference("ui.player.seat", {{"seat", std::to_string(owner->getId())}}) : keeper->getNick();
             const uint32_t moodBits = creature->getOverlayMoodValue();
             const bool unhappy = (moodBits & (CreatureMoodValues::Hungry | CreatureMoodValues::Tired)) != 0 ||
                 static_cast<int32_t>(creature->getMoodValue()) >= static_cast<int32_t>(CreatureMoodLevel::Upset);
@@ -147,16 +150,20 @@ namespace
             const std::string::size_type debug = stats.find(debugTitle);
             if(debug != std::string::npos)
             {
-                const std::string::size_type mood = stats.find("\nMood: ", debug);
+                const std::string::size_type mood = stats.find("\n" + Creature::statsLabel("mood") + ": ", debug);
                 stats.erase(debug, mood == std::string::npos ? std::string::npos : mood - debug);
             }
-            // Rounded to two decimals like the other values of the statistics text (owner decision 830)
-            stats += "Attack rating: " + Creature::formatRoundedNumber(creature->getAttackRating()) + "\n";
-            stats += "Defense rating: " + Creature::formatRoundedNumber(creature->getDefenseRating()) + "\n";
-            stats += "Raw damage per second: " + Creature::formatRoundedNumber(creature->getRawDamagePerSecond()) + "\n";
-            stats += "Sight radius: " + Helper::toString(creature->getTileSightRadius()) + "\n";
-            stats += "Skill points earned / spent: " + Helper::toString(creature->getSkillPointsEarned()) + " / " +
-                Helper::toString(creature->getSkillPointsSpent()) + "\n";
+            // Rounded to two decimals like the other values of the statistics text (owner decision 830); the labels
+            // are text references that each client shows in its own language (Creature::statsLabel)
+            stats += Creature::statsLabel("attack_rating") + ": " +
+                Creature::formatRoundedNumber(creature->getAttackRating()) + "\n";
+            stats += Creature::statsLabel("defense_rating") + ": " +
+                Creature::formatRoundedNumber(creature->getDefenseRating()) + "\n";
+            stats += Creature::statsLabel("damage_per_second") + ": " +
+                Creature::formatRoundedNumber(creature->getRawDamagePerSecond()) + "\n";
+            stats += Creature::statsLabel("sight_radius") + ": " + Helper::toString(creature->getTileSightRadius()) + "\n";
+            stats += Creature::statsLabel("skill_points") + ": " + Helper::toString(creature->getSkillPointsEarned()) +
+                " / " + Helper::toString(creature->getSkillPointsSpent()) + "\n";
             notification->mPacket << creature->getName() << creature->getDefinition()->getClassName() << keeperName
                 << CreatureAppearanceLogic::toToken(creature->getAppearance())
                 << stats << static_cast<uint32_t>(creature->getLevel())
@@ -708,8 +715,9 @@ bool ODServer::startServer(const std::string& creator, const std::string& levelF
         LevelInfo info;
         if(!MapHandler::getMapInfo(levelFilename, info))
         {
-            info.mLevelName = "No name";
-            info.mLevelDescription = "No description";
+            // Text references, which the join list of every client shows in its own language
+            info.mLevelName = Translation::makeReference("ui.level.no_name");
+            info.mLevelDescription = Translation::makeReference("ui.level.no_description");
         }
 
         const std::string& label = info.mLevelName;
@@ -825,7 +833,7 @@ void ODServer::handleConsoleCommand(Player* player, GameMap* gameMap, const std:
     ServerNotification *serverNotification = new ServerNotification(
         ServerNotificationType::chatServer, nullptr);
 
-    std::string msg = "Console cmd launched: " + args[0];
+    const std::string msg = Translation::makeReference("msg.console.launched", {{"command", args[0]}});
     serverNotification->mPacket << msg << EventShortNoticeType::genericGameInfo;
     ODServer::getSingleton().queueServerNotification(serverNotification);
 }
@@ -1376,7 +1384,7 @@ bool refuseIfDefeated(Player* player)
 
     ServerNotification *serverNotification = new ServerNotification(
         ServerNotificationType::chatServer, player);
-    std::string msg = "You have been defeated and can no longer give orders";
+    const std::string msg = Translation::makeReference("msg.defeated.noorders");
     serverNotification->mPacket << msg << EventShortNoticeType::majorGameEvent;
     ODServer::getSingleton().queueServerNotification(serverNotification);
     return true;
@@ -2198,8 +2206,10 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                 if(playerId == Seat::PLAYER_TYPE_INACTIVE_ID)
                 {
                     // It is an inactive player
+                    // The names of computer players are text references, which every client shows in its own language
                     Player* inactivePlayer = new Player(gameMap, 0);
-                    inactivePlayer->setNick("Inactive AI " + Helper::toString(seatId));
+                    inactivePlayer->setNick(Translation::makeReference("ui.player.inactive_ai",
+                        {{"seat", Helper::toString(seatId)}}));
                     gameMap->addPlayer(inactivePlayer);
                     seat->setPlayer(inactivePlayer);
                 }
@@ -2218,7 +2228,9 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                     // We set player id = 0 for AI players. ID is only used during seat configuration phase
                     // During the game, one should use the seat ID to identify a player
                     Player* aiPlayer = new Player(gameMap, 0);
-                    aiPlayer->setNick("Keeper AI " + KeeperAITypes::toString(aiType) + " " + Helper::toString(seatId));
+                    aiPlayer->setNick(Translation::makeReference("ui.player.keeper_ai_level",
+                        {{"level", Translation::makeReference("ui.ai.level." + KeeperAITypes::toString(aiType))},
+                        {"seat", Helper::toString(seatId)}}));
                     gameMap->addPlayer(aiPlayer);
                     seat->setPlayer(aiPlayer);
                     seat->setAiLevel(aiType);
@@ -2687,7 +2699,7 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
             ServerNotification *serverNotification = new ServerNotification(
                 ServerNotificationType::chatServer, player);
 
-            std::string msg = "You need a workshop to craft the trap!";
+            const std::string msg = Translation::makeReference("msg.trap.workshop");
             serverNotification->mPacket << msg << EventShortNoticeType::genericGameInfo;
             ODServer::getSingleton().queueServerNotification(serverNotification);
             break;
@@ -3023,7 +3035,7 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                 (player->numObjectsInHand() > 0))
             {
                 // We cannot save the map
-                std::string msg = "Map could not be saved because player hand is not empty";
+                const std::string msg = Translation::makeReference("msg.map.handfull");
                 ServerNotification notif(ServerNotificationType::chatServer, player);
                 notif.mPacket << msg << EventShortNoticeType::genericGameInfo;
                 sendAsyncMsg(notif);
@@ -3034,7 +3046,7 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
             if((mServerMode == ServerMode::ModeEditor) && !(receivedFilePath.empty() && receivedFileLevel.empty())
                 && !LevelFileNameInput::namesFile(receivedFileLevel))
             {
-                std::string msg = "Map could not be saved: please enter a file name";
+                const std::string msg = Translation::makeReference("msg.map.noname");
                 ServerNotification notif(ServerNotificationType::chatServer, player);
                 notif.mPacket << msg << EventShortNoticeType::genericGameInfo;
                 sendAsyncMsg(notif);
@@ -3176,16 +3188,16 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                     OD_LOG_ERR("Couldn't save " + levelSaveText + ": " + saveError);
             }
 
-            std::string msg = "Map saved successfully as: " + levelSaveText;
+            std::string msg = Translation::makeReference("msg.map.saved", {{"path", levelSaveText}});
             if (!saveOk)
             {
-                msg = "Couldn't not save map file as: " + levelSaveText + "\nPlease check logs.";
+                msg = Translation::makeReference("msg.map.failed", {{"path", levelSaveText}});
             }
             else if(savedAsCopy)
             {
                 // The next saves go to the copy, the shipped level stays as it is
                 gameMap->setLevelFileName(levelSaveText);
-                msg = "Shipped levels cannot be changed. Your own copy was saved as: " + levelSaveText;
+                msg = Translation::makeReference("msg.map.copy", {{"path", levelSaveText}});
             }
             // We notify all the players that the game was saved successfully
             ServerNotification notif(ServerNotificationType::chatServer, nullptr);
@@ -4738,9 +4750,9 @@ bool ODServer::notifyClientMessage(ODSocketClient *clientSocket)
 
                 ServerNotification *serverNotification = new ServerNotification(
                     ServerNotificationType::chatServer, player);
-                std::string msg = nick.empty() ?
-                                  "A client disconnected." :
-                                  nick + " disconnected.";
+                const std::string msg = nick.empty() ?
+                                  Translation::makeReference("msg.client.disconnected") :
+                                  Translation::makeReference("msg.client.disconnected.nick", {{"nick", nick}});
                 serverNotification->mPacket << msg << EventShortNoticeType::genericGameInfo;
                 queueServerNotification(serverNotification);
             }

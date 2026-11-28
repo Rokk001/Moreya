@@ -120,6 +120,7 @@ F1_PROBE = r'''
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #define OD_ASSERT_TRUE_MSG(a, b) (void)0
@@ -129,6 +130,17 @@ static const int MAX_MAP_SIDE = 4096;
 struct Helper { static std::string toString(int value) { std::ostringstream s; s << value; return s.str(); } };
 //! \brief Load errors are printed.
 static void setLoadError(const std::string& text) { std::cout << "loaderror " << text << std::endl; }
+//! \brief The load errors are text references of the language files: the key and the values.
+namespace Translation
+{
+std::string makeReference(const std::string& key, const std::map<std::string, std::string>& values)
+{
+    std::string text = "@" + key;
+    for(std::map<std::string, std::string>::const_iterator it = values.begin(); it != values.end(); ++it)
+        text += "|" + it->first + "=" + it->second;
+    return text;
+}
+}
 //! \brief Records the number of seat slots the loader asks for.
 struct GameMapStub
 {

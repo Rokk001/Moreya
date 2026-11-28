@@ -70,6 +70,13 @@
 #include "creaturebehaviour/CreatureBehaviourFleeWhenWeak.h"
 #include "creaturebehaviour/CreatureBehaviourFleeWhenOutmatched.h"
 #include "creatureeffect/CreatureEffect.h"
+#include "creatureeffect/CreatureEffectAreaDamage.h"
+#include "creatureeffect/CreatureEffectCombat.h"
+#include "creatureeffect/CreatureEffectDamageOverTime.h"
+#include "creatureeffect/CreatureEffectDefense.h"
+#include "creatureeffect/CreatureEffectHealOverTime.h"
+#include "creatureeffect/CreatureEffectShield.h"
+#include "creatureeffect/CreatureEffectSpeedChange.h"
 #include "creatureeffect/CreatureEffectDigTile.h"
 #include "creatureeffect/CreatureEffectManager.h"
 #include "creatureeffect/CreatureEffectSlap.h"
@@ -81,6 +88,8 @@
 #include "creatureskill/CreatureSkillManager.h"
 #include "creatureskill/CreatureSkillMeleeFight.h"
 #include "creatureskill/CreatureSkillMissileLaunch.h"
+#include "creatureskill/CreatureSkillRole.h"
+#include "entities/MissileOneHit.h"
 
 
 #include "entities/ChickenEntity.h"
@@ -169,6 +178,7 @@
 #include "utils/MakeUnique.h"
 #include "utils/Random.h"
 #include "utils/ResourceManager.h"
+#include "utils/Translation.h"
 
 #include <CEGUI/Event.h>
 #include <CEGUI/Image.h>
@@ -202,16 +212,15 @@
 //! \brief Number of hand slots visible when the viewing seat does not own the creature.
 static const std::size_t VISIBLE_ITEM_HAND_SLOTS = 2;
 
-//! \brief Returns a slot's catalogue name and quality, with a dash for an empty slot.
+//! \brief Returns a slot's catalogue name as a text reference (ItemInstance::getDisplayNameReference), which every
+//! client shows in its own language, with a dash for an empty slot. The quality is not part of it: the Dungeonbook
+//! drops the bracket tags of a statistics line ("[Common]" was never shown).
 static std::string getItemSlotDisplayText(const ItemInstance* item, const GameMap* gameMap)
 {
     if(item == nullptr)
         return "-";
 
-    if(!item->mPotionId.empty())
-        return item->getDisplayName(gameMap);
-    const std::string description = item->describe(gameMap);
-    return description.substr(0, description.find('\n')) + " [" + qualityName(item->mQuality) + "]";
+    return item->getDisplayNameReference(gameMap);
 }
 
 static const Ogre::Real CANNON_MISSILE_HEIGHT = 0.3;
@@ -333,6 +342,10 @@ static const std::string TREE_KIND_BUFF = "BUFF_SELF_";
 static const std::string TREE_KIND_AURA = "AURA_ALLY_";
 static const std::string TREE_KIND_STRIKE = "STRIKE";
 static const std::string TREE_KIND_DEBUFF = "DEBUFF_";
+//! \brief Prefix of the passive kinds, whose rank properties act on the whole creature.
+static const std::string TREE_KIND_PASSIVE = "PASSIVE_";
+//! \brief Rank property of a passive that gives the creature a short defence boost of its own (DefenseSelf line).
+static const std::string TREE_PROPERTY_DEFENSE_BOOST = "DEFENSE_BOOST";
 //! \brief Text of a type key that means the type has no such skill entry.
 static const std::string SKILL_KEY_NONE = "none";
 //! \brief Names of the effects whose strength, speed or defense factor stacks with other sources.
@@ -364,6 +377,88 @@ static bool isStackingEffect(const CreatureEffect& effect)
     return name == EFFECT_NAME_STRENGTH || name == EFFECT_NAME_SPEED || name == EFFECT_NAME_DEFENSE ||
         name == "Bleed" || name == "Potion";
 }
+}
+
+namespace
+{
+//! \brief Orders creatures found by getEnemyCreaturesNear by their squared distance.
+bool compareSkillDistance(const std::pair<double, Creature*>& first, const std::pair<double, Creature*>& second)
+{
+    return first.first < second.first;
+}
+
+//! \brief Tells whether a skill heals or strengthens allies or the creature itself: a cast of it in a fight gives the
+//! experience of an attack (CR7).
+bool isHealOrStrengthenSkill(const CreatureSkill& skill)
+{
+    static const char* const NAMES[] =
+    {
+        "HealSelf", "HealAlly", "HealArea", "HealInstant", "HotArea", "HotSelf", "AuraAlly", "AuraAllyDefense",
+        "BuffAllyDefense", "ShieldAlly", "ShieldArea", "StrengthSelf", "DefenseSelf", "HasteSelf"
+    };
+    const std::string& name = skill.getSkillName();
+    for(size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); ++i)
+    {
+        if(name == NAMES[i])
+            return true;
+    }
+    return false;
+}
+
+//! \brief Tells whether a skill heals (the DOUBLE_CAST_ONCE property acts on heals only).
+bool isHealSkill(const CreatureSkill& skill)
+{
+    const std::string& name = skill.getSkillName();
+    return (name == "HealSelf") || (name == "HealAlly") || (name == "HealArea") || (name == "HealInstant") ||
+        (name == "HotArea") || (name == "HotSelf");
+}
+
+//! \brief Tells whether a skill puts damage over time on its target (FREE_ON_DEBUFFED acts on these).
+bool isDamageOverTimeSkill(const CreatureSkill& skill)
+{
+    const std::string& name = skill.getSkillName();
+    return (name == "Bleed") || (name == "Poison") || (name == "CurseDot") || (name == "BurnDot");
+}
+
+//! \brief Tells whether a skill hits an area (FREE_AREA_CAST acts on these).
+bool isAreaSkill(const CreatureSkill& skill)
+{
+    const std::string& name = skill.getSkillName();
+    return (name == "Flurry") || (name == "Whirlwind") || (name == "Grenade") || (name == "Explosion") ||
+        (name == "HailStorm") || (name == "GasCloud");
+}
+
+//! \brief Tells whether a skill is a single target spell (MANA_DISCOUNT acts on these).
+bool isSingleTargetSpell(const CreatureSkill& skill)
+{
+    const std::string& name = skill.getSkillName();
+    return (name == "GuidedBolt") || (name == "ChainLightning") || (name == "Freeze") || (name == "Drain") ||
+        (name == "Weak") || (name == "Slow") || isDamageOverTimeSkill(skill);
+}
+
+//! \brief A number of a property of the skill when it has the property, else of the passive skills of the creature.
+double skillOrCreatureProperty(const Creature& creature, const CreatureSkill* skill, const std::string& token,
+    size_t index, double fallback)
+{
+    if(skill != nullptr && skill->hasProperty(token))
+        return skill->getPropertyValue(token, index, fallback);
+    return creature.getSkillPropertyValue(token, index, fallback);
+}
+
+//! \brief True when the skill or the passive skills of the creature have the property.
+bool hasSkillOrCreatureProperty(const Creature& creature, const CreatureSkill* skill, const std::string& token)
+{
+    return (skill != nullptr && skill->hasProperty(token)) || creature.hasSkillProperty(token);
+}
+
+//! \brief True while a melee counter blow of a PARRY_COUNTER skill is dealt (no counter of a counter).
+static bool sSkillCounterRunning = false;
+//! \brief True while damage is thrown back by REFLECT (no reflection of a reflection).
+static bool sSkillReflectRunning = false;
+//! \brief The smallest squared horizontal distance that still gives a usable push direction (as the whirlwind).
+static const float SKILL_MIN_PUSH_SQUARED_LENGTH = 0.0001f;
+//! \brief Squared length below which a facing or a direction counts as none.
+static const float SKILL_MIN_DIRECTION_SQUARED_LENGTH = 0.0001f;
 }
 
 //! \brief Lowest ratio between the speed of the tile under a creature and its ground speed (see getTileSpeedRatio)
@@ -648,25 +743,25 @@ void collectProfileRelations(GameMap* gameMap, CreatureRelationships& relationsh
         switch(tier)
         {
             case RelationshipTier::lovers:
-                label = "partner";
+                label = "ui.relation.partner";
                 result.mHasPartner = true;
                 result.mClose.push_back(partner.first);
                 break;
             case RelationshipTier::bestFriends:
-                label = "best friend";
+                label = "ui.relation.bestfriend";
                 result.mClose.push_back(partner.first);
                 break;
             case RelationshipTier::friends:
-                label = "friend";
+                label = "ui.relation.friend";
                 result.mClose.push_back(partner.first);
                 break;
             case RelationshipTier::hated:
-                label = "dislikes";
+                label = "ui.relation.dislikes";
                 result.mHasHated = true;
                 result.mAgainst.insert(result.mAgainst.begin(), partner.first);
                 break;
             case RelationshipTier::nemesis:
-                label = "nemesis";
+                label = "ui.relation.nemesis";
                 result.mHasNemesis = true;
                 result.mAgainst.insert(result.mAgainst.begin(), partner.first);
                 break;
@@ -674,7 +769,7 @@ void collectProfileRelations(GameMap* gameMap, CreatureRelationships& relationsh
                 break;
         }
         if(label != nullptr)
-            result.mTierText[partner.first] = partnerName + " (" + label + ")";
+            result.mTierText[partner.first] = partnerName + " (" + Translation::tr(label) + ")";
     }
 }
 
@@ -1374,7 +1469,9 @@ void Creature::exportToStream(std::ostream& os) const
 }
 
 //! \brief Reads legacy creature data with optional appearance, mana, skill state, item and possession data, and
-//! the optional [Plague] block of a sick creature.
+//! the optional [Plague] block of a sick creature. A removed class of an older savegame or level is loaded as its
+//! successor, and in a file written before the current creature roster a keeper-side or rogue creature of the class
+//! that moved to the hero side as that class's successor; the creature then takes the mesh of its new class.
 bool Creature::importFromStream(std::istream& is)
 {
     // Beware: A generic class name might be used here so we shouldn't use mDefinition
@@ -1388,6 +1485,15 @@ bool Creature::importFromStream(std::istream& is)
 
     if(!(is >> mDefinitionString))
         return false;
+    const std::string loadedClass = mDefinitionString;
+    mDefinitionString = getGameMap()->resolveLoadedClassName(mDefinitionString, getSeat());
+    if(mDefinitionString != loadedClass)
+    {
+        const CreatureDefinition* successor = getGameMap()->getClassDescription(mDefinitionString);
+        if(successor != nullptr)
+            setMeshName(successor->getMeshName());
+        OD_LOG_INF("Creature " + getName() + " of an older file is loaded as " + mDefinitionString);
+    }
     if(!(is >> mLevel))
         return false;
     if(!(is >> mExp))
@@ -2318,7 +2424,8 @@ double Creature::getItemEffect(const std::string& id) const
     return sum;
 }
 
-//! \brief Converts level-equivalent equipment bonuses to the wearer's natural attribute points.
+//! \brief Converts level-equivalent equipment bonuses to the wearer's natural attribute points; the damage attribute
+//! goes to dexterity for the marksman and mage groups (the former archer and caster groups), else to strength.
 double Creature::getItemAttribute(const std::string& attribute) const
 {
     if(mDefinition == nullptr)
@@ -2328,7 +2435,7 @@ double Creature::getItemAttribute(const std::string& attribute) const
     if(attribute == "Mana")
         return getItemBonus("Mana") * mDefinition->getManaPerLevel();
     const std::string& group = mDefinition->getSkillGroup();
-    const bool dexterity = group == "archer" || group == "caster";
+    const bool dexterity = group == "marksman" || group == "mage";
     if(attribute == "Dexterity" && dexterity)
         return getItemBonus("DamageAttribute") * mDefinition->getDexterityPerLevel();
     if(attribute == "Strength" && !dexterity)
@@ -2838,9 +2945,10 @@ void Creature::setHP(double nHP)
     computeCreatureOverlayHealthValue();
 }
 
+//! \brief Heals the hit points, times the heal factor of the running role skill effects (HEAL_REDUCTION).
 void Creature::heal(double hp)
 {
-    mHp = std::min(mHp + hp, mMaxHP);
+    mHp = std::min(mHp + hp * getSkillHealReceivedFactor(), mMaxHP);
 
     computeCreatureOverlayHealthValue();
 }
@@ -3024,7 +3132,8 @@ void Creature::dropCarriedEquipment()
 //! \brief Advances creature upkeep and records an expired lethal knockout as an actual script death.
 //! Spaces authoritative standing bodies and interrupts activities for urgent needs. Runs the plague of a sick
 //! creature and sends it to a free infirmary cot. A member of a combat group follows its group, a fleeing raid leader
-//! runs to the gate.
+//! runs to the gate. A heal or strengthening cast in a fight gives the experience of an attack (CR7), and the rank
+//! properties of the skill tree that act every turn (REGEN, DASH, CHASE, Hold) run here.
 void Creature::doUpkeep()
 {
     upkeepGhostHunt();
@@ -3656,8 +3765,14 @@ void Creature::doUpkeep()
         if(!hasManaFor(*skillData.mSkill))
             continue;
 
+        // A skill may waive its mana (FREE_ON_LOW) or shorten its cooldown (COOLDOWN_PER_HIT) while it is used
+        mSkillManaWaived = false;
+        mSkillCooldownCut = 0.0;
         if(!skillData.mSkill->tryUseSupport(*getGameMap(), this))
+        {
+            mSkillManaWaived = false;
             continue;
+        }
 
         // The mana is paid when the skill starts
         payManaFor(*skillData.mSkill);
@@ -3665,6 +3780,11 @@ void Creature::doUpkeep()
         // The new cooldown and warmup are added, so the remainder of the last turn carries over
         skillData.mCooldown += skillData.mSkill->getCooldownNbTurns();
         skillData.mWarmup += skillData.mSkill->getWarmupNbTurns();
+        // The rank properties FASTER_CAST, COOLDOWN_PER_HIT and DOUBLE_CAST_ONCE shorten the new timers
+        applySkillTimerProperties(skillData, skillData.mSkill->getCooldownNbTurns(), true);
+        // CR7: a heal or a strengthening cast in a fight gives the experience of an attack of the creature
+        if(isHealOrStrengthenSkill(*skillData.mSkill) && isActionInList(CreatureActionType::fight))
+            receiveExp(getSkillCastExperience());
         // Successful self-casts use the same recovery display as attacks.
         mAttackRecoveryDuration = std::max(static_cast<double>(skillData.mWarmup), skillData.mCooldown);
         mAttackRecoveryTurns = mAttackRecoveryDuration;
@@ -3674,6 +3794,14 @@ void Creature::doUpkeep()
         if(skillData.mWarmup > 0.0)
             isWarmUp = true;
     }
+
+    // Rank properties of the passive skills that act every turn of a fight: REGEN heals the share of the maximum
+    // hit points (percent), DASH and CHASE give speed bursts. A held creature (Hold) stops walking.
+    if(hasSkillProperty("REGEN") && isActionInList(CreatureActionType::fight) && isHurt())
+        heal(getMaxHp() * getSkillPropertyValue("REGEN", 0, 0.0) / 100.0);
+    upkeepSkillMovement();
+    if(isRooted() && isMoving())
+        clearDestinations(EntityAnimation::idle_anim, true, true);
 
     // If a warmup is active, we do nothing
     if(isWarmUp)
@@ -4226,6 +4354,8 @@ bool Creature::handleIdleAction()
 }
 
 //! \brief Selects existing combat targets and attack tiles, preferring legal body-free stances before crowded fallback.
+//! A taunted creature tries the taunting tank first, else a creature tries an enemy its side marked (FOCUS_TARGET);
+//! a held creature (Hold) only attacks from where it stands.
 bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObjects, const std::vector<Tile*>& tilesFilter, GameEntity*& attackedEntity,
         Tile*& attackedTile, Tile*& positionTile, CreatureSkillData*& creatureSkillData)
 {
@@ -4234,6 +4364,40 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
     {
         OD_LOG_ERR("name=" + getName() + ", position=" + Helper::toString(getPosition()));
         return false;
+    }
+
+    // A taunted creature attacks the tank that taunts it, else a creature prefers an enemy marked by its own side
+    // (FOCUS_TARGET), as long as it can attack that one; otherwise it chooses as below
+    if(!mSearchingForcedTarget && getIsOnServerMap())
+    {
+        GameEntity* forced = getTaunter();
+        for(std::vector<GameEntity*>::const_iterator it = listObjects.begin();
+            forced == nullptr && it != listObjects.end(); ++it)
+        {
+            if((*it)->getObjectType() != GameEntityType::creature)
+                continue;
+            const std::vector<CreatureEffectCombat*> effects = static_cast<Creature*>(*it)->getRunningCombatEffects();
+            for(CreatureEffectCombat* effect : effects)
+            {
+                Seat* focusSeat = (effect->getFocusSeatId() < 0) ? nullptr :
+                    getGameMap()->getSeatById(effect->getFocusSeatId());
+                if(focusSeat != nullptr && getSeat() != nullptr && getSeat()->isAlliedSeat(focusSeat))
+                {
+                    forced = *it;
+                    break;
+                }
+            }
+        }
+        if(forced != nullptr)
+        {
+            mSearchingForcedTarget = true;
+            const std::vector<GameEntity*> forcedList(1, forced);
+            const bool found = searchBestTargetInList(forcedList, tilesFilter, attackedEntity, attackedTile,
+                positionTile, creatureSkillData);
+            mSearchingForcedTarget = false;
+            if(found)
+                return true;
+        }
     }
 
     GameEntity* entityFlee = nullptr;
@@ -4341,6 +4505,10 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
              if(RoomObjectNavigation::separate(*this, standing))
                  continue;
         }
+
+        // A creature held in place (Hold) attacks only what it reaches from where it stands
+        if(isRooted())
+            continue;
 
         // We check if we can attack from somewhere. To do that, we check
         // from the target point of view if there is a tile with visibility within range
@@ -4905,9 +5073,13 @@ double Creature::getCritChance() const
         mDefinition->getCritChanceBonus() + getSkillPassive("crit") + getEquipmentCritChance();
 }
 
-//! \brief Rolls one critical hit against the critical chance; a chance of 0 or less never rolls.
+//! \brief Rolls one critical hit against the critical chance; a chance of 0 or less never rolls, and neither does a
+//! blow of a skill that cannot be critical (FLURRY without CAN_CRIT).
 bool Creature::rollCritical() const
 {
+    if(mSkillCriticalBlocked)
+        return false;
+
     const double chance = getCritChance();
     if(chance <= 0.0)
         return false;
@@ -4926,8 +5098,8 @@ double Creature::getDigFactor() const
     return 1.0 + getSkillPassive("dig%") / 100.0;
 }
 
-//! \brief Returns true if one of the held items has the weapon type bow or crossbow.
-bool Creature::carriesBowOrCrossbow() const
+//! \brief Returns true if one of the held items has the weapon type bow.
+bool Creature::carriesBow() const
 {
     const Weapon* weapons[] = {mWeaponL, mWeaponR};
     for(const Weapon* weapon : weapons)
@@ -4935,7 +5107,7 @@ bool Creature::carriesBowOrCrossbow() const
         if(weapon == nullptr)
             continue;
         const std::string weaponType = weapon->getWeaponType();
-        if(weaponType == "bow" || weaponType == "crossbow")
+        if(weaponType == "bow")
             return true;
     }
     return false;
@@ -4954,7 +5126,8 @@ double Creature::getSkillPassive(const std::string& stat) const
     std::map<std::string, std::string>::const_iterator bonus = BONUS_STATS.find(stat);
     if(bonus != BONUS_STATS.end())
         sum += getItemBonus(bonus->second);
-    const bool caster = mDefinition != nullptr && mDefinition->getSkillGroup() == "caster";
+    // The mage group (the former caster group) gets the Damage% of its items on its spell damage
+    const bool caster = mDefinition != nullptr && mDefinition->getSkillGroup() == "mage";
     if((caster && stat == "spell%") || (!caster && stat == "dmg%"))
         sum += getItemBonus("Damage%");
     if(stat == "move%") sum += getItemEffect("SwiftStep");
@@ -5006,8 +5179,12 @@ std::string Creature::getSkillTemplateName() const
     return templ->mName;
 }
 
-//! \brief Text shown for an empty template, skill list or hand in the displays.
-static const std::string DISPLAY_NONE_TEXT = "none";
+//! \brief Text shown for an empty template, skill list or hand in the displays: the text reference of
+//! "creature.stats.none" (English "none"), as the server builds these texts for the Dungeonbook of every client.
+static std::string displayNoneText()
+{
+    return Creature::statsLabel("none");
+}
 //! \brief Number of decimals of the attribute values and the critical chance in the displays.
 static const int32_t DISPLAY_DECIMALS = 1;
 //! \brief Text a value with DISPLAY_DECIMALS decimals ends with when the decimals are zero.
@@ -5070,17 +5247,25 @@ std::string Creature::formatRoundedNumber(double value)
     return mantissa + suffix;
 }
 
-//! \brief Returns the template name for the displays ("none" while the creature follows no template).
+//! \brief Returns the template name for the displays as a text reference ("none" while the creature follows no
+//! template), which every client shows in its own language (Translation::resolve).
 std::string Creature::getSkillPathText() const
 {
     const std::string templateName = getSkillTemplateName();
     if(templateName.empty())
-        return DISPLAY_NONE_TEXT;
+        return displayNoneText();
 
-    return templateName;
+    // The internal name identifies the template; the player reads the name of the language files
+    const CreatureSkillTree::TemplateDef* templ = ConfigManager::getSingleton().getCreatureSkillTree().findTemplate(
+        skillTextOrEmpty(mDefinition->getSkillGroup()), mSkillBuild.mTemplate);
+    if(templ == nullptr)
+        return templateName;
+
+    return Translation::makeNameReference(templ->getNameKey(), templ->mName);
 }
 
-//! \brief Returns the ranked skills for the displays as "<name> <rank>, ..." ("none" while there are none).
+//! \brief Returns the ranked skills for the displays as "<name> <rank>, ..." ("none" while there are none); every
+//! part between the ", " is a text reference, which every client shows in its own language (Translation::resolve).
 std::string Creature::getSkillListText() const
 {
     const CreatureSkillTree::SkillTreeConfig& config = ConfigManager::getSingleton().getCreatureSkillTree();
@@ -5095,34 +5280,40 @@ std::string Creature::getSkillListText() const
         const CreatureSkillTree::SkillDef* skill = config.findSkill(it->first);
         const CreatureSkillTree::TierFourDef* tierFour = config.findTierFourById(it->first);
         if(skill != nullptr)
-            skillName = skill->mName;
+            skillName = Translation::makeNameReference(skill->getNameKey(), skill->mName);
         else if(tierFour != nullptr)
-            skillName = tierFour->mName;
+            skillName = Translation::makeNameReference(tierFour->getNameKey(), tierFour->mName);
 
         if(!result.empty())
             result += ", ";
-        result += skillName + " " + Helper::toString(it->second);
+        result += Translation::makeReference("creature.stats.skill_rank",
+            {{"name", skillName}, {"rank", Helper::toString(it->second)}});
     }
     if(result.empty())
-        return DISPLAY_NONE_TEXT;
+        return displayNoneText();
 
     return result;
 }
 
 //! \brief Returns the attribute text of the displays as two lines so no value is split by a word wrap:
-//! "Strength s - Dexterity d - Life l" and "Mana m - Critical x.x %".
+//! "Strength s - Dexterity d - Life l" and "Mana m - Critical x.x %", in the chosen language.
 std::string Creature::getAttributeSummaryText() const
 {
-    return "Strength " + formatDisplayNumber(getStrength()) + " - Dexterity " + formatDisplayNumber(getDexterity())
-        + " - Life " + formatDisplayNumber(getLife()) + "\nMana " + formatDisplayNumber(getMana())
-        + " - Critical " + formatFixedNumber(getCritChance()) + " %";
+    std::map<std::string, std::string> values;
+    values["strength"] = formatDisplayNumber(getStrength());
+    values["dexterity"] = formatDisplayNumber(getDexterity());
+    values["life"] = formatDisplayNumber(getLife());
+    values["mana"] = formatDisplayNumber(getMana());
+    values["critical"] = formatFixedNumber(getCritChance());
+    return Translation::tr("creature.stats.attribute_summary", values);
 }
 
-//! \brief Returns the carried items for the displays as "<right> / <left>" ("none" for an empty hand).
+//! \brief Returns the carried items for the displays as "<right> / <left>" ("none" for an empty hand, a text
+//! reference).
 std::string Creature::getEquipmentText() const
 {
-    const std::string right = (mWeaponR == nullptr) ? DISPLAY_NONE_TEXT : mWeaponR->getName();
-    const std::string left = (mWeaponL == nullptr) ? DISPLAY_NONE_TEXT : mWeaponL->getName();
+    const std::string right = (mWeaponR == nullptr) ? displayNoneText() : mWeaponR->getName();
+    const std::string left = (mWeaponL == nullptr) ? displayNoneText() : mWeaponL->getName();
     return right + " / " + left;
 }
 
@@ -5367,6 +5558,10 @@ void Creature::rebuildTreeSkills()
     for(CreatureSkill* skill : mTreeSkills)
         delete skill;
     mTreeSkills.clear();
+    // The armed blow may point to a skill that was just deleted
+    mStrikeSkill = nullptr;
+    // The properties of the passive skills follow the new ranks
+    rebuildSkillProperties();
 
     const CreatureSkillTree::SkillTreeConfig& tree = ConfigManager::getSingleton().getCreatureSkillTree();
     std::vector<std::pair<uint32_t, CreatureSkillData> > sorted;
@@ -5388,6 +5583,9 @@ void Creature::rebuildTreeSkills()
             kind = tierFour->mKind;
         else if(def != nullptr)
             kind = def->mKind;
+        // The defence boost a passive gains with DEFENSE_BOOST is sorted as a self buff
+        if(kind.compare(0, TREE_KIND_PASSIVE.size(), TREE_KIND_PASSIVE) == 0)
+            kind = TREE_KIND_BUFF + "Defense";
 
         CreatureSkillData skillData(skill, getAppliedCooldownNbTurns(*skill), 0);
         skillData.mTreeSkillId = it->first;
@@ -5415,7 +5613,8 @@ void Creature::rebuildTreeSkills()
 }
 
 //! \brief Creates the active skill of a skill tree entry at the given rank from its table row (kind, rank value,
-//! cooldown, duration, radius, range and base line).
+//! cooldown, duration, radius, range and base line) and gives it the properties of its rank. A passive with the
+//! property DEFENSE_BOOST (defence, turns, cooldown, optional mana) gets a DefenseSelf skill of those numbers.
 //! \param skillId The id of the skill tree entry (a tier 4 id is T4_<type>).
 //! \param rank The rank (ignored for the tier 4 skill).
 //! \return The skill, nullptr when the entry is a passive or has no valid skill line. The caller owns the skill.
@@ -5424,6 +5623,7 @@ CreatureSkill* Creature::createTreeSkill(const std::string& skillId, uint32_t ra
     const CreatureSkillTree::SkillTreeConfig& tree = ConfigManager::getSingleton().getCreatureSkillTree();
     std::string line;
     double manaCost = 0.0;
+    std::vector<CreatureSkillTree::RankProperty> properties;
     const CreatureSkillTree::TierFourDef* tierFour = tree.findTierFourById(skillId);
     const CreatureSkillTree::SkillDef* def = tree.findSkill(skillId);
     if(tierFour != nullptr)
@@ -5431,6 +5631,7 @@ CreatureSkill* Creature::createTreeSkill(const std::string& skillId, uint32_t ra
         line = CreatureSkillTree::buildSkillLine(tierFour->mKind, tierFour->mValue, tierFour->mCooldown,
             tierFour->mDuration, tierFour->mRadius, tierFour->mRange, tierFour->mBaseLine);
         manaCost = tierFour->mMana.mValue;
+        properties = tierFour->mProperties;
     }
     else if(def != nullptr && rank > 0 && !def->mValues.empty())
     {
@@ -5439,6 +5640,23 @@ CreatureSkill* Creature::createTreeSkill(const std::string& skillId, uint32_t ra
             def->mRadius, def->mRange, def->mBaseLine, def->mMinAllies);
         if(index < def->mMana.size())
             manaCost = def->mMana[index];
+        properties = CreatureSkillTree::propertiesAtRank(*def, rank);
+        if(line.empty() && def->mKind.compare(0, TREE_KIND_PASSIVE.size(), TREE_KIND_PASSIVE) == 0)
+        {
+            for(std::vector<CreatureSkillTree::RankProperty>::const_iterator it = properties.begin();
+                it != properties.end(); ++it)
+            {
+                if(it->mToken != TREE_PROPERTY_DEFENSE_BOOST || it->mValues.size() < 3)
+                    continue;
+                // "DefenseSelf cooldown warmup LevelMin EffectDuration PhyDef MagDef EleDef"
+                std::ostringstream boost;
+                boost << "DefenseSelf " << it->mValues[2] << " 0 0 " << it->mValues[1] << " " << it->mValues[0]
+                    << " " << it->mValues[0] << " " << it->mValues[0];
+                line = boost.str();
+                manaCost = (it->mValues.size() > 3) ? it->mValues[3] : 0.0;
+                break;
+            }
+        }
     }
 
     if(line.empty())
@@ -5453,6 +5671,7 @@ CreatureSkill* Creature::createTreeSkill(const std::string& skillId, uint32_t ra
     }
 
     skill->setTreeSkill(skillId, manaCost);
+    skill->setTreeProperties(properties);
     return skill;
 }
 
@@ -5629,6 +5848,910 @@ void Creature::removeDefenseContribution(const CreatureEffect* source)
     updateDefenseModifier();
 }
 
+//! \brief Collects the running effects of the role skills; a used up effect (no turns left) does not count.
+std::vector<CreatureEffectCombat*> Creature::getRunningCombatEffects() const
+{
+    std::vector<CreatureEffectCombat*> effects;
+    if(!getIsOnServerMap())
+        return effects;
+
+    for(EntityParticleEffect* entityEffect : mEntityParticleEffects)
+    {
+        if(entityEffect->getEntityParticleEffectType() != EntityParticleEffectType::creature)
+            continue;
+
+        CreatureEffect* effect = static_cast<CreatureParticleEffect*>(entityEffect)->mEffect;
+        if(effect->getNbTurnsEffect() <= 0.0)
+            continue;
+
+        CreatureEffectCombat* combat = dynamic_cast<CreatureEffectCombat*>(effect);
+        if(combat != nullptr)
+            effects.push_back(combat);
+    }
+    return effects;
+}
+
+//! \brief Collects the properties of the PASSIVE skills (and a PASSIVE tier 4 skill) at their ranks; the first skill
+//! (in the order of the ids) that has a token wins.
+void Creature::rebuildSkillProperties()
+{
+    mSkillProperties.clear();
+    const CreatureSkillTree::SkillTreeConfig& tree = ConfigManager::getSingleton().getCreatureSkillTree();
+    for(std::map<std::string, uint32_t>::const_iterator it = mSkillBuild.mRanks.begin();
+        it != mSkillBuild.mRanks.end(); ++it)
+    {
+        if(it->second == 0)
+            continue;
+
+        std::vector<CreatureSkillTree::RankProperty> properties;
+        const CreatureSkillTree::TierFourDef* tierFour = tree.findTierFourById(it->first);
+        const CreatureSkillTree::SkillDef* def = tree.findSkill(it->first);
+        if(tierFour != nullptr && tierFour->mKind.compare(0, TREE_KIND_PASSIVE.size(), TREE_KIND_PASSIVE) == 0)
+            properties = tierFour->mProperties;
+        else if(def != nullptr && def->mKind.compare(0, TREE_KIND_PASSIVE.size(), TREE_KIND_PASSIVE) == 0)
+            properties = CreatureSkillTree::propertiesAtRank(*def, it->second);
+
+        for(std::vector<CreatureSkillTree::RankProperty>::const_iterator property = properties.begin();
+            property != properties.end(); ++property)
+        {
+            if(mSkillProperties.find(property->mToken) == mSkillProperties.end())
+                mSkillProperties[property->mToken] = *property;
+        }
+    }
+}
+
+//! \brief Looks the property up among the properties of the passive skills.
+bool Creature::findSkillProperty(const std::string& token, CreatureSkillTree::RankProperty& found) const
+{
+    std::map<std::string, CreatureSkillTree::RankProperty>::const_iterator it = mSkillProperties.find(token);
+    if(it == mSkillProperties.end())
+        return false;
+    found = it->second;
+    return true;
+}
+
+//! \brief True when a passive skill of the creature has the property.
+bool Creature::hasSkillProperty(const std::string& token) const
+{
+    return mSkillProperties.find(token) != mSkillProperties.end();
+}
+
+//! \brief Returns a number of a property of the passive skills, the fallback when it is not there.
+double Creature::getSkillPropertyValue(const std::string& token, size_t index, double fallback) const
+{
+    std::map<std::string, CreatureSkillTree::RankProperty>::const_iterator it = mSkillProperties.find(token);
+    if(it == mSkillProperties.end() || index >= it->second.mValues.size())
+        return fallback;
+    return it->second.mValues[index];
+}
+
+//! \brief Remembers the key for the running fight; true when it was not used in it yet.
+bool Creature::useOncePerFight(const std::string& key)
+{
+    if(std::find(mSkillOncePerFight.begin(), mSkillOncePerFight.end(), key) != mSkillOncePerFight.end())
+        return false;
+    mSkillOncePerFight.push_back(key);
+    return true;
+}
+
+//! \brief Doubles the aura once per fight when the creature has AURA_DOUBLE; the doubled aura lasts the turns of the
+//! property. Returns true when it doubled the aura.
+bool Creature::applyAuraDouble(double& value, double& duration, bool factorValue)
+{
+    if(!hasSkillProperty("AURA_DOUBLE") || !useOncePerFight("AURA_DOUBLE"))
+        return false;
+
+    value = factorValue ? (1.0 + 2.0 * (value - 1.0)) : (2.0 * value);
+    duration = getSkillPropertyValue("AURA_DOUBLE", 0, duration);
+    return true;
+}
+
+//! \brief Waives the mana of the skill that is being cast when the target is below the share of FREE_ON_LOW.
+void Creature::waiveSkillManaWhenLow(const Creature& target)
+{
+    if(!hasSkillProperty("FREE_ON_LOW") || target.getMaxHp() <= 0.0)
+        return;
+    if(target.getHP() / target.getMaxHp() < getSkillPropertyValue("FREE_ON_LOW", 0, 0.0))
+        mSkillManaWaived = true;
+}
+
+//! \brief Adds turns that are taken off the cooldown of the skill that is being used.
+void Creature::addSkillCooldownCut(double turns)
+{
+    if(turns > 0.0)
+        mSkillCooldownCut += turns;
+}
+
+//! \brief Takes the turns off the cooldown of the skill of the skill tree with the id; while that skill is being used
+//! (its shot exploded at once) the turns go to the cut it collects, which applySkillTimerProperties applies.
+void Creature::cutTreeSkillCooldown(const std::string& treeSkillId, double turns)
+{
+    if(turns <= 0.0 || treeSkillId.empty())
+        return;
+
+    if(mSkillBeingUsed != nullptr && mSkillBeingUsed->getTreeSkillId() == treeSkillId)
+    {
+        addSkillCooldownCut(turns);
+        return;
+    }
+
+    for(CreatureSkillData& skillData : mSkillData)
+    {
+        if(skillData.mSkill->getTreeSkillId() != treeSkillId)
+            continue;
+
+        skillData.mCooldown = std::max(0.0, skillData.mCooldown - turns);
+        return;
+    }
+}
+
+//! \brief The living, visible enemy creatures (other team) on the map within the radius of the position, nearest
+//! first.
+std::vector<Creature*> Creature::getEnemyCreaturesNear(const Ogre::Vector3& center, double radius) const
+{
+    std::vector<Creature*> found;
+    if(getGameMap() == nullptr || getSeat() == nullptr || radius <= 0.0)
+        return found;
+
+    std::vector<std::pair<double, Creature*> > sorted;
+    const std::vector<Creature*>& creatures = getGameMap()->getCreatures();
+    for(Creature* other : creatures)
+    {
+        if(other == this || !other->isAlive() || !other->getIsOnMap() || other->getSeat() == nullptr)
+            continue;
+        if(getSeat()->isAlliedSeat(other->getSeat()) || other->isInvisible())
+            continue;
+
+        const double dx = other->getPosition().x - center.x;
+        const double dy = other->getPosition().y - center.y;
+        const double distanceSquared = dx * dx + dy * dy;
+        if(distanceSquared <= radius * radius)
+            sorted.push_back(std::make_pair(distanceSquared, other));
+    }
+    std::stable_sort(sorted.begin(), sorted.end(), compareSkillDistance);
+    for(size_t i = 0; i < sorted.size(); ++i)
+        found.push_back(sorted[i].second);
+    return found;
+}
+
+//! \brief Counts the running effects with the name and the source id.
+uint32_t Creature::countActiveEffects(const std::string& effectName, const std::string& sourceId) const
+{
+    uint32_t count = 0;
+    for(const EntityParticleEffect* entityEffect : mEntityParticleEffects)
+    {
+        if(entityEffect->getEntityParticleEffectType() != EntityParticleEffectType::creature)
+            continue;
+
+        const CreatureEffect* effect = static_cast<const CreatureParticleEffect*>(entityEffect)->mEffect;
+        if(effect->getEffectName() == effectName && effect->getSourceId() == sourceId &&
+           effect->getNbTurnsEffect() > 0.0)
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
+//! \brief The living enemy that taunts the creature with the most turns left, nullptr if none.
+Creature* Creature::getTaunter() const
+{
+    Creature* taunter = nullptr;
+    double turnsLeft = 0.0;
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+    {
+        if(effect->getTaunterName().empty() || effect->getNbTurnsEffect() <= turnsLeft)
+            continue;
+
+        Creature* tank = getGameMap()->getCreature(effect->getTaunterName());
+        if(tank == nullptr || !tank->isAlive() || !tank->getIsOnMap() || tank->getSeat() == nullptr ||
+           getSeat() == nullptr || getSeat()->isAlliedSeat(tank->getSeat()))
+        {
+            continue;
+        }
+        taunter = tank;
+        turnsLeft = effect->getNbTurnsEffect();
+    }
+    return taunter;
+}
+
+//! \brief True while a running effect holds the creature in place.
+bool Creature::isRooted() const
+{
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+    {
+        if(effect->isRooted())
+            return true;
+    }
+    return false;
+}
+
+//! \brief True while a running effect makes the creature immune to control.
+bool Creature::isControlImmune() const
+{
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+    {
+        if(effect->isControlImmune())
+            return true;
+    }
+    return false;
+}
+
+//! \brief The product of the damage taken factors of the running effects.
+double Creature::getSkillDamageTakenFactor() const
+{
+    double factor = 1.0;
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+        factor *= effect->getDamageTakenFactor();
+    return factor;
+}
+
+//! \brief The product of the damage dealt factors of the running effects.
+double Creature::getSkillDamageDealtFactor() const
+{
+    double factor = 1.0;
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+        factor *= effect->getDamageDealtFactor();
+    return factor;
+}
+
+//! \brief The product of the heal factors of the running effects.
+double Creature::getSkillHealReceivedFactor() const
+{
+    double factor = 1.0;
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+        factor *= effect->getHealReceivedFactor();
+    return factor;
+}
+
+//! \brief The product of the attack cooldown factors of the running effects.
+double Creature::getSkillAttackCooldownFactor() const
+{
+    double factor = 1.0;
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+        factor *= effect->getAttackCooldownFactor();
+    return factor;
+}
+
+//! \brief The fighting own creature within the range with the lowest health share and no effect of the source.
+Creature* Creature::findWeakestFightingAlly(double range, const std::string& sourceId, const std::string& effectName,
+    bool includeSelf) const
+{
+    Creature* weakest = nullptr;
+    double weakestShare = 0.0;
+    const std::vector<Creature*> allies = getOwnCreaturesWithin(range);
+    for(Creature* ally : allies)
+    {
+        if((ally == this && !includeSelf) || ally->getMaxHp() <= 0.0 ||
+           !ally->isActionInList(CreatureActionType::fight))
+        {
+            continue;
+        }
+        if(!sourceId.empty() && ally->countActiveEffects(effectName, sourceId) > 0)
+            continue;
+
+        const double share = ally->getHP() / ally->getMaxHp();
+        if(weakest != nullptr && share >= weakestShare)
+            continue;
+        weakest = ally;
+        weakestShare = share;
+    }
+    return weakest;
+}
+
+//! \brief The own creature within the range with the lowest health share below the share.
+Creature* Creature::findWeakestHurtAlly(double range, double belowShare) const
+{
+    Creature* weakest = nullptr;
+    double weakestShare = belowShare;
+    const std::vector<Creature*> allies = getOwnCreaturesWithin(range);
+    for(Creature* ally : allies)
+    {
+        if(ally->getMaxHp() <= 0.0)
+            continue;
+
+        const double share = ally->getHP() / ally->getMaxHp();
+        if(share >= weakestShare)
+            continue;
+        weakest = ally;
+        weakestShare = share;
+    }
+    return weakest;
+}
+
+//! \brief Puts the absorb shield (and the defence of DEFENSE) of the skill on the target.
+void Creature::giveSkillShield(Creature& target, const CreatureSkill& skill, double percent, double duration)
+{
+    const double absorb = percent / 100.0 * getHealBase();
+    const double healOnBreak = skill.getPropertyValue("HEAL_ON_BREAK", 0, 0.0) / 100.0 * getHealBase();
+    CreatureEffectShield* shield = new CreatureEffectShield(duration, absorb, skill.getPropertyValue("REFLECT", 0, 0.0),
+        healOnBreak);
+    if(skill.isTreeSkill())
+        shield->setSourceId(skill.getTreeSkillId());
+    target.addCreatureEffect(shield);
+
+    if(skill.hasProperty("DEFENSE"))
+    {
+        const double defense = skill.getPropertyValue("DEFENSE", 0, 0.0);
+        CreatureEffectDefense* effect = new CreatureEffectDefense(duration, defense, defense, defense,
+            "SpellCreatureDefense");
+        if(skill.isTreeSkill())
+            effect->setSourceId(skill.getTreeSkillId());
+        target.addCreatureEffect(effect);
+    }
+
+    for(Tile* tile : target.getCoveredTiles())
+    {
+        Spell::fireSpellEffect(*tile, "Defense", "DefenseCast");
+    }
+}
+
+//! \brief Puts the heal over time of the skill on the target.
+void Creature::giveSkillHealOverTime(Creature& target, const CreatureSkill& skill, double percent, double duration)
+{
+    const double turns = std::max(1.0, duration);
+    CreatureEffectHealOverTime* effect = new CreatureEffectHealOverTime(turns,
+        percent / 100.0 * getHealBase() / turns, getName());
+    if(skill.hasProperty("MORE_ON_LOW"))
+    {
+        effect->setMoreOnLow(skill.getPropertyValue("MORE_ON_LOW", 0, 1.0),
+            skill.getPropertyValue("MORE_ON_LOW", 1, 0.0));
+    }
+    if(skill.hasProperty("BURST_ON_LOW"))
+    {
+        effect->setBurstOnLow(skill.getPropertyValue("BURST_ON_LOW", 0, 0.0) / 100.0 * getHealBase(),
+            skill.getPropertyValue("BURST_ON_LOW", 1, 0.0));
+    }
+    if(skill.hasProperty("EXTEND_ON_HIT"))
+        effect->setExtendOnHit(skill.getPropertyValue("EXTEND_ON_HIT", 0, 0.0));
+    if(skill.isTreeSkill())
+        effect->setSourceId(skill.getTreeSkillId());
+    target.addCreatureEffect(effect);
+
+    if(skill.hasProperty("CLEANSE") || skill.hasProperty("CLEANSE_ALL"))
+        target.cleanseDamageOverTime(skill.hasProperty("CLEANSE_ALL"));
+
+    for(Tile* tile : target.getCoveredTiles())
+    {
+        Spell::fireSpellEffect(*tile, "Heal", "HealCast");
+    }
+}
+
+//! \brief Ends the running bleeding (role skill and item) and poison; with curses also the curses.
+void Creature::cleanseDamageOverTime(bool curses)
+{
+    for(EntityParticleEffect* entityEffect : mEntityParticleEffects)
+    {
+        if(entityEffect->getEntityParticleEffectType() != EntityParticleEffectType::creature)
+            continue;
+
+        CreatureParticleEffect* particle = static_cast<CreatureParticleEffect*>(entityEffect);
+        bool cleanse = (particle->mEffect->getEffectName() == "Bleed");
+        const CreatureEffectDamageOverTime* damage = dynamic_cast<const CreatureEffectDamageOverTime*>(particle->mEffect);
+        if(damage != nullptr)
+        {
+            cleanse = (damage->getKind() == CreatureEffectDamageOverTime::KIND_BLEED) ||
+                (damage->getKind() == CreatureEffectDamageOverTime::KIND_POISON) ||
+                (curses && damage->getKind() == CreatureEffectDamageOverTime::KIND_CURSE);
+        }
+        if(!cleanse)
+            continue;
+
+        // The effect ends at the next upkeep of the effects
+        particle->mEffect->mNbTurnsEffect = 0.0;
+        particle->mNbTurnsEffect = 0;
+        mNeedFireRefresh = true;
+    }
+}
+
+//! \brief Copies the running damage over time of the attacker to the allies of the creature within the radius.
+void Creature::spreadDamageOverTimeOf(const std::string& attackerName, double radius)
+{
+    if(radius <= 0.0)
+        return;
+
+    std::vector<const CreatureEffectDamageOverTime*> sources;
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+    {
+        const CreatureEffectDamageOverTime* damage = dynamic_cast<const CreatureEffectDamageOverTime*>(effect);
+        if(damage != nullptr && damage->getAttackerName() == attackerName)
+            sources.push_back(damage);
+    }
+    if(sources.empty())
+        return;
+
+    const std::vector<Creature*> allies = getOwnCreaturesWithin(radius);
+    for(Creature* ally : allies)
+    {
+        if(ally == this)
+            continue;
+        for(const CreatureEffectDamageOverTime* damage : sources)
+            ally->addCreatureEffect(damage->copyForSpread(0.0));
+    }
+}
+
+//! \brief Lets every damage over time with a jump radius jump to the nearest ally within that radius (server side).
+void Creature::spreadDamageOverTimeOnDeath()
+{
+    if(!getIsOnServerMap())
+        return;
+
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    for(CreatureEffectCombat* effect : effects)
+    {
+        const CreatureEffectDamageOverTime* damage = dynamic_cast<const CreatureEffectDamageOverTime*>(effect);
+        if(damage == nullptr || damage->getSpreadRadius() <= 0.0)
+            continue;
+
+        Creature* nearest = nullptr;
+        double nearestDistance = 0.0;
+        const std::vector<Creature*> allies = getOwnCreaturesWithin(damage->getSpreadRadius());
+        for(Creature* ally : allies)
+        {
+            if(ally == this)
+                continue;
+            const double distance = getPosition().squaredDistance(ally->getPosition());
+            if(nearest != nullptr && distance >= nearestDistance)
+                continue;
+            nearest = ally;
+            nearestDistance = distance;
+        }
+        if(nearest != nullptr)
+            nearest->addCreatureEffect(damage->copyForSpread(damage->getSpreadRadius()));
+    }
+}
+
+//! \brief True while a damage over time runs on the creature (role skills, item bleeding, burns).
+bool Creature::hasDamageOverTime() const
+{
+    for(const EntityParticleEffect* entityEffect : mEntityParticleEffects)
+    {
+        if(entityEffect->getEntityParticleEffectType() != EntityParticleEffectType::creature)
+            continue;
+
+        const CreatureEffect* effect = static_cast<const CreatureParticleEffect*>(entityEffect)->mEffect;
+        if(effect->getNbTurnsEffect() <= 0.0)
+            continue;
+        if(effect->getEffectName() == "DamageOverTime" || effect->getEffectName() == "Bleed" ||
+           effect->getEffectName() == "Burn")
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+//! \brief Moves mana from the target to the creature for MANA_DRAIN of the skill.
+void Creature::drainSkillMana(Creature& target, double damageDone, const CreatureSkill& skill)
+{
+    if(!skill.hasProperty("MANA_DRAIN") || damageDone <= 0.0)
+        return;
+
+    const double amount = std::min(target.mMana, skill.getPropertyValue("MANA_DRAIN", 0, 0.0) * damageDone);
+    if(amount <= 0.0)
+        return;
+    target.setCurrentMana(target.mMana - amount);
+    setCurrentMana(mMana + amount);
+}
+
+//! \brief The product of the target bonuses of the rank properties that apply to the target.
+double Creature::getSkillTargetDamageFactor(const Creature& target, const CreatureSkill* skill) const
+{
+    double factor = 1.0;
+    if(hasSkillOrCreatureProperty(*this, skill, "EXECUTE") && target.getMaxHp() > 0.0 &&
+       target.getHP() / target.getMaxHp() < skillOrCreatureProperty(*this, skill, "EXECUTE", 1, 0.0))
+    {
+        factor *= skillOrCreatureProperty(*this, skill, "EXECUTE", 0, 1.0);
+    }
+    if(hasSkillOrCreatureProperty(*this, skill, "BONUS_VS_DOT") && target.hasDamageOverTime())
+        factor *= skillOrCreatureProperty(*this, skill, "BONUS_VS_DOT", 0, 1.0);
+    if(hasSkillOrCreatureProperty(*this, skill, "BONUS_VS_SLOWED") && target.mSpeedModifier < 1.0)
+        factor *= skillOrCreatureProperty(*this, skill, "BONUS_VS_SLOWED", 0, 1.0);
+    if(hasSkillOrCreatureProperty(*this, skill, "BONUS_VS_FROZEN") && target.isFrozen())
+        factor *= skillOrCreatureProperty(*this, skill, "BONUS_VS_FROZEN", 0, 1.0);
+    if(hasSkillOrCreatureProperty(*this, skill, "BONUS_VS_FLEEING") && target.isActionInList(CreatureActionType::flee))
+        factor *= skillOrCreatureProperty(*this, skill, "BONUS_VS_FLEEING", 0, 1.0);
+    if(hasSkillOrCreatureProperty(*this, skill, "BONUS_VS_BACKLINE") && target.getDefinition() != nullptr)
+    {
+        // The healers and the ranged fighters stand behind the front (skill groups of the role system)
+        const std::string& group = target.getDefinition()->getSkillGroup();
+        if(group == "healer" || group == "marksman" || group == "mage")
+            factor *= skillOrCreatureProperty(*this, skill, "BONUS_VS_BACKLINE", 0, 1.0);
+    }
+    return factor;
+}
+
+//! \brief Deals one blow of the melee line of the creature with the factor; the armed strike stays armed.
+void Creature::skillMeleeBlow(Creature& target, double factor, bool canCrit, bool ko)
+{
+    const CreatureSkillMeleeFight* melee = nullptr;
+    for(const CreatureSkillData& skillData : mSkillData)
+    {
+        melee = dynamic_cast<const CreatureSkillMeleeFight*>(skillData.mSkill);
+        if(melee != nullptr && melee->canBeUsedBy(this))
+            break;
+        melee = nullptr;
+    }
+    if(melee == nullptr || target.getPositionTile() == nullptr || !target.isAlive())
+        return;
+
+    const double savedFactor = mStrikeMultiplier;
+    const CreatureSkill* savedSkill = mStrikeSkill;
+    mStrikeMultiplier = factor;
+    mStrikeSkill = nullptr;
+    mSkillCriticalBlocked = !canCrit;
+    melee->tryUseFight(*getGameMap(), this, 1.0f, &target, target.getPositionTile(), ko, false);
+    mSkillCriticalBlocked = false;
+    mStrikeMultiplier = savedFactor;
+    mStrikeSkill = savedSkill;
+}
+
+//! \brief Moves the target along the line from or to the creature until a wall or an impassable tile.
+bool Creature::pushSkillTarget(Creature& target, double tiles, bool towards)
+{
+    Tile* startTile = target.getPositionTile();
+    if(startTile == nullptr || tiles <= 0.0 || getGameMap() == nullptr)
+        return false;
+
+    Ogre::Vector3 direction = target.getPosition() - getPosition();
+    direction.z = 0.0f;
+    if(direction.squaredLength() < SKILL_MIN_PUSH_SQUARED_LENGTH)
+        return false;
+
+    const double distance = direction.length();
+    direction.normalise();
+    if(towards)
+    {
+        // A pulled creature stops in front of the creature
+        direction = -direction;
+        tiles = std::min(tiles, distance - 1.0);
+        if(tiles <= 0.0)
+            return false;
+    }
+
+    Tile* lastTile = startTile;
+    const double moveTiles = tiles * ItemEffects::remainingFactor(target, "Brace");
+    for(uint32_t i = 1; i <= moveTiles; ++i)
+    {
+        Ogre::Vector3 pos = target.getPosition() + (direction * static_cast<Ogre::Real>(i));
+        Tile* tile = getGameMap()->getTile(Helper::round(pos.x), Helper::round(pos.y));
+        if((tile == nullptr) || tile->isFullTile() || !target.canGoThroughTile(tile))
+            break;
+        lastTile = tile;
+    }
+    if(lastTile != startTile)
+        target.teleportTo(lastTile);
+    return true;
+}
+
+//! \brief Gives up the fight the creature runs now.
+void Creature::loseSkillFightTarget()
+{
+    if(!mActions.empty() && mActions.back()->getType() == CreatureActionType::fight)
+        popAction();
+}
+
+//! \brief Rolls the melee avoidance against an area skill when the creature has DODGE_AREA.
+bool Creature::rollAreaDodge() const
+{
+    if(!hasSkillProperty("DODGE_AREA"))
+        return false;
+    return rollMeleeDefence(false) != DefenceChance::none;
+}
+
+//! \brief Lets the creature flee from the tile of the source for the turns.
+void Creature::fleeFromSkill(const Creature& source, double turns)
+{
+    if(turns <= 0.0 || !isAlive() || isControlImmune() || source.getPositionTile() == nullptr)
+        return;
+    fleeFromTile(source.getPositionTile(), turns, true);
+}
+
+//! \brief Puts the burning zone of BURNING_GROUND around the tile; the zone is kept by the creature.
+void Creature::addSkillBurningGround(const CreatureSkill& skill, Tile* tile)
+{
+    if(tile == nullptr || !skill.hasProperty("BURNING_GROUND"))
+        return;
+
+    const double damage = skill.getPropertyValue("BURNING_GROUND", 0, 0.0) * getTreeSpellDamageFactor();
+    const double turns = skill.getPropertyValue("BURNING_GROUND", 1, 0.0);
+    const double radius = skill.getPropertyValue("BURNING_GROUND", 2, 0.0);
+    if(damage <= 0.0 || turns <= 0.0)
+        return;
+
+    addCreatureEffect(new CreatureEffectAreaDamage(turns, tile->getX(), tile->getY(), radius, damage, ""));
+}
+
+//! \brief Arms the next melee blow and remembers its skill.
+void Creature::armStrike(double factor, const CreatureSkill* skill)
+{
+    mStrikeMultiplier = factor;
+    mStrikeSkill = skill;
+}
+
+//! \brief Returns the skill of the armed blow and forgets it.
+const CreatureSkill* Creature::consumeStrikeSkill()
+{
+    const CreatureSkill* skill = mStrikeSkill;
+    mStrikeSkill = nullptr;
+    return skill;
+}
+
+//! \brief Rolls the chance (percent, the rank value) of the PARRY_COUNTER skill of the creature.
+bool Creature::rollSkillParry(const CreatureSkill*& parrySkill) const
+{
+    parrySkill = nullptr;
+    if(!getIsOnServerMap() || !isAlive() || isKo() || isPossessed())
+        return false;
+
+    for(const CreatureSkill* skill : mTreeSkills)
+    {
+        const CreatureSkillRole* parry = dynamic_cast<const CreatureSkillRole*>(skill);
+        if(parry == nullptr || skill->getSkillName() != "ParryCounter")
+            continue;
+        if(Random::Double(0.0, 100.0) >= parry->getValue())
+            return false;
+        parrySkill = skill;
+        return true;
+    }
+    return false;
+}
+
+//! \brief True when the creature has CRIT_BEHIND and stands behind the facing of the target.
+bool Creature::isSkillCriticalFromBehind(const Creature& target) const
+{
+    if(!hasSkillProperty("CRIT_BEHIND"))
+        return false;
+
+    Ogre::Vector3 facing = target.getWalkDirection();
+    facing.z = 0.0f;
+    Ogre::Vector3 toAttacker = getPosition() - target.getPosition();
+    toAttacker.z = 0.0f;
+    if(facing.squaredLength() < SKILL_MIN_DIRECTION_SQUARED_LENGTH ||
+       toAttacker.squaredLength() < SKILL_MIN_DIRECTION_SQUARED_LENGTH)
+    {
+        return false;
+    }
+    return facing.dotProduct(toAttacker) < 0.0f;
+}
+
+//! \brief The rank properties after a melee blow: DODGE_HASTE, DODGE_COOLDOWN and DODGE_TAUNT_RESET of the target that
+//! dodged, COUNTER and STUN of its parry skill, STAGGER, HASTE_ON_CRIT and SLOW_ON_CRIT of a critical hit, STUN,
+//! KNOCK_DOWN and RESET_ON_KILL of the armed strike.
+void Creature::onSkillMeleeResult(Creature& target, DefenceChance::Outcome defence, bool critical, double damageDone,
+    const CreatureSkill* strikeSkill, const CreatureSkill* parrySkill)
+{
+    if(defence == DefenceChance::dodged)
+    {
+        ++target.mSkillDodgesInRow;
+        const double haste = target.getSkillPropertyValue("DODGE_HASTE", 0, 0.0);
+        const double cut = target.getSkillPropertyValue("DODGE_COOLDOWN", 0, 0.0);
+        const double tauntDodges = target.getSkillPropertyValue("DODGE_TAUNT_RESET", 0, 0.0);
+        const bool resetTaunt = (tauntDodges > 0.0) && (static_cast<double>(target.mSkillDodgesInRow) >= tauntDodges);
+        for(CreatureSkillData& skillData : target.mSkillData)
+        {
+            if(haste > 0.0 && dynamic_cast<const CreatureSkillMeleeFight*>(skillData.mSkill) != nullptr)
+                skillData.mCooldown -= haste;
+            if(cut > 0.0)
+                skillData.mCooldown -= cut;
+            if(resetTaunt && skillData.mSkill->getSkillName() == "Taunt")
+                skillData.mCooldown = 0.0;
+        }
+        if(resetTaunt)
+            target.mSkillDodgesInRow = 0;
+    }
+    else if(defence == DefenceChance::none && damageDone > 0.0)
+        target.mSkillDodgesInRow = 0;
+
+    if(defence == DefenceChance::parried && parrySkill != nullptr && parrySkill->hasProperty("COUNTER") &&
+       !sSkillCounterRunning && target.isAlive() && isAlive())
+    {
+        sSkillCounterRunning = true;
+        target.skillMeleeBlow(*this, parrySkill->getPropertyValue("COUNTER", 0, 1.0), true, false);
+        if(parrySkill->hasProperty("STUN") && isAlive() && !isControlImmune())
+            stun(parrySkill->getPropertyValue("STUN", 0, 0.0));
+        sSkillCounterRunning = false;
+    }
+
+    if(critical && damageDone > 0.0 && target.isAlive())
+    {
+        if(hasSkillProperty("STAGGER") && !target.isControlImmune())
+            target.stun(getSkillPropertyValue("STAGGER", 0, 0.0));
+        if(hasSkillProperty("HASTE_ON_CRIT"))
+        {
+            CreatureEffectSpeedChange* haste = new CreatureEffectSpeedChange(
+                getSkillPropertyValue("HASTE_ON_CRIT", 1, 0.0), getSkillPropertyValue("HASTE_ON_CRIT", 0, 1.0), "");
+            haste->setSourceId("skill:HASTE_ON_CRIT");
+            addCreatureEffect(haste);
+        }
+        if(hasSkillProperty("SLOW_ON_CRIT"))
+        {
+            CreatureEffectSpeedChange* slow = new CreatureEffectSpeedChange(
+                getSkillPropertyValue("SLOW_ON_CRIT", 1, 0.0), getSkillPropertyValue("SLOW_ON_CRIT", 0, 1.0),
+                "SpellCreatureSlow");
+            slow->setSourceId("skill:SLOW_ON_CRIT");
+            target.addCreatureEffect(slow);
+        }
+    }
+
+    if(strikeSkill != nullptr && defence == DefenceChance::none && damageDone > 0.0)
+    {
+        const double stunTurns = std::max(strikeSkill->getPropertyValue("STUN", 0, 0.0),
+            strikeSkill->getPropertyValue("KNOCK_DOWN", 0, 0.0));
+        if(stunTurns > 0.0 && target.isAlive() && !target.isControlImmune())
+            target.stun(stunTurns);
+        if(!target.isAlive() && strikeSkill->hasProperty("RESET_ON_KILL"))
+        {
+            for(CreatureSkillData& skillData : mSkillData)
+            {
+                if(skillData.mSkill == strikeSkill)
+                    skillData.mCooldown = 0.0;
+            }
+        }
+    }
+}
+
+//! \brief SLOW_ON_CRIT and PIERCE of the shooter after a critical shot of it hit the target.
+void Creature::onSkillRangedCritical(Creature& target, double damageDone)
+{
+    if(hasSkillProperty("SLOW_ON_CRIT") && target.isAlive())
+    {
+        CreatureEffectSpeedChange* slow = new CreatureEffectSpeedChange(getSkillPropertyValue("SLOW_ON_CRIT", 1, 0.0),
+            getSkillPropertyValue("SLOW_ON_CRIT", 0, 1.0), "SpellCreatureSlow");
+        slow->setSourceId("skill:SLOW_ON_CRIT");
+        target.addCreatureEffect(slow);
+    }
+
+    if(hasSkillProperty("PIERCE") && damageDone > 0.0)
+    {
+        // The shot goes through: the enemy nearest the target within the radius of the property takes the same damage
+        const std::vector<Creature*> nearby = getEnemyCreaturesNear(target.getPosition(),
+            getSkillPropertyValue("PIERCE", 0, 0.0));
+        for(Creature* enemy : nearby)
+        {
+            if(enemy == &target)
+                continue;
+            enemy->takeDamage(this, damageDone, 0.0, 0.0, 0.0, enemy->getPositionTile(), false);
+            break;
+        }
+    }
+}
+
+//! \brief Gives the creature the mana of MANA_REFUND for one tick of its heal over time.
+void Creature::onSkillHealTick()
+{
+    if(hasSkillProperty("MANA_REFUND"))
+        setCurrentMana(mMana + getSkillPropertyValue("MANA_REFUND", 0, 0.0));
+}
+
+//! \brief Gives the creature the mana of MANA_REFUND_ON_KILL for a kill by its damage over time.
+void Creature::onSkillDamageOverTimeKill()
+{
+    if(hasSkillProperty("MANA_REFUND_ON_KILL"))
+        setCurrentMana(mMana + getSkillPropertyValue("MANA_REFUND_ON_KILL", 0, 0.0));
+}
+
+//! \brief The damage factors of the effects, the block, the shields with their reflect, the rescue from a deadly blow
+//! and the heals that a hit extends. The creature behind the damage is the attacker, or the shooter of a missile.
+double Creature::applySkillDamageRules(GameEntity* attacker, double damage)
+{
+    if(damage <= 0.0 || !getIsOnServerMap())
+        return damage;
+
+    Creature* source = nullptr;
+    if(attacker != nullptr && attacker->getObjectType() == GameEntityType::creature)
+        source = static_cast<Creature*>(attacker);
+    const MissileOneHit* shot = dynamic_cast<const MissileOneHit*>(attacker);
+    if(source == nullptr && shot != nullptr && !shot->getShooterName().empty())
+        source = getGameMap()->getCreature(shot->getShooterName());
+
+    damage *= getSkillDamageTakenFactor();
+    if(source != nullptr)
+        damage *= source->getSkillDamageDealtFactor();
+
+    // BLOCK: now and then a hit of a creature is blocked completely
+    if(source != nullptr && hasSkillProperty("BLOCK") &&
+       Random::Double(0.0, 100.0) < getSkillPropertyValue("BLOCK", 0, 0.0))
+    {
+        return 0.0;
+    }
+
+    const std::vector<CreatureEffectCombat*> effects = getRunningCombatEffects();
+    double reflected = 0.0;
+    for(CreatureEffectCombat* effect : effects)
+    {
+        CreatureEffectShield* shield = dynamic_cast<CreatureEffectShield*>(effect);
+        if(shield == nullptr || damage <= 0.0)
+            continue;
+        double absorbed = 0.0;
+        damage = shield->absorbDamage(*this, damage, absorbed);
+        reflected += absorbed * shield->getReflectShare();
+    }
+    // REFLECT of a passive: a share of the damage that gets through goes back as well
+    reflected += damage * getSkillPropertyValue("REFLECT", 0, 0.0);
+    if(source != nullptr && source != this && reflected > 0.0 && !sSkillReflectRunning)
+    {
+        sSkillReflectRunning = true;
+        source->takeDamage(this, reflected, 0.0, 0.0, 0.0, source->getPositionTile(), false);
+        sSkillReflectRunning = false;
+    }
+
+    if(damage <= 0.0)
+        return 0.0;
+
+    for(CreatureEffectCombat* effect : effects)
+    {
+        CreatureEffectHealOverTime* heal = dynamic_cast<CreatureEffectHealOverTime*>(effect);
+        if(heal != nullptr)
+            heal->notifyHit();
+    }
+
+    // SURVIVE_DEADLY: a protection of an ally's heal, else once per fight the passive, keeps the creature alive
+    if(mHp > 0.0 && damage >= mHp)
+    {
+        double keep = 0.0;
+        for(CreatureEffectCombat* effect : effects)
+        {
+            if(effect->consumeSurviveDeadly())
+            {
+                keep = 1.0;
+                break;
+            }
+        }
+        if(keep <= 0.0 && hasSkillProperty("SURVIVE_DEADLY") && useOncePerFight("SURVIVE_DEADLY"))
+            keep = std::max(1.0, getSkillPropertyValue("SURVIVE_DEADLY", 0, 0.0) * mMaxHP);
+        if(keep > 0.0)
+            damage = std::max(0.0, mHp - std::min(mHp, keep));
+    }
+    return damage;
+}
+
+//! \brief DASH (once per fight a speed burst: factor, turns) and CHASE (faster while an enemy in sight flees: factor)
+//! of the creature while it fights. A fight of the skill tree lasts while the creature has a fight action: without
+//! one the "once per fight" properties and the dodges in a row start again.
+void Creature::upkeepSkillMovement()
+{
+    if(!isActionInList(CreatureActionType::fight))
+    {
+        mSkillOncePerFight.clear();
+        mSkillDodgesInRow = 0;
+        return;
+    }
+
+    if(hasSkillProperty("DASH") && useOncePerFight("DASH"))
+    {
+        CreatureEffectSpeedChange* dash = new CreatureEffectSpeedChange(getSkillPropertyValue("DASH", 1, 0.0),
+            getSkillPropertyValue("DASH", 0, 1.0), "");
+        dash->setSourceId("skill:DASH");
+        addCreatureEffect(dash);
+    }
+
+    if(!hasSkillProperty("CHASE"))
+        return;
+    for(GameEntity* entity : mVisibleEnemyObjects)
+    {
+        if(entity->getObjectType() != GameEntityType::creature)
+            continue;
+        const Creature* enemy = static_cast<const Creature*>(entity);
+        if(!enemy->isAlive() || !enemy->isActionInList(CreatureActionType::flee))
+            continue;
+        // One turn at a time; the same source only refreshes the running burst
+        CreatureEffectSpeedChange* chase = new CreatureEffectSpeedChange(1.0, getSkillPropertyValue("CHASE", 0, 1.0),
+            "");
+        chase->setSourceId("skill:CHASE");
+        addCreatureEffect(chase);
+        return;
+    }
+}
+
 //! \brief Writes the skill state (template, ranks, seed, generator state, reset counters) for clients.
 void Creature::exportSkillBuildToPacket(ODPacket& os) const
 {
@@ -5713,30 +6836,45 @@ double Creature::getManaCost(double baseCost) const
 }
 
 //! \brief Returns the mana the skill costs this creature now: the rank cost of a skill of the skill tree, the shot cost
-//! of a caster's first MissileLaunch or of a second MissileLaunch line like the Dragon's (all with manacost%), 0 for
-//! every free attack.
+//! of a caster's (mage, healer or supporter group) first MissileLaunch or of a second MissileLaunch line like the
+//! Dragon's (all with manacost%), 0 for
+//! every free attack (Melee, the first MissileLaunch of a creature with a bow and the first MissileLaunch
+//! of the marksman group, the ranged fighters with weapons). FREE_AREA_CAST and MANA_DISCOUNT of the passives lower
+//! the cost of skill tree skills.
 //! \param skill The skill or attack line to price.
 double Creature::getSkillManaCost(const CreatureSkill& skill) const
 {
-    // A skill of the skill tree costs its rank cost, whatever its kind (also a MissileLaunch or Grenade)
+    // A skill of the skill tree costs its rank cost, whatever its kind (also a MissileLaunch or Grenade). The rank
+    // properties of the passives: FREE_AREA_CAST makes the area skills free, MANA_DISCOUNT takes its share off the
+    // single target spells.
     if(skill.isTreeSkill())
-        return getManaCost(skill.getTreeManaCost());
+    {
+        if(hasSkillProperty("FREE_AREA_CAST") && isAreaSkill(skill))
+            return 0.0;
+        double cost = getManaCost(skill.getTreeManaCost());
+        if(isSingleTargetSpell(skill))
+            cost *= std::max(0.0, 1.0 - getSkillPropertyValue("MANA_DISCOUNT", 0, 0.0));
+        return cost;
+    }
 
     // Only the MissileLaunch attack lines cost mana per shot; Melee and the weapon shots of the first line are free
     if(skill.getSkillName() != "MissileLaunch")
         return 0.0;
 
+    // The first line of a creature with a bow and of a marksman (the ranged fighters with weapons, who
+    // shoot without mana like the bow) is a free weapon shot
     const bool firstAttack = mDefinition->isFirstAttackSkill(&skill);
-    if(firstAttack && carriesBowOrCrossbow())
+    if(firstAttack && (carriesBow() || mDefinition->getSkillGroup() == "marksman"))
         return 0.0;
 
     // The shot of a caster costs the caster rate. A type with a skill group is
     // told by its group, because a level file may list the Dragon's spell shot before its melee line; a type
-    // without a group is told by the line order: the first attack line is the spell shot.
+    // without a group is told by the line order: the first attack line is the spell shot. The casters are the
+    // spell-shooting groups that replaced the caster group: mage, healer and supporter.
     const std::string& group = mDefinition->getSkillGroup();
     bool casterShot = firstAttack;
     if(group != "none")
-        casterShot = (group == "caster");
+        casterShot = (group == "mage" || group == "healer" || group == "supporter");
 
     if(casterShot)
         return getManaCost(ConfigManager::getSingleton().getManaPerCasterShot());
@@ -5755,6 +6893,13 @@ bool Creature::hasManaFor(const CreatureSkill& skill) const
 //! \param skill The skill or attack line that starts.
 void Creature::payManaFor(const CreatureSkill& skill)
 {
+    // A skill whose mana a rank property waived (FREE_ON_LOW, FREE_ON_DEBUFFED) costs nothing this time
+    if(mSkillManaWaived)
+    {
+        mSkillManaWaived = false;
+        return;
+    }
+
     const double cost = getSkillManaCost(skill);
     if(cost <= 0.0)
         return;
@@ -5762,7 +6907,8 @@ void Creature::payManaFor(const CreatureSkill& skill)
     setCurrentMana(mMana - cost);
 }
 
-//! \brief Adds one turn of mana regeneration: max mana / (ManaRefillSeconds x turns per second), capped at max.
+//! \brief Adds one turn of mana regeneration: max mana / (ManaRefillSeconds x turns per second), capped at max; in a
+//! fight times the MANA_REGEN property of the passives.
 void Creature::regenerateMana()
 {
     const double maxMana = getMaxMana();
@@ -5782,7 +6928,10 @@ void Creature::regenerateMana()
     }
 
     const double itemFactor = 1.0 + (getItemEffect("Focus") + getItemEffect("ManaSpring")) / 100.0;
-    setCurrentMana(mMana + maxMana / refillTurns * itemFactor * getPotionFactor("ManaRegenChange"));
+    // Rank property MANA_REGEN of a passive: the mana returns its factor times faster during fights
+    const double skillFactor = isActionInList(CreatureActionType::fight) ?
+        getSkillPropertyValue("MANA_REGEN", 0, 1.0) : 1.0;
+    setCurrentMana(mMana + maxMana / refillTurns * itemFactor * getPotionFactor("ManaRegenChange") * skillFactor);
 }
 
 double Creature::getPhysicalDefense() const
@@ -6617,11 +7766,18 @@ std::string Creature::getGender() const
 //! \brief Seconds of one minute, for the time in the effect lines of the Dungeonbook page.
 static const uint32_t PROFILE_SECONDS_PER_MINUTE = 60;
 
-//! \brief The name of a mood effect for the effect line: the capital letters inside the name start a new word.
+//! \brief The name of a mood effect for the effect line in the chosen language (the language entry
+//! "ui.moodeffect.<lower case name>"); a name without an entry gets spaces before the capital letters inside it.
 //! \param name The name of the effect without spaces (for example "MakeUnhappy").
-//! \return The name with spaces (for example "Make Unhappy").
+//! \return The name as the player sees it (for example "Make Unhappy").
 static std::string getMoodEffectDisplayName(const std::string& name)
 {
+    std::string key = "ui.moodeffect.";
+    for(std::string::size_type ii = 0; ii < name.size(); ++ii)
+        key += static_cast<char>(std::tolower(static_cast<unsigned char>(name[ii])));
+    if(Translation::hasText(key))
+        return Translation::tr(key);
+
     std::string display;
     for(std::string::size_type ii = 0; ii < name.size(); ++ii)
     {
@@ -6652,15 +7808,35 @@ static std::string getProfileEffectTime(double turns)
 //! \param turns The turns that are left.
 static std::string getProfileEffectTooltip(bool buff, const std::string& name, const std::string& what, double turns)
 {
-    return std::string(buff ? "Buff" : "Debuff") + " " + name + ": " + what + " Time left: " +
-        getProfileEffectTime(turns) + ".";
+    std::map<std::string, std::string> values;
+    values["kind"] = Translation::tr(buff ? "ui.profile.buff" : "ui.profile.debuff");
+    values["name"] = name;
+    values["what"] = what;
+    values["time"] = getProfileEffectTime(turns);
+    return Translation::tr("ui.profile.effect.tooltip", values);
 }
 
-//! \brief What a factor on the room points and the experience means, as a percentage ("works at 105.67 % ...").
-static std::string getProfileWorkFactorText(double factor)
+//! \brief The explaining sentence of a state that changes the room points and the experience by a factor, as a
+//! percentage ("... it earns 105.67 % of the usual room points ...").
+//! \param key The language key of the sentence; it has the placeholder {percent}.
+//! \param factor The factor on the room points and the experience.
+static std::string getProfileWorkFactorText(const std::string& key, double factor)
 {
-    return "it earns " + Creature::formatRoundedNumber(factor * Creature::PERCENT_FACTOR) +
-        " % of the usual room points and experience while it lasts.";
+    std::map<std::string, std::string> values;
+    values["percent"] = Creature::formatRoundedNumber(factor * Creature::PERCENT_FACTOR);
+    return Translation::tr(key, values);
+}
+
+//! \brief The line of an effect: "Buff: <name> (<time>)" or "Debuff: <name> (<time>)".
+//! \param buff True for a buff, false for a debuff.
+//! \param name The name of the effect as shown.
+//! \param turns The turns that are left.
+static std::string getProfileEffectLine(bool buff, const std::string& name, double turns)
+{
+    std::map<std::string, std::string> values;
+    values["name"] = name;
+    values["time"] = getProfileEffectTime(turns);
+    return Translation::tr(buff ? "ui.profile.effect.line.buff" : "ui.profile.effect.line.debuff", values);
 }
 
 //! \brief The lines of the active buffs and debuffs of a creature for the Dungeonbook page, buffs first: the buff
@@ -6690,9 +7866,10 @@ static std::string getProfileEffectsText(double relaxTurns, double hangoverTurns
 
     if((relaxTurns > 0.0) && !relaxedEffect)
     {
-        buffs.push_back("Buff: Relaxed (" + getProfileEffectTime(relaxTurns) + ")");
-        buffTips.push_back(getProfileEffectTooltip(true, "Relaxed", "after the lava spa " +
-            getProfileWorkFactorText(relaxWorkFactor), relaxTurns));
+        const std::string relaxedName = getMoodEffectDisplayName("Relaxed");
+        buffs.push_back(getProfileEffectLine(true, relaxedName, relaxTurns));
+        buffTips.push_back(getProfileEffectTooltip(true, relaxedName,
+            getProfileWorkFactorText("ui.profile.relaxed.what", relaxWorkFactor), relaxTurns));
     }
 
     for(const CreatureMoodEffect& effect : moodEffects)
@@ -6702,20 +7879,23 @@ static std::string getProfileEffectsText(double relaxTurns, double hangoverTurns
 
         const bool isBuff = (effect.mStrength >= 0.0);
         const std::string name = getMoodEffectDisplayName(effect.mName);
-        (isBuff ? buffs : debuffs).push_back(std::string(isBuff ? "Buff: " : "Debuff: ") +
-            name + " (" + getProfileEffectTime(effect.mTurnsLeft) + ")");
+        (isBuff ? buffs : debuffs).push_back(getProfileEffectLine(isBuff, name, effect.mTurnsLeft));
         // The mood the effect adds or takes every turn, and for the relaxation of the spa its factor on the work
-        std::string what = std::string(isBuff ? "raises" : "lowers") + " the mood of the creature by " +
-            Creature::formatRoundedNumber(std::fabs(effect.mStrength)) + " every turn";
-        what += (effect.mName == "Relaxed") ? "; " + getProfileWorkFactorText(relaxWorkFactor) : ".";
+        std::map<std::string, std::string> moodValues;
+        moodValues["points"] = Creature::formatRoundedNumber(std::fabs(effect.mStrength));
+        moodValues["percent"] = Creature::formatRoundedNumber(relaxWorkFactor * Creature::PERCENT_FACTOR);
+        const bool relaxed = (effect.mName == "Relaxed");
+        const std::string what = Translation::tr(isBuff ? (relaxed ? "ui.profile.mood.up.relaxed" : "ui.profile.mood.up") :
+            (relaxed ? "ui.profile.mood.down.relaxed" : "ui.profile.mood.down"), moodValues);
         (isBuff ? buffTips : debuffTips).push_back(getProfileEffectTooltip(isBuff, name, what, effect.mTurnsLeft));
     }
 
     if(hangoverTurns > 0.0)
     {
-        debuffs.push_back("Debuff: Hangover (" + getProfileEffectTime(hangoverTurns) + ")");
-        debuffTips.push_back(getProfileEffectTooltip(false, "Hangover", "after too much drink at the tavern " +
-            getProfileWorkFactorText(hangoverWorkFactor), hangoverTurns));
+        const std::string hangoverName = getMoodEffectDisplayName("Hangover");
+        debuffs.push_back(getProfileEffectLine(false, hangoverName, hangoverTurns));
+        debuffTips.push_back(getProfileEffectTooltip(false, hangoverName,
+            getProfileWorkFactorText("ui.profile.hangover.what", hangoverWorkFactor), hangoverTurns));
     }
 
     std::string effects;
@@ -6804,7 +7984,9 @@ void Creature::fillItemSlotWindows(Creature* creature, const std::vector<CEGUI::
         {
             const char* const levelKey = (slot == 7) ? "PotionSlotLevel2" : "PotionSlotLevel3";
             const int32_t level = static_cast<int32_t>(ConfigManager::getSingleton().getItemSetting("Potions", levelKey));
-            Gui::setPlainTooltip(image, "Potion slot locked: it opens at level " + Helper::toString(level));
+            std::map<std::string, std::string> lockValues;
+            lockValues["level"] = Helper::toString(level);
+            Gui::setPlainTooltip(image, Translation::tr("ui.profile.potionlocked", lockValues));
         }
     }
 }
@@ -6896,10 +8078,19 @@ Creature::ProfileSocialInfo Creature::getProfileSocialInfo()
     std::string moodLine = social::SocialGenerator::moodLine(cache.getData(),
         getName(), definition->getClassName(), definition->isWorker(),
         getProfileMoodState(getOverlayMoodValue(), mMoodValue));
-    std::string status = "Status";
+    std::map<std::string, std::string> statusValues;
+    statusValues["line"] = moodLine.empty() ? Translation::tr("ui.profile.status.nothing") : moodLine;
     if(mMoodValue != CreatureMoodLevel::Unknown)
-        status += " (" + getProfileMoodState(0, mMoodValue) + ")";
-    info.mStatus = status + ": " + (moodLine.empty() ? std::string("nothing to say") : moodLine);
+    {
+        std::string moodKey = "ui.mood.";
+        const std::string moodState = getProfileMoodState(0, mMoodValue);
+        for(std::string::size_type ii = 0; ii < moodState.size(); ++ii)
+            moodKey += static_cast<char>(std::tolower(static_cast<unsigned char>(moodState[ii])));
+        statusValues["mood"] = Translation::tr(moodKey);
+        info.mStatus = Translation::tr("ui.profile.status.withmood", statusValues);
+    }
+    else
+        info.mStatus = Translation::tr("ui.profile.status", statusValues);
     return info;
 }
 
@@ -6942,12 +8133,18 @@ std::string Creature::getRelationshipTooltip()
     collectProfileRelations(gameMap, *gameMap->getCreatureRelationships(), getName(), relations);
     std::string line;
     if(!relations.mClose.empty())
-        line += "Closest: " + relations.mTierText[relations.mClose[0]];
+    {
+        std::map<std::string, std::string> closeValues;
+        closeValues["name"] = relations.mTierText[relations.mClose[0]];
+        line += Translation::tr("ui.profile.closest", closeValues);
+    }
     if(!relations.mAgainst.empty())
     {
         if(!line.empty())
             line += " - ";
-        line += "Against: " + relations.mTierText[relations.mAgainst[0]];
+        std::map<std::string, std::string> againstValues;
+        againstValues["name"] = relations.mTierText[relations.mAgainst[0]];
+        line += Translation::tr("ui.profile.against", againstValues);
     }
     return line;
 }
@@ -6959,7 +8156,14 @@ std::string Creature::getStatsText()
     return getStatsText(getSeat());
 }
 
-//! \brief Builds statistics while masking new private item fields for foreign viewing seats.
+std::string Creature::statsLabel(const std::string& id)
+{
+    return Translation::makeReference("creature.stats." + id);
+}
+
+//! \brief Builds statistics while masking new private item fields for foreign viewing seats. The labels of the
+//! player values are text references (statsLabel), so every client reads them in its own language; the developer
+//! section "Debugging information" stays English like a log.
 std::string Creature::getStatsText(const Seat* viewer)
 {
     // The creatures are not refreshed at each turn so this information is relevant in the server
@@ -6969,18 +8173,18 @@ std::string Creature::getStatsText(const Seat* viewer)
     const bool showPrivateItems = viewer == getSeat();
 
     std::stringstream tempSS;
-    tempSS << formatTitleOn << "Characteristics" << formatTitleOff << std::endl;
+    tempSS << formatTitleOn << statsLabel("characteristics") << formatTitleOff << std::endl;
     if(getDefinition()->isChampion())
-        tempSS << "Level: " << CHAMPION_CROWN_MARKUP << std::endl;
+        tempSS << statsLabel("level") << ": " << CHAMPION_CROWN_MARKUP << std::endl;
     else
-        tempSS << "Level: " << getLevel() << std::endl;
-    tempSS << "Strength / Dexterity / Life / Mana: " << formatDisplayNumber(getStrength()) << " / "
+        tempSS << statsLabel("level") << ": " << getLevel() << std::endl;
+    tempSS << statsLabel("attributes") << ": " << formatDisplayNumber(getStrength()) << " / "
         << formatDisplayNumber(getDexterity()) << " / " << formatDisplayNumber(getLife()) << " / "
         << formatDisplayNumber(getMana()) << std::endl;
-    tempSS << "Critical chance: " << formatFixedNumber(getCritChance()) << " %" << std::endl;
-    tempSS << "Mana: " << formatDisplayNumber(getCurrentMana()) << " / " << formatDisplayNumber(getMaxMana())
+    tempSS << statsLabel("critical_chance") << ": " << formatFixedNumber(getCritChance()) << " %" << std::endl;
+    tempSS << statsLabel("mana") << ": " << formatDisplayNumber(getCurrentMana()) << " / " << formatDisplayNumber(getMaxMana())
         << std::endl;
-    tempSS << "Equipment: ";
+    tempSS << statsLabel("equipment") << ": ";
     for(std::size_t index = 0; index < mEquipment.size(); ++index)
     {
         if(index != 0)
@@ -6989,7 +8193,7 @@ std::string Creature::getStatsText(const Seat* viewer)
             mEquipment[index].get() : nullptr;
         tempSS << getItemSlotDisplayText(item, getGameMap()) << formatTitleOff;
     }
-    tempSS << std::endl << "Potions: ";
+    tempSS << std::endl << statsLabel("potions") << ": ";
     for(std::size_t index = 0; index < mPotionSlots.size(); ++index)
     {
         if(index != 0)
@@ -6997,7 +8201,7 @@ std::string Creature::getStatsText(const Seat* viewer)
         tempSS << getItemSlotDisplayText(showPrivateItems ? mPotionSlots[index].get() : nullptr, getGameMap())
             << formatTitleOff;
     }
-    tempSS << std::endl << "Inventory: ";
+    tempSS << std::endl << statsLabel("inventory") << ": ";
     for(std::size_t index = 0; index < mInventory.size(); ++index)
     {
         if(index != 0)
@@ -7006,51 +8210,53 @@ std::string Creature::getStatsText(const Seat* viewer)
             << formatTitleOff;
     }
     tempSS << std::endl;
-    tempSS << "Path: " << getSkillPathText() << std::endl;
-    tempSS << "Skills: " << getSkillListText() << std::endl;
+    tempSS << statsLabel("path") << ": " << getSkillPathText() << std::endl;
+    tempSS << statsLabel("skills") << ": " << getSkillListText() << std::endl;
     // Rounded to two decimals (owner decision 830), the Dungeonbook shows these values as they are written here
-    tempSS << "Experience: " << formatRoundedNumber(mExp) << std::endl;
-    tempSS << "HP: " << formatRoundedNumber(getHP()) << " / " << formatRoundedNumber(mMaxHP) << std::endl;
-    tempSS << "Gold: " << formatRoundedNumber(mGoldCarried) << std::endl;
+    tempSS << statsLabel("experience") << ": " << formatRoundedNumber(mExp) << std::endl;
+    tempSS << statsLabel("hp") << ": " << formatRoundedNumber(getHP()) << " / " << formatRoundedNumber(mMaxHP) << std::endl;
+    tempSS << statsLabel("gold") << ": " << formatRoundedNumber(mGoldCarried) << std::endl;
     for(Room* room : getGameMap()->getRoomsByTypeAndSeat(RoomType::infirmary, getSeat()))
     {
         RoomInfirmary* infirmary = static_cast<RoomInfirmary*>(room);
         const RoomInfirmary::PatientInfo* patient = infirmary->getPatient(*this);
         if(patient != nullptr && patient->creature == this)
         {
-            tempSS << "Infirmary: " << formatFixedNumber(getHP() * 100.0 / getMaxHp()) << " % -> "
+            tempSS << statsLabel("infirmary") << ": " << formatFixedNumber(getHP() * 100.0 / getMaxHp()) << " % -> "
                 << infirmary->getDischargeThreshold() << " %" << std::endl;
             break;
         }
     }
     if (!getDefinition()->isWorker())
     {
-        tempSS << "Wakefulness: " << mWakefulness << std::endl;
-        tempSS << "Hunger: " << mHunger << std::endl;
-        tempSS << "Thirst: " << mThirst << std::endl;
-        tempSS << "Drunk: " << mDrunk << std::endl;
-        tempSS << "Hangover: " << mHangoverTurns << std::endl;
-        tempSS << "Urge: " << mUrge << std::endl;
-        tempSS << "Dirt: " << mCreatureDirt << std::endl;
+        tempSS << statsLabel("wakefulness") << ": " << mWakefulness << std::endl;
+        tempSS << statsLabel("hunger") << ": " << mHunger << std::endl;
+        tempSS << statsLabel("thirst") << ": " << mThirst << std::endl;
+        tempSS << statsLabel("drunk") << ": " << mDrunk << std::endl;
+        tempSS << statsLabel("hangover") << ": " << mHangoverTurns << std::endl;
+        tempSS << statsLabel("urge") << ": " << mUrge << std::endl;
+        tempSS << statsLabel("dirt") << ": " << mCreatureDirt << std::endl;
     }
-    tempSS << "Move speed (G/W/L): " << getMoveSpeedGround() << " / "
+    tempSS << statsLabel("move_speed") << ": " << getMoveSpeedGround() << " / "
         << getMoveSpeedWater() << " / " << getMoveSpeedLava() << std::endl;
-    tempSS << "Weapons:" << std::endl;
+    tempSS << statsLabel("weapons") << ":" << std::endl;
     if(mWeaponL == nullptr)
-        tempSS << " - Left: none" << std::endl;
+        tempSS << " - " << statsLabel("weapon_left") << ": " << statsLabel("none") << std::endl;
     else
-        tempSS << " - Left: " << mWeaponL->getName() << " | Damage (P/M/E): " << mWeaponL->getPhysicalDamage()
+        tempSS << " - " << statsLabel("weapon_left") << ": " << mWeaponL->getName() << " | " << statsLabel("damage")
+               << ": " << mWeaponL->getPhysicalDamage()
                << " / " << mWeaponL->getMagicalDamage() << " / " << mWeaponL->getElementDamage() << std::endl;
     if(mWeaponR == nullptr)
-        tempSS << " - Right: none" << std::endl;
+        tempSS << " - " << statsLabel("weapon_right") << ": " << statsLabel("none") << std::endl;
     else
-        tempSS << " - Right: " << mWeaponR->getName() << " | Damage (P/M/E): " << mWeaponR->getPhysicalDamage()
+        tempSS << " - " << statsLabel("weapon_right") << ": " << mWeaponR->getName() << " | " << statsLabel("damage")
+               << ": " << mWeaponR->getPhysicalDamage()
                << " / " << mWeaponR->getMagicalDamage() << " / " << mWeaponR->getElementDamage() << std::endl;
-    tempSS << "Defense (P/M/E): " << getPhysicalDefense() << " / " << getMagicalDefense() << " / " << getElementDefense() << std::endl;
+    tempSS << statsLabel("defense") << ": " << getPhysicalDefense() << " / " << getMagicalDefense() << " / " << getElementDefense() << std::endl;
     if (getDefinition()->isWorker())
     {
-        tempSS << "Dig rate: " << getDigRate() << std::endl;
-        tempSS << "Dance rate: " << getClaimRate() << std::endl;
+        tempSS << statsLabel("dig_rate") << ": " << getDigRate() << std::endl;
+        tempSS << statsLabel("dance_rate") << ": " << getClaimRate() << std::endl;
     }
 
     tempSS << formatTitleOn << "\nDebugging information" << formatTitleOff << std::endl;
@@ -7077,8 +8283,8 @@ std::string Creature::getStatsText(const Seat* viewer)
         ++nbDestinations;
     }
     tempSS << std::endl;
-    tempSS << "Mood: " << CreatureMood::toString(mMoodValue) << std::endl;
-    tempSS << "Mood points: " << Helper::toString(mMoodPoints) << std::endl;
+    tempSS << statsLabel("mood") << ": " << CreatureMood::toString(mMoodValue) << std::endl;
+    tempSS << statsLabel("mood_points") << ": " << Helper::toString(mMoodPoints) << std::endl;
     return tempSS.str();
 }
 
@@ -7719,7 +8925,8 @@ static void addHitDirt(Tile* tile)
 }
 
 //! \brief Deals the damage of an attack after the defenses and counts the fight, the knockout and the death. On the
-//! server a hit of an enemy creature gives a combat group member the aggro of that creature when it is a tank.
+//! server a hit of an enemy creature gives a combat group member the aggro of that creature when it is a tank, and the
+//! role skill rules (applySkillDamageRules) change the damage before it reaches the hit points.
 double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double physicalDamage, double magicalDamage, double elementDamage,
         Tile *tileTakingDamage, bool ko)
 {
@@ -7757,6 +8964,9 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
     // A creature that grieves for a friend hits harder against the side that killed it
     if(creatureAttacking != nullptr)
         totalDamage *= creatureAttacking->getRelationshipRageFactor(getSeat());
+    // The role skill rules (marks, taunts, block, shields, reflect, the rescue from a deadly blow)
+    if(wasAlive)
+        totalDamage = applySkillDamageRules(attacker, totalDamage);
     double damageDone = std::min(mHp, totalDamage);
     mHp -= damageDone;
     if(getIsOnServerMap() && damageDone > 0.0)
@@ -7885,6 +9095,8 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
         {
             recordScriptEvent(*this, "killed");
             recordScriptEvent(*this, "incapacitated");
+            // A damage over time with SPREAD_ON_DEATH jumps to an ally of the dead creature
+            spreadDamageOverTimeOnDeath();
         }
         fireEntityDead();
     }
@@ -7945,12 +9157,13 @@ bool isLevelScaledAttack(const CreatureSkill& skill)
         return true;
 
     const std::string& name = skill.getSkillName();
-    return (name == "MissileLaunch") || (name == "GuidedBolt") || (name == "Grenade");
+    return (name == "MissileLaunch") || (name == "GuidedBolt") || (name == "Grenade") || (name == "ChainLightning");
 }
 }
 
 //! \brief Gets the larger skill or weapon cooldown for melee, with level scaling for attacks. The cd% passives
-//! shorten the cooldown of the attack lines.
+//! shorten the cooldown of the attack lines, FASTER_CAST the cooldown of a skill tree skill and the HASTE of a running
+//! aura the cooldown of the attacks.
 double Creature::getAppliedCooldownNbTurns(const CreatureSkill& skill) const
 {
     uint32_t baseCooldown = skill.getCooldownNbTurns();
@@ -7971,15 +9184,64 @@ double Creature::getAppliedCooldownNbTurns(const CreatureSkill& skill) const
             baseCooldown = std::max(baseCooldown, weaponCooldown);
     }
 
+    // The rank property FASTER_CAST of a skill of the skill tree shortens its own cooldown
+    const double fasterCast = skill.getPropertyValue("FASTER_CAST", 0, 1.0);
     if(!isLevelScaledAttack(skill))
-        return baseCooldown;
+        return baseCooldown * fasterCast;
 
     // The cd% passives shorten the cooldown of the attack lines, to at least one turn
     double cooldown = CreatureProgression::cooldownAtLevel(baseCooldown, getLevel());
     const double cooldownPassive = getSkillPassive("cd%");
     if(cooldownPassive > 0.0 && cooldown > 0.0)
         cooldown = std::max(1.0, cooldown * (1.0 - cooldownPassive / 100.0));
-    return cooldown;
+    // The HASTE of a running aura lets the attacks come faster
+    return cooldown * fasterCast * getSkillAttackCooldownFactor();
+}
+
+//! \brief The experience of one heal or strengthening cast in a fight (CR7): the fight experience useAttack gives one
+//! attack of the creature (ArenaXpPerFightTurn times the recovery turns of the attack times the training hall
+//! research) for the first usable attack line, whose recovery is the larger of its warmup and its applied cooldown.
+//! The arena factors of useAttack are left out: a cast counts only in a fight (not in a friendly arena fight).
+double Creature::getSkillCastExperience() const
+{
+    double recoveryTurns = 0.0;
+    for(const CreatureSkillData& skillData : mSkillData)
+    {
+        if(!skillData.mTreeSkillId.empty() || !skillData.mSkill->canBeUsedBy(this) ||
+           !isLevelScaledAttack(*skillData.mSkill))
+        {
+            continue;
+        }
+        recoveryTurns = std::max(static_cast<double>(skillData.mSkill->getWarmupNbTurns()),
+            getAppliedCooldownNbTurns(*skillData.mSkill));
+        break;
+    }
+    return ConfigManager::getSingleton().getRoomConfigDouble("ArenaXpPerFightTurn") * recoveryTurns
+        * SkillManager::getResearchValue(getSeat(), SkillType::roomTrainingHall, 1.0, ResearchEffect::XpPerHit);
+}
+
+//! \brief Shortens the timers a skill just got by its rank properties: FASTER_CAST (the warmup; for a support skill
+//! also the cooldown), COOLDOWN_PER_HIT (the cut the skill collected) and, for a heal in a fight, DOUBLE_CAST_ONCE of
+//! the creature (once per fight no cooldown).
+//! \param skillData The skill and its timers.
+//! \param addedCooldown The cooldown that was just added.
+//! \param support True for a skill used at the start of the turn (its cooldown is not the applied cooldown).
+void Creature::applySkillTimerProperties(CreatureSkillData& skillData, double addedCooldown, bool support)
+{
+    const double fasterCast = skillData.mSkill->getPropertyValue("FASTER_CAST", 0, 1.0);
+    skillData.mWarmup -= skillData.mSkill->getWarmupNbTurns() * (1.0 - fasterCast);
+    double cut = mSkillCooldownCut;
+    mSkillCooldownCut = 0.0;
+    if(support)
+    {
+        cut += addedCooldown * (1.0 - fasterCast);
+        if(isHealSkill(*skillData.mSkill) && isActionInList(CreatureActionType::fight) &&
+           hasSkillProperty("DOUBLE_CAST_ONCE") && useOncePerFight("DOUBLE_CAST_ONCE"))
+        {
+            cut = addedCooldown;
+        }
+    }
+    skillData.mCooldown -= std::max(0.0, std::min(cut, addedCooldown));
 }
 
 //! \brief Mean damage per second of the main attack line against an undefended target, without any roll.
@@ -8031,7 +9293,8 @@ double Creature::getRawDamagePerSecond() const
         * ODApplication::turnsPerSecond;
 }
 
-//! \brief Uses an attack skill on the target. An attack on an enemy ends the Invisibility spell of the attacker.
+//! \brief Uses an attack skill on the target. An attack on an enemy ends the Invisibility spell of the attacker. The
+//! rank properties FREE_ON_DEBUFFED, FASTER_CAST and COOLDOWN_PER_HIT change its mana and timers.
 void Creature::useAttack(CreatureSkillData& skillData, GameEntity& entityAttack,
         Tile& tileAttack, bool ko, bool notifyPlayerIfHit)
 {
@@ -8057,15 +9320,26 @@ void Creature::useAttack(CreatureSkillData& skillData, GameEntity& entityAttack,
     Tile* myTile = getPositionTile();
     float range = Pathfinding::distanceTile(*myTile, tileAttack);
 
+    // FREE_ON_DEBUFFED of the creature waives the mana of a damage over time on a target that already carries one;
+    // the skill may shorten its own cooldown while it is used (COOLDOWN_PER_HIT)
+    mSkillManaWaived = (entityAttack.getObjectType() == GameEntityType::creature) &&
+        hasSkillProperty("FREE_ON_DEBUFFED") && isDamageOverTimeSkill(*skillData.mSkill) &&
+        static_cast<Creature&>(entityAttack).hasDamageOverTime();
+    mSkillCooldownCut = 0.0;
+
     // The mana is paid when the shot or skill starts
     payManaFor(*skillData.mSkill);
 
-    // We use the skill
+    // We use the skill; a blast shot that explodes at once gives its COOLDOWN_PER_HIT to the collected cut
+    mSkillBeingUsed = skillData.mSkill;
     skillData.mSkill->tryUseFight(*getGameMap(), this, range,
         &entityAttack, &tileAttack, ko, notifyPlayerIfHit);
+    mSkillBeingUsed = nullptr;
     // The new timers are added, so the remainder of the last turn carries over (fractions are kept)
     skillData.mWarmup += skillData.mSkill->getWarmupNbTurns();
     skillData.mCooldown += getAppliedCooldownNbTurns(*skillData.mSkill);
+    // The rank properties FASTER_CAST (warmup; the cooldown already has it) and COOLDOWN_PER_HIT shorten them
+    applySkillTimerProperties(skillData, getAppliedCooldownNbTurns(*skillData.mSkill), false);
 
     // Both timers count down together; either can postpone the next attack.
     mAttackRecoveryDuration = std::max(static_cast<double>(skillData.mWarmup), skillData.mCooldown);
@@ -9182,9 +10456,9 @@ void Creature::fireChatMsgTookFee(int goldTaken)
     std::string suffix;
     // We don't display the same message if we have taken all our fee or only a part of it
     if(getGoldFee() <= 0)
-        suffix = " took its fee: " + Helper::toString(goldTaken);
+        suffix = Translation::makeReference("msg.creature.fee.all", {{"gold", Helper::toString(goldTaken)}});
     else
-        suffix = " took " + Helper::toString(goldTaken) + " from its fee";
+        suffix = Translation::makeReference("msg.creature.fee.part", {{"gold", Helper::toString(goldTaken)}});
 
     getSeat()->getPlayer()->notifyCreatureEvent(*this, suffix);
 }
@@ -9204,7 +10478,7 @@ void Creature::fireChatMsgLeftDungeon()
         return;
     }
 
-    getSeat()->getPlayer()->notifyCreatureEvent(*this, " left your dungeon");
+    getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.left"));
 }
 
 //! \brief Reports the creature notice to its human keeper or queues the matching AI event.
@@ -9222,7 +10496,7 @@ void Creature::fireChatMsgLeavingDungeon()
         return;
     }
 
-    getSeat()->getPlayer()->notifyCreatureEvent(*this, " is leaving your dungeon");
+    getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.leaving"));
 }
 
 //! \brief Reports the creature notice to its human keeper or queues the matching AI event.
@@ -9240,7 +10514,7 @@ void Creature::fireChatMsgBecameRogue()
         return;
     }
 
-    getSeat()->getPlayer()->notifyCreatureEvent(*this, " is not under your control anymore !");
+    getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.uncontrolled"));
 }
 
 //! \brief Reports the rampage of the creature to its human keeper.
@@ -9253,7 +10527,7 @@ void Creature::fireChatMsgRampaging()
     if(!getSeat()->getPlayer()->getIsHuman())
         return;
 
-    getSeat()->getPlayer()->notifyCreatureEvent(*this, " is rampaging in your dungeon !");
+    getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.rampaging"));
 }
 
 //! \brief Reports the creature notice to its human keeper or queues the matching AI event.
@@ -9271,7 +10545,7 @@ void Creature::fireChatMsgUnhappy()
         return;
     }
 
-    getSeat()->getPlayer()->notifyCreatureEvent(*this, " is unhappy !");
+    getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.unhappy"));
 }
 
 //! \brief Reports the creature notice to its human keeper or queues the matching AI event.
@@ -9289,7 +10563,7 @@ void Creature::fireChatMsgFurious()
         return;
     }
 
-    getSeat()->getPlayer()->notifyCreatureEvent(*this, " is furious !");
+    getSeat()->getPlayer()->notifyCreatureEvent(*this, Translation::makeReference("msg.creature.furious"));
 }
 
 //! \brief Resolves the definition and builds authoritative server stats while preserving received client summaries.
@@ -9521,9 +10795,18 @@ void Creature::fireAttackTurn(const std::string& targetName, const Ogre::Vector3
     fireCosmeticEvent(event, false);
 }
 
+//! \brief Tells the clients how a blow or shot hit the creature. On the server a critical shot that did damage first
+//! lets the shooter act on its rank properties SLOW_ON_CRIT and PIERCE (the shot itself is resolved by the missile).
 void Creature::fireHitResult(const std::string& attackerName, double damageDone, double rawDamage, bool missile,
     bool critical)
 {
+    if(missile && critical && damageDone > 0.0 && getIsOnServerMap() && !attackerName.empty())
+    {
+        Creature* shooter = getGameMap()->getCreature(attackerName);
+        if(shooter != nullptr)
+            shooter->onSkillRangedCritical(*this, damageDone);
+    }
+
     if(!ConfigManager::getSingleton().getHitEvents())
         return;
 
@@ -12706,7 +13989,7 @@ void Creature::dismissChampion()
     {
         ServerNotification* serverNotification = new ServerNotification(
             ServerNotificationType::chatServer, getSeat()->getPlayer());
-        std::string msg = "The champion leaves your dungeon";
+        const std::string msg = Translation::makeReference("msg.champion.leaves");
         serverNotification->mPacket << msg << EventShortNoticeType::aboutCreatures;
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }
@@ -13630,6 +14913,20 @@ static Ogre::Vector3 limitGhostCannonPitch(const Ogre::Vector3& direction, const
 //! down, and it follows the ghost smoothly from the direction it showed the frame before (`shown`, zero at the start of
 //! the beam) with the time constant GhostCannonAimSeconds, so it never snaps. The mount is the tag point on the hand
 //! bone, or the fallback hand node.
+//! Middle of the wand's pistol grip as shares of the mesh bounds of models/GhostCaptureGun.mesh (measured once on the
+//! export: the round grip bar below the barrel, -0.07 to -0.08 to the side (-y) of -0.086 to 0.086 and 0.13 to 0.22 of
+//! 0.425 along the barrel axis, parallel to it), and the end of the wand's rear stock where the cable bundle enters it
+//! (0.72 to the side at its rear end). Owner review of 2026-11-28: the fist is closed round the grip.
+static const Ogre::Vector3 GHOST_CANNON_GRIP(0.5f,0.065f,0.41f);
+static const Ogre::Real GHOST_CANNON_STOCK=0.72f;
+
+//! \brief Returns the middle of the wand's pistol grip in the wand mesh's own space (GHOST_CANNON_GRIP).
+static Ogre::Vector3 ghostCannonGrip(const Ogre::Entity& cannon)
+{
+    const Ogre::AxisAlignedBox& bounds=cannon.getMesh()->getBounds();
+    return bounds.getMinimum()+bounds.getSize()*GHOST_CANNON_GRIP;
+}
+
 static void aimGhostCannon(Ogre::Entity& body, Ogre::Entity& cannon, Ogre::TagPoint* grip, Ogre::SceneNode* handNode,
     const std::string& bone, const Ogre::Vector3& aim, Ogre::Vector3& shown, double seconds)
 {
@@ -13660,11 +14957,23 @@ static void aimGhostCannon(Ogre::Entity& body, Ogre::Entity& cannon, Ogre::TagPo
         pitch+=follow*(std::asin(std::max(-1.0f,std::min(1.0f,target.z)))-pitch);
         shown=Ogre::Vector3(std::cos(pitch)*std::cos(yaw),std::cos(pitch)*std::sin(yaw),std::sin(pitch));
     }
-    const Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);
+    Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);
     if(grip!=nullptr && !bone.empty() && body.hasSkeleton() && body.getParentNode()!=nullptr && body.getSkeleton()->hasBone(bone))
     {
         const Ogre::Quaternion parent=body.getParentNode()->_getDerivedOrientation()*body.getSkeleton()->getBone(bone)->_getDerivedOrientation();
+        // Turned about the barrel so that the barrel lies above the grip bar in the fist (the wand's +y up), never
+        // through the back of the hand
+        const Ogre::Vector3 above=Ogre::Vector3::UNIT_Z-shown*shown.z;
+        const Ogre::Vector3 barrelSide=wanted*Ogre::Vector3::UNIT_Y;
+        if(above.squaredLength()>1.0e-6f)
+        {
+            const Ogre::Vector3 target=above.normalisedCopy();
+            const Ogre::Real angle=std::atan2(barrelSide.crossProduct(target).dotProduct(shown),barrelSide.dotProduct(target));
+            wanted=Ogre::Quaternion(Ogre::Radian(angle),shown)*wanted;
+        }
         grip->setOrientation(parent.Inverse()*wanted);
+        // The wand turns about its pistol grip, which stays in the fist
+        grip->setPosition(-(grip->getOrientation()*(ghostCannonGrip(cannon)*grip->getScale())));
     }
     else if(handNode!=nullptr && handNode->getParentSceneNode()!=nullptr)
         handNode->setOrientation(handNode->getParentSceneNode()->_getDerivedOrientation().Inverse()*wanted);
@@ -13675,38 +14984,26 @@ static const size_t GHOST_HOSE_RINGS=128;
 static const size_t GHOST_HOSE_SIDES=8;
 //! Every coloured wire on the hose (decision 998) is a thin tube with as many rings as the hose and six sides.
 static const size_t GHOST_HOSE_WIRE_SIDES=6;
+//! A brass ferrule on a cable is this many cable radii long and this many cable radii wide.
+static const Ogre::Real GHOST_FERRULE_LENGTH=2.5f;
+static const Ogre::Real GHOST_FERRULE_WIDTH=1.3f;
 
-//! \brief The look of the hose and of the coloured wires wound round it (owner decision 998), read once from rooms.cfg.
+//! \brief The look of the cable bundle from the pack to the cannon (owner decision 998, since the owner decision of
+//! 2026-11-28 the flat bundle of the approved gear template), read once from rooms.cfg, and of other cables shaped by
+//! shapeGhostHose with their own look.
 struct GhostHoseLook
 {
-    //! GhostHoseColour: tint of the ribbed rubber texture
+    //! The tint of a cable tube of shapeGhostHose, set by its own look (e.g. the black rubber of the trap's cable)
     Ogre::ColourValue mHose;
-    //! GhostHoseWireColour1 to GhostHoseWireColour<GhostHoseWireCount>: one bright colour per wire
-    std::vector<Ogre::ColourValue> mWires;
-    //! GhostHoseWireRadius: thickness of a wire as a share of the hose radius
+    //! GhostHoseWireCount: cables of the bundle, one lane each of the GhostCableBundle texture (red, blue, green, yellow)
+    size_t mCables = 0;
+    //! GhostHoseWireRadius: radius of a cable of the bundle as a share of the hose radius (the size of the couplings)
     Ogre::Real mWireRadius = 0.0f;
-    //! GhostHoseWireTwist: turns every wire makes round the hose from the pack to the cannon
-    Ogre::Real mTwist = 0.0f;
-    //! GhostHoseGlow: share of the colour that shines whatever the light, the rest is lit from above
+    //! The share of a tube's colour of shapeGhostHose that shines whatever the light, set by its own look
     Ogre::Real mGlow = 0.0f;
-    //! GhostHoseWireEndInset: hose radii from each end, inside the steel coupling, where the wires end
+    //! GhostHoseWireEndInset: hose radii from each end, inside the steel coupling, where the cables end
     Ogre::Real mEndInset = 0.0f;
 };
-
-//! \brief Reads a colour "red,green,blue" (0 to 1 each) of the room configuration; white with an error for a bad value.
-static Ogre::ColourValue ghostHoseConfigColour(const std::string& key)
-{
-    const std::string& text=ConfigManager::getSingleton().getRoomConfigString(key);
-    std::istringstream stream(text);
-    float red=1.0f,green=1.0f,blue=1.0f;
-    char comma1=0,comma2=0;
-    if(!(stream>>red>>comma1>>green>>comma2>>blue) || comma1!=',' || comma2!=',')
-    {
-        OD_LOG_ERR("Invalid colour " + key + "=" + text);
-        return Ogre::ColourValue::White;
-    }
-    return Ogre::ColourValue(red,green,blue,1.0f);
-}
 
 //! \brief Returns the hose look of the room configuration, read at the first use (the configuration does not change).
 static const GhostHoseLook& ghostHoseLook()
@@ -13715,13 +15012,8 @@ static const GhostHoseLook& ghostHoseLook()
     {
         const ConfigManager& config=ConfigManager::getSingleton();
         GhostHoseLook result;
-        result.mHose=ghostHoseConfigColour("GhostHoseColour");
-        const uint32_t wires=config.getRoomConfigUInt32("GhostHoseWireCount");
-        for(uint32_t wire=1;wire<=wires;++wire)
-            result.mWires.push_back(ghostHoseConfigColour("GhostHoseWireColour"+std::to_string(wire)));
+        result.mCables=config.getRoomConfigUInt32("GhostHoseWireCount");
         result.mWireRadius=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseWireRadius"));
-        result.mTwist=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseWireTwist"));
-        result.mGlow=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseGlow"));
         result.mEndInset=static_cast<Ogre::Real>(config.getRoomConfigDouble("GhostHoseWireEndInset"));
         return result;
     }();
@@ -13738,14 +15030,17 @@ static Ogre::ColourValue shadeGhostHose(const Ogre::ColourValue& colour, const O
 
 //! \brief Re-shapes the flexible hose (decision 894) as a tube along a cubic curve from the pack's port to the rear end of
 //! the cannon. Both ends leave along the given directions and the middle sags, so the hose follows every movement of the
-//! hunter and of the cannon; the textured corrugations reach the given radius in world units. Coloured wires (decision
-//! 998, second section, material GhostHoseWire) wind round the ribs along the same curve every frame, from inside the
-//! steel coupling at the pack to inside the coupling at the cannon. Both materials are looked up in the Graphics resource
-//! group where Ghost.material is loaded; Ogre's default group does not hold them and would leave the hose white.
+//! hunter and of the cannon; the textured corrugations reach the given radius in world units. The material is looked up
+//! in the Graphics resource group where Ghost.material is loaded; Ogre's default group does not hold it and would leave
+//! the hose white. Since the owner decision of 2026-11-28 the pack's cannon is joined by the flat cable bundle of
+//! shapeGhostCableBundle instead (no ribbed hose, no wound wires); this tube shapes other cables with their own look
+//! (custom: colour) and their own material for the tube (set after it is built, same resource group), e.g. the cable
+//! of the technical trap (owner decision of 2026-11-28; its brass ferrules: shapeGhostCableFerrules).
 static void shapeGhostHose(Ogre::ManualObject& hose, const Ogre::Vector3& port, const Ogre::Vector3& portOut,
-    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius)
+    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius, const GhostHoseLook* custom=nullptr,
+    const char* material=nullptr)
 {
-    const GhostHoseLook& look=ghostHoseLook();
+    const GhostHoseLook& look=custom!=nullptr?*custom:ghostHoseLook();
     const Ogre::Real span=(rear-port).length();
     const Ogre::Real reach=0.4f*span+4.0f*radius;
     const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
@@ -13791,53 +15086,248 @@ static void shapeGhostHose(Ogre::ManualObject& hose, const Ogre::Vector3& port, 
             hose.triangle(b,c,d);
         }
     hose.end();
-    if(look.mWires.empty()) return;
-    // The wires lie on the crests of the ribs and end GhostHoseWireEndInset hose radii inside both couplings (the curve
-    // leaves each end at the speed 3 x the distance to its control point)
-    if(hose.getNumSections()<2) hose.begin("GhostHoseWire",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
-    else hose.beginUpdate(1);
-    const Ogre::Real speedPort=3.0f*(control1-port).length(),speedRear=3.0f*(rear-control2).length();
+    if(material!=nullptr) hose.setMaterialName(0,material,"Graphics");
+}
+
+//! \brief Shapes brass ferrules (GhostBrass, the next section of the cable's object) round a cable of shapeGhostHose
+//! without wires: short sleeves a little wider than the cable, GHOST_FERRULE_LENGTH cable radii long, at the given shares
+//! of its length, on the same cubic curve with sag as the cable (owner decision of 2026-11-28, the trap's cable).
+static void shapeGhostCableFerrules(Ogre::ManualObject& cable, const Ogre::Vector3& port, const Ogre::Vector3& portOut,
+    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius, const std::vector<Ogre::Real>& ferrules)
+{
+    const Ogre::Real span=(rear-port).length();
+    const Ogre::Real reach=0.4f*span+4.0f*radius;
+    const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
+    const Ogre::Vector3 control1=port+portOut*reach+sag,control2=rear+rearOut*reach+sag;
+    const Ogre::Real half=span>1.0e-6f?0.5f*GHOST_FERRULE_LENGTH*radius/span:0.0f;
+    if(cable.getNumSections()<2) cable.begin("GhostBrass",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
+    else cable.beginUpdate(1);
+    Ogre::uint32 base=0;
+    for(Ogre::Real share : ferrules)
+    {
+        for(size_t ring=0;ring<2;++ring)
+        {
+            const Ogre::Real t=std::max(0.0f,std::min(1.0f,share+(ring==0?-half:half))),u=1.0f-t;
+            Ogre::Vector3 tangent=(control1-port)*(3.0f*u*u)+(control2-control1)*(6.0f*u*t)+(rear-control2)*(3.0f*t*t);
+            if(tangent.squaredLength()<1.0e-8f) tangent=rear-port;
+            if(tangent.squaredLength()<1.0e-8f) tangent=Ogre::Vector3::UNIT_X;
+            tangent.normalise();
+            Ogre::Vector3 side=tangent.crossProduct(Ogre::Vector3::UNIT_Z);
+            if(side.squaredLength()<1.0e-6f) side=tangent.crossProduct(Ogre::Vector3::UNIT_X);
+            side.normalise();
+            const Ogre::Vector3 up=tangent.crossProduct(side);
+            const Ogre::Vector3 centre=port*(u*u*u)+control1*(3.0f*u*u*t)+control2*(3.0f*u*t*t)+rear*(t*t*t);
+            for(size_t k=0;k<=GHOST_HOSE_SIDES;++k)
+            {
+                const Ogre::Real angle=2.0f*Ogre::Math::PI*static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_HOSE_SIDES);
+                const Ogre::Vector3 normal=side*std::cos(angle)+up*std::sin(angle);
+                cable.position(centre+normal*(radius*GHOST_FERRULE_WIDTH));
+                cable.normal(normal);
+                cable.textureCoord(static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_HOSE_SIDES),static_cast<Ogre::Real>(ring));
+            }
+        }
+        for(size_t k=0;k<GHOST_HOSE_SIDES;++k)
+        {
+            const Ogre::uint32 a=base+static_cast<Ogre::uint32>(k),b=a+1;
+            const Ogre::uint32 c=a+static_cast<Ogre::uint32>(GHOST_HOSE_SIDES+1),d=c+1;
+            cable.triangle(a,c,b);
+            cable.triangle(b,c,d);
+        }
+        base+=static_cast<Ogre::uint32>(2*(GHOST_HOSE_SIDES+1));
+    }
+    cable.end();
+}
+
+//! The cable bundle of the pack (owner decision of 2026-11-28, the approved gear template): brass clamps round the bundle
+//! at these shares of the curve, each this many hose radii long, reaching this many cable radii beyond the cables (the
+//! clamps of the template: about 2.7 cable widths long, reaching about 0.8 cable radii beyond the bundle).
+static const std::vector<Ogre::Real> GHOST_BUNDLE_CLAMPS={0.25f,0.5f,0.75f};
+static const Ogre::Real GHOST_BUNDLE_CLAMP_LENGTH=0.9f;
+static const Ogre::Real GHOST_BUNDLE_CLAMP_MARGIN=0.8f;
+//! Texels of one cable lane of GhostCableBundle across and along: a lane spans the visible half of its cable, so one
+//! repeat along the cable is this many times half its circumference long.
+static const Ogre::Real GHOST_BUNDLE_LANE_REPEAT=256.0f/16.0f;
+//! Size of the steel-and-brass couplings at both ends of the bundle in hose radii: as in the template, a little wider
+//! than the flat bundle of four cables (its sleeve reaches 1.35 x 0.7 hose radii out and 2 x 0.7 along).
+static const Ogre::Real GHOST_BUNDLE_COUPLING=0.7f;
+//! How far outside the hunter's mesh, as a share of his height, the bundle passes his hip with the cannon in the hand
+//! (measured once for the six hunters in the Beam clip: the bundle then keeps clear of body and legs).
+static const Ogre::Real GHOST_BUNDLE_HIP_CLEARANCE=0.12f;
+//! Faces of a clamp: a flat brass band round the flat bundle (top, side, bottom, side), like the riveted bands of the
+//! template (owner review of 2026-11-28).
+static const size_t GHOST_BUNDLE_CLAMP_FACES=4;
+
+//! \brief Re-shapes the cable bundle from the pack's port to the rear end of the cannon (owner decision of 2026-11-28,
+//! the approved gear template, in place of the ribbed hose with wound wires of decision 998): GhostHoseWireCount round
+//! cables lie flat side by side along the hose curve of shapeGhostHose (both ends leave along the given directions, the
+//! middle sags), each GhostHoseWireRadius hose radii thick, from inside the coupling at the pack to inside the coupling
+//! at the cannon (section 0, material GhostCableBundle: matt rubber cut from the template, one lane per cable, the
+//! lane's top edge on the cable's top, repeating along it). Brass clamps of the template hold them together at
+//! GHOST_BUNDLE_CLAMPS (section 1, material GhostCableClamp). Both materials come from the Graphics resource group
+//! where the ghost room's material scripts are loaded. Since the owner's review of 2026-11-28 the flat side of the
+//! bundle faces the camera (view: the camera's direction; zero keeps it level), so its four cables read in every pose,
+//! and with a waypoint (via, beside the hunter's hip) the bundle runs from the port down past the hip to the cannon in
+//! two joined curves instead of one, outside the body; portEnd and rearEnd get the directions the bundle leaves its two
+//! ends in, for the couplings.
+static void shapeGhostCableBundle(Ogre::ManualObject& bundle, const Ogre::Vector3& port, const Ogre::Vector3& portOut,
+    const Ogre::Vector3& rear, const Ogre::Vector3& rearOut, Ogre::Real radius, const Ogre::Vector3* via,
+    const Ogre::Vector3& view, Ogre::Vector3& portEnd, Ogre::Vector3& rearEnd)
+{
+    const GhostHoseLook& look=ghostHoseLook();
+    // The path: one cubic curve from the port to the cannon that sags between them, or two cubic curves joined at the
+    // waypoint, passing it along the line from the port to the cannon (a0..a3 the first, b0..b3 the second; split the
+    // share of the whole path where they join)
+    Ogre::Vector3 a0=port,a1,a2,a3=rear,b0=rear,b1=rear,b2=rear,b3=rear;
+    Ogre::Real split=1.0f;
+    if(via==nullptr)
+    {
+        const Ogre::Real span=(rear-port).length();
+        const Ogre::Real reach=0.4f*span+4.0f*radius;
+        const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
+        a1=port+portOut*reach+sag;a2=rear+rearOut*reach+sag;
+    }
+    else
+    {
+        const Ogre::Real first=(*via-port).length(),second=(rear-*via).length();
+        Ogre::Vector3 through=(rear-port);
+        if(through.squaredLength()<1.0e-8f) through=Ogre::Vector3::NEGATIVE_UNIT_Y;
+        through.normalise();
+        a1=port+portOut*(0.4f*first+2.0f*radius);a2=*via-through*(0.35f*first);a3=*via;
+        b0=*via;b1=*via+through*(0.35f*second);b2=rear+rearOut*(0.4f*second+2.0f*radius);b3=rear;
+        split=first+second>1.0e-6f?first/(first+second):0.5f;
+    }
+    // The centre of the path at t and the two axes across it: side lies across the path and the camera's view, so the
+    // flat bundle shows the camera its face (level when there is no view or the path runs along it)
+    std::function<Ogre::Vector3(Ogre::Real, Ogre::Vector3&, Ogre::Vector3&, Ogre::Vector3&)> frame=[&](Ogre::Real t,Ogre::Vector3& tangent,Ogre::Vector3& side,Ogre::Vector3& up)
+    {
+        const bool second=t>split && split<1.0f;
+        const Ogre::Vector3& p0=second?b0:a0;const Ogre::Vector3& p1=second?b1:a1;
+        const Ogre::Vector3& p2=second?b2:a2;const Ogre::Vector3& p3=second?b3:a3;
+        const Ogre::Real s=second?(t-split)/(1.0f-split):(split>0.0f?std::min(1.0f,t/split):0.0f);
+        const Ogre::Real u=1.0f-s;
+        tangent=(p1-p0)*(3.0f*u*u)+(p2-p1)*(6.0f*u*s)+(p3-p2)*(3.0f*s*s);
+        if(tangent.squaredLength()<1.0e-8f) tangent=rear-port;
+        if(tangent.squaredLength()<1.0e-8f) tangent=Ogre::Vector3::UNIT_X;
+        tangent.normalise();
+        side=view.squaredLength()>1.0e-8f?tangent.crossProduct(view):Ogre::Vector3::ZERO;
+        if(side.squaredLength()<1.0e-4f) side=tangent.crossProduct(Ogre::Vector3::UNIT_Z);
+        if(side.squaredLength()<1.0e-6f) side=tangent.crossProduct(Ogre::Vector3::UNIT_X);
+        side.normalise();
+        up=tangent.crossProduct(side);
+        return p0*(u*u*u)+p1*(3.0f*u*u*s)+p2*(3.0f*u*s*s)+p3*(s*s*s);
+    };
+    portEnd=a1-a0;
+    rearEnd=split<1.0f?b2-b3:a2-a3;
+    // The whole path's length, for the clamps' length along it
+    Ogre::Real span=0.0f;
+    {
+        Ogre::Vector3 tangent,side,up;
+        Ogre::Vector3 previous=frame(0.0f,tangent,side,up);
+        for(size_t step=1;step<=32;++step)
+        {
+            const Ogre::Vector3 next=frame(static_cast<Ogre::Real>(step)/32.0f,tangent,side,up);
+            span+=(next-previous).length();
+            previous=next;
+        }
+    }
+    const size_t cables=std::max<size_t>(1,look.mCables);
+    const Ogre::Real thickness=radius*look.mWireRadius;
+    // The cables end GhostHoseWireEndInset hose radii inside both couplings (the curve leaves each end at the speed 3 x
+    // the distance to its control point)
+    const Ogre::Real speedPort=3.0f*(a1-a0).length()/std::max(1.0e-6f,split);
+    const Ogre::Real speedRear=split<1.0f?3.0f*(b3-b2).length()/(1.0f-split):3.0f*(a3-a2).length();
     const Ogre::Real first=speedPort>1.0e-6f?std::min(0.25f,look.mEndInset*radius/speedPort):0.0f;
     const Ogre::Real last=speedRear>1.0e-6f?std::max(0.75f,1.0f-look.mEndInset*radius/speedRear):1.0f;
-    const Ogre::Real thickness=radius*look.mWireRadius;
-    const size_t wireVertices=(GHOST_HOSE_RINGS+1)*(GHOST_HOSE_WIRE_SIDES+1);
-    for(size_t wire=0;wire<look.mWires.size();++wire)
+    // The cables' length, for the texture to repeat at the same rate on every cable whatever the span
+    Ogre::Real length=0.0f;
     {
+        Ogre::Vector3 tangent,side,up;
+        Ogre::Vector3 previous=frame(first,tangent,side,up);
+        for(size_t step=1;step<=32;++step)
+        {
+            const Ogre::Vector3 next=frame(first+(last-first)*static_cast<Ogre::Real>(step)/32.0f,tangent,side,up);
+            length+=(next-previous).length();
+            previous=next;
+        }
+    }
+    const Ogre::Real repeat=GHOST_BUNDLE_LANE_REPEAT*Ogre::Math::PI*thickness;
+    if(bundle.getNumSections()==0) bundle.begin("GhostCableBundle",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
+    else bundle.beginUpdate(0);
+    const size_t cableVertices=(GHOST_HOSE_RINGS+1)*(GHOST_HOSE_WIRE_SIDES+1);
+    for(size_t cable=0;cable<cables;++cable)
+    {
+        // Side by side across the bundle, touching each other, the bundle centred on the curve
+        const Ogre::Real offset=(static_cast<Ogre::Real>(cable)-0.5f*static_cast<Ogre::Real>(cables-1))*2.0f*thickness;
         for(size_t ring=0;ring<=GHOST_HOSE_RINGS;++ring)
         {
             const Ogre::Real share=static_cast<Ogre::Real>(ring)/static_cast<Ogre::Real>(GHOST_HOSE_RINGS);
             Ogre::Vector3 tangent,side,up;
-            const Ogre::Vector3 centre=frame(first+(last-first)*share,tangent,side,up);
-            // Evenly spread round the hose, every wire turning GhostHoseWireTwist times from the pack to the cannon
-            const Ogre::Real turn=2.0f*Ogre::Math::PI*(static_cast<Ogre::Real>(wire)/static_cast<Ogre::Real>(look.mWires.size())+
-                look.mTwist*share);
-            const Ogre::Vector3 out=side*std::cos(turn)+up*std::sin(turn);
-            const Ogre::Vector3 across=tangent.crossProduct(out);
-            const Ogre::Vector3 core=centre+out*(radius+thickness);
+            const Ogre::Vector3 core=frame(first+(last-first)*share,tangent,side,up)+side*offset;
             for(size_t k=0;k<=GHOST_HOSE_WIRE_SIDES;++k)
             {
                 const Ogre::Real angle=2.0f*Ogre::Math::PI*static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_HOSE_WIRE_SIDES);
-                const Ogre::Vector3 normal=out*std::cos(angle)+across*std::sin(angle);
-                hose.position(core+normal*thickness);
-                hose.normal(normal);
-                hose.colour(shadeGhostHose(look.mWires[wire],normal,look.mGlow));
-                hose.textureCoord(0.0f,share);
+                const Ogre::Vector3 normal=side*std::cos(angle)+up*std::sin(angle);
+                bundle.position(core+normal*thickness);
+                bundle.normal(normal);
+                // The cable's lane: its top edge on the cable's top, its bottom edge underneath, mirrored on both sides
+                const Ogre::Real across=0.5f-0.5f*std::sin(angle);
+                bundle.textureCoord((static_cast<Ogre::Real>(cable)+0.06f+0.88f*across)/static_cast<Ogre::Real>(cables),
+                    share*length/repeat);
             }
         }
         for(size_t ring=0;ring<GHOST_HOSE_RINGS;++ring)
             for(size_t k=0;k<GHOST_HOSE_WIRE_SIDES;++k)
             {
-                const Ogre::uint32 a=static_cast<Ogre::uint32>(wire*wireVertices+ring*(GHOST_HOSE_WIRE_SIDES+1)+k),b=a+1;
+                const Ogre::uint32 a=static_cast<Ogre::uint32>(cable*cableVertices+ring*(GHOST_HOSE_WIRE_SIDES+1)+k),b=a+1;
                 const Ogre::uint32 c=a+static_cast<Ogre::uint32>(GHOST_HOSE_WIRE_SIDES+1),d=c+1;
-                hose.triangle(a,c,b);
-                hose.triangle(b,c,d);
+                bundle.triangle(a,c,b);
+                bundle.triangle(b,c,d);
             }
     }
-    hose.end();
+    bundle.end();
+    // The brass clamps: a flat band round the flat bundle at each share; the face towards the camera and the one behind
+    // show the template's clamp with its two rivets across the bundle, the narrow sides a strip of it
+    if(bundle.getNumSections()<2) bundle.begin("GhostCableClamp",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
+    else bundle.beginUpdate(1);
+    const Ogre::Real wide=static_cast<Ogre::Real>(cables)*thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;
+    const Ogre::Real high=thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;
+    const Ogre::Real half=span>1.0e-6f?0.5f*GHOST_BUNDLE_CLAMP_LENGTH*radius/span:0.0f;
+    Ogre::uint32 base=0;
+    for(Ogre::Real share : GHOST_BUNDLE_CLAMPS)
+    {
+        Ogre::Vector3 centres[2],sides[2],ups[2];
+        for(size_t ring=0;ring<2;++ring)
+        {
+            Ogre::Vector3 tangent;
+            centres[ring]=frame(std::max(0.0f,std::min(1.0f,share+(ring==0?-half:half))),tangent,sides[ring],ups[ring]);
+        }
+        for(size_t face=0;face<GHOST_BUNDLE_CLAMP_FACES;++face)
+        {
+            // corners of the face across the band (a then b) and its outward direction
+            const Ogre::Real sa[4]={-1.0f,1.0f,1.0f,-1.0f},ua[4]={1.0f,1.0f,-1.0f,-1.0f};
+            const Ogre::Real sb[4]={1.0f,1.0f,-1.0f,-1.0f},ub[4]={1.0f,-1.0f,-1.0f,1.0f};
+            const Ogre::Real u0=face%2==0?0.0f:0.45f,u1=face%2==0?1.0f:0.55f;
+            for(size_t ring=0;ring<2;++ring)
+            {
+                const Ogre::Vector3 normal=face==0?ups[ring]:(face==1?sides[ring]:(face==2?-ups[ring]:-sides[ring]));
+                for(size_t corner=0;corner<2;++corner)
+                {
+                    const Ogre::Real x=corner==0?sa[face]:sb[face],y=corner==0?ua[face]:ub[face];
+                    bundle.position(centres[ring]+sides[ring]*(x*wide)+ups[ring]*(y*high));
+                    bundle.normal(normal);
+                    bundle.textureCoord(corner==0?u0:u1,static_cast<Ogre::Real>(ring));
+                }
+            }
+            bundle.triangle(base,base+2,base+1);
+            bundle.triangle(base+1,base+2,base+3);
+            base+=4;
+        }
+    }
+    bundle.end();
 }
 
-//! \brief Returns the middle of the ectoplasm in the mouth of the client cauldron nearest to a delivery device, or the
-//! device itself when no cauldron is drawn.
+//! \brief Returns the mouth of the suction nozzle of the client cauldron nearest to a delivery device, or the device
+//! itself when no cauldron is drawn.
 static Ogre::Vector3 ghostCauldronMouthNear(const GameMap& map, const Ogre::Vector3& device)
 {
     const RenderedMovableEntity* best=nullptr;Ogre::Real distance=std::numeric_limits<Ogre::Real>::max();
@@ -14034,6 +15524,244 @@ static void showGhostBoxEntity(GameMap& map, const std::string& name, bool shown
     if(box!=nullptr && box->getEntityNode()!=nullptr) box->getEntityNode()->setVisible(shown);
 }
 
+//! Where the cable leaves the trap (models/GhostBox.mesh, the plug at its -y end) and where it enters the pedal
+//! (models/GhostTrapPedal.mesh, the socket on its -x side), measured on the exports; the pedal lies at the hunter's
+//! front right foot, in the units of his node; the cable's radius in tiles
+static const Ogre::Vector3 GHOST_TRAP_PLUG(0.0077f,-0.0885f,0.0275f);
+static const Ogre::Vector3 GHOST_PEDAL_SOCKET(-0.0488f,-0.0589f,0.0087f);
+static const Ogre::Vector3 GHOST_PEDAL_PLACE(0.22f,-0.18f,0.0f);
+static const Ogre::Real GHOST_TRAP_CABLE_RADIUS=0.006f;
+
+void Creature::updateGhostTrapCable(Ogre::SceneManager& scene, bool shown)
+{
+    if(!shown)
+    {
+        if(mGhostPedalNode!=nullptr) mGhostPedalNode->setVisible(false);
+        if(mGhostTrapCableNode!=nullptr) mGhostTrapCableNode->setVisible(false);
+        return;
+    }
+    if(mGhostPedalNode==nullptr)
+    {
+        Ogre::Entity* pedal=scene.createEntity(getName()+"_GhostTrapPedal","GhostTrapPedal.mesh");
+        pedal->setQueryFlags(0);pedal->setCastShadows(true);
+        mGhostPedalNode=getEntityNode()->createChildSceneNode(getName()+"_GhostTrapPedalNode",GHOST_PEDAL_PLACE);
+        mGhostPedalNode->attachObject(pedal);
+        mGhostTrapCable=scene.createManualObject(getName()+"_GhostTrapCable");
+        mGhostTrapCable->setDynamic(true);mGhostTrapCable->setCastShadows(false);mGhostTrapCable->setQueryFlags(0);
+        mGhostTrapCableNode=scene.getRootSceneNode()->createChildSceneNode(getName()+"_GhostTrapCableNode");
+        mGhostTrapCableNode->attachObject(mGhostTrapCable);
+    }
+    mGhostPedalNode->setVisible(true);mGhostTrapCableNode->setVisible(true);
+    // The pedal keeps the trap's size: only the hunter's own scale applies through his node, as for the trap
+    const Ogre::Vector3 plug=mGhostBoxNode->_getFullTransform()*GHOST_TRAP_PLUG;
+    const Ogre::Vector3 plugOut=mGhostBoxNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_Y;
+    const Ogre::Vector3 socket=mGhostPedalNode->_getFullTransform()*GHOST_PEDAL_SOCKET;
+    const Ogre::Vector3 socketOut=mGhostPedalNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_X;
+    // Black rubber in its own material (GhostTrapCable), no coloured wires, brass ferrules at both ends and in the middle,
+    // as in the approved design
+    static const GhostHoseLook rubber=[]()
+    {
+        GhostHoseLook result;
+        result.mHose=Ogre::ColourValue(0.16f,0.16f,0.17f,1.0f);
+        result.mGlow=0.35f;
+        return result;
+    }();
+    static const std::vector<Ogre::Real> ferrules={0.04f,0.5f,0.96f};
+    const Ogre::Real radius=GHOST_TRAP_CABLE_RADIUS*mGhostBoxNode->_getDerivedScale().z;
+    shapeGhostHose(*mGhostTrapCable,plug,plugOut,socket,socketOut,radius,&rubber,"GhostTrapCable");
+    shapeGhostCableFerrules(*mGhostTrapCable,plug,plugOut,socket,socketOut,radius,ferrules);
+}
+
+//! The suction stream from the trap into the nozzle (owner decision of 2026-11-28): it leaves the trap at this share of
+//! the trap's height (inside its opening) and goes this far in tiles on up into the nozzle beyond its mouth, where the
+//! nozzle hides it; its width in tiles at the trap (the soft glow fills the whole opening of the 0.18 long trap, like
+//! a broad waterfall running upwards) and in the nozzle; the elements of each band, the wavering strands,
+//! the rising motes, how fast the light runs up the stream and how fast the motes rise (shares of the way a second).
+static const Ogre::Real GHOST_STREAM_INSET=0.8f;
+static const Ogre::Real GHOST_STREAM_DEPTH=0.1f;
+static const Ogre::Real GHOST_STREAM_BASE_WIDTH=0.32f;
+static const Ogre::Real GHOST_STREAM_TOP_WIDTH=0.1f;
+static const size_t GHOST_STREAM_SEGMENTS=16;
+static const size_t GHOST_STREAM_STRANDS=4;
+static const size_t GHOST_STREAM_MOTES=24;
+static const double GHOST_STREAM_FLOW=1.6;
+static const double GHOST_STREAM_MOTE_SPEED=0.9;
+
+//! Share of the pack mesh's depth, from its outer face, at which its back plate lies (models/GhostBackpack.mesh, measured
+//! once on the export: the plate of the box at 0.229 of 0.435; beyond it only the straps reach round the wearer).
+static const Ogre::Real GHOST_PACK_PLATE=0.54f;
+
+//! At most this many points of the hunter's back are kept as contacts of the pack (every frame they are skinned).
+static const size_t GHOST_PACK_CONTACTS=400;
+
+//! \brief Returns the rearmost point (largest y, creatures face -y) of a creature mesh in the binding pose within a
+//! box behind its back: at most halfWidth to either side of its middle and between bottom and top; the given fallback
+//! when no vertex lies there. The ghost pack's back plate is laid on it (owner decision of 2026-11-28). The vertices
+//! in that box at most depth in front of that point (the back, not the chest), with their bone weights, are the
+//! contacts of the pack (at most GHOST_PACK_CONTACTS, evenly picked).
+static Ogre::Real ghostMeshBackY(const Ogre::MeshPtr& mesh, Ogre::Real halfWidth, Ogre::Real bottom, Ogre::Real top,
+    Ogre::Real depth, Ogre::Real fallback, std::vector<GhostPackContact>& contacts)
+{
+    Ogre::Real back=-Ogre::Math::POS_INFINITY;
+    std::vector<GhostPackContact> found;
+    for(unsigned int sub=0;sub<mesh->getNumSubMeshes();++sub)
+    {
+        Ogre::SubMesh* part=mesh->getSubMesh(sub);
+        Ogre::VertexData* data=part->useSharedVertices?mesh->sharedVertexData:part->vertexData;
+        if(data==nullptr) continue;
+        const Ogre::VertexElement* element=data->vertexDeclaration->findElementBySemantic(Ogre::VES_POSITION);
+        if(element==nullptr) continue;
+        const Ogre::Mesh::VertexBoneAssignmentList& assignments=part->useSharedVertices?
+            mesh->getBoneAssignments():part->getBoneAssignments();
+        Ogre::HardwareVertexBufferSharedPtr buffer=data->vertexBufferBinding->getBuffer(element->getSource());
+        Ogre::HardwareBufferLockGuard lock(buffer,Ogre::HardwareBuffer::HBL_READ_ONLY);
+        unsigned char* bytes=static_cast<unsigned char*>(lock.pData);
+        for(size_t index=0;index<data->vertexCount;++index)
+        {
+            float* vertex=nullptr;
+            element->baseVertexPointerToElement(bytes+(data->vertexStart+index)*buffer->getVertexSize(),&vertex);
+            if(std::fabs(vertex[0])>halfWidth || vertex[2]<bottom || vertex[2]>top) continue;
+            if(vertex[1]>back) back=vertex[1];
+            GhostPackContact contact;
+            contact.mPosition=Ogre::Vector3(vertex[0],vertex[1],vertex[2]);
+            typedef Ogre::Mesh::VertexBoneAssignmentList::const_iterator AssignmentIterator;
+            std::pair<AssignmentIterator,AssignmentIterator> range=assignments.equal_range(index);
+            for(AssignmentIterator it=range.first;it!=range.second;++it)
+                contact.mBones.push_back(std::make_pair(it->second.boneIndex,it->second.weight));
+            if(!contact.mBones.empty()) found.push_back(contact);
+        }
+    }
+    std::vector<GhostPackContact> rear;
+    for(const GhostPackContact& contact : found)
+        if(contact.mPosition.y>=back-depth) rear.push_back(contact);
+    contacts.clear();
+    const size_t step=rear.size()>GHOST_PACK_CONTACTS?(rear.size()+GHOST_PACK_CONTACTS-1)/GHOST_PACK_CONTACTS:1;
+    for(size_t index=0;index<rear.size();index+=step) contacts.push_back(rear[index]);
+    return back>-Ogre::Math::POS_INFINITY?back:fallback;
+}
+
+//! \brief Returns how far a creature mesh reaches out to one side (sign -1 for -x, 1 for +x) in the binding pose
+//! between bottom and top, at least 0: the cable bundle passes the hip outside it (owner review of 2026-11-28).
+static Ogre::Real ghostMeshSideReach(const Ogre::MeshPtr& mesh, Ogre::Real sign, Ogre::Real bottom, Ogre::Real top)
+{
+    Ogre::Real reach=0.0f;
+    for(unsigned int sub=0;sub<mesh->getNumSubMeshes();++sub)
+    {
+        Ogre::SubMesh* part=mesh->getSubMesh(sub);
+        Ogre::VertexData* data=part->useSharedVertices?mesh->sharedVertexData:part->vertexData;
+        if(data==nullptr) continue;
+        const Ogre::VertexElement* element=data->vertexDeclaration->findElementBySemantic(Ogre::VES_POSITION);
+        if(element==nullptr) continue;
+        Ogre::HardwareVertexBufferSharedPtr buffer=data->vertexBufferBinding->getBuffer(element->getSource());
+        Ogre::HardwareBufferLockGuard lock(buffer,Ogre::HardwareBuffer::HBL_READ_ONLY);
+        unsigned char* bytes=static_cast<unsigned char*>(lock.pData);
+        for(size_t index=0;index<data->vertexCount;++index)
+        {
+            float* vertex=nullptr;
+            element->baseVertexPointerToElement(bytes+(data->vertexStart+index)*buffer->getVertexSize(),&vertex);
+            if(vertex[2]>=bottom && vertex[2]<=top) reach=std::max(reach,sign*vertex[0]);
+        }
+    }
+    return reach;
+}
+
+void Creature::updateGhostSuctionStream(Ogre::SceneManager& scene, double share, const Ogre::Vector3& opening,
+    const Ogre::Vector3& mouth, double seconds)
+{
+    const GhostTransferPath::Stream stream=GhostTransferPath::stream(std::max(0.0,share));
+    if(share<0.0 || stream.head<=stream.tail || stream.density<=0.0)
+    {
+        if(mGhostStreamNode!=nullptr) mGhostStreamNode->setVisible(false);
+        return;
+    }
+    if(mGhostStreamNode==nullptr)
+    {
+        mGhostStreamNode=scene.getRootSceneNode()->createChildSceneNode(getName()+"_GhostStreamNode");
+        // Chain 0 the soft glow of the stream, chain 1 its bright core, then the wavering strands
+        mGhostStreamChain=scene.createBillboardChain(getName()+"_GhostStream");
+        mGhostStreamChain->setNumberOfChains(2+GHOST_STREAM_STRANDS);mGhostStreamChain->setMaxChainElements(GHOST_STREAM_SEGMENTS+1);
+        mGhostStreamChain->setMaterialName("GhostBeam");mGhostStreamChain->setCastShadows(false);mGhostStreamChain->setQueryFlags(0);
+        mGhostStreamNode->attachObject(mGhostStreamChain);
+        mGhostStreamMotes=scene.createBillboardSet(getName()+"_GhostStreamMotes",GHOST_STREAM_MOTES);
+        mGhostStreamMotes->setMaterialName("GhostBeam");mGhostStreamMotes->setCastShadows(false);mGhostStreamMotes->setQueryFlags(0);
+        for(size_t mote=0;mote<GHOST_STREAM_MOTES;++mote) mGhostStreamMotes->createBillboard(Ogre::Vector3::ZERO);
+        mGhostStreamNode->attachObject(mGhostStreamMotes);
+    }
+    mGhostStreamNode->setVisible(true);
+    mGhostStreamClock+=seconds*getGameMap()->getGameSpeedFactor();
+    const Ogre::Vector3 end=mouth+Ogre::Vector3(0.0f,0.0f,GHOST_STREAM_DEPTH);
+    const Ogre::Real density=static_cast<Ogre::Real>(stream.density);
+    const double tau=2.0*Ogre::Math::PI;
+    // Two directions across the stream for the wavering of the strands and the swirl of the motes
+    Ogre::Vector3 up=end-opening;
+    if(up.squaredLength()<1.0e-8f) up=Ogre::Vector3::UNIT_Z;
+    up.normalise();
+    const Ogre::Vector3 side=up.perpendicular();
+    const Ogre::Vector3 across=up.crossProduct(side);
+    for(size_t chain=0;chain<2+GHOST_STREAM_STRANDS;++chain)
+    {
+        mGhostStreamChain->clearChain(chain);
+        const double phase=static_cast<double>(chain)*0.37;
+        for(size_t i=0;i<=GHOST_STREAM_SEGMENTS;++i)
+        {
+            // Only the part between the tail and the head is there; it narrows from the trap up into the nozzle
+            const double way=stream.tail+(stream.head-stream.tail)*static_cast<double>(i)/static_cast<double>(GHOST_STREAM_SEGMENTS);
+            const Ogre::Real along=static_cast<Ogre::Real>(way);
+            const Ogre::Real width=GHOST_STREAM_BASE_WIDTH+(GHOST_STREAM_TOP_WIDTH-GHOST_STREAM_BASE_WIDTH)*along;
+            // Light runs up the stream in bands, the ends of the stream fade out softly
+            const double pulse=0.5+0.5*std::sin(tau*(4.0*way-GHOST_STREAM_FLOW*mGhostStreamClock+phase));
+            const double ends=std::min(1.0,std::min(static_cast<double>(i),static_cast<double>(GHOST_STREAM_SEGMENTS-i))/3.0);
+            Ogre::Vector3 point=opening+(end-opening)*along;
+            Ogre::ColourValue colour;
+            Ogre::Real thickness;
+            if(chain==0)
+            {
+                colour=Ogre::ColourValue(0.2f,1.0f,0.3f,static_cast<float>(0.7*(0.75+0.25*pulse)*ends)*density);
+                thickness=width;
+            }
+            else if(chain==1)
+            {
+                colour=Ogre::ColourValue(0.45f,1.0f,0.5f,static_cast<float>(0.8*(0.6+0.4*pulse)*ends)*density);
+                thickness=0.4f*width;
+            }
+            else
+            {
+                // Each strand runs on its own side of the stream, spread over its width, wavers there and carries its
+                // own streaks of light upwards
+                const double sway=std::sin(tau*(1.5*way-0.8*mGhostStreamClock+phase));
+                const double turn=tau*static_cast<double>(chain-2)/static_cast<double>(GHOST_STREAM_STRANDS);
+                const Ogre::Real offset=static_cast<Ogre::Real>(0.25+0.12*sway)*width;
+                point+=(side*static_cast<Ogre::Real>(std::cos(turn))+across*static_cast<Ogre::Real>(std::sin(turn)))*offset;
+                colour=Ogre::ColourValue(0.3f,1.0f,0.4f,static_cast<float>(0.9*pulse*pulse*ends)*density);
+                thickness=0.22f*width;
+            }
+            mGhostStreamChain->addChainElement(chain,Ogre::BillboardChain::Element(point,thickness,0.5f,colour,Ogre::Quaternion::IDENTITY));
+        }
+    }
+    // Motes rise along the stream in a slow swirl, each on its own place of the way; only those inside the stream shine
+    for(size_t mote=0;mote<GHOST_STREAM_MOTES;++mote)
+    {
+        Ogre::Billboard* billboard=mGhostStreamMotes->getBillboard(static_cast<unsigned int>(mote));
+        const double start=std::fmod(static_cast<double>(mote)*0.618034,1.0);
+        const double way=std::fmod(start+GHOST_STREAM_MOTE_SPEED*mGhostStreamClock,1.0);
+        if(way<stream.tail || way>stream.head)
+        {
+            billboard->setColour(Ogre::ColourValue(0.0f,0.0f,0.0f,0.0f));
+            continue;
+        }
+        const Ogre::Real along=static_cast<Ogre::Real>(way);
+        const Ogre::Real width=GHOST_STREAM_BASE_WIDTH+(GHOST_STREAM_TOP_WIDTH-GHOST_STREAM_BASE_WIDTH)*along;
+        const double angle=tau*(static_cast<double>(mote)*0.381966+2.0*way);
+        const Ogre::Real radius=0.3f*width;
+        billboard->setPosition(opening+(end-opening)*along+(side*static_cast<Ogre::Real>(std::cos(angle))+
+            across*static_cast<Ogre::Real>(std::sin(angle)))*radius);
+        const Ogre::Real size=0.02f*(1.0f-0.4f*along);
+        billboard->setDimensions(size,size);
+        const double fade=std::min(1.0,std::min(way-stream.tail,stream.head-way)*12.0);
+        billboard->setColour(Ogre::ColourValue(0.5f,1.0f,0.55f,static_cast<float>(fade)*density));
+    }
+}
+
 void Creature::clearGhostHuntVisuals()
 {
     if(getIsOnServerMap()) return;
@@ -14043,7 +15771,7 @@ void Creature::clearGhostHuntVisuals()
     if(!mGhostShrinkTarget.empty())
     {
         GhostEntity* ghost=static_cast<GhostEntity*>(getGameMap()->getEntityFromTypeAndName(GameEntityType::ghostEntity,mGhostShrinkTarget));
-        if(ghost!=nullptr) { ghost->setCaptureProgress(0.0);ghost->setTransferProgress(0.0); }
+        if(ghost!=nullptr) ghost->setCaptureProgress(0.0);
         mGhostShrinkTarget.clear();
     }
     if(mGhostBoxNode!=nullptr)
@@ -14054,6 +15782,21 @@ void Creature::clearGhostHuntVisuals()
             mGhostBoxNode->detachObject(object);scene->destroyMovableObject(object);
         }
         scene->destroySceneNode(mGhostBoxNode);mGhostBoxNode=nullptr;
+    }
+    // The trap's pedal and its cable go with the trap
+    if(mGhostPedalNode!=nullptr)
+    {
+        while(mGhostPedalNode->numAttachedObjects()>0)
+        {
+            Ogre::MovableObject* object=mGhostPedalNode->getAttachedObject(static_cast<unsigned short>(0));
+            mGhostPedalNode->detachObject(object);scene->destroyMovableObject(object);
+        }
+        scene->destroySceneNode(mGhostPedalNode);mGhostPedalNode=nullptr;
+    }
+    if(mGhostTrapCable!=nullptr)
+    {
+        mGhostTrapCable->detachFromParent();scene->destroyManualObject(mGhostTrapCable);mGhostTrapCable=nullptr;
+        scene->destroySceneNode(mGhostTrapCableNode);mGhostTrapCableNode=nullptr;
     }
     if(mGhostHeldBox!=nullptr)
     {
@@ -14100,6 +15843,11 @@ void Creature::clearGhostHuntVisuals()
     if(mGhostTrapGlow!=nullptr) { scene->destroyBillboardSet(mGhostTrapGlow);mGhostTrapGlow=nullptr; }
     if(mGhostTrapCone!=nullptr) { scene->destroyBillboardChain(mGhostTrapCone);mGhostTrapCone=nullptr; }
     if(mGhostTrapNode!=nullptr) { scene->destroySceneNode(mGhostTrapNode);mGhostTrapNode=nullptr; }
+    // The suction stream goes with the box
+    if(mGhostStreamChain!=nullptr) { scene->destroyBillboardChain(mGhostStreamChain);mGhostStreamChain=nullptr; }
+    if(mGhostStreamMotes!=nullptr) { scene->destroyBillboardSet(mGhostStreamMotes);mGhostStreamMotes=nullptr; }
+    if(mGhostStreamNode!=nullptr) { scene->destroySceneNode(mGhostStreamNode);mGhostStreamNode=nullptr; }
+    mGhostStreamClock=0.0;
     if(mGhostBeamSound!=0) { SoundEffectsManager::getSingleton().stopSpatialLoop(mGhostBeamSound);mGhostBeamSound=0; }
     if(mGhostBeamSparks!=nullptr) { scene->destroyParticleSystem(mGhostBeamSparks);mGhostBeamSparks=nullptr; }
     if(mGhostSparkNode!=nullptr) { scene->destroySceneNode(mGhostSparkNode);mGhostSparkNode=nullptr; }
@@ -14142,30 +15890,122 @@ void Creature::updateGhostHuntVisuals(double seconds)
         const Ogre::Real creatureHeight=creatureBounds.getSize().z;
         // Sized to the hunter (decision 791): the pack is 36 % of the hunter's height and sits between 38 % and 74 % of
         // it, whatever the size of the creature mesh; the creature's level growth applies through the entity node.
-        const Ogre::Vector3 packSize=pack->getMesh()->getBounds().getSize();
+        const Ogre::AxisAlignedBox packBounds=pack->getMesh()->getBounds();
+        const Ogre::Vector3 packSize=packBounds.getSize();
         const Ogre::Real fit=0.36f*creatureHeight/packSize.z;
         // Worn on the back (decision 733): creatures face the negative y axis of their node, so the back is +y. The
-        // pack's straps sit on its +y side and turn half round to lie against the hunter's back. The back is the rear
-        // of the body bounds, but at most 12 % of the height behind the centre, so wings or tails do not push it away.
-        const Ogre::Real back=std::min(creatureBounds.getMaximum().y,0.12f*creatureHeight);
+        // pack's straps sit on its +y side and turn half round to lie against the hunter's back. Since the owner
+        // decision of 2026-11-28 the pack's back plate (GHOST_PACK_PLATE) lies on the rearmost point of the hunter's own
+        // mesh behind it (the middle 60 % of the pack's width, over its height), without a gap and without the body
+        // poking into it; without such a point on the rear of the body bounds, at most 12 % of the height behind the
+        // centre, so wings or tails do not push it away.
+        const Ogre::Real bottom=0.38f*creatureHeight;
+        const Ogre::Real back=ghostMeshBackY(creatureEntity->getMesh(),0.3f*fit*packSize.x,bottom+0.05f*fit*packSize.z,
+            bottom+0.95f*fit*packSize.z,0.1f*creatureHeight,std::min(creatureBounds.getMaximum().y,0.12f*creatureHeight),
+            mGhostPackContacts);
+        mGhostPackPlate=fit*(packBounds.getMinimum().y+GHOST_PACK_PLATE*packSize.y);
         mGhostBackpackNode=getEntityNode()->createChildSceneNode(getName()+"_GhostPackNode",
-            Ogre::Vector3(0.0f,back+0.5f*fit*packSize.y,0.38f*creatureHeight),
+            Ogre::Vector3(0.0f,back+fit*(packBounds.getMinimum().y+GHOST_PACK_PLATE*packSize.y),bottom),
             Ogre::Quaternion(Ogre::Degree(180.0f),Ogre::Vector3::UNIT_Z));
         mGhostBackpackNode->setScale(Ogre::Vector3(fit,fit,fit));
         mGhostBackpackNode->attachObject(pack);
-        // The capture cannon waits upright in its holster on the pack's side, at the end of the pack's hose.
+        // The capture cannon waits upright in the holster cup on the pack's side, at the end of the pack's hose: its rear
+        // end where the docked wand of the approved gear stands (0.108 of the pack's width from its holster side, 0.068
+        // of its depth from the outer face, 0.24 of its height), as long as 0.89 of the pack's height.
         mGhostPackGun=scene->createEntity(getName()+"_GhostPackGun","GhostCaptureGun.mesh");
         mGhostPackGun->setQueryFlags(0);mGhostPackGun->setCastShadows(true);
-        const Ogre::Real holster=0.85f*packSize.z/mGhostPackGun->getMesh()->getBounds().getSize().z;
+        const Ogre::Real holster=0.89f*packSize.z/mGhostPackGun->getMesh()->getBounds().getSize().z;
         Ogre::SceneNode* holsterNode=mGhostBackpackNode->createChildSceneNode(getName()+"_GhostHolsterNode",
-            Ogre::Vector3(-0.5f*packSize.x-0.045f,0.0f,0.05f*packSize.z));
+            Ogre::Vector3(packBounds.getMinimum().x+0.108f*packSize.x,packBounds.getMinimum().y+0.068f*packSize.y,0.24f*packSize.z));
         holsterNode->setScale(Ogre::Vector3(holster,holster,holster));
         holsterNode->attachObject(mGhostPackGun);
+        // The pack is strapped to the chest bone (owner decision of 2026-11-28: it lies on the back in every clip, the
+        // straps over the shoulders): the place above is its place in the binding pose, kept as an offset in the frame
+        // of that bone; below, the node follows the bone every frame, so the pack bends and turns with the torso
+        mGhostPackBone.clear();
+        if(creatureEntity->hasSkeleton())
+        {
+            const char* names[]={"Spine","Spine1","Chest","spine","chest","Spine01","Spine02"};
+            for(const char* name : names)
+                if(creatureEntity->getSkeleton()->hasBone(name)) { mGhostPackBone=name;break; }
+        }
+        // The waypoint of the cable bundle while the cannon is in the hand (owner review of 2026-11-28): beside the hip
+        // on the side of the pack's port, GHOST_BUNDLE_HIP_CLEARANCE of the height outside the hunter's own mesh at the
+        // hip bone's height, kept in the frame of the hip bone, so the bundle runs round the body, not through it
+        mGhostHipBone.clear();
+        if(creatureEntity->hasSkeleton())
+        {
+            const char* hips[]={"Hips","hips","Pelvis","pelvis"};
+            for(const char* name : hips)
+                if(creatureEntity->getSkeleton()->hasBone(name)) { mGhostHipBone=name;break; }
+        }
+        if(!mGhostHipBone.empty())
+        {
+            const Ogre::Bone* hip=creatureEntity->getSkeleton()->getBone(mGhostHipBone);
+            const Ogre::Vector3 hipPlace=-hip->_getBindingPoseInversePosition();
+            const Ogre::Vector3 portPlace=mGhostBackpackNode->getPosition()+mGhostBackpackNode->getOrientation()*
+                (Ogre::Vector3(packBounds.getMinimum().x+0.727f*packSize.x,packBounds.getMinimum().y+0.103f*packSize.y,
+                packBounds.getMinimum().z+0.16f*packSize.z)*fit);
+            const Ogre::Real sign=portPlace.x<0.0f?-1.0f:1.0f;
+            const Ogre::Real reach=ghostMeshSideReach(creatureEntity->getMesh(),sign,hipPlace.z-0.08f*creatureHeight,
+                hipPlace.z+0.08f*creatureHeight);
+            const Ogre::Vector3 waypoint(sign*(reach+GHOST_BUNDLE_HIP_CLEARANCE*creatureHeight),hipPlace.y,hipPlace.z);
+            mGhostHipOffset=hip->_getBindingPoseInverseOrientation()*(waypoint+hip->_getBindingPoseInversePosition());
+        }
+        if(!mGhostPackBone.empty())
+        {
+            const Ogre::Bone* bone=creatureEntity->getSkeleton()->getBone(mGhostPackBone);
+            mGhostPackBoneTurn=bone->_getBindingPoseInverseOrientation()*mGhostBackpackNode->getOrientation();
+            mGhostPackBoneOffset=bone->_getBindingPoseInverseOrientation()*
+                (mGhostBackpackNode->getPosition()+bone->_getBindingPoseInversePosition());
+        }
+    }
+    // The pack follows its chest bone in every clip (a hunter entity built anew has its own skeleton, looked up by name)
+    if(!mGhostPackBone.empty() && scene->hasEntity(getOgreNamePrefix()+getName()))
+    {
+        Ogre::Entity* wearer=scene->getEntity(getOgreNamePrefix()+getName());
+        if(wearer->hasSkeleton() && wearer->getSkeleton()->hasBone(mGhostPackBone))
+        {
+            Ogre::Skeleton* skeleton=wearer->getSkeleton();
+            const Ogre::Bone* bone=skeleton->getBone(mGhostPackBone);
+            Ogre::Vector3 position=bone->_getDerivedPosition()+bone->_getDerivedOrientation()*mGhostPackBoneOffset;
+            const Ogre::Quaternion turn=bone->_getDerivedOrientation()*mGhostPackBoneTurn;
+            // The back bends over several bones: the points of the back behind the plate are skinned as the clip poses
+            // them and the pack moves along its inward axis until the nearest one touches the plate, so there is no
+            // gap and the body never pokes into the pack
+            if(!mGhostPackContacts.empty())
+            {
+                const Ogre::Vector3 inward=turn*Ogre::Vector3::UNIT_Y;
+                const Ogre::Vector3 plate=position+inward*mGhostPackPlate;
+                std::map<unsigned short,Ogre::Affine3> offsets;
+                Ogre::Real nearest=Ogre::Math::POS_INFINITY;
+                for(const GhostPackContact& contact : mGhostPackContacts)
+                {
+                    Ogre::Vector3 posed=Ogre::Vector3::ZERO;
+                    for(const std::pair<unsigned short,float>& weight : contact.mBones)
+                    {
+                        if(weight.first>=skeleton->getNumBones()) continue;
+                        std::map<unsigned short,Ogre::Affine3>::iterator found=offsets.find(weight.first);
+                        if(found==offsets.end())
+                        {
+                            Ogre::Affine3 offset;
+                            skeleton->getBone(weight.first)->_getOffsetTransform(offset);
+                            found=offsets.insert(std::make_pair(weight.first,offset)).first;
+                        }
+                        posed+=(found->second*contact.mPosition)*weight.second;
+                    }
+                    nearest=std::min(nearest,(posed-plate).dotProduct(inward));
+                }
+                if(nearest<Ogre::Math::POS_INFINITY) position+=inward*nearest;
+            }
+            mGhostBackpackNode->setPosition(position);
+            mGhostBackpackNode->setOrientation(turn);
+        }
     }
     if(!mGhostShrinkTarget.empty() && mGhostShrinkTarget!=mGhostThrowTarget)
     {
         GhostEntity* previous=static_cast<GhostEntity*>(getGameMap()->getEntityFromTypeAndName(GameEntityType::ghostEntity,mGhostShrinkTarget));
-        if(previous!=nullptr) { previous->setCaptureProgress(0.0);previous->setTransferProgress(0.0); }
+        if(previous!=nullptr) previous->setCaptureProgress(0.0);
         mGhostShrinkTarget.clear();
     }
     // The carried box sits in the hunter's hand: it hangs on the free hand bone and follows every arm movement.
@@ -14224,6 +16064,8 @@ void Creature::updateGhostHuntVisuals(double seconds)
             Ogre::TagPoint* grip=body->attachObjectToBone(bone,mGhostCaptureGun,mount,Ogre::Vector3::ZERO);
             grip->setInheritScale(false);
             grip->setScale(Ogre::Vector3(scale,scale,scale));
+            // The pistol grip in the fist (owner review of 2026-11-28), not the wand's rear end
+            grip->setPosition(-(mount*(ghostCannonGrip(*mGhostCaptureGun)*scale)));
             mGhostCaptureGrip=grip;
         }
         else
@@ -14243,8 +16085,11 @@ void Creature::updateGhostHuntVisuals(double seconds)
         ghostCannonHandBone(body->hasSkeleton()?body->getSkeleton():nullptr),ghostBeamAimPoint(scene,*target),
         mGhostCannonAim,seconds*getGameMap()->getGameSpeedFactor());
     else mGhostCannonAim=Ogre::Vector3::ZERO;
-    // Decision 894: the flexible hose runs from the port on the pack's side to the rear end of the cannon, in its
-    // holster or in the hand, and follows both
+    // Decision 894: the flexible hose runs from the port on the pack to the rear end of the cannon, in its holster or in
+    // the hand, and follows both; since the owner decision of 2026-11-28 it is the flat bundle of four coloured cables
+    // with brass clamps of the approved gear template (shapeGhostCableBundle). The port is the round cable outlet at the
+    // lower corner of the pack's outer face opposite the holster (0.727 of the width, 0.103 of the depth, 0.16 of the
+    // height); the bundle leaves it outward.
     Ogre::Entity* hoseGun=beaming?mGhostCaptureGun:mGhostPackGun;
     if(hoseGun!=nullptr && mGhostBackpackNode!=nullptr && scene->hasEntity(getName()+"_GhostBackpack"))
     {
@@ -14258,31 +16103,47 @@ void Creature::updateGhostHuntVisuals(double seconds)
             {
                 const std::string name=getName()+"_GhostHoseCoupling"+std::to_string(end);
                 Ogre::Entity* coupling=scene->createEntity(name,"GhostHoseCoupling.mesh");
+                // Knurled brass like the wand's coupling in the approved gear template (owner decision of 2026-11-28)
+                coupling->setMaterialName("GhostCableCoupling","Graphics");
                 coupling->setCastShadows(false);coupling->setQueryFlags(0);
                 mGhostHoseNode->createChildSceneNode(name+"Node")->attachObject(coupling);
             }
         }
         const Ogre::AxisAlignedBox packBounds=scene->getEntity(getName()+"_GhostBackpack")->getMesh()->getBounds();
-        const Ogre::Vector3 port=mGhostBackpackNode->_getFullTransform()*Ogre::Vector3(packBounds.getMinimum().x,packBounds.getCenter().y,
-            packBounds.getMinimum().z+0.7f*packBounds.getSize().z);
-        const Ogre::Vector3 portOut=mGhostBackpackNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_X;
+        const Ogre::Vector3 port=mGhostBackpackNode->_getFullTransform()*Ogre::Vector3(packBounds.getMinimum().x+0.727f*packBounds.getSize().x,
+            packBounds.getMinimum().y+0.103f*packBounds.getSize().y,packBounds.getMinimum().z+0.16f*packBounds.getSize().z);
+        const Ogre::Vector3 portOut=mGhostBackpackNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_Y;
         const Ogre::AxisAlignedBox gunBounds=hoseGun->getMesh()->getBounds();
         const Ogre::Matrix4 gunTransform=hoseGun->_getParentNodeFullTransform();
-        const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,gunBounds.getCenter().y,gunBounds.getMinimum().z);
+        // The bundle enters the wand at the end of its rear stock, behind the fist (the template: into the wand's lower end)
+        const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,
+            gunBounds.getMinimum().y+GHOST_CANNON_STOCK*gunBounds.getSize().y,gunBounds.getMinimum().z);
         const Ogre::Vector3 barrel=gunTransform*Ogre::Vector3::UNIT_Z-gunTransform*Ogre::Vector3::ZERO;
         const Ogre::Real radius=0.025f*body->getBoundingBox().getSize().z*getEntityNode()->_getDerivedScale().z;
-        shapeGhostHose(*mGhostHose,port,portOut,rear,barrel.squaredLength()>1.0e-8f?-barrel.normalisedCopy():Ogre::Vector3::NEGATIVE_UNIT_Z,radius);
-        // The steel fittings follow the actual endpoint tangents, including the hose's downward sag (decision 936).
-        const Ogre::Real span=(rear-port).length(),reach=0.4f*span+4.0f*radius;
-        const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);
         const Ogre::Vector3 rearOut=barrel.squaredLength()>1.0e-8f?-barrel.normalisedCopy():Ogre::Vector3::NEGATIVE_UNIT_Z;
+        // With the cannon in the hand the bundle passes the hip outside the body (its waypoint follows the hip bone)
+        Ogre::Vector3 waypoint=Ogre::Vector3::ZERO;
+        const Ogre::Vector3* via=nullptr;
+        if(beaming && !mGhostHipBone.empty() && body->hasSkeleton() && body->getSkeleton()->hasBone(mGhostHipBone))
+        {
+            const Ogre::Bone* hip=body->getSkeleton()->getBone(mGhostHipBone);
+            waypoint=getEntityNode()->_getFullTransform()*(hip->_getDerivedPosition()+hip->_getDerivedOrientation()*mGhostHipOffset);
+            via=&waypoint;
+        }
+        // The flat bundle turns its face to the camera
+        Ogre::Viewport* viewport=RenderManager::getSingleton().getViewport();
+        const Ogre::Vector3 view=viewport!=nullptr && viewport->getCamera()!=nullptr?
+            viewport->getCamera()->getDerivedDirection():Ogre::Vector3::ZERO;
+        Ogre::Vector3 portEnd,rearEnd;
+        shapeGhostCableBundle(*mGhostHose,port,portOut,rear,rearOut,radius,via,view,portEnd,rearEnd);
+        // The couplings sit on both ends, along the bundle's own ends (decision 936)
         for(size_t end=0;end<2;++end)
         {
             Ogre::SceneNode* coupling=scene->getSceneNode(getName()+"_GhostHoseCoupling"+std::to_string(end)+"Node");
-            const Ogre::Vector3 direction=(end==0?portOut:rearOut)*reach+sag;
+            const Ogre::Vector3 direction=end==0?portEnd:rearEnd;
             coupling->setPosition(end==0?port:rear);
             coupling->setOrientation(Ogre::Vector3::UNIT_Z.getRotationTo(direction));
-            coupling->setScale(Ogre::Vector3(radius,radius,radius));
+            coupling->setScale(Ogre::Vector3::UNIT_SCALE*(GHOST_BUNDLE_COUPLING*radius));
         }
     }
     if(beaming) { setGhostHunterWeaponsVisible(scene,*this,false);mGhostOwnWeaponsHidden=true; }
@@ -14328,10 +16189,14 @@ void Creature::updateGhostHuntVisuals(double seconds)
     if(mGhostBoxNode!=nullptr) mGhostBoxNode->setScale(getEntityNode()->getScale());
     // How far the trap is open and how bright its light shines this frame (decisions 801 and 806)
     double lidTarget=0.0,trapLight=0.0;
+    // The share of the suction into the cauldron shown this frame, below 0 while there is none
+    double suction=-1.0;
     const ConfigManager& config=ConfigManager::getSingleton();
     if(mGhostBoxNode!=nullptr)
     {
         mGhostBoxNode->setVisible(lyingBox);
+        // no trap on the floor, no pedal and cable (they are shown again below while it lies there for the catch)
+        updateGhostTrapCable(*scene,false);
         GhostEntity* ghost=static_cast<GhostEntity*>(getGameMap()->getEntityFromTypeAndName(GameEntityType::ghostEntity,mGhostThrowTarget));
         // Decision 936 point 2, state 8: the hunter lifts a previously dropped lying box (GhostBoxEntity) from the floor.
         // Its own mesh is hidden while his trap shows the lift from the place where it lay; once the server has taken
@@ -14393,10 +16258,12 @@ void Creature::updateGhostHuntVisuals(double seconds)
                 // (RoomGhostRoom::getTrapSocketPosition) lies within reach of his hand, where the server keeps the
                 // ghost. Over the first GhostPutInSeconds the hunter reaches out with the shut trap and sets it down onto
                 // the seat by hand (decision 936 point 3: his generated reach pose, the trap leaves his hand only near the
-                // seat and comes down onto it from above, eased, bottom on the seat); then the ghost flows out of the
-                // trap over the rim into the cauldron (GhostEntity::updateLook). The trap stays shut, the glow of the
-                // seat shines. The whole delivery of one ghost is the transfer time, GhostTransferSeconds times the
-                // CatchTime research (20, 16, 13.3 s). Further ghosts of the pack follow without a new put-in.
+                // seat and comes down onto it from above, eased, bottom on the seat); then the trap opens on the shelf,
+                // the ghost stays inside and the content of the trap is drawn straight up out of it into the suction
+                // nozzle as a green stream (updateGhostSuctionStream) until the trap is empty, and the trap shuts again
+                // (owner decisions of 2026-11-28); the glow of the seat shines. The whole delivery of one
+                // ghost is the transfer time, GhostTransferSeconds times the CatchTime research (20, 16, 13.3 s).
+                // Further ghosts of the pack follow without a new put-in.
                 const Ogre::Vector3 seat=ghost->getPosition();
                 const double putIn=config.getRoomConfigDouble("GhostPutInSeconds");
                 const double transferSeconds=SkillManager::getResearchValue(getSeat(),SkillType::roomGhostRoom,
@@ -14452,11 +16319,16 @@ void Creature::updateGhostHuntVisuals(double seconds)
                     share=(mGhostFlowClock-putIn)/(transferSeconds-putIn);
                 if(inserted<1.0f) share=0.0;
                 mGhostTransferShown=std::max(mGhostTransferShown,std::max(0.0,std::min(1.0,share)));
-                // Once shut the trap stays shut (decision 865); the glow of the seat shines while the ghost flows
-                mGhostLidShown=0.0;
+                // At the cauldron the trap opens for each ghost and shuts after it (owner decision of 2026-11-28, in place
+                // of decision 865's shut trap there; caught traps elsewhere stay shut), with the lid clip of the catch;
+                // the glow of the seat shines while the ghost flows
+                mGhostLidShown=inserted>=1.0f?GhostTransferPath::lid(mGhostTransferShown):0.0;
+                lidTarget=mGhostLidShown;
                 trapLight=inserted>=1.0f?1.0:0.0;
                 mGhostCaptureShown=0.0;
-                ghost->setTransferTarget(mGhostDeliveryMouth);
+                // The ghost stays in the trap: while the flaps are open its content is drawn up into the nozzle as the
+                // green stream (owner decision of 2026-11-28), from the trap's opening to the nozzle's mouth
+                if(inserted>=1.0f) suction=mGhostTransferShown;
             }
             else if(mGhostBoxMode==7)
             {
@@ -14506,8 +16378,11 @@ void Creature::updateGhostHuntVisuals(double seconds)
             if(ghost!=nullptr)
             {
                 ghost->setCaptureProgress(mGhostCaptureShown);mGhostShrinkTarget=mGhostThrowTarget;
-                ghost->setTransferProgress(mGhostBoxMode==5?mGhostTransferShown:0.0);
             }
+            // The trap's cable (owner decision of 2026-11-28): while the trap lies on the floor for the catch - the beam,
+            // the snap, lying shut and the pick-up - its foot pedal lies at the hunter's feet and the cable runs from the
+            // trap to it, as long as the distance is
+            updateGhostTrapCable(*scene,mGhostBoxMode==3 || mGhostBoxMode==4 || mGhostBoxMode==6 || mGhostBoxMode==7);
             // The hinged lid of the box mesh turns open on its "Open" clip: 0 shut, the clip end fully open.
             Ogre::Entity* trap=static_cast<Ogre::Entity*>(mGhostBoxNode->getAttachedObject(static_cast<unsigned short>(0)));
             if(trap->hasSkeleton() && trap->hasAnimationState("Open"))
@@ -14516,6 +16391,10 @@ void Creature::updateGhostHuntVisuals(double seconds)
                 open->setEnabled(true);open->setLoop(false);
                 open->setTimePosition(static_cast<Ogre::Real>(mGhostLidShown)*open->getLength());
             }
+            // The suction stream rises out of the trap's opening, just below its top, into the nozzle's mouth
+            const Ogre::Real trapTop=trap->getMesh()->getBounds().getMaximum().z*mGhostBoxNode->getScale().z;
+            updateGhostSuctionStream(*scene,suction,position+Ogre::Vector3(0.0f,0.0f,GHOST_STREAM_INSET*trapTop),
+                mGhostDeliveryMouth,seconds);
             // The open trap lights up in the green-white of the beam (decision 806): a bright glow in its opening and a
             // light cone shining up out of it, for the whole time it is open, fading when the lid snaps shut.
             if(trapLight>0.0)
@@ -14558,6 +16437,7 @@ void Creature::updateGhostHuntVisuals(double seconds)
         }
     }
     if(trapLight<=0.0 && mGhostTrapNode!=nullptr) mGhostTrapNode->setVisible(false);
+    if(suction<0.0 && mGhostStreamNode!=nullptr) mGhostStreamNode->setVisible(false);
     // Decision 936 points 2 and 3: the generated pose layer over the Idle clip, built when its phase begins (again if the
     // hunter has turned since), eased in and out by its weight every frame, removed when its phase ends
     // (the state is looked up by its name every frame: a hunter entity built anew has lost it and gets it again)

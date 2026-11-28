@@ -300,8 +300,7 @@ public:
         Ogre::Quaternion mRotation;
     };
     //! Finds the bone of the given hand ("L" or "R") for a weapon mesh. Returns false if the skeleton has none.
-    //! A crossbow in the right hand of a skeleton that has no Weapon_L bone (the shape of the aim pose is the
-    //! one of a bow in the left hand) is mounted on the left hand bone with the offset and roll of the bow grip.
+    //! Every weapon mesh is mounted on the weapon bone Weapon_L or Weapon_R of its hand.
     static bool getWeaponMount(const Ogre::Skeleton* skeleton, const std::string& hand,
         const std::string& meshName, WeaponMount& mount);
     //! \brief Attaches the weapon model to the weapon bone of the creature for the given hand ("L" or "R").
@@ -461,6 +460,26 @@ public:
     //! \brief Shows or hides the model of the given creature, with what is attached to its bones. Used on the client
     //! for the creature the local player possesses: the view is in its eyes, so its own model is hidden.
     void rrSetCreatureModelVisible(Creature& creature, bool visible);
+
+    //! \brief Shows or hides the parts of the creature model whose material, as named in the mesh file, is the given
+    //! one. Used on the client for the bomb a creature throws: hidden while the bomb flies (see MissileBomb).
+    void rrSetCreatureSubMeshVisible(Creature& creature, const std::string& meshMaterial, bool visible);
+
+    //! \brief Shows or hides the scene node of the entity with everything attached to it (its mesh and particles).
+    void rrSetEntityNodeVisible(GameEntity& entity, bool visible);
+
+    //! \brief Creates the particle system with the given name and script on the given bone of the creature model.
+    //! Returns nullptr when the model or the bone is missing. Destroy it with rrDestroyBoneParticle.
+    Ogre::ParticleSystem* rrAttachCreatureBoneParticle(Creature& creature, const std::string& boneName,
+        const std::string& particleName, const std::string& particleScript);
+
+    //! \brief Destroys a particle system made by rrAttachCreatureBoneParticle, also when the model is gone.
+    void rrDestroyBoneParticle(Ogre::ParticleSystem* particleSystem);
+
+    //! \brief Gives the position of the bone of the creature model in the coordinates the entity frame is placed in.
+    //! Returns false (and leaves position as it is) when the model, the bone or the node of frame is missing.
+    bool rrGetCreatureBonePosition(Creature& creature, const std::string& boneName, GameEntity& frame,
+        Ogre::Vector3& position);
 
     //! \brief Returns the name of a copy of the given material that is tinted with the given colour.
     //! The copy is created on the first request and reused afterwards.
@@ -1228,6 +1247,14 @@ private:
     void updateClipProp(const std::string& objectName, const std::string& clip);
     //! \brief Removes the clip prop of the figure with that entity name, if it has one.
     void removeClipProp(const std::string& objectName);
+
+    //! \brief Adds the bubbles of the alchemy cauldron's brew to its node: the weak systems run all the time, the
+    //! brewing systems start switched off. Nothing happens when the alchemy lab package lacks the particle systems.
+    void createCauldronBrewBubbles(Ogre::SceneNode* node, const std::string& objectName);
+    //! \brief Removes the brew bubbles of the cauldron with that entity name, if it has them.
+    void destroyCauldronBrewBubbles(const std::string& objectName);
+    //! \brief Switches the strong brew bubbles of the cauldron with that entity name on (brewing) or off (at rest).
+    void setCauldronBrewing(const std::string& objectName, bool brewing);
 
     //! \brief Hold of a clip prop that follows its hand in every frame: the prop sits in the frame of the hand bone
     //! with this offset and rotation, at this scale, and its base ring never goes below the rest height.

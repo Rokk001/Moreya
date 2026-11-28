@@ -18,6 +18,8 @@
 #ifndef CREATURESKILLTREE_H
 #define CREATURESKILLTREE_H
 
+#include "utils/DisplayText.h"
+
 #include <cstdint>
 #include <iosfwd>
 #include <map>
@@ -43,6 +45,16 @@ struct SkillNumber
     double mValue;
 };
 
+//! \brief A property a skill gains at a rank (keys Rank1, Rank3 and Rank5 of a [Skill], Properties of a
+//! [TierFour]): a property token followed by the numbers that tune it (see the header of creatureSkills.cfg).
+struct RankProperty
+{
+    //! \brief The property token, e.g. AREA or STUN.
+    std::string mToken;
+    //! \brief The numbers written after the token (may be empty).
+    std::vector<double> mValues;
+};
+
 //! \brief One [Skill] block: a skill of a path of a group or family (tier 1 to 3, ranks 1 to 5).
 struct SkillDef
 {
@@ -53,8 +65,18 @@ struct SkillDef
 
     //! \brief Config id, e.g. BLK_C3.
     std::string mId;
-    //! \brief Display name.
+    //! \brief Display name (English; the player reads getDisplayText()).
     std::string mName;
+    //! \brief The key of the language files that holds the display name, e.g. "skill.tnk_a1.name".
+    std::string getNameKey() const
+    {
+        return DisplayText::makeKey("skill", mId);
+    }
+    //! \brief The display name in the chosen language (the English name while the language files have none).
+    std::string getDisplayText() const
+    {
+        return DisplayText::translated(getNameKey(), mName);
+    }
     //! \brief Kind token, e.g. PASSIVE_dmg%, BUFF_SELF_StrengthChange, EXPLOSION.
     std::string mKind;
     //! \brief Group name (blocker, blitzer, ...) or empty for a family skill.
@@ -77,6 +99,12 @@ struct SkillDef
     SkillNumber mRange;
     //! \brief The today line the skill scales (empty when "-").
     std::string mBaseLine;
+    //! \brief Properties the skill has from rank 1 (key Rank1, empty when not written).
+    std::vector<RankProperty> mRank1;
+    //! \brief Properties the skill gains at rank 3 (key Rank3, empty when not written).
+    std::vector<RankProperty> mRank3;
+    //! \brief Properties the skill gains at rank 5 (key Rank5, empty when not written).
+    std::vector<RankProperty> mRank5;
 };
 
 //! \brief One [TierFour] block: the single rank skill of a creature type.
@@ -84,8 +112,18 @@ struct TierFourDef
 {
     //! \brief The creature type (class name).
     std::string mCreature;
-    //! \brief Display name.
+    //! \brief Display name (English; the player reads getDisplayText()).
     std::string mName;
+    //! \brief The key of the language files that holds the display name, e.g. "skill.t4_kobold.name".
+    std::string getNameKey() const
+    {
+        return DisplayText::makeKey("skill", "T4_" + mCreature);
+    }
+    //! \brief The display name in the chosen language (the English name while the language files have none).
+    std::string getDisplayText() const
+    {
+        return DisplayText::translated(getNameKey(), mName);
+    }
     //! \brief Kind token.
     std::string mKind;
     //! \brief The value as written (a number or "p/s").
@@ -97,6 +135,8 @@ struct TierFourDef
     SkillNumber mRange;
     //! \brief The today line the skill scales (empty when "-").
     std::string mBaseLine;
+    //! \brief Properties of the skill (key Properties, empty when not written).
+    std::vector<RankProperty> mProperties;
 };
 
 //! \brief One [Template] block: a point order of a group.
@@ -109,7 +149,18 @@ struct TemplateDef
     std::string mGroup;
     //! \brief 1-based index of the template in the group.
     uint32_t mIndex;
+    //! \brief Name of the template (English; the player reads getDisplayText()).
     std::string mName;
+    //! \brief The key of the language files that holds the name, e.g. "skill.template.tank.1.name".
+    std::string getNameKey() const
+    {
+        return DisplayText::makeKey("skill.template", mGroup, std::to_string(mIndex));
+    }
+    //! \brief The name in the chosen language (the English name while the language files have none).
+    std::string getDisplayText() const
+    {
+        return DisplayText::translated(getNameKey(), mName);
+    }
     //! \brief Name of the primary path (15 points).
     std::string mPrimary;
     //! \brief Name of the path that deviating points go to.
@@ -293,6 +344,22 @@ double passiveSum(const SkillTreeConfig& config, const SkillBuild& build, const 
 
 //! \brief The rank value of a skill as a number (the first number of a "p/s" token).
 double rankValue(const SkillDef& skill, uint32_t rank);
+
+//! \brief True when the token is one of the rank property tokens of creatureSkills.cfg.
+bool isPropertyToken(const std::string& token);
+
+//! \brief The properties a skill has at a rank: Rank1 from rank 1, Rank3 added from rank 3, Rank5 added from rank 5.
+//! A token of a higher rank replaces the same token of a lower rank (its numbers win).
+//! \param rank The rank (0 gives no property).
+std::vector<RankProperty> propertiesAtRank(const SkillDef& skill, uint32_t rank);
+
+//! \brief Looks for a property among all skills of a build at their ranks (tier 1 to 3 and the tier 4 skill). Used for
+//! the properties of passive skills, which act on the whole creature.
+//! \param token The property token.
+//! \param found Receives the first property found (in the order of the skill ids).
+//! \return false when no skill of the build has the property.
+bool findBuildProperty(const SkillTreeConfig& config, const SkillBuild& build, const std::string& token,
+    RankProperty& found);
 
 //! \brief Name of the creature skill class a kind token is built from (e.g. "Explosion"), empty for PASSIVE kinds
 //! and unknown kinds.

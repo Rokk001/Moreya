@@ -4723,6 +4723,8 @@ void RenderManager::rrCreateRenderedMovableEntity(RenderedMovableEntity* rendere
                 fire->getEmitter(index)->setColour(Ogre::ColourValue::Green);
             ent->attachObjectToBone("FireAnchor", fire);
         }
+        if(meshName == "Cauldron")
+            createCauldronBrewBubbles(node, tempString);
     }
 
     renderedMovableEntity->setParentSceneNode(node->getParentSceneNode());
@@ -4813,6 +4815,7 @@ void RenderManager::rrDestroyRenderedMovableEntity(RenderedMovableEntity* curRen
             ent->detachObjectFromBone(fire);
             mSceneManager->destroyParticleSystem(fire);
         }
+        destroyCauldronBrewBubbles(tempString);
         ent->detachFromParent();
         mSceneManager->destroyEntity(ent);
     }
@@ -5536,26 +5539,8 @@ bool RenderManager::getWeaponMount(const Ogre::Skeleton* skeleton, const std::st
     Ogre::Quaternion rotationQuaternion;
     rotationQuaternion.FromAngleAxis(Ogre::Degree(-90.0), Ogre::Vector3(1.0, 0.0, 0.0));
 
-    std::string lowerMesh = meshName;
-    for(std::string::iterator it = lowerMesh.begin(); it != lowerMesh.end(); ++it)
-        *it = static_cast<char>(std::tolower(static_cast<unsigned char>(*it)));
-
-    if((hand.compare("R") == 0) && (lowerMesh.find("crossbow") != std::string::npos) &&
-       !skeleton->hasBone("Weapon_L") && skeleton->hasBone("LeftHand"))
-    {
-        // The aim pose of the attack clip holds the weapon with the left hand. The wrist of that hand is
-        // rolled about 65 degrees further than the one of the archer with a bow, so the model is rolled back
-        // by the same amount; the offset is the mirrored one of the Weapon_R bone.
-        const Ogre::Real CROSSBOW_LEFT_OFFSET_X = 0.0162f;
-        const Ogre::Real CROSSBOW_LEFT_OFFSET_Y = 0.033f;
-        const Ogre::Real CROSSBOW_LEFT_ROLL_DEGREES = 65.0f;
-        Ogre::Quaternion roll;
-        roll.FromAngleAxis(Ogre::Degree(CROSSBOW_LEFT_ROLL_DEGREES), Ogre::Vector3(0.0, 1.0, 0.0));
-        mount.mBoneName = "LeftHand";
-        mount.mOffset = Ogre::Vector3(CROSSBOW_LEFT_OFFSET_X, CROSSBOW_LEFT_OFFSET_Y, 0.0f);
-        mount.mRotation = roll * rotationQuaternion;
-        return true;
-    }
+    // Every weapon mesh sits on the weapon bone of its hand; the mesh name selects no special mount any more
+    static_cast<void>(meshName);
 
     mount.mBoneName = "Weapon_" + hand;
     mount.mOffset = Ogre::Vector3::ZERO;
@@ -6056,6 +6041,52 @@ void RenderManager::rrDestroySeatVisionVisualDebug(int seatId, Tile* tile)
 
 //! \brief Selects the rendered clip and preserves a natural wake transition when gameplay returns to idle.
 //! \brief Selects object clips, including corpse decay everywhere and the ghost flinch fallback.
+//! \brief The particle systems of the cauldron's brew (particles/AlchemyLab.particle of the alchemy lab package): the
+//! weak ones run all the time, the brewing ones only while the cauldron brews.
+static const char* const CAULDRON_BREW_SYSTEMS[] = {"CauldronBrewBubbles", "CauldronBrewPops",
+    "CauldronBrewBubblesBrewing", "CauldronBrewPopsBrewing"};
+static const char* const CAULDRON_BREWING_SYSTEMS[] = {"CauldronBrewBubblesBrewing", "CauldronBrewPopsBrewing"};
+
+void RenderManager::createCauldronBrewBubbles(Ogre::SceneNode* node, const std::string& objectName)
+{
+    for(const char* system : CAULDRON_BREW_SYSTEMS)
+    {
+        if(Ogre::ParticleSystemManager::getSingleton().getTemplate(system) == nullptr)
+            continue;
+        const std::string name = objectName + "_" + system;
+        if(mSceneManager->hasParticleSystem(name))
+            continue;
+        Ogre::ParticleSystem* bubbles = mSceneManager->createParticleSystem(name, system);
+        bubbles->setQueryFlags(0);
+        bubbles->setCastShadows(false);
+        node->attachObject(bubbles);
+    }
+    setCauldronBrewing(objectName, false);
+}
+
+void RenderManager::destroyCauldronBrewBubbles(const std::string& objectName)
+{
+    for(const char* system : CAULDRON_BREW_SYSTEMS)
+    {
+        const std::string name = objectName + "_" + system;
+        if(!mSceneManager->hasParticleSystem(name))
+            continue;
+        Ogre::ParticleSystem* bubbles = mSceneManager->getParticleSystem(name);
+        bubbles->detachFromParent();
+        mSceneManager->destroyParticleSystem(bubbles);
+    }
+}
+
+void RenderManager::setCauldronBrewing(const std::string& objectName, bool brewing)
+{
+    for(const char* system : CAULDRON_BREWING_SYSTEMS)
+    {
+        const std::string name = objectName + "_" + system;
+        if(mSceneManager->hasParticleSystem(name))
+            mSceneManager->getParticleSystem(name)->setEmitting(brewing);
+    }
+}
+
 void RenderManager::rrSetObjectAnimationState(MovableGameEntity* curAnimatedObject, const std::string& animation, bool loop)
 {
     std::string objectName = curAnimatedObject->getOgreNamePrefix()
@@ -6064,6 +6095,10 @@ void RenderManager::rrSetObjectAnimationState(MovableGameEntity* curAnimatedObje
         return;
 
     Ogre::Entity* objectEntity = mSceneManager->getEntity(objectName);
+
+    // The cauldron's brew bubbles strongly while it brews (its Triggered clip loops), weakly at rest
+    if(curAnimatedObject->getMeshName() == "Cauldron")
+        setCauldronBrewing(objectName, (animation == "Triggered") && loop);
 
     // The hatchery poses are procedural motion on top of the walk or idle animation
     std::string poseAnimation = animation;
@@ -6475,7 +6510,8 @@ void RenderManager::rrSetObjectAnimationState(MovableGameEntity* curAnimatedObje
         updateClipProp(objectName, anim);
 
     // A seated guest shows no attached weapon: a sword or a staff in the hand would reach through the table. A drinking
-    // guest neither: the mug sits on the same hand bone (decision 863)
+    // guest neither: the mug sits on the same hand bone (decision 863). Nor a creature that lies, sleeps, bathes, relieves
+    // itself, vomits, dances, cheers, stretches or throws (EntityAnimation::hidesWeaponsAtRest)
     if((dropCreature != nullptr) &&
        (EntityAnimation::hidesWeapons(anim) != ((previousState != nullptr) && EntityAnimation::hidesWeapons(previousState->getAnimationName()))))
         CreatureCombatReactions::showWeaponsForClip(dropCreature);
@@ -9910,6 +9946,79 @@ void RenderManager::rrSetCreatureModelVisible(Creature& creature, bool visible)
     Ogre::Entity* entity = mSceneManager->getEntity(entityName);
     if(entity->getVisible() != visible)
         entity->setVisible(visible);
+}
+
+//! \brief Matches the material stored in the mesh, so seat colour and outline copies of the material do not matter.
+void RenderManager::rrSetCreatureSubMeshVisible(Creature& creature, const std::string& meshMaterial, bool visible)
+{
+    const std::string entityName = creature.getOgreNamePrefix() + creature.getName();
+    if(!mSceneManager->hasEntity(entityName))
+        return;
+
+    Ogre::Entity* entity = mSceneManager->getEntity(entityName);
+    for(unsigned int index = 0; index < entity->getNumSubEntities(); ++index)
+    {
+        Ogre::SubEntity* sub = entity->getSubEntity(index);
+        if(sub->getSubMesh()->getMaterialName() == meshMaterial)
+            sub->setVisible(visible);
+    }
+}
+
+void RenderManager::rrSetEntityNodeVisible(GameEntity& entity, bool visible)
+{
+    Ogre::SceneNode* node = entity.getEntityNode();
+    if(node != nullptr)
+        node->setVisible(visible);
+}
+
+Ogre::ParticleSystem* RenderManager::rrAttachCreatureBoneParticle(Creature& creature, const std::string& boneName,
+        const std::string& particleName, const std::string& particleScript)
+{
+    const std::string entityName = creature.getOgreNamePrefix() + creature.getName();
+    if(!mSceneManager->hasEntity(entityName))
+        return nullptr;
+
+    Ogre::Entity* entity = mSceneManager->getEntity(entityName);
+    if((entity->getSkeleton() == nullptr) || !entity->getSkeleton()->hasBone(boneName))
+        return nullptr;
+
+    Ogre::ParticleSystem* particleSystem = mSceneManager->createParticleSystem(particleName, particleScript);
+    entity->attachObjectToBone(boneName, particleSystem);
+    return particleSystem;
+}
+
+//! \brief A model that was destroyed meanwhile has already detached the particle system from its bone.
+void RenderManager::rrDestroyBoneParticle(Ogre::ParticleSystem* particleSystem)
+{
+    if(particleSystem == nullptr)
+        return;
+
+    if(particleSystem->isAttached())
+        particleSystem->detachFromParent();
+    mSceneManager->destroyParticleSystem(particleSystem);
+}
+
+//! \brief Samples the animated bone in world space and converts it into the space of the parent node of frame.
+bool RenderManager::rrGetCreatureBonePosition(Creature& creature, const std::string& boneName, GameEntity& frame,
+        Ogre::Vector3& position)
+{
+    const std::string entityName = creature.getOgreNamePrefix() + creature.getName();
+    if(!mSceneManager->hasEntity(entityName))
+        return false;
+
+    Ogre::Entity* entity = mSceneManager->getEntity(entityName);
+    Ogre::SceneNode* frameNode = frame.getEntityNode();
+    if(!entity->hasSkeleton() || (entity->getParentSceneNode() == nullptr) || (frameNode == nullptr) ||
+       (frameNode->getParentSceneNode() == nullptr) || !entity->getSkeleton()->hasBone(boneName))
+    {
+        return false;
+    }
+
+    entity->_updateAnimation();
+    const Ogre::Vector3 world = entity->getParentSceneNode()->convertLocalToWorldPosition(
+        entity->getSkeleton()->getBone(boneName)->_getDerivedPosition());
+    position = frameNode->getParentSceneNode()->convertWorldToLocalPosition(world);
+    return true;
 }
 
 void RenderManager::rrToggleHandSelectorVisibility()

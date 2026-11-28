@@ -9,7 +9,9 @@
 2. While beaming the hunter held the cannon slanted backwards. The cannon now points at the ghost's aim point for the whole
    beam step (aimGhostCannon, every frame), whatever pose the Beam clip holds the hand in.
 3. A clearly visible textured hose connects the backpack with the cannon and follows the hunter and the cannon (hose
-   shaping every frame, dynamic tube, material GhostHose with the ribbed rubber texture).
+   shaping every frame, dynamic tube, material GhostHose with the ribbed rubber texture). Since the owner decision of
+   2026-11-28 (the approved gear template) the pack's connection is a flat bundle of four coloured cables with three
+   brass clamps on the same sagging curve (shapeGhostCableBundle); the ribbed tube stays for other cables.
 Fixed values measured once on this branch: 4 setAnimationState calls with a direction in the hunt, 128 rings and 8 sides.
 
 The hunter skeletons, Ghost.material and GhostPackRubber.png are content (core-models package, found through
@@ -200,7 +202,8 @@ creature_source = read('source/entities/Creature.cpp')
 aim = body(creature_source, 'static void aimGhostCannon(')
 has(aim, 'the barrel (+z) is turned to the shown direction through the mount',
     'const Ogre::Vector3 origin=cannon._getParentNodeFullTransform()*Ogre::Vector3::ZERO;',
-    'const Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);',
+    # (then turned about the barrel so the pistol grip runs along the fist, owner review of 2026-11-28)
+    'Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);',
     'body.getParentNode()->_getDerivedOrientation()*body.getSkeleton()->getBone(bone)->_getDerivedOrientation();',
     'grip->setOrientation(parent.Inverse()*wanted);',
     'handNode->setOrientation(handNode->getParentSceneNode()->_getDerivedOrientation().Inverse()*wanted);')
@@ -416,11 +419,13 @@ has(shape, 'a tube along a cubic curve with sag, rebuilt in place', 'hose.begin(
     'hose.position(centre+normal*ribRadius);', 'hose.colour(shadeGhostHose(look.mHose,normal,look.mGlow));', 'hose.end();')
 has(visuals, 'the hose joins the pack port and the rear end of the cannon, in the holster or in the hand and follows both every frame',
     'Ogre::Entity* hoseGun=beaming?mGhostCaptureGun:mGhostPackGun;', 'mGhostHose->setDynamic(true);',
-    'const Ogre::Vector3 port=mGhostBackpackNode->_getFullTransform()*Ogre::Vector3(packBounds.getMinimum().x,',
-    'const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,gunBounds.getCenter().y,gunBounds.getMinimum().z);',
+    'const Ogre::Vector3 port=mGhostBackpackNode->_getFullTransform()*Ogre::Vector3(packBounds.getMinimum().x+0.727f*packBounds.getSize().x,',
+    'const Ogre::Vector3 portOut=mGhostBackpackNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_Y;',
+    'const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,',
+    'gunBounds.getMinimum().y+GHOST_CANNON_STOCK*gunBounds.getSize().y,gunBounds.getMinimum().z);',
     'const Ogre::Real radius=0.025f*body->getBoundingBox().getSize().z*getEntityNode()->_getDerivedScale().z;',
-    'shapeGhostHose(*mGhostHose,port,portOut,rear,')
-assert visuals.index('shapeGhostHose(') < visuals.index('if(mGhostBeamSample<flickerSeconds) return;'), 'shaped every frame'
+    'shapeGhostCableBundle(*mGhostHose,port,portOut,rear,')
+assert visuals.index('shapeGhostCableBundle(') < visuals.index('if(mGhostBeamSample<flickerSeconds) return;'), 'shaped every frame'
 clear = body(creature_source, 'void Creature::clearGhostHuntVisuals()')
 has(clear, 'the hose goes with the hunt', 'scene->destroyManualObject(mGhostHose)', 'scene->destroySceneNode(mGhostHoseNode)')
 has(read('source/entities/Creature.h'), 'members', 'Ogre::SceneNode* mGhostHoseNode = nullptr;', 'Ogre::ManualObject* mGhostHose = nullptr;')
@@ -486,105 +491,113 @@ has(visuals, 'steel fittings created once and transformed every frame',
     'scene->createEntity(name,"GhostHoseCoupling.mesh")',
     'coupling->setPosition(end==0?port:rear);',
     'coupling->setOrientation(Ogre::Vector3::UNIT_Z.getRotationTo(direction));',
-    'coupling->setScale(Ogre::Vector3(radius,radius,radius));',
-    'const Ogre::Vector3 direction=(end==0?portOut:rearOut)*reach+sag;')
+    'coupling->setScale(Ogre::Vector3::UNIT_SCALE*(GHOST_BUNDLE_COUPLING*radius));',
+    'const Ogre::Vector3 direction=end==0?portEnd:rearEnd;')
 assert visuals.index('coupling->setPosition(') < visuals.index('if(mGhostBeamSample<flickerSeconds) return;')
 has(clear, 'fittings and child nodes released with the hose', 'scene->destroyEntity(name);',
     'mGhostHoseNode->removeAndDestroyAllChildren();')
 
-# --- 4. Coloured wires from the pack to the cannon (decision 998) ---------------------------------------------------------
-# Mario: the plain hose looks boring; bright red, blue, green wires must run from the back to the front, to the cannon.
-has(creature_source, 'six-sided wires', 'static const size_t GHOST_HOSE_WIRE_SIDES=6;')
-has(shape, 'a second section of wires on the same curve, rebuilt in place every frame',
-    'if(hose.getNumSections()<2) hose.begin("GhostHoseWire",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");',
-    'else hose.beginUpdate(1);',
-    'const Ogre::Real speedPort=3.0f*(control1-port).length(),speedRear=3.0f*(rear-control2).length();',
+# --- 4. The cable bundle from the pack to the cannon (decision 998; owner decisions of 2026-11-28) ------------------------
+# Decision 998: bright red, blue, green cables run from the back to the front, to the cannon. The approved gear template
+# (owner decisions of 2026-11-28) makes them a flat bundle of four cables side by side in red, blue, green and yellow, as
+# thick as in the template, in matt rubber cut from it, held by three brass clamps of its shape; no ribbed hose, no wound
+# wires, no gloss and no glow.
+bundle = body(creature_source, 'static void shapeGhostCableBundle(')
+has(creature_source, 'six-sided cables and three clamps of the template', 'static const size_t GHOST_HOSE_WIRE_SIDES=6;',
+    'static const std::vector<Ogre::Real> GHOST_BUNDLE_CLAMPS={0.25f,0.5f,0.75f};',
+    'static const size_t GHOST_BUNDLE_CLAMP_FACES=4;', 'static const Ogre::Real GHOST_BUNDLE_CLAMP_LENGTH=0.9f;',
+    'static const Ogre::Real GHOST_BUNDLE_CLAMP_MARGIN=0.8f;', 'static const Ogre::Real GHOST_BUNDLE_LANE_REPEAT=256.0f/16.0f;',
+    'static const Ogre::Real GHOST_BUNDLE_HIP_CLEARANCE=0.12f;')
+has(bundle, 'cables in section 0 and brass clamps in section 1 on the hose curve, rebuilt in place every frame',
+    'if(bundle.getNumSections()==0) bundle.begin("GhostCableBundle",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");',
+    'else bundle.beginUpdate(0);',
+    'if(bundle.getNumSections()<2) bundle.begin("GhostCableClamp",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");',
+    'else bundle.beginUpdate(1);',
+    'const Ogre::Vector3 sag(0.0f,0.0f,-0.18f*span-2.0f*radius);',
+    'return p0*(u*u*u)+p1*(3.0f*u*u*s)+p2*(3.0f*u*s*s)+p3*(s*s*s);',
+    'const Ogre::Real speedPort=3.0f*(a1-a0).length()/std::max(1.0e-6f,split);',
+    'const Ogre::Real speedRear=split<1.0f?3.0f*(b3-b2).length()/(1.0f-split):3.0f*(a3-a2).length();',
+    # owner review of 2026-11-28: the flat side faces the camera; with the cannon in the hand two curves joined beside
+    # the hip, so the bundle runs round the body
+    'side=view.squaredLength()>1.0e-8f?tangent.crossProduct(view):Ogre::Vector3::ZERO;',
+    'a1=port+portOut*(0.4f*first+2.0f*radius);a2=*via-through*(0.35f*first);a3=*via;',
+    'b0=*via;b1=*via+through*(0.35f*second);b2=rear+rearOut*(0.4f*second+2.0f*radius);b3=rear;',
+    'split=first+second>1.0e-6f?first/(first+second):0.5f;',
     'const Ogre::Real first=speedPort>1.0e-6f?std::min(0.25f,look.mEndInset*radius/speedPort):0.0f;',
     'const Ogre::Real last=speedRear>1.0e-6f?std::max(0.75f,1.0f-look.mEndInset*radius/speedRear):1.0f;',
     'const Ogre::Real thickness=radius*look.mWireRadius;',
-    'const Ogre::Vector3 centre=frame(first+(last-first)*share,tangent,side,up);',
-    'const Ogre::Real turn=2.0f*Ogre::Math::PI*(static_cast<Ogre::Real>(wire)/static_cast<Ogre::Real>(look.mWires.size())+',
-    'look.mTwist*share);', 'const Ogre::Vector3 out=side*std::cos(turn)+up*std::sin(turn);',
-    'const Ogre::Vector3 core=centre+out*(radius+thickness);', 'hose.position(core+normal*thickness);',
-    'hose.colour(shadeGhostHose(look.mWires[wire],normal,look.mGlow));',
-    'const Ogre::uint32 a=static_cast<Ogre::uint32>(wire*wireVertices+ring*(GHOST_HOSE_WIRE_SIDES+1)+k),b=a+1;')
-assert shape.index('hose.begin("GhostHose",') < shape.index('hose.begin("GhostHoseWire",'), 'hose section 0, wires section 1'
-has(body(creature_source, 'static Ogre::ColourValue shadeGhostHose('), 'glow plus light from above',
+    'const Ogre::Real offset=(static_cast<Ogre::Real>(cable)-0.5f*static_cast<Ogre::Real>(cables-1))*2.0f*thickness;',
+    'const Ogre::Vector3 core=frame(first+(last-first)*share,tangent,side,up)+side*offset;',
+    'bundle.position(core+normal*thickness);',
+    'const Ogre::Real across=0.5f-0.5f*std::sin(angle);',
+    'const Ogre::Real repeat=GHOST_BUNDLE_LANE_REPEAT*Ogre::Math::PI*thickness;',
+    'const Ogre::Real wide=static_cast<Ogre::Real>(cables)*thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;',
+    'const Ogre::Real high=thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;',
+    'bundle.position(centres[ring]+sides[ring]*(x*wide)+ups[ring]*(y*high));',
+    # owner review of 2026-11-28: flat riveted brass bands like the template's, the clamp with its two rivets on the
+    # face towards the camera and the one behind, a strip of it on the narrow sides
+    'const Ogre::Real u0=face%2==0?0.0f:0.45f,u1=face%2==0?1.0f:0.55f;',
+    'bundle.textureCoord(corner==0?u0:u1,static_cast<Ogre::Real>(ring));')
+assert bundle.index('"GhostCableBundle"') < bundle.index('"GhostCableClamp"'), 'cables section 0, clamps section 1'
+assert 'bundle.colour(' not in bundle, 'the texture carries the colours and the wear, no vertex colours'
+assert 'look.mWires' not in shape and 'GhostHoseWire' not in shape, 'the ribbed tube carries no wires any more'
+for removed in ('mTwist', 'GhostHoseWireTwist', '"GhostHoseColour"', 'wearGhostCable', 'ghostHoseConfigColour',
+                '"GhostHoseGlow"', 'GhostHoseWireColour'):
+    assert removed not in creature_source, ('no wound wires, vertex colours or glow of the bundle any more', removed)
+has(visuals, 'brass couplings of the template', 'coupling->setMaterialName("GhostCableCoupling","Graphics");')
+# With the cannon in the hand the bundle passes beside the hip, outside the hunter's own mesh on the port's side; the
+# waypoint follows the hip bone; the bundle faces the camera
+has(visuals, 'the waypoint beside the hip and the view of the camera',
+    'const Ogre::Real reach=ghostMeshSideReach(creatureEntity->getMesh(),sign,hipPlace.z-0.08f*creatureHeight,',
+    'const Ogre::Vector3 waypoint(sign*(reach+GHOST_BUNDLE_HIP_CLEARANCE*creatureHeight),hipPlace.y,hipPlace.z);',
+    'mGhostHipOffset=hip->_getBindingPoseInverseOrientation()*(waypoint+hip->_getBindingPoseInversePosition());',
+    'if(beaming && !mGhostHipBone.empty() && body->hasSkeleton() && body->getSkeleton()->hasBone(mGhostHipBone))',
+    'waypoint=getEntityNode()->_getFullTransform()*(hip->_getDerivedPosition()+hip->_getDerivedOrientation()*mGhostHipOffset);',
+    'viewport->getCamera()->getDerivedDirection():Ogre::Vector3::ZERO;',
+    'shapeGhostCableBundle(*mGhostHose,port,portOut,rear,rearOut,radius,via,view,portEnd,rearEnd);')
+has(body(creature_source, 'static Ogre::ColourValue shadeGhostHose('), 'glow plus light from above for other cables',
     'const Ogre::Real light=glow+(1.0f-glow)*(0.5f+0.5f*normal.z);')
 look_source = body(creature_source, 'static const GhostHoseLook& ghostHoseLook()')
-has(look_source, 'every look value comes from rooms.cfg', 'ghostHoseConfigColour("GhostHoseColour")',
-    'config.getRoomConfigUInt32("GhostHoseWireCount")', 'ghostHoseConfigColour("GhostHoseWireColour"+std::to_string(wire))',
-    'config.getRoomConfigDouble("GhostHoseWireRadius")', 'config.getRoomConfigDouble("GhostHoseWireTwist")',
-    'config.getRoomConfigDouble("GhostHoseGlow")', 'config.getRoomConfigDouble("GhostHoseWireEndInset")')
-has(body(creature_source, 'static Ogre::ColourValue ghostHoseConfigColour('), 'red,green,blue parsing',
-    'if(!(stream>>red>>comma1>>green>>comma2>>blue) || comma1!=\',\' || comma2!=\',\')')
-# The shaping still happens every frame for the hose in the hand and in the holster (asserted above), so the wires move
-# with every sag of the hose.
+has(look_source, 'the bundle values come from rooms.cfg', 'result.mCables=config.getRoomConfigUInt32("GhostHoseWireCount");',
+    'config.getRoomConfigDouble("GhostHoseWireRadius")', 'config.getRoomConfigDouble("GhostHoseWireEndInset")')
+# The shaping happens every frame for the bundle in the hand and in the holster (asserted above), so the cables move
+# with every sag of the bundle.
 
-
-def colour(key):
-    values = [float(value) for value in config_value(key).split(',')]
-    assert len(values) == 3 and all(0 <= value <= 1 for value in values), key
-    return values
-
-
-# The wire and hose look are own rows of config/rooms.cfg: without the content only the names are checked
+# The bundle look is own rows of config/rooms.cfg: without the content only the names are checked
 if not CONTENT:
-    assert not re.search(r'(?i)ghostbust|proton|ecto-?1|slimer', rooms + shape), 'no names of other games or films'
-    missing_content.append('config/rooms.cfg (hose and wire look and the wire model)')
+    assert not re.search(r'(?i)ghostbust|proton|ecto-?1|slimer', rooms + shape + bundle), 'no names of other games or films'
+    missing_content.append('config/rooms.cfg (cable bundle look and the cable model)')
     content_packages.unchecked('check_ghost_hunter_pose', missing_content)
-    print('ghost hunter pose, cannon aim, hose and wires: ok')
+    print('ghost hunter pose, cannon aim, flat textured bundle of four cables with brass clamps: ok')
     sys.exit(0)
 wire_count = int(config_value('GhostHoseWireCount'))
-wires = [colour('GhostHoseWireColour%d' % n) for n in range(1, wire_count + 1)]
-assert not re.search(r'^\s*GhostHoseWireColour%d\s' % (wire_count + 1), rooms, re.M), 'no unused wire colour'
-hose_tint = colour('GhostHoseColour')
-glow = float(config_value('GhostHoseGlow'))
+for removed in ('GhostHoseColour', 'GhostHoseWireTwist', 'GhostHoseGlow', 'GhostHoseWireColour1'):
+    assert not re.search(r'^\s*' + removed + r'\s', rooms, re.M), ('no row of the ribbed hose or of vertex colours', removed)
 wire_share = float(config_value('GhostHoseWireRadius'))
-twist = float(config_value('GhostHoseWireTwist'))
 end_inset = float(config_value('GhostHoseWireEndInset'))
-for key in ('GhostHoseColour', 'GhostHoseGlow', 'GhostHoseWireCount', 'GhostHoseWireColour1', 'GhostHoseWireTwist',
-            'GhostHoseWireRadius', 'GhostHoseWireEndInset'):
+for key in ('GhostHoseWireCount', 'GhostHoseWireRadius', 'GhostHoseWireEndInset'):
     documented(key)
-assert wire_count >= 4 and len(wires) == wire_count
-
-
-def hue_name(rgb):
-    top = max(rgb)
-    names = [name for name, value in zip(('red', 'green', 'blue'), rgb) if value == top]
-    second = sorted(rgb)[1]
-    if second > 0.6 * top:
-        return 'mixed'
-    return names[0]
-
-
-hues = [hue_name(rgb) for rgb in wires]
-assert {'red', 'green', 'blue'} <= set(hues), ('red, blue and green wires', hues)
-assert len(set(tuple(rgb) for rgb in wires)) == wire_count, 'every wire has its own colour'
-for rgb in wires:
-    # Bright and saturated: one channel near full, one near zero; even the shadowed underside keeps it vivid
-    assert max(rgb) >= 0.9 and min(rgb) <= 0.2, ('saturated', rgb)
-    assert glow * max(rgb) >= 0.5, ('bright on the underside too', glow, rgb)
-assert 0.4 <= glow < 1.0, 'shaded so the wires read as round, but always bright'
-# The hose under the wires no longer reads white: tint x mean rubber texture, fully lit, stays dark
-try:
-    from PIL import Image
-    if texture is None:
-        raise ImportError('the texture is content and not present')
-    pixels = Image.open(texture).convert('RGB').resize((64, 64))
-    mean = [sum(p[i] for p in pixels.getdata()) / (64 * 64 * 255.0) for i in range(3)]
-except ImportError:
-    mean = [0.3, 0.29, 0.26]  # measured once: mean of GhostPackRubber.png 77/73/65 of 255
-assert all(t * m <= 0.35 for t, m in zip(hose_tint, mean)), ('dark hose, not white', hose_tint, mean)
-# The wires fit inside the steel couplings at both ends (sleeve 1.35 hose radii out, 2 hose radii long, see
-# check_ghost_assets.py: bounds -1.35..1.35 across, -0.3..2.0 along) and lie on the rib crests
-assert 1.0 + 2.0 * wire_share < 1.35 and 0.05 <= wire_share, ('thin wires inside the coupling sleeve', wire_share)
-assert 0.0 < end_inset < 2.0, 'the wires end inside the coupling sleeve'
-assert 1.0 <= twist <= 5.0, 'twisted round the hose, a few turns from the pack to the cannon'
+# Fixed for the approved gear template: four cables, each 0.2 hose radii thick. Measured on geistergeraet.png the
+# bundle of four is 71 pixels across and the pack, holster to strap, about 700 wide (its box 580): a tenth of it. The
+# hose radius is 2.5 % of the hunter's height and the pack 36 % of it high, 0.508 / 0.46 of that wide.
+assert wire_count == 4, wire_count
+assert abs(wire_share - 0.2) < 1e-9, wire_share
+pack_width = 0.36 * (0.508 / 0.46)
+bundle_share = 2 * wire_count * 0.025 * wire_share / pack_width
+assert abs(bundle_share - 71 / 700) < 0.01, ('the bundle as wide as in the template', bundle_share)
+# The couplings are GHOST_BUNDLE_COUPLING (0.7) hose radii in size: their sleeve reaches 1.35 x 0.7 hose radii out and
+# 2 x 0.7 along (check_ghost_assets.py: bounds -1.35..1.35 across, -0.3..2.0 along); the flat bundle fits inside it
+# and the cables end inside it
+has(creature_source, 'couplings sized to the bundle', 'static const Ogre::Real GHOST_BUNDLE_COUPLING=0.7f;')
+assert wire_count * wire_share <= 1.35 * 0.7, ('the bundle fits inside the coupling', wire_share)
+assert 1.35 * 0.7 <= 1.25 * wire_count * wire_share, 'the coupling only a little wider than the bundle, as in the template'
+assert 0.0 < end_inset < 2.0 * 0.7, ('the cables end inside the coupling sleeve', end_inset)
+# The clamps of the template: about 38 pixels long on cables of 18, about 2.1 cable widths
+assert abs(0.9 / (2 * wire_share) - 2.1) < 0.2
 
 
 def hose_frame(port, port_out, rear, rear_out, radius, t):
-    """Model of the frame lambda of shapeGhostHose: centre, tangent, side, up at t."""
+    """Model of the frame lambda of shapeGhostCableBundle: centre, tangent, side, up at t."""
     span = length(sub(rear, port))
     reach = 0.4 * span + 4 * radius
     sag = (0.0, 0.0, -0.18 * span - 2 * radius)
@@ -601,8 +614,8 @@ def hose_frame(port, port_out, rear, rear_out, radius, t):
     return centre, tangent, side, cross(tangent, side)
 
 
-def wire_cores(port, port_out, rear, rear_out, radius):
-    """Model of the wire section: the core line of every wire, ring by ring."""
+def cable_cores(port, port_out, rear, rear_out, radius):
+    """Model of the cable section: the core line of every cable, ring by ring, and the share range they run over."""
     span = length(sub(rear, port))
     reach = 0.4 * span + 4 * radius
     sag = (0.0, 0.0, -0.18 * span - 2 * radius)
@@ -610,18 +623,17 @@ def wire_cores(port, port_out, rear, rear_out, radius):
     speed_rear = 3 * length(add(mul(rear_out, reach), sag))
     first = min(0.25, end_inset * radius / speed_port)
     last = max(0.75, 1 - end_inset * radius / speed_rear)
+    thickness = radius * wire_share
     result = []
-    for wire in range(wire_count):
+    for cable in range(wire_count):
+        offset = (cable - 0.5 * (wire_count - 1)) * 2.0 * thickness
         line = []
         for ring in range(rings + 1):
-            share = ring / rings
-            t = first + (last - first) * share
+            t = first + (last - first) * ring / rings
             centre, tangent, side, up = hose_frame(port, port_out, rear, rear_out, radius, t)
-            turn = 2 * math.pi * (wire / wire_count + twist * share)
-            out = add(mul(side, math.cos(turn)), mul(up, math.sin(turn)))
-            line.append((t, centre, add(centre, mul(out, radius + radius * wire_share)), tangent))
+            line.append((t, centre, add(centre, mul(side, offset)), tangent, up))
         result.append(line)
-    return result
+    return result, first, last
 
 
 for _ in range(150):
@@ -629,37 +641,51 @@ for _ in range(150):
     if length(sub(rear, port)) < 0.2:
         continue
     rear_out = unit((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.2, 0.2)))
-    lines = wire_cores(port, (-1.0, 0.0, 0.0), rear, rear_out, radius)
+    lines, first_share, last_share = cable_cores(port, (-1.0, 0.0, 0.0), rear, rear_out, radius)
     for line in lines:
-        for t, centre, core, tangent in line:
-            # on the rib crests of the same sagging curve, every frame
-            assert abs(length(sub(core, centre)) - radius * (1 + wire_share)) < 1e-9
-            assert abs(dot(sub(core, centre), tangent)) < 1e-9
-        # from the pack's coupling to the cannon's coupling: both ends lie inside a sleeve, within 2 radii of the hose end
+        for t, centre, core, tangent, up in line:
+            # flat: every cable lies across the curve, level with the bundle's middle, on the same sagging curve
+            assert abs(dot(sub(core, centre), tangent)) < 1e-9 and abs(dot(sub(core, centre), up)) < 1e-9
         first, last = line[0], line[-1]
-        assert length(sub(first[1], port)) <= 2.0 * radius + 1e-9 and length(sub(last[1], rear)) <= 2.0 * radius + 1e-9, \
+        assert length(sub(first[1], port)) <= 1.2 * radius + 1e-9 and length(sub(last[1], rear)) <= 1.2 * radius + 1e-9, \
             (length(sub(first[1], port)) / radius, length(sub(last[1], rear)) / radius)
-        assert length(sub(first[1], port)) > 0.5 * radius, 'the wire end hides in the coupling, not at the hose mouth'
+        assert length(sub(first[1], port)) > 0.3 * radius, 'the cable end hides in the coupling, not at the mouth'
         steps = [length(sub(line[i + 1][2], line[i][2])) for i in range(rings)]
-        assert max(steps) < 0.1 * sum(steps), 'a continuous wire without jumps'
+        assert max(steps) < 0.1 * sum(steps), 'a continuous cable without jumps'
         assert sum(steps) > length(sub(rear, port)) - 4.0 * radius, 'it runs the whole way from the pack to the cannon'
-    # the wires are spread evenly round the hose and twist: at the middle they sit at different sides
-    middle = [line[rings // 2][2] for line in lines]
-    for a in range(wire_count):
-        for b in range(a + 1, wire_count):
-            assert length(sub(middle[a], middle[b])) > 0.5 * radius, 'the wires do not lie on top of each other'
-# Fixed vertex count of the wire section: rebuilt in place
-assert wire_count * (rings + 1) * 7 == wire_count * 903
-# Shaded colours of the model: top lit fully, underside at the glow share, never white
-for rgb in wires + [hose_tint]:
-    for normal_z in (-1.0, 0.0, 1.0):
-        light = glow + (1 - glow) * (0.5 + 0.5 * normal_z)
-        shaded = [value * light for value in rgb]
-        assert max(shaded) <= 1.0
-    if rgb is not hose_tint:
-        assert min(rgb) * 1.0 <= 0.2, 'no wire is white or grey'
+    for ring in range(rings + 1):
+        for a in range(wire_count - 1):
+            gap = length(sub(lines[a + 1][ring][2], lines[a][ring][2]))
+            assert abs(gap - 2.0 * radius * wire_share) < 1e-9, ('cables touch side by side', gap)
+    assert all(first_share < share < last_share for share in (0.25, 0.5, 0.75)), (first_share, last_share)
+# The texture lane of a cable: its top edge (across 0) on the cable's top, its bottom edge (across 1) underneath,
+# inside the cable's own quarter of the texture
+for cable in range(wire_count):
+    for k in range(7):
+        angle = 2 * math.pi * k / 6
+        across = 0.5 - 0.5 * math.sin(angle)
+        u = (cable + 0.06 + 0.88 * across) / wire_count
+        assert cable / wire_count < u < (cable + 1) / wire_count
+    assert 0.5 - 0.5 * math.sin(math.pi / 2) == 0.0 and 0.5 - 0.5 * math.sin(-math.pi / 2) == 1.0
+# Fixed vertex counts, rebuilt in place: four cables of 129 rings of 7 vertices, three clamps of 2 rings of 17 vertices
+# (each clamp four flat faces of four vertices)
+assert wire_count * (rings + 1) * 7 == 3612 and 3 * 4 * 4 == 48
+# Owner review of 2026-11-28: the fist is closed round the wand's pistol grip, also while the wand aims at the ghost.
+# The grip's middle, measured once on models/GhostCaptureGun.mesh (the round grip bar below the barrel, -0.07 to -0.08
+# to the side of -0.086 to 0.086, 0.13 to 0.22 of 0.425 along the barrel axis, parallel to it), sits on the hand bone,
+# the barrel turned above the fist; the bundle enters the wand at the end of its rear stock, behind the fist.
+has(creature_source, 'the pistol grip in the fist', 'static const Ogre::Vector3 GHOST_CANNON_GRIP(0.5f,0.065f,0.41f);',
+    'static const Ogre::Real GHOST_CANNON_STOCK=0.72f;',
+    'return bounds.getMinimum()+bounds.getSize()*GHOST_CANNON_GRIP;',
+    'grip->setPosition(-(mount*(ghostCannonGrip(*mGhostCaptureGun)*scale)));')
+has(body(creature_source, 'static void aimGhostCannon('), 'the wand turns about its grip',
+    'grip->setPosition(-(grip->getOrientation()*(ghostCannonGrip(cannon)*grip->getScale())));',
+    'const Ogre::Vector3 barrelSide=wanted*Ogre::Vector3::UNIT_Y;', 'const Ogre::Vector3 above=Ogre::Vector3::UNIT_Z-shown*shown.z;',
+    'wanted=Ogre::Quaternion(Ogre::Radian(angle),shown)*wanted;')
+assert abs(0.175 / 0.425 - 0.41) < 0.005 and abs((-0.075 + 0.0863) / 0.1726 - 0.065) < 0.005, 'the measured grip middle'
+assert abs((0.0385 + 0.0863) / 0.1726 - 0.72) < 0.01, 'the measured end of the stock'
 wire_block = material_block('GhostHoseWire') if GHOST_MATERIAL else ''
-assert not re.search(r'(?i)ghostbust|proton|ecto-?1|slimer', rooms + shape + wire_block), \
+assert not re.search(r'(?i)ghostbust|proton|ecto-?1|slimer', rooms + shape + bundle + wire_block), \
     'no names of other games or films'
 content_packages.unchecked('check_ghost_hunter_pose', missing_content)
-print('ghost hunter pose, cannon aim, hose and wires: ok')
+print('ghost hunter pose, cannon aim, flat textured bundle of four cables with brass clamps: ok')

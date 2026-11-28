@@ -38,7 +38,7 @@ const uint32_t MAX_PACKAGES = 64;
 //! \brief Most bytes of one package name on the wire.
 const uint32_t MAX_NAME_BYTES = 64;
 
-//! \brief Text in front of the missing package names in the message the refused client shows.
+//! \brief Text in front of the missing package names in the log message of a refused client.
 const char* const MISSING_PACKAGES_PREFIX = "Missing content package(s): ";
 
 //! \brief True when a count read from a packet is a valid number of package names.
@@ -109,17 +109,24 @@ void writeList(Packet& packet, const std::vector<std::string>& names)
     }
 }
 
-//! \brief The message the refused client shows: MISSING_PACKAGES_PREFIX and the names, separated by ", ".
-inline std::string missingMessage(const std::vector<std::string>& missing)
+//! \brief The names of the missing packages, separated by ", ".
+inline std::string joinNames(const std::vector<std::string>& missing)
 {
-    std::string message(MISSING_PACKAGES_PREFIX);
+    std::string names;
     for(std::vector<std::string>::const_iterator it = missing.begin(); it != missing.end(); ++it)
     {
         if(it != missing.begin())
-            message += ", ";
-        message += *it;
+            names += ", ";
+        names += *it;
     }
-    return message;
+    return names;
+}
+
+//! \brief The English message of the log: MISSING_PACKAGES_PREFIX and the names, separated by ", ". The refused
+//! client shows the text "ui.multiplayer.missing_packages" of the language files with these names instead.
+inline std::string missingMessage(const std::vector<std::string>& missing)
+{
+    return std::string(MISSING_PACKAGES_PREFIX) + joinNames(missing);
 }
 
 }

@@ -12,21 +12,22 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
+# Roster change (CREATURE-ROSTER W4a): the equipment column of the roster plan (sections 2-4) with the equipment that exists today;
+# the weapons still missing (mace, spear, cleaver, bombs, throwing spears) are an open item of the content split
 ASSIGNMENTS = {
-    'Orc': 'BasicAxeOrc', 'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger',
-    'Gnome': 'Wand', 'Adventurer': 'AdventurerSword', 'Skeleton': 'BasicSword', 'Dwarf1': 'HandAxe',
-    'Dwarf2': 'BasicHammerDwarf2', 'Wizard': 'WizardStaff', 'Lich': 'StaffLich', 'LizardMan': 'Staff',
+    'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'AdventurerSword',
+    'Skeleton': 'SkeletonSword', 'Wizard': 'WizardStaff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
+    'RunelordDwarf': 'BasicHammer', 'Priestess': 'Staff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
 }
 UNCHANGED = {
-    'Kobold': ('KoboldPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
-    'LavaSpawn': ('Sabre', 'RustyShield'), 'Goblin': ('Knife', 'none'),
-    'Monk': ('RustySword', 'RustyShield'), 'Knight': ('KnightSword', 'KnightShield'),
-    'DarkElf': ('Crossbow', 'none'), 'Elf': ('none', 'Bow'),
-    'RunelordDwarf': ('RustySword', 'RustyShield'), 'NatureMonster': ('RustySword', 'PaladinShield'),
+    'Kobold': ('KoboldPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
+    'Knight': ('KnightSword', 'KnightShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
+    'Dwarf2': ('BasicHammerDwarf2', 'RustyShield'), 'Paladin': ('none', 'PaladinShield'),
+    'DarkElf': ('Knife', 'Knife'), 'Elf': ('none', 'Bow'),
     'Defender': ('DefenderWeapon', 'none'),
 }
-UNARMED = ('Rat', 'Spider', 'Roach', 'CaveHornet', 'Slime', 'Scarab', 'TentacleAlbine', 'TentacleGreen',
-           'Wyvern', 'Dragon', 'Champion', 'Kreatur')
+UNARMED = ('Monk', 'Hunter', 'Vampire', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
+           'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'Champion')
 # Own entries of the heroes (look only) -> the entry each one copies, so a hero with an own weapon model carries the
 # values of today; DwarfWarriorShield, DarkElfDagger, PriestessStaff and RunelordHammer have no spawn row yet
 HERO_COPIES = {
@@ -35,20 +36,22 @@ HERO_COPIES = {
     'WizardStaff': 'Staff', 'PriestessStaff': 'Staff', 'RunelordHammer': 'BasicHammer',
 }
 TYPES = {
-    'sword': (('RustySword', 'BasicSword', 'ShortSword', 'Sabre', 'T2SwordGood', 'AdventurerSword', 'KnightSword'), 1),
+    'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood', 'AdventurerSword',
+              'KnightSword'), 1),
     'dagger': (('Knife', 'RitualDagger', 'DarkElfDagger'), 1),
-    'axe': (('BasicAxe', 'BasicAxeOrc', 'MinotaurAxe'), 2),
-    'staff': (('Staff', 'StaffLich', 'WizardStaff', 'PriestessStaff'), 2), 'bow': (('Bow',), 2), 'crossbow': (('Crossbow',), 2),
+    'axe': (('BasicAxe', 'MinotaurAxe'), 2),
+    'staff': (('Staff', 'StaffLich', 'LizardManStaff', 'WizardStaff', 'PriestessStaff'), 2), 'bow': (('Bow',), 2),
     'tool': (('KoboldPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
-    'wand': (('Wand',), 1),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
 EXPECTED_TYPES.update({name: ('sword', 2) for name in ('Longsword', 'T3SwordGood', 'T4SwordGood', 'DefenderWeapon')})
 EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammer', 'BasicHammerDwarf2', 'RunelordHammer')})
 EXPECTED_TYPES.update({name: ('hammer', 2) for name in ('T2HammerGood', 'T3HammerGood', 'T4HammerGood')})
 EXPECTED_TYPES['HandAxe'] = ('axe', 1)
-EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'KnightShield',
-                                                  'PaladinShield', 'DwarfWarriorShield')})
+# The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
+EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
+EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield',
+                                                  'KnightShield', 'PaladinShield', 'DwarfWarriorShield')})
 EXPECTED_TYPES.update({f'T{tier}Shield{side}': ('shield', 1) for tier in (2, 3, 4) for side in ('Good', 'Evil')})
 # The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg; the class Dwarf1 uses
 # Jaeger.mesh) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
@@ -60,7 +63,11 @@ PARENTS = {
     'LizardMan': ('Lizardman', 'RightHand'), 'Skeleton': ('skeleton', 'RightHand'),
     'Lich': ('lich', 'RightHand'), 'PitDemon': ('PitDemon', 'RightHand'),
 }
-NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1, 'Wand': 2}
+NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1}
+# The material each of these weapon models names: the shared surface, or the own material of the approved Meshy
+# weapon of its keeper creature that replaced the primitive model (club, trident, ritual dagger, 2026-11-27)
+WEAPON_MATERIALS = {'HandAxe': 'ArmamentWeapons', 'Club': 'ClubMeshy', 'Trident': 'TridentMeshy',
+                    'RitualDagger': 'RitualDaggerMeshy'}
 
 
 # Read a tracked production input without invoking any asset tools; a data table of config/ comes with its own rows
@@ -146,14 +153,16 @@ def check_equipment(equipment):
             assert float(item.get(field, '0')) == 0, (name, field)
         assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
     for name in ('BasicSword', 'BasicAxe', 'BasicHammer', 'Staff', 'BasicAxeOrc',
-                 'BasicHammerDwarf2', 'StaffLich'):
+                 'BasicHammerDwarf2', 'StaffLich', 'LizardManStaff', 'SkeletonSword'):
         for field in ('PhysicalDamage', 'PhysicalDamageMin', 'MagicalDamage', 'MagicalDamageMin',
                       'ElementDamage', 'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense'):
             assert float(equipment[name][field]) == 0, (name, field)
     # The copies differ from their originals only in Name, MeshName and the name the player reads (DisplayName,
     # plan INGAME-QS-11 K6), which every equipment has
-    for name, original in (('BasicAxeOrc', 'BasicAxe'), ('BasicHammerDwarf2', 'BasicHammer'), ('StaffLich', 'Staff'),
-                           ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club')):
+    for name, original in (('BasicAxeOrc', 'HandAxe'), ('BasicHammerDwarf2', 'BasicHammer'), ('StaffLich', 'Staff'),
+                           ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club'),
+                           ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'),
+                           ('OrcShield', 'RustyShield')):
         expected = dict(equipment[original], Name=name, MeshName=name + '.mesh')
         expected.pop('DisplayName', None)
         copy = dict(equipment[name])
@@ -228,7 +237,7 @@ def check_assets():
     texture = data('materials/textures/ArmamentWeaponsSurface.png').read_bytes()
     assert texture[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', texture[16:24]) == (64, 64)
     for name in NEW_WEAPONS:
-        assert b'ArmamentWeapons' in data('models/' + name + '.mesh').read_bytes(), name
+        assert WEAPON_MATERIALS[name].encode('ascii') in data('models/' + name + '.mesh').read_bytes(), name
     assert b'StaffLich.skeleton' in data('models/StaffLich.mesh').read_bytes()
 
 
@@ -246,7 +255,7 @@ def check_source():
         'Explicit type overrides must survive a changed mesh on an inherited legacy definition'
     fallback = body(weapon, 'std::string Weapon::getWeaponType() const')
     assert 'if(!mWeaponType.empty())' in fallback and 'return mWeaponType;' in fallback
-    for keyword in ('shield', 'bow', 'axe', 'hammer', 'mace', 'spear', 'lance', 'pike', 'dagger', 'knife', 'staff', 'wand'):
+    for keyword in ('shield', 'bow', 'axe', 'hammer', 'mace', 'spear', 'lance', 'pike', 'dagger', 'knife', 'staff'):
         assert 'mesh.find("' + keyword + '")' in fallback, keyword
     reaction = body(read('source/render/CreatureCombatReactions.cpp'), 'std::string weaponKind(')
     assert 'weapon->getWeaponType()' in reaction and 'getMeshName' not in reaction
@@ -254,10 +263,10 @@ def check_source():
     for condition, kind in re.findall(r'if\((.*?)\)\s*return "(\w+)";', reaction):
         for name in re.findall(r'type == "(\w+)"', condition):
             actual[name] = kind
-    expected = {'axe': 'Axe', 'shield': 'Shield', 'bow': 'Bow', 'crossbow': 'Bow',
+    expected = {'axe': 'Axe', 'shield': 'Shield', 'bow': 'Bow',
                 'club': 'Hammer', 'mace': 'Hammer', 'hammer': 'Hammer', 'scepter': 'Hammer',
                 'spear': 'Spear', 'polearm': 'Spear', 'javelin': 'Spear', 'dagger': 'Dagger',
-                'throwing': 'Dagger', 'claw': 'Dagger', 'staff': 'Staff', 'wand': 'Staff', 'orb': 'Staff'}
+                'throwing': 'Dagger', 'claw': 'Dagger', 'staff': 'Staff', 'orb': 'Staff'}
     assert actual == expected, (actual, expected)
     assert reaction.rstrip().endswith('return "Sword";')
     defence = read('source/entities/DefenceChance.h')

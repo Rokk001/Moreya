@@ -56,7 +56,14 @@ def mesh_exists(name):
 # of the arena (counted on the integration branch; was 219)
 # 222 since every finished trap of the workshop shows the TrapCrate mesh (counted on the branch; was 221); 227 with
 # the clip props jug, die, flask, rattle and bucket (counted on the integration branch); 229 with the own items
-# MinotaurAxe and CyclopsClub of the neutral creatures, 238 with the nine hero weapon items (counted on the branch)
+# MinotaurAxe and CyclopsClub of the neutral creatures (counted on the branch)
+# 228 since Pile_VeteranScarab.mesh was removed with the VeteranScarab class (Mario 2026-11-27; counted on
+# feature/creature-roster after the merge of main; was 229); 230 with the look-only weapons
+# LizardManStaff and SkeletonSword of the lizardman and the skeleton, 231 with the orc's OrcShield (counted on
+# feature/keeper-weapons)
+# 230 since Wand.mesh was removed with the wand (Mario 2026-11-27; counted on feature/drop-items-roster; was 231)
+# 229 since Crossbow.mesh was removed with the crossbow (Mario 2026-11-27; counted on feature/drop-items-roster; was 230)
+# 238 with the nine hero weapon and shield items (counted on feature/hero-weapons-main after the merge of main)
 LISTED = 238
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')

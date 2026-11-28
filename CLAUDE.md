@@ -45,6 +45,7 @@ These instructions apply to every change made to this repository with an AI assi
 
 ## Binary and large archive files
 
+- Before writing anything to the G: share, read `README-BINARIES.md` and follow it: only binary files of a plan go there, into that plan's folder; never backups or worktree copies, outputs, logs, caches, scratch or review images, and never text. Run its store check before reporting a file as stored.
 - Binary and large archive files (Blender sources, renders, zips, backups, exports and any non-text file that is not a tracked game asset) are never stored in the Git repository.
 - Asset sources live outside the repository in the folder named by the environment variable ODP_ASSETS_SRC; scripts and checks read them from there, else from <repo>/assets-src. Never create assets-src inside a worktree; save new asset sources directly under ODP_ASSETS_SRC.
 
@@ -99,9 +100,13 @@ Diese Pfade direkt verwenden, nie danach suchen.
 
 - Work on a feature or fix branch never runs a full build.
 - Before a branch is merged into main, the current origin/main is merged into it and all conflicts are
-  resolved so that the content of both sides is kept completely; the result must compile, and all check scripts (including
-  those in source/tests that compile small C++ probes with cl) and the load test must be green.
-- Every release build that is merged into main and deployed gets the next build number (version 0.7.3.N); branch and test builds use build number 0. Major, minor and patch version change only on the owner's explicit instruction. When major, minor or patch changes (for example 0.7.3 to 0.7.4), the build number starts again at 1 (0.7.4.1); otherwise every release build only increases the last digit. `scripts/next-build-number.py` computes N by comparing OD_MAJOR_VERSION, OD_MINOR_VERSION and OD_PATCH_LEVEL in CMakeLists.txt with the last deployed state.
+  resolved so that the content of both sides is kept completely; the release build must succeed and the load test must
+  be green.
+- The full check run (all check scripts, including those in source/tests that compile small C++ probes with cl) runs
+  only for a main release: a release build in which major, minor or patch changes (for example 0.7.4.N to 0.7.5.1).
+  A release build that only increases the build number (0.7.4.N to 0.7.4.N+1) runs no full check run. Feature and fix
+  branches still run the checks of the files they change before they are pushed.
+- Every release build that is merged into main and deployed gets the next build number (version 0.7.3.N); branch and test builds use build number 0. Major, minor and patch version change only on the owner's explicit instruction: never automatically; an agent may at most propose such a version change (for example 0.7.4.N to 0.7.5.1), and the owner decides. When major, minor or patch changes (for example 0.7.3 to 0.7.4), the build number starts again at 1 (0.7.4.1); otherwise every release build only increases the last digit. `scripts/next-build-number.py` computes N by comparing OD_MAJOR_VERSION, OD_MINOR_VERSION and OD_PATCH_LEVEL in CMakeLists.txt with the last deployed state.
 
 ## Working rules
 
@@ -112,7 +117,7 @@ Diese Pfade direkt verwenden, nie danach suchen.
 - Check scripts use fixed expected values that match the state of the branch, counted once and named in the commit; they never derive the expected value at run time from the code under test. A check that is red on the branch and green on `origin/main` is a regression of the branch and is fixed on the branch, never in the check.
 - Review fixes go into a fix branch from the tip of `main`; they are never pushed to a pull request head unless the owner orders it separately.
 - Technical test adjustments (stubs, sample texts, calls, formal adaption of a check to a new layout) are done without asking; gameplay behaviour, values and level layout are the owner's decisions.
-- Before removing a worktree: back up uncommitted and untracked files, verify the backup byte for byte, then run `git worktree remove` without `--force`. If the backup fails or HEAD is not contained in `origin/main`, remove nothing. Branches stay.
+- Before removing a worktree, follow the Git workflow (`GIT-WORKFLOW.md`, rule 9) and `README-BINARIES.md`: a worktree whose HEAD is in `origin/main` and that has no uncommitted work is removed with `git worktree remove` without `--force`; work that is not in `origin/main` is first kept as a tag `archive/<name>`; untracked outputs, logs and caches are dropped, any other untracked file is reported to the owner before removal. Nothing is copied to G: or any other drive as a backup. Branches stay.
 - Sounds are real recordings under CC0 or CC-BY, with author, licence and source URL in the CREDITS entry of the same commit; never synthesized or generated files.
 - Internal planning documents, design reference images and notes are never stored in this repository and never referenced from tracked files.
 - No absolute personal paths in tracked files: use the file name, a neutral word or an environment variable.

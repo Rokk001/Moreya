@@ -1,4 +1,4 @@
-"""Validate the equipment catalogue, prices and actual creature weapon compatibility.
+"""Validate the equipment catalogue, its group and family paths, prices and actual creature weapon compatibility.
 
 The catalogue config/items.cfg lives in a content package (found through scripts/content_packages.py); without the
 content the check names the catalogue as not checked and passes."""
@@ -12,6 +12,27 @@ import content_packages  # noqa: E402
 KINDS = {"Damage%", "MaxHP%", "CritChance", "Defense%", "AttackRating%", "DefenseRating%",
          "MoveSpeed%", "Avoid", "Cooldown%", "DamageAttribute", "Life", "Mana", "ManaCost%",
          "Wakefulness%", "Dig%", "Claim%", "Carry%"}
+# Path lines per (Group, Path) of the effect-based assignment to the new roster, counted once on the branch
+# feature/drop-items-roster after the moves and the 46 new lines of the drop items plan: one line per path, slot
+# and weapon class that a creature of the path carries.
+PATH_COUNTS = {
+    ("tank", "Ironclad"): 10, ("tank", "Evader"): 10, ("tank", "Regenerator"): 10,
+    ("healer", "Renewer"): 6, ("healer", "Mender"): 6, ("healer", "Warder"): 6,
+    ("supporter", "Empowerer"): 6, ("supporter", "Binder"): 6, ("supporter", "Blighter"): 6,
+    ("warrior", "Slayer"): 6, ("warrior", "Ravager"): 6, ("warrior", "Reaver"): 6,
+    ("skirmisher", "Assassin"): 6, ("skirmisher", "Venomist"): 6, ("skirmisher", "Whirlwind"): 6,
+    ("marksman", "Sharpshooter"): 5, ("marksman", "Poisoner"): 5, ("marksman", "Barrager"): 5,
+    ("mage", "Pyromancer"): 5, ("mage", "Sparkcaller"): 5, ("mage", "Witherer"): 5,
+    ("worker", "Delving"): 5, ("worker", "Claiming"): 5, ("worker", "Survival"): 5,
+    ("family", "Arcane"): 5, ("family", "Demon"): 5, ("family", "Greenskin"): 8, ("family", "Dwarf"): 6,
+    ("family", "Elf"): 6, ("family", "Human"): 7, ("family", "Undead"): 6, ("family", "Dragonkin"): 5,
+    ("family", "Workfolk"): 5, ("family", "Beastkin"): 5, ("family", "Stonekin"): 5, ("family", "Vermin"): 4,
+    ("family", "Bloodbound"): 5,
+}
+# Weapon and shield lines whose WeaponClass no creature of their group or family spawns with (counted once on the
+# branch feature/drop-items-roster): none, the lines that named a class their path does not carry moved to paths that
+# carry it and the wand and crossbow lines left the game.
+UNWEARABLE = set()
 
 
 def read(name):
@@ -39,18 +60,25 @@ def value(block, key):
 
 
 def main():
-    """Assert every prescribed catalogue count, quality, range, price and weapon class (the catalogue is named as not
-    checked when the content is not present)."""
+    """Assert every prescribed catalogue count, path, quality, range, price and weapon class (the catalogue is named as
+    not checked when the content is not present)."""
     if content_packages.data_file(ROOT, "config/items.cfg") is None:
         content_packages.unchecked("check_items_cfg", ["config/items.cfg"])
         return
     items = blocks(read("config/items.cfg"), "Item")
-    assert len(items) == 187, "expected five Poor and 182 path lines"
+    assert len(items) == 224, "expected five Poor and 219 path lines"
     equipment = {value(block, "Name"): block for block in blocks(read("config/equipments.cfg"), "Equipment")}
     creatures = blocks(read("config/creatures.cfg"), "Creature")
     effects_source = read("source/entities/ItemEffects.cpp")
-    effect_table = effects_source.split("EFFECT_NAMES[]", 1)[1].split("};", 1)[0]
-    effects = set(re.findall(r'\{"([^"]+)",\s*"[^"]+"\}', effect_table))
+    effect_table = effects_source.split("EFFECT_IDS[]", 1)[1].split("};", 1)[0]
+    effects = set(re.findall(r'"([^"]+)"', effect_table))
+    group_paths, family_paths = set(), {}
+    for skill in blocks(read("config/creatureSkills.cfg"), "Skill"):
+        if values(skill, "Group"):
+            group_paths.add((value(skill, "Group"), value(skill, "Path")))
+        else:
+            family_paths[value(skill, "Family")] = value(skill, "Path")
+    path_counts, unwearable = {}, set()
     identifiers, displays, poor, paths = set(), set(), [], []
     for item in items:
         item_id = value(item, "Id")
@@ -63,6 +91,9 @@ def main():
         else:
             paths.append(item_id)
             assert set(qualities) == {"Common", "Rare", "Epic"}, item_id
+            owner = (value(item, "Group"), value(item, "Path"))
+            assert owner in group_paths or (owner[0] == "family" and owner[1] in family_paths.values()), (item_id, owner)
+            path_counts[owner] = path_counts.get(owner, 0) + 1
         representative = value(item, "PoorEquipment")
         if representative != "none":
             assert representative in equipment, (item_id, representative)
@@ -72,14 +103,15 @@ def main():
             for creature in creatures:
                 group = value(creature, "SkillGroup")
                 family = value(creature, "SkillFamily")
-                if not (family.casefold() == value(item, "Path").casefold() if value(item, "Group") == "family"
+                if not (family_paths.get(family) == value(item, "Path") if value(item, "Group") == "family"
                         else group == value(item, "Group")):
                     continue
                 for hand in ("WeaponSpawnR", "WeaponSpawnL"):
                     for spawned in values(creature, hand):
                         if spawned in equipment:
                             eligible.append(value(equipment[spawned], "WeaponType"))
-            assert weapon_class in eligible, (item_id, weapon_class, eligible)
+            if weapon_class not in eligible:
+                unwearable.add(item_id)
             assert value(equipment[representative], "WeaponType") == weapon_class, item_id
         for quality, block in qualities.items():
             display = value(block, "Display")
@@ -100,9 +132,12 @@ def main():
             assert all(effect.split()[0] in effects for effect in actual_effects), item_id
             price = tuple(map(float, value(block, "Price").split()))
             assert price == {"Poor": (20,), "Common": (100,), "Rare": (300, 100), "Epic": (1500, 250)}[quality], item_id
-    assert len(poor) == 5 and len(paths) == 182 and len(displays) == 546
+    assert len(poor) == 5 and len(paths) == 219 and len(displays) == 657
     assert set(poor) == {"POOR_Head", "POOR_Armour", "POOR_Boots", "POOR_Ring", "POOR_Shield"}
-    print("equipment catalogue: 187 lines, 546 distinct path displays, ranges/effects/prices/weapons passed")
+    assert path_counts == PATH_COUNTS, sorted(set(path_counts.items()) ^ set(PATH_COUNTS.items()))
+    assert unwearable == UNWEARABLE, sorted(unwearable ^ UNWEARABLE)
+    print("equipment catalogue: 224 lines, 657 distinct path displays, %d group/family paths, %d unwearable weapon lines,"
+          " ranges/effects/prices/weapons passed" % (len(PATH_COUNTS), len(UNWEARABLE)))
 
 
 if __name__ == "__main__":

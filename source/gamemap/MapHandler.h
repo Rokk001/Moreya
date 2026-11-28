@@ -70,7 +70,8 @@ namespace MapHandler
     //! Any build number of a supported release (0.7.1, 0.7.2, 0.7.4) is accepted, as is the running version.
     bool isSupportedVersionHeader(const std::string& header);
 
-    //! \brief Returns the exact reason why the last readGameMapFromFile call failed (empty if it did not fail).
+    //! \brief Returns the exact reason why the last readGameMapFromFile call failed (empty if it did not fail), as a
+    //! text reference that the menus show with Translation::resolve.
     const std::string& getLastLoadError();
 
     //! \brief Writes the game map to a level file, including the [Triggers] section if the level has a script.
@@ -127,13 +128,13 @@ namespace MapHandler
 
     //! \brief Compares a shipped level with the checksum compiled into the game.
     //! \param multiplayer True for a multiplayer game, where a changed shipped level is always rejected.
-    //! \param message Set to the reason shown to the player when the level is rejected.
+    //! \param message Set to the reason shown to the player when the level is rejected (a text reference).
     //! \return False if the level must not be loaded.
     bool checkOfficialLevel(const std::string& fileName, bool multiplayer, std::string& message);
 
     //! \brief Tells whether the editor may open a file: a shipped level only with the hidden option, and only when
     //! it passes checkOfficialLevel.
-    //! \param message Set to the reason shown to the player when the file is refused.
+    //! \param message Set to the reason shown to the player when the file is refused (a text reference).
     bool checkEditorMayOpen(const std::string& fileName, std::string& message);
 
     //! \brief Decides where an editor save of target is written (see OfficialLevels::resolveEditorSaveTarget), with

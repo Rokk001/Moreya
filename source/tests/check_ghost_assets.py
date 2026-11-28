@@ -61,9 +61,11 @@ def clips(credits):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     creatures = read('config/creatures.cfg')
-    scared = ('Rat','Roach','Spider','CaveHornet','Goblin','Adventurer','Elf','Gnome','Dwarf1','Dwarf2')
-    hunters = ('PitDemon','Troll','Skeleton','RunelordDwarf','Knight','Defender')
-    for creature in scared+hunters:
+    # Roster change: Witch, Ghoul and Hunter take the fear of Roach, Spider and Dwarf1; the Banshee takes the fear of
+    # the Rat (D23) and also hunts ghosts in the ghost room, so it needs both clip sets (as in check_ghost_config.py)
+    scared = ('Witch','Ghoul','CaveHornet','Goblin','Adventurer','Elf','Gnome','Hunter','Dwarf2','Banshee')
+    hunters = ('PitDemon','Troll','Skeleton','RunelordDwarf','Knight','Defender','Banshee')
+    for creature in sorted(set(scared+hunters)):
         block = next(block for block in re.findall(r'\[Creature\](.*?)\[/Creature\]',creatures,re.S)
             if re.search(r'^\s*Name\s+'+creature+r'\s*$',block,re.M))
         mesh = re.search(r'^\s*MeshName\s+(\S+)',block,re.M)[1]
@@ -76,8 +78,8 @@ def clips(credits):
         _, chunks = module.chunks(room_file('models/'+skeleton).read_bytes())
         animations = {name:data for kind,name,data in chunks if kind==module.ANIMATION}
         # Empty is never played (decision 936: the hunter's put-in is the generated reach pose over Idle; see
-        # check_ghost_hunter_pose), so the hunters carry Beam and Throw
-        expected = ('Scared',) if creature in scared else ('Beam','Throw')
+        # check_ghost_hunter_pose), so the hunters carry Beam and Throw; the Banshee, scared and hunter, carries both sets
+        expected = (('Scared',) if creature in scared else ())+(('Beam','Throw') if creature in hunters else ())
         for name in expected:
             assert name in animations, (creature,name)
             data = animations[name]
@@ -87,15 +89,16 @@ def clips(credits):
             assert any(kind==0x4100 for kind,bone,track in children), (creature,name,'no bone track')
         assert 'Idle' in animations and 'Walk' in animations, (creature,'prior clips lost')
 
-# Check the actual cauldron export, its reachable seat, material set and timed clips (decision 894).
+# Check the actual cauldron export, its reachable seat, material set and timed clips (decision 894). Since the approved
+# closed cauldron (Meshy model of the Codex template, 2026-11-28) the seat is its stone shelf under the suction nozzle.
 def cauldron_delivery(credits, chunks_module):
     credited('models/GhostCauldron.skeleton', credits)
     mesh = room_file('models/GhostCauldron.mesh').read_bytes()
     assert b'GhostCauldron.skeleton\n' in mesh, 'cauldron rig link'
     materials = sorted(set(name.decode() for name in re.findall(rb'(Ghost[A-Za-z]+)\n', mesh)))
-    assert materials == ['GhostBrass','GhostCauldronEctoplasm','GhostCoal','GhostEctoplasm','GhostEmbers','GhostIron',
+    assert materials == ['GhostCauldronMeshy','GhostCauldronMeshyGlow','GhostCauldronMeshyInner','GhostCoal','GhostEctoplasm','GhostEmbers',
         'GhostWindow'], materials
-    material_script = read('materials/scripts/Ghost.material')
+    material_script = read('materials/scripts/Ghost.material') + read('materials/scripts/GhostMeshyGear.material')
     for name in materials:
         assert re.search(r'^material '+name+r'\s*$', material_script, re.M), name
 
@@ -112,12 +115,12 @@ def cauldron_delivery(credits, chunks_module):
     assert len(root) == 1 and root[0][0] == 0x3000
     parts = list(children(mesh, root[0][1]+1, root[0][2]))
     bounds = next(struct.unpack_from('<7f',mesh,start) for kind,start,end in parts if kind == 0x9000)
-    assert [round(value,4) for value in bounds[:6]] == [-1,-1,0,1,1,1.14], bounds
-    assert re.search(r'\{"GhostCauldron", -1\.0f, -1\.0f, 1\.0f, 1\.0f, 1\.14f\}',
+    assert [round(value,4) for value in bounds[:6]] == [-1,-1,0,1,1,1.5944], bounds
+    assert re.search(r'\{"GhostCauldron", -1\.0f, -1\.0f, 1\.0f, 1\.0f, 1\.5944f\}',
                      read('source/gamemap/RoomObjectBounds.h')), 'cauldron metadata'
     geometry = next((start,end) for kind,start,end in parts if kind == 0x5000)
     count = struct.unpack_from('<I',mesh,geometry[0])[0]
-    assert count == 44549, count
+    assert count == 6426, count
     positions = []
     for kind,start,end in children(mesh,geometry[0]+4,geometry[1]):
         if kind == 0x5200:
@@ -128,8 +131,8 @@ def cauldron_delivery(credits, chunks_module):
                 assert payload[0][2]-payload[0][1] == count*stride
                 positions = [struct.unpack_from('<3f',mesh,payload[0][1]+i*stride) for i in range(count)]
     assert positions, 'missing positions'
-    assert not any(x*x+y*y < .3**2 and z > 1.09 for x,y,z in positions), 'centre funnel or arms remain'
-    assert any(abs(x-.5)<.08 and abs(y-.82)<.08 and abs(z-1.1)<.01 for x,y,z in positions), 'corner seat missing'
+    assert any(x*x+y*y < .3**2 and z > 1.5 for x,y,z in positions), 'suction tower on the closed lid missing'
+    assert any(abs(x+.4935)<.08 and abs(y-.5779)<.08 and abs(z-.4433)<.01 for x,y,z in positions), 'shelf seat missing'
     assignments = [struct.unpack_from('<IHf',mesh,start) for kind,start,end in parts if kind == 0x7000]
     assert len({vertex for vertex,bone,weight in assignments if weight > 0}) == count, 'unweighted vertices'
     assert all(bone in (0,2) and abs(weight-1)<1e-6 for vertex,bone,weight in assignments), 'rigid body or inset glow weights'
@@ -139,7 +142,7 @@ def cauldron_delivery(credits, chunks_module):
     assert set(bones) == {'Root','DeliverySocket','DeliveryGlow'}, set(bones)
     socket = bones['DeliverySocket']
     offset = struct.unpack_from('<3f',socket,socket.index(b'\n',6)+3)
-    assert all(abs(a-b)<1e-6 for a,b in zip(offset,(.5,.82,1.1))), offset
+    assert all(abs(a-b)<1e-6 for a,b in zip(offset,(-.4935,.5779,.4433))), offset
     animations = {name:data for kind,name,data in chunks if kind == chunks_module.ANIMATION}
     assert set(animations) == {'Idle','Fill','Fill16','Fill13_3'}, set(animations)
     for name,expected in (('Idle',1),('Fill',20),('Fill16',16),('Fill13_3',13.3)):
@@ -422,7 +425,9 @@ def main():
         assert (w,h)==(128,128) and source.size==(256,256), 'native painted source and logical icon size'
         assert atlas.crop((x,y,x+w,y+h)).convert('RGBA').getbbox() is not None, 'painted icon atlas binding'
     items = ET.parse(data_path('gui/Items.imageset')).getroot()
-    assert len(items.findall('Image'))==769, 'item atlas count'
+    # 733 since the wand (16 icons), the Iron Shield of Arms (4 icons) and the crossbow (16 icons) left the atlas
+    # (counted on feature/drop-items-roster; was 769); 917 with the icons of the 46 new item lines
+    assert len(items.findall('Image'))==917, 'item atlas count'
     crystal = items.find("Image[@name='soul_crystal']")
     assert crystal is not None
     with Image.open(data_path('gui/'+items.get('imagefile'))) as atlas, Image.open(data_path('gui/potions/soul_crystal.png')) as source:
