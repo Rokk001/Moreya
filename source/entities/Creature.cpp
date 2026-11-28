@@ -14838,6 +14838,20 @@ static Ogre::Vector3 limitGhostCannonPitch(const Ogre::Vector3& direction, const
 //! down, and it follows the ghost smoothly from the direction it showed the frame before (`shown`, zero at the start of
 //! the beam) with the time constant GhostCannonAimSeconds, so it never snaps. The mount is the tag point on the hand
 //! bone, or the fallback hand node.
+//! Middle of the wand's pistol grip as shares of the mesh bounds of models/GhostCaptureGun.mesh (measured once on the
+//! export: the round grip bar below the barrel, -0.07 to -0.08 to the side (-y) of -0.086 to 0.086 and 0.13 to 0.22 of
+//! 0.425 along the barrel axis, parallel to it), and the end of the wand's rear stock where the cable bundle enters it
+//! (0.72 to the side at its rear end). Owner review of 2026-11-28: the fist is closed round the grip.
+static const Ogre::Vector3 GHOST_CANNON_GRIP(0.5f,0.065f,0.41f);
+static const Ogre::Real GHOST_CANNON_STOCK=0.72f;
+
+//! \brief Returns the middle of the wand's pistol grip in the wand mesh's own space (GHOST_CANNON_GRIP).
+static Ogre::Vector3 ghostCannonGrip(const Ogre::Entity& cannon)
+{
+    const Ogre::AxisAlignedBox& bounds=cannon.getMesh()->getBounds();
+    return bounds.getMinimum()+bounds.getSize()*GHOST_CANNON_GRIP;
+}
+
 static void aimGhostCannon(Ogre::Entity& body, Ogre::Entity& cannon, Ogre::TagPoint* grip, Ogre::SceneNode* handNode,
     const std::string& bone, const Ogre::Vector3& aim, Ogre::Vector3& shown, double seconds)
 {
@@ -14868,11 +14882,23 @@ static void aimGhostCannon(Ogre::Entity& body, Ogre::Entity& cannon, Ogre::TagPo
         pitch+=follow*(std::asin(std::max(-1.0f,std::min(1.0f,target.z)))-pitch);
         shown=Ogre::Vector3(std::cos(pitch)*std::cos(yaw),std::cos(pitch)*std::sin(yaw),std::sin(pitch));
     }
-    const Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);
+    Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);
     if(grip!=nullptr && !bone.empty() && body.hasSkeleton() && body.getParentNode()!=nullptr && body.getSkeleton()->hasBone(bone))
     {
         const Ogre::Quaternion parent=body.getParentNode()->_getDerivedOrientation()*body.getSkeleton()->getBone(bone)->_getDerivedOrientation();
+        // Turned about the barrel so that the barrel lies above the grip bar in the fist (the wand's +y up), never
+        // through the back of the hand
+        const Ogre::Vector3 above=Ogre::Vector3::UNIT_Z-shown*shown.z;
+        const Ogre::Vector3 barrelSide=wanted*Ogre::Vector3::UNIT_Y;
+        if(above.squaredLength()>1.0e-6f)
+        {
+            const Ogre::Vector3 target=above.normalisedCopy();
+            const Ogre::Real angle=std::atan2(barrelSide.crossProduct(target).dotProduct(shown),barrelSide.dotProduct(target));
+            wanted=Ogre::Quaternion(Ogre::Radian(angle),shown)*wanted;
+        }
         grip->setOrientation(parent.Inverse()*wanted);
+        // The wand turns about its pistol grip, which stays in the fist
+        grip->setPosition(-(grip->getOrientation()*(ghostCannonGrip(cannon)*grip->getScale())));
     }
     else if(handNode!=nullptr && handNode->getParentSceneNode()!=nullptr)
         handNode->setOrientation(handNode->getParentSceneNode()->_getDerivedOrientation().Inverse()*wanted);
@@ -15052,8 +15078,9 @@ static const Ogre::Real GHOST_BUNDLE_COUPLING=0.7f;
 //! How far outside the hunter's mesh, as a share of his height, the bundle passes his hip with the cannon in the hand
 //! (measured once for the six hunters in the Beam clip: the bundle then keeps clear of body and legs).
 static const Ogre::Real GHOST_BUNDLE_HIP_CLEARANCE=0.12f;
-//! Sides of the rounded box of a clamp round the flat bundle.
-static const size_t GHOST_BUNDLE_CLAMP_SIDES=16;
+//! Faces of a clamp: a flat brass band round the flat bundle (top, side, bottom, side), like the riveted bands of the
+//! template (owner review of 2026-11-28).
+static const size_t GHOST_BUNDLE_CLAMP_FACES=4;
 
 //! \brief Re-shapes the cable bundle from the pack's port to the rear end of the cannon (owner decision of 2026-11-28,
 //! the approved gear template, in place of the ribbed hose with wound wires of decision 998): GhostHoseWireCount round
@@ -15183,7 +15210,8 @@ static void shapeGhostCableBundle(Ogre::ManualObject& bundle, const Ogre::Vector
             }
     }
     bundle.end();
-    // The brass clamps: a short rounded box sleeve round the flat bundle at each share
+    // The brass clamps: a flat band round the flat bundle at each share; the face towards the camera and the one behind
+    // show the template's clamp with its two rivets across the bundle, the narrow sides a strip of it
     if(bundle.getNumSections()<2) bundle.begin("GhostCableClamp",Ogre::RenderOperation::OT_TRIANGLE_LIST,"Graphics");
     else bundle.beginUpdate(1);
     const Ogre::Real wide=static_cast<Ogre::Real>(cables)*thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;
@@ -15192,32 +15220,33 @@ static void shapeGhostCableBundle(Ogre::ManualObject& bundle, const Ogre::Vector
     Ogre::uint32 base=0;
     for(Ogre::Real share : GHOST_BUNDLE_CLAMPS)
     {
+        Ogre::Vector3 centres[2],sides[2],ups[2];
         for(size_t ring=0;ring<2;++ring)
         {
-            Ogre::Vector3 tangent,side,up;
-            const Ogre::Vector3 centre=frame(std::max(0.0f,std::min(1.0f,share+(ring==0?-half:half))),tangent,side,up);
-            for(size_t k=0;k<=GHOST_BUNDLE_CLAMP_SIDES;++k)
-            {
-                const Ogre::Real angle=2.0f*Ogre::Math::PI*static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_BUNDLE_CLAMP_SIDES);
-                const Ogre::Real c=std::cos(angle),s=std::sin(angle);
-                // A rounded box: the corners pushed out towards the square
-                const Ogre::Real x=(c<0.0f?-1.0f:1.0f)*std::pow(std::fabs(c),0.4f);
-                const Ogre::Real y=(s<0.0f?-1.0f:1.0f)*std::pow(std::fabs(s),0.4f);
-                Ogre::Vector3 normal=side*(x/wide)+up*(y/high);
-                normal.normalise();
-                bundle.position(centre+side*(x*wide)+up*(y*high));
-                bundle.normal(normal);
-                bundle.textureCoord(static_cast<Ogre::Real>(k)/static_cast<Ogre::Real>(GHOST_BUNDLE_CLAMP_SIDES),static_cast<Ogre::Real>(ring));
-            }
+            Ogre::Vector3 tangent;
+            centres[ring]=frame(std::max(0.0f,std::min(1.0f,share+(ring==0?-half:half))),tangent,sides[ring],ups[ring]);
         }
-        for(size_t k=0;k<GHOST_BUNDLE_CLAMP_SIDES;++k)
+        for(size_t face=0;face<GHOST_BUNDLE_CLAMP_FACES;++face)
         {
-            const Ogre::uint32 a=base+static_cast<Ogre::uint32>(k),b=a+1;
-            const Ogre::uint32 c=a+static_cast<Ogre::uint32>(GHOST_BUNDLE_CLAMP_SIDES+1),d=c+1;
-            bundle.triangle(a,c,b);
-            bundle.triangle(b,c,d);
+            // corners of the face across the band (a then b) and its outward direction
+            const Ogre::Real sa[4]={-1.0f,1.0f,1.0f,-1.0f},ua[4]={1.0f,1.0f,-1.0f,-1.0f};
+            const Ogre::Real sb[4]={1.0f,1.0f,-1.0f,-1.0f},ub[4]={1.0f,-1.0f,-1.0f,1.0f};
+            const Ogre::Real u0=face%2==0?0.0f:0.45f,u1=face%2==0?1.0f:0.55f;
+            for(size_t ring=0;ring<2;++ring)
+            {
+                const Ogre::Vector3 normal=face==0?ups[ring]:(face==1?sides[ring]:(face==2?-ups[ring]:-sides[ring]));
+                for(size_t corner=0;corner<2;++corner)
+                {
+                    const Ogre::Real x=corner==0?sa[face]:sb[face],y=corner==0?ua[face]:ub[face];
+                    bundle.position(centres[ring]+sides[ring]*(x*wide)+ups[ring]*(y*high));
+                    bundle.normal(normal);
+                    bundle.textureCoord(corner==0?u0:u1,static_cast<Ogre::Real>(ring));
+                }
+            }
+            bundle.triangle(base,base+2,base+1);
+            bundle.triangle(base+1,base+2,base+3);
+            base+=4;
         }
-        base+=static_cast<Ogre::uint32>(2*(GHOST_BUNDLE_CLAMP_SIDES+1));
     }
     bundle.end();
 }
@@ -15960,6 +15989,8 @@ void Creature::updateGhostHuntVisuals(double seconds)
             Ogre::TagPoint* grip=body->attachObjectToBone(bone,mGhostCaptureGun,mount,Ogre::Vector3::ZERO);
             grip->setInheritScale(false);
             grip->setScale(Ogre::Vector3(scale,scale,scale));
+            // The pistol grip in the fist (owner review of 2026-11-28), not the wand's rear end
+            grip->setPosition(-(mount*(ghostCannonGrip(*mGhostCaptureGun)*scale)));
             mGhostCaptureGrip=grip;
         }
         else
@@ -16009,7 +16040,9 @@ void Creature::updateGhostHuntVisuals(double seconds)
         const Ogre::Vector3 portOut=mGhostBackpackNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_Y;
         const Ogre::AxisAlignedBox gunBounds=hoseGun->getMesh()->getBounds();
         const Ogre::Matrix4 gunTransform=hoseGun->_getParentNodeFullTransform();
-        const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,gunBounds.getCenter().y,gunBounds.getMinimum().z);
+        // The bundle enters the wand at the end of its rear stock, behind the fist (the template: into the wand's lower end)
+        const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,
+            gunBounds.getMinimum().y+GHOST_CANNON_STOCK*gunBounds.getSize().y,gunBounds.getMinimum().z);
         const Ogre::Vector3 barrel=gunTransform*Ogre::Vector3::UNIT_Z-gunTransform*Ogre::Vector3::ZERO;
         const Ogre::Real radius=0.025f*body->getBoundingBox().getSize().z*getEntityNode()->_getDerivedScale().z;
         const Ogre::Vector3 rearOut=barrel.squaredLength()>1.0e-8f?-barrel.normalisedCopy():Ogre::Vector3::NEGATIVE_UNIT_Z;

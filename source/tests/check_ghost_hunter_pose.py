@@ -202,7 +202,8 @@ creature_source = read('source/entities/Creature.cpp')
 aim = body(creature_source, 'static void aimGhostCannon(')
 has(aim, 'the barrel (+z) is turned to the shown direction through the mount',
     'const Ogre::Vector3 origin=cannon._getParentNodeFullTransform()*Ogre::Vector3::ZERO;',
-    'const Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);',
+    # (then turned about the barrel so the pistol grip runs along the fist, owner review of 2026-11-28)
+    'Ogre::Quaternion wanted=Ogre::Vector3::UNIT_Z.getRotationTo(shown);',
     'body.getParentNode()->_getDerivedOrientation()*body.getSkeleton()->getBone(bone)->_getDerivedOrientation();',
     'grip->setOrientation(parent.Inverse()*wanted);',
     'handNode->setOrientation(handNode->getParentSceneNode()->_getDerivedOrientation().Inverse()*wanted);')
@@ -420,7 +421,8 @@ has(visuals, 'the hose joins the pack port and the rear end of the cannon, in th
     'Ogre::Entity* hoseGun=beaming?mGhostCaptureGun:mGhostPackGun;', 'mGhostHose->setDynamic(true);',
     'const Ogre::Vector3 port=mGhostBackpackNode->_getFullTransform()*Ogre::Vector3(packBounds.getMinimum().x+0.727f*packBounds.getSize().x,',
     'const Ogre::Vector3 portOut=mGhostBackpackNode->_getDerivedOrientation()*Ogre::Vector3::NEGATIVE_UNIT_Y;',
-    'const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,gunBounds.getCenter().y,gunBounds.getMinimum().z);',
+    'const Ogre::Vector3 rear=gunTransform*Ogre::Vector3(gunBounds.getCenter().x,',
+    'gunBounds.getMinimum().y+GHOST_CANNON_STOCK*gunBounds.getSize().y,gunBounds.getMinimum().z);',
     'const Ogre::Real radius=0.025f*body->getBoundingBox().getSize().z*getEntityNode()->_getDerivedScale().z;',
     'shapeGhostCableBundle(*mGhostHose,port,portOut,rear,')
 assert visuals.index('shapeGhostCableBundle(') < visuals.index('if(mGhostBeamSample<flickerSeconds) return;'), 'shaped every frame'
@@ -503,7 +505,7 @@ has(clear, 'fittings and child nodes released with the hose', 'scene->destroyEnt
 bundle = body(creature_source, 'static void shapeGhostCableBundle(')
 has(creature_source, 'six-sided cables and three clamps of the template', 'static const size_t GHOST_HOSE_WIRE_SIDES=6;',
     'static const std::vector<Ogre::Real> GHOST_BUNDLE_CLAMPS={0.25f,0.5f,0.75f};',
-    'static const size_t GHOST_BUNDLE_CLAMP_SIDES=16;', 'static const Ogre::Real GHOST_BUNDLE_CLAMP_LENGTH=0.9f;',
+    'static const size_t GHOST_BUNDLE_CLAMP_FACES=4;', 'static const Ogre::Real GHOST_BUNDLE_CLAMP_LENGTH=0.9f;',
     'static const Ogre::Real GHOST_BUNDLE_CLAMP_MARGIN=0.8f;', 'static const Ogre::Real GHOST_BUNDLE_LANE_REPEAT=256.0f/16.0f;',
     'static const Ogre::Real GHOST_BUNDLE_HIP_CLEARANCE=0.12f;')
 has(bundle, 'cables in section 0 and brass clamps in section 1 on the hose curve, rebuilt in place every frame',
@@ -531,7 +533,11 @@ has(bundle, 'cables in section 0 and brass clamps in section 1 on the hose curve
     'const Ogre::Real repeat=GHOST_BUNDLE_LANE_REPEAT*Ogre::Math::PI*thickness;',
     'const Ogre::Real wide=static_cast<Ogre::Real>(cables)*thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;',
     'const Ogre::Real high=thickness+GHOST_BUNDLE_CLAMP_MARGIN*thickness;',
-    'bundle.position(centre+side*(x*wide)+up*(y*high));')
+    'bundle.position(centres[ring]+sides[ring]*(x*wide)+ups[ring]*(y*high));',
+    # owner review of 2026-11-28: flat riveted brass bands like the template's, the clamp with its two rivets on the
+    # face towards the camera and the one behind, a strip of it on the narrow sides
+    'const Ogre::Real u0=face%2==0?0.0f:0.45f,u1=face%2==0?1.0f:0.55f;',
+    'bundle.textureCoord(corner==0?u0:u1,static_cast<Ogre::Real>(ring));')
 assert bundle.index('"GhostCableBundle"') < bundle.index('"GhostCableClamp"'), 'cables section 0, clamps section 1'
 assert 'bundle.colour(' not in bundle, 'the texture carries the colours and the wear, no vertex colours'
 assert 'look.mWires' not in shape and 'GhostHoseWire' not in shape, 'the ribbed tube carries no wires any more'
@@ -662,7 +668,22 @@ for cable in range(wire_count):
         assert cable / wire_count < u < (cable + 1) / wire_count
     assert 0.5 - 0.5 * math.sin(math.pi / 2) == 0.0 and 0.5 - 0.5 * math.sin(-math.pi / 2) == 1.0
 # Fixed vertex counts, rebuilt in place: four cables of 129 rings of 7 vertices, three clamps of 2 rings of 17 vertices
-assert wire_count * (rings + 1) * 7 == 3612 and 3 * 2 * 17 == 102
+# (each clamp four flat faces of four vertices)
+assert wire_count * (rings + 1) * 7 == 3612 and 3 * 4 * 4 == 48
+# Owner review of 2026-11-28: the fist is closed round the wand's pistol grip, also while the wand aims at the ghost.
+# The grip's middle, measured once on models/GhostCaptureGun.mesh (the round grip bar below the barrel, -0.07 to -0.08
+# to the side of -0.086 to 0.086, 0.13 to 0.22 of 0.425 along the barrel axis, parallel to it), sits on the hand bone,
+# the barrel turned above the fist; the bundle enters the wand at the end of its rear stock, behind the fist.
+has(creature_source, 'the pistol grip in the fist', 'static const Ogre::Vector3 GHOST_CANNON_GRIP(0.5f,0.065f,0.41f);',
+    'static const Ogre::Real GHOST_CANNON_STOCK=0.72f;',
+    'return bounds.getMinimum()+bounds.getSize()*GHOST_CANNON_GRIP;',
+    'grip->setPosition(-(mount*(ghostCannonGrip(*mGhostCaptureGun)*scale)));')
+has(body(creature_source, 'static void aimGhostCannon('), 'the wand turns about its grip',
+    'grip->setPosition(-(grip->getOrientation()*(ghostCannonGrip(cannon)*grip->getScale())));',
+    'const Ogre::Vector3 barrelSide=wanted*Ogre::Vector3::UNIT_Y;', 'const Ogre::Vector3 above=Ogre::Vector3::UNIT_Z-shown*shown.z;',
+    'wanted=Ogre::Quaternion(Ogre::Radian(angle),shown)*wanted;')
+assert abs(0.175 / 0.425 - 0.41) < 0.005 and abs((-0.075 + 0.0863) / 0.1726 - 0.065) < 0.005, 'the measured grip middle'
+assert abs((0.0385 + 0.0863) / 0.1726 - 0.72) < 0.01, 'the measured end of the stock'
 wire_block = material_block('GhostHoseWire') if GHOST_MATERIAL else ''
 assert not re.search(r'(?i)ghostbust|proton|ecto-?1|slimer', rooms + shape + bundle + wire_block), \
     'no names of other games or films'
