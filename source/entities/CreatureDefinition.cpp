@@ -125,6 +125,12 @@ CreatureDefinition::CreatureDefinition(
         mThrownBombMesh (""),
         mThrownBombParticle (""),
         mThrownBombMaterial (""),
+        mBowDrawClip (""),
+        mBowDrawTake (0.0),
+        mBowDrawGrip (0.0),
+        mBowDrawHold (0.0),
+        mBowDrawRelease (0.0),
+        mBowArrowLength (0.0),
         mUrgeGrowthPerTurn (0.0),
         mCleanliness (1.0),
         mMoodSensitivity (1.0),
@@ -218,6 +224,12 @@ CreatureDefinition::CreatureDefinition(const CreatureDefinition& def) :
         mThrownBombMesh(def.mThrownBombMesh),
         mThrownBombParticle(def.mThrownBombParticle),
         mThrownBombMaterial(def.mThrownBombMaterial),
+        mBowDrawClip(def.mBowDrawClip),
+        mBowDrawTake(def.mBowDrawTake),
+        mBowDrawGrip(def.mBowDrawGrip),
+        mBowDrawHold(def.mBowDrawHold),
+        mBowDrawRelease(def.mBowDrawRelease),
+        mBowArrowLength(def.mBowArrowLength),
         mUrgeGrowthPerTurn(def.mUrgeGrowthPerTurn),
         mCleanliness(def.mCleanliness),
         mMoodSensitivity(def.mMoodSensitivity),
@@ -510,6 +522,12 @@ ODPacket& operator<<(ODPacket& os, const CreatureDefinition* c)
     os << c->mThrownBombParticle;
     os << c->mThrownBombMaterial;
     os << c->mUrgeGrowthPerTurn;
+    os << c->mBowDrawClip;
+    os << c->mBowDrawTake;
+    os << c->mBowDrawGrip;
+    os << c->mBowDrawHold;
+    os << c->mBowDrawRelease;
+    os << c->mBowArrowLength;
     os << c->mCleanliness;
     os << c->mMoodSensitivity;
     os << c->mMoodLeaveChance;
@@ -591,6 +609,12 @@ ODPacket& operator>>(ODPacket& is, CreatureDefinition* c)
     is >> c->mThrownBombParticle;
     is >> c->mThrownBombMaterial;
     is >> c->mUrgeGrowthPerTurn;
+    is >> c->mBowDrawClip;
+    is >> c->mBowDrawTake;
+    is >> c->mBowDrawGrip;
+    is >> c->mBowDrawHold;
+    is >> c->mBowDrawRelease;
+    is >> c->mBowArrowLength;
     is >> c->mCleanliness;
     is >> c->mMoodSensitivity;
     is >> c->mMoodLeaveChance;
@@ -883,6 +907,16 @@ bool CreatureDefinition::update(CreatureDefinition* creatureDef, std::stringstre
                     creatureDef->mThrownBombParticle.clear();
                 if(creatureDef->mThrownBombMaterial == "none")
                     creatureDef->mThrownBombMaterial.clear();
+                continue;
+            }
+            else if (nextParam == "BowDraw")
+            {
+                // Clip, the shares of it where the hand holds the new arrow, grips the string, holds it fully drawn
+                // and lets it go, and the length of the arrow in bow model units; none as the clip stands for no draw
+                defFile >> creatureDef->mBowDrawClip >> creatureDef->mBowDrawTake >> creatureDef->mBowDrawGrip
+                    >> creatureDef->mBowDrawHold >> creatureDef->mBowDrawRelease >> creatureDef->mBowArrowLength;
+                if(creatureDef->mBowDrawClip == "none")
+                    creatureDef->mBowDrawClip.clear();
                 continue;
             }
             else if (nextParam == "MeshName")
@@ -1321,6 +1355,16 @@ void CreatureDefinition::writeCreatureDefinitionDiff(
         file << "    ThrownBomb\t" << (def2->mThrownBombMesh.empty() ? "none" : def2->mThrownBombMesh)
             << "\t" << (def2->mThrownBombParticle.empty() ? "none" : def2->mThrownBombParticle)
             << "\t" << (def2->mThrownBombMaterial.empty() ? "none" : def2->mThrownBombMaterial) << std::endl;
+    }
+    if((def1 == nullptr) ? !def2->mBowDrawClip.empty() :
+        ((def1->mBowDrawClip != def2->mBowDrawClip) || (def1->mBowDrawTake != def2->mBowDrawTake) ||
+         (def1->mBowDrawGrip != def2->mBowDrawGrip) || (def1->mBowDrawHold != def2->mBowDrawHold) ||
+         (def1->mBowDrawRelease != def2->mBowDrawRelease) ||
+         (def1->mBowArrowLength != def2->mBowArrowLength)))
+    {
+        file << "    BowDraw\t" << (def2->mBowDrawClip.empty() ? "none" : def2->mBowDrawClip)
+            << "\t" << def2->mBowDrawTake << "\t" << def2->mBowDrawGrip << "\t" << def2->mBowDrawHold
+            << "\t" << def2->mBowDrawRelease << "\t" << def2->mBowArrowLength << std::endl;
     }
 
     if(def1 == nullptr || (def1->mMeshName.compare(def2->mMeshName) != 0))

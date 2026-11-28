@@ -138,6 +138,7 @@
 #include "network/ODClient.h"
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
+#include "render/BowStringVisuals.h"
 #include "render/CreatureOverlayStatus.h"
 #include "render/CreatureAppearancePicture.h"
 #include "render/CreaturePortrait.h"
@@ -1141,6 +1142,8 @@ void Creature::createMeshLocal(NodeType nt)
 void Creature::destroyMeshLocal(NodeType nt)
 {
     clearGhostHuntVisuals();
+    if(!getIsOnServerMap())
+        BowStringVisuals::destroy(*this);
     destroyMeshWeapons();
     MovableGameEntity::destroyMeshLocal();
     if(getIsOnServerMap())
@@ -2999,6 +3002,10 @@ void Creature::update(Ogre::Real timeSinceLastFrame)
     if(!getIsOnServerMap())
         updateSpaStepLift();
 
+    // The bow string follows the pulling hand of an archer with the key BowDraw, and its arrow lies on it
+    if(!getIsOnServerMap())
+        BowStringVisuals::update(*this, static_cast<double>(timeSinceLastFrame) * getGameMap()->getGameSpeedFactor());
+
     // Animated drag contact is applied by the renderer after all creatures have moved.
 
     // Update the visual debugging entities
@@ -4806,6 +4813,18 @@ void Creature::updateDragTether()
     if(worker == nullptr || !worker->getIsOnMap() || !worker->isAlive() || worker->getKoTurnCounter() != 0)
         return;
     RenderManager::getSingleton().rrApplyDragContact(*this, *worker);
+}
+
+//! \brief Clients only: a shot of an archer with the key BowDraw starts its draw clip at the release
+void Creature::onClientClipStarted()
+{
+    BowStringVisuals::clipStarted(*this);
+}
+
+//! \brief Clients only: runs the draw clip of an archer with the key BowDraw as its draw cycle (BowStringVisuals)
+bool Creature::advanceClientClip(double clipSeconds, double gameSeconds)
+{
+    return BowStringVisuals::advanceClip(*this, clipSeconds, gameSeconds);
 }
 
 void Creature::updateClientPose(double timeSinceLastFrame)
