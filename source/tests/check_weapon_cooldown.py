@@ -204,9 +204,23 @@ EXPECTED_WEAPON_COOLDOWN = {
     # own entries of the heroes (look only): the cooldown of the entry each one copies
     'AdventurerSword': 2, 'KnightSword': 2, 'DarkElfDagger': 1, 'WizardStaff': 3, 'PriestessStaff': 3,
     'RunelordHammer': 1,
+    # the monk's own fighting staff, a look-only copy of Staff (2026-11-29)
+    'MonkStaff': 3,
+    # own weapons of the creatures (plan 11.3, 2026-11-30), neutral until Mario decides: 1 turn for the creatures that
+    # fought without a weapon (melee keeps the larger cooldown of skill and weapon), the cooldown of the replaced
+    # weapon for the Goblin (Knife) and the Defender (DefenderWeapon)
+    'BansheeLantern': 1, 'GhoulClub': 1, 'WitchStaff': 1, 'ButcherCleaver': 1, 'VampireDagger': 1, 'HunterSpear': 1,
+    'PaladinMace': 1, 'GnollJavelin': 1, 'GnomeHandBomb': 1, 'WerewolfClaws': 1, 'CaveHornetSting': 1,
+    'DragonClaws': 1, 'CrystalGolemHammer': 1, 'ShadowLordSword': 1, 'KnifeGoblin': 1, 'DefenderHalberd': 4,
 }
-# Weapons that are part of the creature model and attach no mesh of their own
-EXPECTED_MODEL_WEAPONS = {'Knife': 'Goblin', 'ZivPick': 'Ziv', 'DefenderWeapon': 'Defender'}
+# Weapons without a mesh of their own and the creatures that carry them. The Goblin's knife, the Ziv's pick and the
+# Defender's weapon were parts of the creature models; since 2026-11-30 they are meshes of their own on the weapon
+# bones (KnifeGoblin, ZivPick, DefenderHalberd). The Knife stays in the left hand of the Dark Elf, the DefenderWeapon
+# has no carrier any more (removed with the old weapons, plan 11.7)
+EXPECTED_MODEL_WEAPONS = {'Knife': ['DarkElf'], 'DefenderWeapon': []}
+# The weapons taken out of the creature models, the model that held them and the material name of the old part
+MOVED_MODEL_WEAPONS = {'KnifeGoblin': ('Goblin', b'GoblinKnife'), 'ZivPick': ('Ziv', b'ZivPickMeshy'),
+                       'DefenderHalberd': ('Defender', b'DefenderWeapon')}
 # Cooldown in turns at level 1 per creature skill (melee: from the weapon if one is carried)
 # Roster change (CREATURE-ROSTER W4a): the new types take the cooldown of the attack line of their wage class (melee 2, wage class 400
 # melee 4, ranged 3) or the larger one of their weapon; the Dark Elf fights in melee, the Gnome throws from a distance
@@ -215,7 +229,8 @@ EXPECTED_COOLDOWN = {
     ('Butcher', 'Melee'): 4, ('Goblin', 'Melee'): 1, ('PitDemon', 'Melee'): 4,
     ('Ghoul', 'Melee'): 2, ('Troll', 'Melee'): 2, ('Cultist', 'Melee'): 2, ('CaveHornet', 'Melee'): 2,
     ('Skeleton', 'Melee'): 2, ('Adventurer', 'Melee'): 2,
-    ('Monk', 'Melee'): 2, ('Hunter', 'Melee'): 2, ('DwarfWarrior', 'Melee'): 2, ('Knight', 'Melee'): 2,
+    # the monk holds his fighting staff (a copy of Staff, 3 turns) since 2026-11-29
+    ('Monk', 'Melee'): 3, ('Hunter', 'Melee'): 2, ('DwarfWarrior', 'Melee'): 2, ('Knight', 'Melee'): 2,
     ('RunelordDwarf', 'Melee'): 2, ('Paladin', 'Melee'): 4, ('Defender', 'Melee'): 4, ('Werewolf', 'Melee'): 2,
     ('DarkElf', 'Melee'): 2, ('CrystalGolem', 'Melee'): 2, ('Cyclops', 'Melee'): 2, ('Dragon', 'Melee'): 4,
     ('Minotaur', 'Melee'): 3, ('ShadowLord', 'Melee'): 6,
@@ -234,7 +249,9 @@ EXPECTED_TREE_COOLDOWN = {'MRK_A3': '3', 'MRK_C1': '10'}
 WEAK_PARRY = (5.25, 0.0, 7.5)
 GLOBAL_PARRY = (10.5, 0.0, 15.0)
 SHIELD_BLOCK = (6.0, 1.0, 25.0)
-WEAK_PARRY_WEAPONS = {'ZivPick': 'Ziv', 'Pickaxe': 'DwarfWorker', 'DefenderWeapon': 'Defender'}
+# (the DefenderWeapon has no carrier since the Defender holds its own halberd, a copy of it, 2026-11-30)
+WEAK_PARRY_WEAPONS = {'ZivPick': ['Ziv'], 'Pickaxe': ['DwarfWorker'], 'DefenderHalberd': ['Defender'],
+                      'DefenderWeapon': []}
 
 
 # Apply configured avoidance only to the explicit parry-capable types.
@@ -315,18 +332,25 @@ if WITH_CONTENT:
     assert '0.75 percent' in header and '"none"' in header
 
     # Every creature carries what its model shows: the model weapons attach nothing, the pickaxe is the dwarf tool
-    for name, carrier in EXPECTED_MODEL_WEAPONS.items():
+    for name, carriers in EXPECTED_MODEL_WEAPONS.items():
         assert equipments[name]['mesh'] == 'none', name
-        assert creatures[carrier]['weapons'] == [name], (carrier, creatures[carrier]['weapons'])
+        found = sorted(n for n, c in creatures.items() if name in c['weapons'])
+        assert found == carriers, (name, found, carriers)
     assert equipments['Pickaxe']['mesh'] == 'DwarfPick.mesh'
     dwarf_pick = data('models/DwarfPick.mesh')
     assert dwarf_pick is None or dwarf_pick.is_file()
     assert creatures['DwarfWorker']['weapons'] == ['Pickaxe']
-    # Evidence from the models: the knife and the Defender weapon are parts of their meshes, the ziv has a pick bone
-    for path, part in (('models/Goblin.mesh', b'GoblinKnife'), ('models/Defender.mesh', b'DefenderWeapon'),
-                       ('models/Ziv.skeleton', b'Pick')):
-        model = data(path)
-        assert model is None or part in model.read_bytes(), (path, part)
+    # Evidence from the models: the moved weapons are meshes of their own, carried by their creature, and no longer
+    # parts of the creature meshes; the ziv keeps its pick bone
+    for name, (carrier, part) in MOVED_MODEL_WEAPONS.items():
+        assert equipments[name]['mesh'] == name + '.mesh', name
+        assert name in creatures[carrier]['weapons'], (carrier, creatures[carrier]['weapons'])
+        weapon_model = data('models/' + name + '.mesh')
+        assert weapon_model is None or weapon_model.is_file(), name
+        model = data('models/' + carrier + '.mesh')
+        assert model is None or part not in model.read_bytes(), (carrier, part)
+    ziv_skeleton = data('models/Ziv.skeleton')
+    assert ziv_skeleton is None or b'Pick' in ziv_skeleton.read_bytes()
     for name, item in equipments.items():
         if item['mesh'] == 'none':
             assert name in EXPECTED_MODEL_WEAPONS, name + ' has no mesh but is not a model weapon'
@@ -342,9 +366,9 @@ if WITH_CONTENT:
         expected = WEAK_PARRY if name in WEAK_PARRY_WEAPONS else GLOBAL_PARRY
         assert item['parry'] == expected, (name, item['parry'], expected)
     # The weak values belong to weapons that only one creature carries (and no level file names them)
-    for weapon_name, carrier in WEAK_PARRY_WEAPONS.items():
+    for weapon_name, expected_carriers in WEAK_PARRY_WEAPONS.items():
         carriers = [n for n, c in creatures.items() if weapon_name in c['weapons']]
-        assert carriers == [carrier], (weapon_name, carriers)
+        assert carriers == expected_carriers, (weapon_name, carriers)
         for level_file in level_files():
             if level_file.is_file() and level_file.suffix in ('.level', '.cfg', '.txt'):
                 assert weapon_name not in level_file.read_text(encoding='utf-8', errors='ignore'), (weapon_name, level_file)

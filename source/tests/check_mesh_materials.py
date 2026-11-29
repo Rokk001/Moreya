@@ -27,8 +27,10 @@ CHUNK = 6
 #: shipped content meshes of this branch (counted once; 478, the trap crate of the workshop, the five clip props, the four
 #: coin pouches and the four gold loads; 495 found on main, 503 with the four meshes each of the own items MinotaurAxe and
 #: CyclopsClub; 515 with the four meshes each of the own items LizardManStaff, SkeletonSword and OrcShield; 568 = 532 found on content main
-#: plus the four meshes each of the nine hero weapon and shield items)
-CONTENT_MESHES = 568
+#: plus the four meshes each of the nine hero weapon and shield items; 658 = 553 found on the merged content of the
+#: creature weapons branch plus the 17 own creature weapons taken out of the creature meshes and the 88 projected
+#: Common and Rare models per skill tree of 11 of them)
+CONTENT_MESHES = 658
 TILE_MESHES = 17
 #: materials the engine itself defines
 ENGINE_MATERIALS = {'BaseWhite', 'BaseWhiteNoLighting'}

@@ -21,14 +21,32 @@ ASSIGNMENTS = {
     'Monk': 'MonkStaff',
 }
 UNCHANGED = {
-    'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
+    'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
     'Knight': ('KnightSword', 'KnightShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
-    'DwarfWarrior': ('BasicHammerDwarfWarrior', 'DwarfWarriorShield'), 'Paladin': ('none', 'PaladinShield'),
+    'DwarfWarrior': ('BasicHammerDwarfWarrior', 'DwarfWarriorShield'),
     'DarkElf': ('DarkElfDagger', 'Knife'), 'Elf': ('none', 'Bow'),
-    'Defender': ('DefenderWeapon', 'none'),
+    # Own weapons taken out of the creature meshes onto the weapon bones (plan 11.3, 2026-11-30): the Goblin's knife
+    # sits in the left hand, the Paladin's mace beside his shield, the Defender's halberd replaces the Guard Blade
+    'Goblin': ('none', 'KnifeGoblin'), 'Paladin': ('PaladinMace', 'PaladinShield'),
+    'Defender': ('DefenderHalberd', 'none'),
 }
-UNARMED = ('Hunter', 'Vampire', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
-           'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'ShadowLord')
+# The creatures that fought without a weapon and now hold their own weapon in the right hand (plan 11.3, 2026-11-30)
+OWN_WEAPONS = {
+    'Banshee': 'BansheeLantern', 'Ghoul': 'GhoulClub', 'Witch': 'WitchStaff', 'Butcher': 'ButcherCleaver',
+    'Vampire': 'VampireDagger', 'Hunter': 'HunterSpear', 'Gnoll': 'GnollJavelin', 'Gnome': 'GnomeHandBomb',
+    'Werewolf': 'WerewolfClaws', 'CaveHornet': 'CaveHornetSting', 'Dragon': 'DragonClaws',
+    'CrystalGolem': 'CrystalGolemHammer', 'ShadowLord': 'ShadowLordSword',
+}
+# Type and hands of each own weapon (plan 11.3 question 1; hands follow the model until Mario decides them)
+OWN_WEAPON_TYPES = {
+    'BansheeLantern': ('staff', 1), 'GhoulClub': ('club', 1), 'WitchStaff': ('staff', 2), 'ButcherCleaver': ('axe', 1),
+    'VampireDagger': ('dagger', 1), 'HunterSpear': ('spear', 2), 'PaladinMace': ('club', 1),
+    'GnollJavelin': ('spear', 1), 'GnomeHandBomb': ('bomb', 1), 'WerewolfClaws': ('fist', 1),
+    'KnifeGoblin': ('dagger', 1), 'CaveHornetSting': ('fist', 1), 'DragonClaws': ('fist', 1),
+    'CrystalGolemHammer': ('hammer', 2), 'ShadowLordSword': ('sword', 2), 'DefenderHalberd': ('sword', 2),
+}
+# The own weapons that replace a weapon the creature held are copies of it (same values)
+OWN_WEAPON_COPIES = {'KnifeGoblin': 'Knife', 'DefenderHalberd': 'DefenderWeapon'}
 # Own entries of the heroes (look only) -> the entry each one copies, so a hero with an own weapon model carries the
 # values of today; the Dark Elf holds the DarkElfDagger in the right hand only, the left keeps the Knife
 HERO_COPIES = {
@@ -50,6 +68,7 @@ EXPECTED_TYPES.update({name: ('sword', 2) for name in ('Longsword', 'T3SwordGood
 EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammer', 'BasicHammerDwarfWarrior', 'RunelordHammer')})
 EXPECTED_TYPES.update({name: ('hammer', 2) for name in ('T2HammerGood', 'T3HammerGood', 'T4HammerGood')})
 EXPECTED_TYPES['HandAxe'] = ('axe', 1)
+EXPECTED_TYPES.update(OWN_WEAPON_TYPES)
 # The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
 EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield',
@@ -63,7 +82,17 @@ PARENTS = {
     'DwarfWarrior': ('DwarfWarrior', 'RightHand'), 'Wizard': ('Wizard', 'RightHand'),
     'LizardMan': ('Lizardman', 'RightHand'), 'Skeleton': ('skeleton', 'RightHand'),
     'Lich': ('lich', 'RightHand'), 'PitDemon': ('PitDemon', 'RightHand'), 'Monk': ('Monk', 'RightHand'),
+    # The creatures with their own weapon on the weapon bone (2026-11-30); the sting of the Cave Hornet sits on its
+    # abdomen bone abd3, the Banshee and the Dragon have the hand bones of their own rigs
+    'Banshee': ('Banshee', 'hand.R'), 'Ghoul': ('Ghoul', 'RightHand'), 'Witch': ('Witch', 'RightHand'),
+    'Butcher': ('Butcher', 'RightHand'), 'Vampire': ('Vampire', 'RightHand'), 'Hunter': ('Hunter', 'RightHand'),
+    'Paladin': ('Paladin', 'RightHand'), 'Gnoll': ('Gnoll', 'RightHand'), 'Werewolf': ('Werewolf', 'RightHand'),
+    'CaveHornet': ('CaveHornet', 'abd3'), 'Dragon': ('Dragon', 'hand.R'),
+    'CrystalGolem': ('CrystalGolem', 'RightHand'), 'ShadowLord': ('ShadowLord', 'RightHand'),
+    'Defender': ('Defender', 'RightHand'),
 }
+# The skeleton and parent bone of the Weapon_L mount of a creature whose own weapon sits in the left hand
+PARENTS_L = {'Goblin': ('Goblin', 'LeftHand')}
 NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1}
 # The material each of these weapon models names: the shared surface, or the own material of the approved Meshy
 # weapon of its keeper creature that replaced the primitive model (club, trident, ritual dagger, 2026-11-27)
@@ -169,7 +198,21 @@ def check_equipment(equipment):
         copy = dict(equipment[name])
         copy.pop('DisplayName', None)
         assert copy == expected, (name, copy, expected)
-    for name, original in HERO_COPIES.items():
+    # A creature that fought without a weapon keeps its fight with its own weapon (combat values neutral until
+    # Mario decides them, plan 11.3f): no damage and no defence, cooldown 1 (melee keeps the larger cooldown of skill
+    # and weapon) and the usual parry values (none of these creatures parries)
+    for name in OWN_WEAPON_TYPES:
+        if name in OWN_WEAPON_COPIES:
+            continue
+        item = equipment[name]
+        assert item['MeshName'] == name + '.mesh', name
+        for field in ('PhysicalDamage', 'PhysicalDamageMin', 'MagicalDamage', 'MagicalDamageMin', 'ElementDamage',
+                      'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense', 'AttackRating',
+                      'DefenseRating'):
+            assert float(item[field]) == 0, (name, field)
+        assert int(item['CooldownNbTurns']) == 1, name
+        assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
+    for name, original in list(HERO_COPIES.items()) + list(OWN_WEAPON_COPIES.items()):
         expected = dict(equipment[original], Name=name, MeshName=name + '.mesh')
         expected.pop('DisplayName', None)
         copy = dict(equipment[name])
@@ -188,8 +231,9 @@ def check_creatures(creatures, equipment):
         assert creatures[name].get('WeaponSpawnL', 'none') == 'none', name
     for name, expected in UNCHANGED.items():
         assert tuple(creatures[name].get('WeaponSpawn' + hand, 'none') for hand in ('R', 'L')) == expected, name
-    for name in UNARMED:
-        assert all(creatures[name].get('WeaponSpawn' + hand, 'none') == 'none' for hand in ('R', 'L')), name
+    for name, weapon in OWN_WEAPONS.items():
+        held = tuple(creatures[name].get('WeaponSpawn' + hand, 'none') for hand in ('R', 'L'))
+        assert held == (weapon, 'none'), name
     for name, creature in creatures.items():
         held = [creature.get('WeaponSpawn' + hand, 'none') for hand in ('R', 'L')]
         for weapon in held:
@@ -205,6 +249,15 @@ def check_creatures(creatures, equipment):
         mounts = [handle for handle, (bone_name, _) in bones.items() if bone_name == 'Weapon_R']
         assert len(mounts) == 1, name
         assert bones[parents[mounts[0]]][0] == parent_name, (name, parent_name)
+    for name, (filename, parent_name) in PARENTS_L.items():
+        skeleton = data('models/' + filename + '.skeleton')
+        if skeleton is None:
+            content_packages.unchecked('check_creature_armament', ['models/' + filename + '.skeleton mount L'])
+            continue
+        bones, parents = skeleton_bones(skeleton)
+        mounts = [handle for handle, (bone_name, _) in bones.items() if bone_name == 'Weapon_L']
+        assert len(mounts) == 1, name
+        assert bones[parents[mounts[0]]][0] == parent_name, (name, parent_name)
 
 
 # Require every delivered asset/tool and its explicit credit row, plus the shared material binding.
@@ -212,6 +265,8 @@ def check_assets():
     paths = ['models/' + name + '.mesh' for name in NEW_WEAPONS]
     paths += ['models/' + name + '.mesh' for name in ('BasicAxeOrc', 'BasicHammerDwarfWarrior', 'StaffLich')]
     paths += ['models/' + name + '.mesh' for name in HERO_COPIES]
+    paths += ['models/' + name + '.mesh' for name in OWN_WEAPON_TYPES]
+    paths += ['materials/scripts/' + name + '.material' for name in OWN_WEAPON_TYPES]
     paths += ['models/' + name + '.skeleton' for name in ('StaffLich', 'skeleton', 'lich', 'PitDemon')]
     paths += ['materials/scripts/ArmamentWeapons.material', 'materials/textures/ArmamentWeaponsSurface.png',
               'tools/gen_armament_weapons.py', 'tools/gen_scaled_weapons.py', 'tools/add_weapon_bones.py',
