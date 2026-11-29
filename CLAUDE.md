@@ -43,6 +43,12 @@ These instructions apply to every change made to this repository with an AI assi
   per clone as the `pre-push` hook (a small wrapper in the shared hooks directory that
   calls the script); it needs a local term list and blocks the push if that list is missing.
 
+## Which file belongs where
+
+- Before adding a file or making a worktree, read `README-REPOS.md` in the root of Moreya-Internal and follow it: game code
+  and all scripts and tools go in this repository, content goes in Moreya-Content, plans, state and notes go in
+  Moreya-Internal, binaries go on G:, and a worktree is made in the repository of the work. Hooks refuse misplaced files.
+
 ## Binary and large archive files
 
 - Before writing anything to the G: share, read `README-BINARIES.md` and follow it: only binary files of a plan go there, into that plan's folder; never backups or worktree copies, outputs, logs, caches, scratch or review images, and never text. Run its store check before reporting a file as stored.
