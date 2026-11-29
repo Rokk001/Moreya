@@ -954,6 +954,11 @@ public:
     //! \brief Fires to the human seats in the given tile the game sound corresponding to the family
     void fireGameSound(Tile& tile, const std::string& soundFamily);
 
+    //! \brief Fires the game sound of the family once for one build action on the tiles (a room or trap built on
+    //! many tiles plays one sound, not one per tile): every human seat that sees one of the tiles hears it once, at
+    //! the tile it sees that is nearest to the middle of the tiles. Only the server game map sends it.
+    void fireBuildSound(const std::vector<Tile*>& tiles, const std::string& soundFamily);
+
     //! \brief Convenience function to send a relative sound to the human seats in the given list
     void fireRelativeSound(const std::vector<Seat*>& seats, const std::string& soundFamily);
 

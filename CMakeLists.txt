@@ -683,6 +683,7 @@ set(OD_SOURCEFILES
     ${SRC}/sound/KeeperLines.cpp
     ${SRC}/sound/MusicPlayer.cpp
     ${SRC}/sound/SoundEffectsManager.cpp
+    ${SRC}/sound/SoundVolumes.cpp
     ${SRC}/sound/VoiceLanguage.cpp
 
     ${SRC}/spawnconditions/SpawnCondition.cpp

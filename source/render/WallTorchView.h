@@ -37,6 +37,8 @@
  * light (no shadows); the others show flame and glow without a light source. How many depends on the
  * room ambience mode (full / reduced / off). Strength, colour, range and flicker of the light come from
  * config/rooms.cfg (keys WallTorch...); a missing key falls back to a default and is logged once.
+ * The crackling loop of the nearest torches does not depend on the mode: it is chosen by the rules of the mode
+ * "full" in every mode, also "off", and goes by the volume slider of the room sounds (SoundVolumes).
  */
 class WallTorchView
 {
@@ -57,7 +59,8 @@ public:
     //! \brief Replaces the shown torches by the given list
     void setSpots(const std::vector<WallTorchSpot>& spots);
 
-    //! \brief Called every frame. camera may be nullptr (nothing is changed then)
+    //! \brief Called every frame. camera may be nullptr (nothing is changed then). With the mode off the torches
+    //! show nothing, but the nearest ones keep their crackling loop.
     void update(double timeSinceLastFrame, Mode mode, Ogre::Camera* camera);
 
     //! \brief Removes every particle system and light. The spots are kept
@@ -134,7 +137,8 @@ private:
 
     //! \brief Reads the torch settings once (WallTorchConfig)
     void loadSettings();
-    //! \brief Chooses visible torches around the floor look point and gives the nearest ones a light
+    //! \brief Chooses visible torches around the floor look point and gives the nearest ones a light (none with the
+    //! mode off); the crackling loops go to the nearest torches in view by the rules of the mode "full"
     void refresh(Mode mode, Ogre::Camera* camera);
     //! \brief Creates particle system number index of the torch (flame, glow, smoke) beside the holder
     void createPart(Torch& torch, uint32_t index, const std::string& name);

@@ -1750,12 +1750,19 @@ void CreatureReactions::pruneCooldowns()
     }
 }
 
+//! \brief Notes the clip of a creature. With the setting off only the workers are followed, for their sounds.
 void CreatureReactions::noteAnimation(MovableGameEntity* entity, const std::string& clip)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
+    if(!mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
         return;
 
     Creature* creature = static_cast<Creature*>(entity);
+    // The sounds of the workers do not depend on the setting of the creature reactions
+    if(mMode == Mode::off)
+    {
+        WorkerReactions::noteAnimation(*this, creature, clip);
+        return;
+    }
 
     WorkerReactions::noteAnimation(*this, creature, clip);
 
@@ -2625,12 +2632,17 @@ void CreatureReactions::noteCreatureAdded(Creature* creature)
     }
 }
 
+//! \brief Notes the particle effect of a spell on a creature. With the setting off only the workers are followed, for
+//! their sounds.
 void CreatureReactions::noteParticleEffect(GameEntity* entity, const std::string& script)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
+    if(!mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
         return;
 
     WorkerReactions::noteParticleEffect(*this, static_cast<Creature*>(entity), script);
+    // The sounds of the workers do not depend on the setting of the creature reactions
+    if(mMode == Mode::off)
+        return;
 
     std::string eventName;
     if(script == "SpellCreatureHeal")
@@ -2688,9 +2700,11 @@ void CreatureReactions::noteSlapRequest(GameEntity* entity)
     mSlapTime = mTime;
 }
 
+//! \brief Finds the creature the hand slapped and shows the reactions. With the setting off only the slapped worker
+//! is noted, for its sound.
 void CreatureReactions::noteSlapped(const Ogre::Vector3& handPosition)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     Creature* target = nullptr;
@@ -2722,6 +2736,13 @@ void CreatureReactions::noteSlapped(const Ogre::Vector3& handPosition)
     if(target == nullptr)
         return;
 
+    // The sounds of the workers do not depend on the setting of the creature reactions
+    if(mMode == Mode::off)
+    {
+        WorkerReactions::noteHandled(*this, target);
+        return;
+    }
+
     mSlappedAt[target->getName()] = mTime;
     trigger(target, "Slapped");
     WorkerReactions::noteHandled(*this, target);
@@ -2730,10 +2751,18 @@ void CreatureReactions::noteSlapped(const Ogre::Vector3& handPosition)
     noteNearbyEvent("LaughAtSlapped", target->getPosition(), target, SLAP_LAUGH_INTERVAL);
 }
 
+//! \brief The hand picked the creature up. With the setting off only a worker is noted, for its sound.
 void CreatureReactions::noteHandPicked(Creature* creature)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
+
+    // The sounds of the workers do not depend on the setting of the creature reactions
+    if(mMode == Mode::off)
+    {
+        WorkerReactions::noteHandled(*this, creature);
+        return;
+    }
 
     // The creature is in the hand after a moment, the reaction waits for the hand to be ready
     queueReaction(creature, "PickedUp", DONE_WAIT_MAX, PICKED_UP_DELAY);
@@ -2798,9 +2827,10 @@ void CreatureReactions::noteHandHover(Creature* creature)
     trigger(creature, ducks ? "HandHoverDuck" : "HandHover");
 }
 
+//! \brief Notes a cosmetic event of the server. With the setting off only the workers are followed, for their sounds.
 void CreatureReactions::noteCosmeticEvent(const CosmeticEvent& event)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     Player* localPlayer = mGameMap->getLocalPlayer();
@@ -2808,6 +2838,14 @@ void CreatureReactions::noteCosmeticEvent(const CosmeticEvent& event)
         return;
 
     WorkerReactions::noteCosmeticEvent(*this, event);
+    // The sounds of the workers and of a critical hit do not depend on the setting of the creature reactions
+    // (CreatureWeaponVisuals::noteCosmeticEvent plays only the sound with the setting off)
+    if(mMode == Mode::off)
+    {
+        CreatureWeaponVisuals::noteCosmeticEvent(*this, event);
+        return;
+    }
+
     if(event.is(CosmeticEventType::cauldronBang))
     {
         Creature* brewer = mGameMap->getCreature(event.mSubject);

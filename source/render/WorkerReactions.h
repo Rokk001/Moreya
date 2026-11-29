@@ -64,12 +64,19 @@ public:
     static void stopAll(CreatureReactions& reactions);
 
 private:
-    //! \brief Returns true if the reaction framework is on and its config is loaded
+    //! \brief Returns true if the config of the reaction framework is loaded. The workers are followed in every mode
+    //! of the creature reactions, also "off": their sounds do not depend on the setting (the visual reactions check
+    //! the mode themselves)
     static bool isActive(const CreatureReactions& reactions);
     //! \brief Returns true if the creature exists and is a worker
     static bool isWorker(const Creature* creature);
-    //! \brief Starts the event on a living creature that stands on the map
+    //! \brief Starts the event on a living creature that stands on the map: its sound (playEventSound) and its visual
+    //! reaction. Returns true if the visual reaction started
     static bool show(CreatureReactions& reactions, Creature* creature, const std::string& eventName);
+    //! \brief Plays the sound of the worker event by the same rules in every mode of the creature reactions: the
+    //! creature is near the camera, the cooldown of the event for this creature is over and the chance of the event
+    //! holds. The sound goes by the volume slider of the effects. Returns true if the sound played
+    static bool playEventSound(CreatureReactions& reactions, Creature* creature, const std::string& eventName);
     //! \brief Queues the event to be shown after a delay
     static void later(CreatureReactions& reactions, Creature* creature, const std::string& eventName, double delay);
     //! \brief Shows the queued reactions whose delay is over

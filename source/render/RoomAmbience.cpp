@@ -475,8 +475,12 @@ std::vector<uint32_t> RoomAmbience::getBridgeEffects(Tile* tile) const
     return list;
 }
 
+//! \brief Sounds run in every mode, the visual effects as the mode allows.
 bool RoomAmbience::isEffectUsable(const AmbienceEffect& effect) const
 {
+    if(effect.mKind == AmbienceKind::sound)
+        return true;
+
     if(mMode == Mode::off)
         return false;
 
@@ -486,9 +490,10 @@ bool RoomAmbience::isEffectUsable(const AmbienceEffect& effect) const
     return true;
 }
 
+//! \brief The shorter distance of the mode "reduced" applies to the visual effects only.
 double RoomAmbience::getDistanceLimit(const AmbienceEffect& effect) const
 {
-    if(mMode == Mode::reduced)
+    if((mMode == Mode::reduced) && (effect.mKind != AmbienceKind::sound))
         return effect.mMaxDistance * mConfig.getReducedDistanceFactor();
 
     return effect.mMaxDistance;
@@ -972,11 +977,11 @@ void RoomAmbience::syncWallTorches()
     setWallTorchSpots(spots);
 }
 
+//! \brief Runs the room ambience of this frame. With the mode "off" only the sounds run (the scan finds no visual
+//! effect then, see isEffectUsable): the sounds of the rooms, traps, doors and the heart do not depend on the setting.
 void RoomAmbience::update(Ogre::Real timeSinceLastFrame)
 {
-    if(mMode == Mode::off)
-        return;
-
+    const bool visuals = (mMode != Mode::off);
     syncWallTorches();
     double dt = static_cast<double>(timeSinceLastFrame);
     mClock += dt;
@@ -987,23 +992,35 @@ void RoomAmbience::update(Ogre::Real timeSinceLastFrame)
         scan();
     }
 
-    updateEmitters(dt);
-    updateOneShots(mOneShots, dt);
-    updateOneShots(mMarks, dt);
+    if(visuals)
+    {
+        updateEmitters(dt);
+        updateOneShots(mOneShots, dt);
+        updateOneShots(mMarks, dt);
+    }
     updatePendingSounds();
-    updateCollapses(dt);
-    updateFlights(dt);
-    updateShake(dt);
-    updateMotions(dt);
-    updateTurrets(dt);
-    updateRollers(dt);
-    updateCrawlers(dt);
+    if(visuals)
+    {
+        updateCollapses(dt);
+        updateFlights(dt);
+        updateShake(dt);
+        updateMotions(dt);
+        updateTurrets(dt);
+        updateRollers(dt);
+        updateCrawlers(dt);
+    }
 
     Ogre::Camera* camera = nullptr;
     ODFrameListener* frameListener = ODFrameListener::getSingletonPtr();
     if(frameListener != nullptr)
         camera = frameListener->getCameraManager()->getActiveCamera();
-    mWallTorches.update(dt, (mMode == Mode::reduced) ? WallTorchView::Mode::reduced : WallTorchView::Mode::full, camera);
+    // The torches keep their crackling with the mode off (WallTorchView::update)
+    WallTorchView::Mode torchMode = WallTorchView::Mode::full;
+    if(mMode == Mode::reduced)
+        torchMode = WallTorchView::Mode::reduced;
+    else if(mMode == Mode::off)
+        torchMode = WallTorchView::Mode::off;
+    mWallTorches.update(dt, torchMode, camera);
 }
 
 //! \brief Collects visible room effects and logical sleeping occupants for this scan.
@@ -2458,10 +2475,13 @@ void RoomAmbience::updateMotions(double timeSinceLastFrame)
     }
 }
 
+//! \brief Starts the effects of the event. The sounds of the event, also the sound of a particle effect (Sound), follow
+//! the rules of the mode "full" in every mode; the visual effects follow the mode.
 uint32_t RoomAmbience::triggerEvent(const std::string& eventName, const Ogre::Vector3& position, bool forced,
         const std::string& visualName, bool noThrottle, const Seat* owner, const std::string& creatureName)
 {
-    if((mMode == Mode::off) || (RenderManager::getSingletonPtr() == nullptr))
+    // The mode "off" still plays the sounds of the event (isEffectUsable lets only the sounds through)
+    if(RenderManager::getSingletonPtr() == nullptr)
         return 0;
 
     std::map<std::string, std::vector<uint32_t> >::const_iterator listIt = mEventEffects.find(eventName);
@@ -2519,14 +2539,32 @@ uint32_t RoomAmbience::triggerEvent(const std::string& eventName, const Ogre::Ve
         bool isSound = (effect.mKind == AmbienceKind::sound);
         bool isFlight = (effect.mKind == AmbienceKind::beam) || (effect.mKind == AmbienceKind::projectile);
         bool isClip = (effect.mKind == AmbienceKind::clip) || (effect.mKind == AmbienceKind::creatureClip);
+        // The sound of a particle effect or a mark (Sound) is heard as in the mode "full", also when the mode leaves
+        // out the visual effect itself: the room ambience setting changes no sound
+        bool hasEffectSound = !effect.mSound.empty() && !isShake && !isSound && !isFlight && !isClip &&
+            (effect.mKind != AmbienceKind::roll) && (effect.mKind != AmbienceKind::crawl);
+        // Also a forced event shows no visual effect with the mode off
+        bool visualShown = !forced || isSound || (mMode != Mode::off);
         if(!forced)
         {
-            if(!isEffectUsable(effect) || (camera == nullptr))
+            if(camera == nullptr)
                 continue;
 
-            // A shake is felt wherever the event is; a mark must be there when the view comes by later
-            if(!isShake && !isMark && !isVisibleNear(camera, cameraPosition, position, OBJECT_VISIBLE_RADIUS, getDistanceLimit(effect)))
+            visualShown = isEffectUsable(effect);
+            if(!visualShown && !hasEffectSound)
                 continue;
+
+            // A shake is felt wherever the event is; a mark must be there when the view comes by later. The sound of
+            // a visual effect is heard up to the distance of the mode "full"
+            if(!isShake && !isMark)
+            {
+                bool heard = hasEffectSound &&
+                    isVisibleNear(camera, cameraPosition, position, OBJECT_VISIBLE_RADIUS, effect.mMaxDistance);
+                if(visualShown && !isVisibleNear(camera, cameraPosition, position, OBJECT_VISIBLE_RADIUS, getDistanceLimit(effect)))
+                    visualShown = false;
+                if(!visualShown && !heard)
+                    continue;
+            }
 
             if(effect.mSpacing > 1)
             {
@@ -2542,8 +2580,27 @@ uint32_t RoomAmbience::triggerEvent(const std::string& eventName, const Ogre::Ve
                     continue;
             }
 
-            if(!isShake && !isMark && !isSound && !isFlight && !isClip && (mOneShots.size() >= mConfig.getMaxOneShots()))
-                continue;
+            if(visualShown && !isShake && !isMark && !isSound && !isFlight && !isClip &&
+               (mOneShots.size() >= mConfig.getMaxOneShots()))
+            {
+                if(!hasEffectSound)
+                    continue;
+
+                visualShown = false;
+            }
+        }
+
+        if(!visualShown)
+        {
+            // Only the sound of the visual effect that the mode or the limit of the one-shots leaves out
+            // (it counts as started, like an effect of the kind sound, so the event keeps its repeat pause)
+            if(hasEffectSound && (SoundEffectsManager::getSingletonPtr() != nullptr))
+            {
+                SoundEffectsManager::getSingleton().playSpatialSound(effect.mSound, static_cast<float>(position.x),
+                    static_cast<float>(position.y));
+                ++nbStarted;
+            }
+            continue;
         }
 
         if(isSound)
@@ -2612,7 +2669,8 @@ uint32_t RoomAmbience::triggerEvent(const std::string& eventName, const Ogre::Ve
             continue;
         }
 
-        if(!effect.mSound.empty() && (mMode == Mode::full) && (SoundEffectsManager::getSingletonPtr() != nullptr))
+        // The sound belongs to the effect in every mode (the room ambience setting changes no sound)
+        if(!effect.mSound.empty() && (SoundEffectsManager::getSingletonPtr() != nullptr))
         {
             SoundEffectsManager::getSingleton().playSpatialSound(effect.mSound, static_cast<float>(position.x),
                 static_cast<float>(position.y));
@@ -3231,11 +3289,10 @@ void RoomAmbience::clearShake()
     viewNode->setPosition(viewNode->getPosition() - applied);
 }
 
+//! \brief Notes what the server tells of a trap or door and starts its events. With the mode "off" the events still
+//! play their sounds; only the wreck of a door (a visual effect) is left out.
 void RoomAmbience::notifyTrapEffect(int32_t kind, int32_t tileX, int32_t tileY, const std::string& typeName, float fraction)
 {
-    if(mMode == Mode::off)
-        return;
-
     Ogre::Vector3 position(static_cast<Ogre::Real>(tileX), static_cast<Ogre::Real>(tileY), 0.0f);
     switch(kind)
     {
@@ -3256,7 +3313,8 @@ void RoomAmbience::notifyTrapEffect(int32_t kind, int32_t tileX, int32_t tileY, 
         case 3:
             mWreckedUntil[getTileKey(tileX, tileY)] = mClock + WRECKED_STATE_SECONDS;
             triggerEvent("DoorWrecked", position, false, typeName);
-            startCollapse(tileX, tileY, typeName);
+            if(mMode != Mode::off)
+                startCollapse(tileX, tileY, typeName);
             break;
         case 4:
             // Reloading, or empty after the last shot: the state is kept until the server says ready. The

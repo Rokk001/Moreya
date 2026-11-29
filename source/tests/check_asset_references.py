@@ -355,6 +355,7 @@ def cpp_references(root, assets):
         'playRelativeSound': ('relative_sound', 0, ''),
         'fireRelativeSound': ('relative_sound', 1, ''),
         'fireGameSound': ('sound', 1, 'Game/'),
+        'fireBuildSound': ('sound', 1, 'Game/'),
         'fireTrapSound': ('sound', 1, 'Traps/'),
         'fireSpellSound': ('sound', 1, 'Spells/'),
         'fireRoomSound': ('sound', 1, 'Rooms/'),
