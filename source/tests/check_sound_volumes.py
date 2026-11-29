@@ -19,7 +19,9 @@ Static part, always:
   * the setting of the creature reactions changes no sound: the worker sounds, the sounds of the hit results (hit,
     dodge, miss, parry, shield block, critical hit) and the sounds of the reaction events (Sound in the config) do not
     depend on the mode; the workers and the events are followed with the setting off, where trigger plays the sound
-    of the event and shows nothing;
+    of the event and shows nothing; with the setting reduced or off the combat reactions still follow the drawing and
+    sheathing of the weapons (blows, alarms, hurts and the tick of tickSounds) and play the WeaponDraw and
+    WeaponSheathe sounds at that moment without any visual reaction;
   * Game/BuildRoom and Game/BuildTrap play once per build action: no tile fires them, EXPECTED_BUILD_SOUND_SITES calls
     of GameMap::fireBuildSound (setting up a room, the tiles of a room that change hands, repairing a room, setting up
     a trap).
@@ -315,6 +317,34 @@ def check_settings_change_no_sound():
     check(len(re.findall(r'\(mMode == Mode::off\) \|\|', reactions)) == 0
           and 'mMode != Mode::off' not in reactions,
           'no event of the creature reactions is left out with the setting off (trigger plays its sound)')
+
+    # Drawing and sheathing the weapons: the sounds are heard in every mode, only the models wait for the mode full
+    combat = read('source/render/CreatureCombatReactions.cpp')
+    update = body(combat, 'void CreatureCombatReactions::update(')
+    inactive_update = update[:update.index('return;')]
+    check('if(!isActive(reactions))' in inactive_update and 'tickSounds(reactions);' in inactive_update,
+          'the drawing and sheathing sounds are followed with the creature reactions reduced or off')
+    for signature, name in (('void CreatureCombatReactions::noteAttack(', 'attacker'),
+                            ('void CreatureCombatReactions::noteAlarm(', 'creature')):
+        check(re.search(r'if\(!isActive\(reactions\)\)\s*\{[^{}]*noteFightSound\(reactions, %s, true\);[^{}]*return;'
+                        % name, body(combat, signature)) is not None,
+              '%s draws the weapon with its sound when the creature reactions are reduced or off' % signature)
+    health = body(combat, 'void CreatureCombatReactions::noteHealth(')
+    check('noteFightSound(reactions, creature, false);' in health and 'scheduleHit(' in health
+          and health.index('noteFightSound(reactions, creature, false);') < health.index('scheduleHit('),
+          'a hurt creature is remembered for the weapon sounds when the creature reactions are reduced or off')
+    ticks = body(combat, 'void CreatureCombatReactions::tickSounds(')
+    check(ticks.count('playWeaponSound(reactions, creature, "WeaponDraw", true);') == 1
+          and ticks.count('playWeaponSound(reactions, creature, "WeaponSheathe", false);') == 1,
+          'tickSounds plays the WeaponDraw and WeaponSheathe sounds at the moment of drawing and sheathing')
+    weapon_sound = body(combat, 'void CreatureCombatReactions::playWeaponSound(')
+    check('reactions.playEventSound(creature, *event, forced);' in weapon_sound,
+          'playWeaponSound plays the sound of the reaction event')
+    for function in (ticks, weapon_sound, body(combat, 'void CreatureCombatReactions::noteFightSound(')):
+        check(not any(part in function for part in ('Mode::', 'isActive(', 'setSheathed(', 'applyVisibility(',
+                                                    'setWeaponsVisible(', 'trigger(', 'show(')),
+              'the weapon sounds of the reduced and off modes wait for no mode and show nothing: %s'
+              % function.split('(')[0])
 
 
 def check_build_sounds():
