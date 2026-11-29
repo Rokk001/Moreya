@@ -18,6 +18,7 @@ ASSIGNMENTS = {
     'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'BasicSword',
     'Skeleton': 'SkeletonSword', 'Wizard': 'Staff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
     'RunelordDwarf': 'BasicHammer', 'Priestess': 'Staff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
+    'Monk': 'MonkStaff',
 }
 UNCHANGED = {
     'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
@@ -26,13 +27,13 @@ UNCHANGED = {
     'DarkElf': ('Knife', 'Knife'), 'Elf': ('none', 'Bow'),
     'Defender': ('DefenderWeapon', 'none'),
 }
-UNARMED = ('Monk', 'Hunter', 'Vampire', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
+UNARMED = ('Hunter', 'Vampire', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
            'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'ShadowLord')
 TYPES = {
     'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood'), 1),
     'dagger': (('Knife', 'RitualDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
-    'staff': (('Staff', 'StaffLich', 'LizardManStaff'), 2), 'bow': (('Bow',), 2),
+    'staff': (('Staff', 'StaffLich', 'LizardManStaff', 'MonkStaff'), 2), 'bow': (('Bow',), 2),
     'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
@@ -45,13 +46,13 @@ EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
 EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield')})
 EXPECTED_TYPES.update({f'T{tier}Shield{side}': ('shield', 1) for tier in (2, 3, 4) for side in ('Good', 'Evil')})
 # The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
-# the content package creatures, the same for all twelve figures
+# the content package creatures, the same for all thirteen figures (the monk's fighting staff, 2026-11-29)
 PARENTS = {
     'Orc': ('Orc', 'RightHand'), 'Troll': ('Troll', 'RightHand'), 'Cultist': ('Cultist', 'RightHand'),
     'Gnome': ('Gnome', 'RightHand'), 'Adventurer': ('Adventurer', 'RightHand'),
     'DwarfWarrior': ('DwarfWarrior', 'RightHand'), 'Wizard': ('Wizard', 'RightHand'),
     'LizardMan': ('Lizardman', 'RightHand'), 'Skeleton': ('skeleton', 'RightHand'),
-    'Lich': ('lich', 'RightHand'), 'PitDemon': ('PitDemon', 'RightHand'),
+    'Lich': ('lich', 'RightHand'), 'PitDemon': ('PitDemon', 'RightHand'), 'Monk': ('Monk', 'RightHand'),
 }
 NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1}
 # The material each of these weapon models names: the shared surface, or the own material of the approved Meshy
@@ -143,7 +144,7 @@ def check_equipment(equipment):
             assert float(item.get(field, '0')) == 0, (name, field)
         assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
     for name in ('BasicSword', 'BasicAxe', 'BasicHammer', 'Staff', 'BasicAxeOrc',
-                 'BasicHammerDwarfWarrior', 'StaffLich', 'LizardManStaff', 'SkeletonSword'):
+                 'BasicHammerDwarfWarrior', 'StaffLich', 'LizardManStaff', 'SkeletonSword', 'MonkStaff'):
         for field in ('PhysicalDamage', 'PhysicalDamageMin', 'MagicalDamage', 'MagicalDamageMin',
                       'ElementDamage', 'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense'):
             assert float(equipment[name][field]) == 0, (name, field)
@@ -151,7 +152,7 @@ def check_equipment(equipment):
     # plan INGAME-QS-11 K6), which every equipment has
     for name, original in (('BasicAxeOrc', 'HandAxe'), ('BasicHammerDwarfWarrior', 'BasicHammer'), ('StaffLich', 'Staff'),
                            ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club'),
-                           ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'),
+                           ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'), ('MonkStaff', 'Staff'),
                            ('OrcShield', 'RustyShield')):
         expected = dict(equipment[original], Name=name, MeshName=name + '.mesh')
         expected.pop('DisplayName', None)
