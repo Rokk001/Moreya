@@ -114,7 +114,7 @@ def vorbis_format(path):
 
 
 # Returns the creature types of creatures.cfg: name -> mesh name. Without the content a type whose MeshName row is an
-# own row of the content (Dwarf1, Dragon) is left out; with the content the count of 35 types is asserted.
+# own row of the content (DwarfWorker, Dragon) is left out; with the content the count of 35 types is asserted.
 def creature_types():
     types = {}
     for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', read('config/creatures.cfg'), re.S):
@@ -302,7 +302,9 @@ if present('the bath clips of the creature skeletons', sorted(set('models/' + me
     sources = sorted(p.name for p in (assets_src_dir(root) / 'rooms' / 'spa' / 'creatures').glob('*.blend'))
     # 35: one source per skeleton, the 35 skeletons above; the figures Jaeger, Schattenfuerst and TentacleAlbine of the
     # creatures package got their rig sources (counted on the branch; was 32)
-    assert len(sources) == 35, 'one Blender source per skeleton, found ' + str(len(sources))
+    # 25: the sources of the ten removed creatures are gone and the Hunter, Shadow Lord, Crystal Golem, Ziv, Dwarf
+    # Worker and Dwarf Warrior sources carry the names of their figures (counted on fix/roster-asset-sources; was 35)
+    assert len(sources) == 25, 'one Blender source per skeleton, found ' + str(len(sources))
 
 # 8. CREDITS: a row for every file of the spa assets and for every skeleton with new clips
 patterns = []
