@@ -153,6 +153,8 @@ PACKAGED_ASSETS = {
         'models/TavernCounter.mesh', 'models/TavernDie.mesh', 'models/TavernJug.mesh', 'models/TavernKeg.mesh', 'models/TavernStool.mesh',
         'models/TavernTable.mesh', 'particles/Tavern.particle',
         'sounds/Spatial/Rooms/Tavern/Clink/01.ogg', 'sounds/Spatial/Rooms/Tavern/Clink/02.ogg',
+        'sounds/Spatial/Rooms/Tavern/InnkeeperGreeting/01.ogg', 'sounds/Spatial/Rooms/Tavern/InnkeeperGreeting/02.ogg',
+        'sounds/Spatial/Rooms/Tavern/InnkeeperLaugh/01.ogg', 'sounds/Spatial/Rooms/Tavern/InnkeeperLaugh/02.ogg',
         'sounds/Spatial/Rooms/Tavern/Murmur/01.ogg', 'sounds/Spatial/Rooms/Tavern/Pour/01.ogg',
         'sounds/Spatial/Rooms/Tavern/Pour/02.ogg',
     ),

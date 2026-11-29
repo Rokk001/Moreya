@@ -6,6 +6,7 @@
 #include "creatureeffect/CreatureEffectPotion.h"
 #include "creatureeffect/CreatureEffectStrengthChange.h"
 #include "creatureskill/CreatureSkill.h"
+#include "entities/CreatureDefinition.h"
 #include "entities/ItemInstance.h"
 #include "entities/PotionDefinition.h"
 #include "entities/Tile.h"
@@ -50,7 +51,8 @@ bool Creature::hasPotionEffect(const std::string& kind) const
     return false;
 }
 
-//! \brief Uses the recipe's real effect and consumes only a valid potion owned by this creature.
+//! \brief Uses the recipe's real effect and consumes only a valid potion owned by this creature. The drink sound plays
+//! with the own drink sound of the class.
 bool Creature::drinkPotion(std::unique_ptr<ItemInstance>& item)
 {
     if(item.get() == nullptr || item->mPotionId.empty() || !getIsOnServerMap() || !isAlive())
@@ -82,6 +84,8 @@ bool Creature::drinkPotion(std::unique_ptr<ItemInstance>& item)
                 sound->mPacket << DRINK_SOUND << tile->getX() << tile->getY();
                 ODServer::getSingleton().queueServerNotification(sound);
             }
+    // The own drink sound of the class plays together with the shared drink sound (owner decision E19)
+    fireCreatureVoice(CreatureVoice::Drink);
     return true;
 }
 

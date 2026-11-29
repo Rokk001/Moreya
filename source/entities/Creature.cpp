@@ -286,6 +286,34 @@ const double JUMP_CLIP_SECONDS = 1.4;
 const std::string SPA_STEP_IN_CLIP = "SpaStepIn";
 //! Clip of a bather that climbs over the rim out of a spa pool (built by the renderer, see RoomSpa::walkBather)
 const std::string SPA_STEP_OUT_CLIP = "SpaStepOut";
+//! Value of an own sound family of a class that plays nothing (see CreatureDefinition::getVoiceSoundFamily)
+const std::string NO_VOICE_SOUND = "none";
+//! Shortest time in seconds between two own sounds of the same category of one creature, per CreatureVoice (in the
+//! order of the enum). 0 lets every event play: the events of those categories are rare or must always be heard.
+const double VOICE_MIN_GAP_SECONDS[static_cast<size_t>(CreatureVoice::nbVoices)] = {
+    8.0,    // BattleCry
+    0.0,    // AttackGrunt
+    1.5,    // Pain
+    0.0,    // Death
+    0.0,    // Slapped
+    0.0,    // PickedUp
+    0.0,    // Dropped
+    20.0,   // Happy
+    20.0,   // Angry
+    4.0,    // Laugh
+    25.0,   // Idle
+    0.0,    // Sleep (the loop of the client, never sent by the server)
+    4.0,    // Eat
+    0.0,    // Drink
+    0.0,    // LevelUp
+    6.0     // Flee
+};
+//! Chance that an idle creature makes its idle sound when it looks for something to do (the gap of Idle applies too)
+const double IDLE_VOICE_CHANCE = 0.02;
+//! Most snore loops that play at once on a client, so a full dormitory does not take every sound channel
+const uint32_t MAX_SLEEP_SOUNDS = 8;
+//! Snore loops that play now on this client (see Creature::updateSleepSound)
+uint32_t gSleepSoundCount = 0;
 
 //! \brief Server side registry of the whole-image catalogs used to assign the Dungeonbook appearance.
 //! Configured once from config/dungeonbook-appearance.cfg; messages are logged once.
@@ -1100,6 +1128,7 @@ Creature::~Creature()
 {
     interruptGhostHunt();
     clearGhostHuntVisuals();
+    stopSleepSound();
     if(getIsOnServerMap())
         unregisterHeldEpics();
     // The active skills made from the skill tree belong to the creature
@@ -1139,9 +1168,11 @@ void Creature::createMeshLocal(NodeType nt)
     createMeshWeapons();
 }
 
+//! \brief Removes the body, the weapons, the ghost hunt visuals and the snore loop of the creature on the client.
 void Creature::destroyMeshLocal(NodeType nt)
 {
     clearGhostHuntVisuals();
+    stopSleepSound();
     destroyMeshWeapons();
     MovableGameEntity::destroyMeshLocal();
     if(getIsOnServerMap())
@@ -3000,6 +3031,10 @@ void Creature::update(Ogre::Real timeSinceLastFrame)
     if(!getIsOnServerMap())
         updateSpaStepLift();
 
+    // A sleeping creature snores with the own loop of its class
+    if(!getIsOnServerMap())
+        updateSleepSound();
+
     // Animated drag contact is applied by the renderer after all creatures have moved.
 
     // Update the visual debugging entities
@@ -3992,6 +4027,9 @@ void Creature::handleHeartDefence()
 bool Creature::handleIdleAction()
 {
     setAnimationState(EntityAnimation::idle_anim);
+    // Now and then a creature with nothing to do makes the idle sound of its class (the gap of Idle keeps it rare)
+    if(Random::Double(0.0, 1.0) < IDLE_VOICE_CHANCE)
+        fireCreatureVoice(CreatureVoice::Idle);
 
     if (mDefinition->isWorker())
     {
@@ -6972,6 +7010,8 @@ double Creature::getElementDefense() const
     return std::max(0.0, defense * getItemDefenseFactor() * (1.0 + getItemEffect("FireWard") / 100.0) + getRelationshipCombatModifier());
 }
 
+//! \brief Raises the level as long as the experience reaches the next level; every new level plays the level-up sound of
+//! the class.
 void Creature::checkLevelUp()
 {
     while(getLevel() < MAX_LEVEL)
@@ -6988,6 +7028,7 @@ void Creature::checkLevelUp()
         const double remainingXP = mExp - newXP;
         setLevel(mLevel + 1);
         mExp = remainingXP;
+        fireCreatureVoice(CreatureVoice::LevelUp);
     }
     mExp = 0.0;
 }
@@ -9007,6 +9048,17 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
         }
     }
 
+    // A creature that is hurt and stays up cries out; the creature that defeats an enemy laughs (the death sound of
+    // the defeated one comes with the knockout or the death)
+    if(wasAlive && (damageDone > 0.0) && getIsOnServerMap())
+    {
+        if(mHp > 0)
+            fireCreatureVoice(CreatureVoice::Pain);
+        else if((creatureAttacking != nullptr) && (creatureAttacking != this) && (creatureAttacking->getSeat() != nullptr)
+            && (getSeat() != nullptr) && !creatureAttacking->getSeat()->isAlliedSeat(getSeat()))
+            creatureAttacking->fireCreatureVoice(CreatureVoice::Laugh);
+    }
+
     if(mHp <= 0)
     {
         interruptGhostHunt();
@@ -10685,6 +10737,8 @@ void Creature::setupDefinition(GameMap& dtc, const CreatureDefinition& defaultWo
     }
 }
 
+//! \brief Server side. Sends the shared sound of the event and, for the events with an own sound of the class, that own
+//! sound (fireCreatureVoice) to the human seats that see the creature.
 void Creature::fireCreatureSound(CreatureSound sound)
 {
     Tile* posTile = getPositionTile();
@@ -10692,22 +10746,29 @@ void Creature::fireCreatureSound(CreatureSound sound)
         return;
 
     std::string soundFamily;
+    // The own sound of the class that plays together with the shared sound (owner decision E19), nbVoices for none
+    CreatureVoice voice = CreatureVoice::nbVoices;
     switch(sound)
     {
         case CreatureSound::Pickup:
             soundFamily = getDefinition()->getSoundFamilyPickup();
+            voice = CreatureVoice::PickedUp;
             break;
         case CreatureSound::Drop:
             soundFamily = getDefinition()->getSoundFamilyDrop();
+            voice = CreatureVoice::Dropped;
             break;
         case CreatureSound::Attack:
             soundFamily = getDefinition()->getSoundFamilyAttack();
+            voice = CreatureVoice::AttackGrunt;
             break;
         case CreatureSound::Die:
             soundFamily = getDefinition()->getSoundFamilyDie();
+            voice = CreatureVoice::Death;
             break;
         case CreatureSound::Slap:
             soundFamily = getDefinition()->getSoundFamilySlap();
+            voice = CreatureVoice::Slapped;
             break;
         case CreatureSound::Dig:
             soundFamily = "Default/Dig";
@@ -10718,10 +10779,17 @@ void Creature::fireCreatureSound(CreatureSound sound)
         case CreatureSound::Clean:
             soundFamily = "Default/Clean";
             break;
+        case CreatureSound::Drink:
+            soundFamily = "Default/Drink";
+            voice = CreatureVoice::Drink;
+            break;
         default:
             OD_LOG_ERR("Wrong CreatureSound value=" + Helper::toString(static_cast<uint32_t>(sound)));
             return;
     }
+
+    if(voice != CreatureVoice::nbVoices)
+        fireCreatureVoice(voice);
 
     std::string soundComplete = "Creatures/" + soundFamily;
     for(Seat* seat : mSeatsWithVisionNotified)
@@ -10736,6 +10804,88 @@ void Creature::fireCreatureSound(CreatureSound sound)
         serverNotification->mPacket << soundComplete << posTile->getX() << posTile->getY();
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }
+}
+
+//! \brief Server side. Sends the own sound of the class for one category to the human seats that see the creature,
+//! unless the class has none or the category played less than its minimum gap ago.
+void Creature::fireCreatureVoice(CreatureVoice voice)
+{
+    if(!getIsOnServerMap() || (voice == CreatureVoice::nbVoices) || (voice == CreatureVoice::Sleep))
+        return;
+
+    Tile* posTile = getPositionTile();
+    if(posTile == nullptr)
+        return;
+
+    const std::string& family = getDefinition()->getVoiceSoundFamily(voice);
+    if(family.empty() || (family == NO_VOICE_SOUND))
+        return;
+
+    // The minimum gap of the category keeps frequent events from repeating the sound constantly
+    const uint32_t index = static_cast<uint32_t>(voice);
+    const int64_t turn = getGameMap()->getTurnNumber();
+    const int64_t gapTurns = static_cast<int64_t>(std::ceil(VOICE_MIN_GAP_SECONDS[index] * ODApplication::turnsPerSecond));
+    std::map<uint32_t, int64_t>::iterator last = mLastVoiceTurns.find(index);
+    if((gapTurns > 0) && (last != mLastVoiceTurns.end()) && ((turn - last->second) < gapTurns))
+        return;
+    mLastVoiceTurns[index] = turn;
+
+    const std::string soundComplete = "Creatures/" + family;
+    for(Seat* seat : mSeatsWithVisionNotified)
+    {
+        if((seat->getPlayer() == nullptr) || !seat->getPlayer()->getIsHuman())
+            continue;
+
+        ServerNotification* serverNotification = new ServerNotification(
+            ServerNotificationType::playSpatialSound, seat->getPlayer());
+        serverNotification->mPacket << soundComplete << posTile->getX() << posTile->getY();
+        ODServer::getSingleton().queueServerNotification(serverNotification);
+    }
+}
+
+//! \brief Client side. Keeps the snore loop of the class playing while the sleep clip is shown (at most
+//! MAX_SLEEP_SOUNDS loops at once on the client) and stops it when the creature wakes up.
+void Creature::updateSleepSound()
+{
+    const std::string& family = getDefinition()->getVoiceSoundFamily(CreatureVoice::Sleep);
+    const bool sleeping = (getAnimationStateName() == EntityAnimation::sleep_anim) && !family.empty()
+        && (family != NO_VOICE_SOUND);
+    if(!sleeping)
+    {
+        stopSleepSound();
+        return;
+    }
+
+    SoundEffectsManager* sounds = SoundEffectsManager::getSingletonPtr();
+    if(sounds == nullptr)
+        return;
+
+    if(mSleepSound != 0)
+    {
+        sounds->setSpatialLoopPosition(mSleepSound, getPosition().x, getPosition().y);
+        return;
+    }
+
+    if(gSleepSoundCount >= MAX_SLEEP_SOUNDS)
+        return;
+
+    mSleepSound = sounds->startSpatialLoop("Creatures/" + family, getPosition().x, getPosition().y);
+    if(mSleepSound != 0)
+        ++gSleepSoundCount;
+}
+
+//! \brief Client side. Stops the snore loop of the creature if one plays.
+void Creature::stopSleepSound()
+{
+    if(mSleepSound == 0)
+        return;
+
+    SoundEffectsManager* sounds = SoundEffectsManager::getSingletonPtr();
+    if(sounds != nullptr)
+        sounds->stopSpatialLoop(mSleepSound);
+    mSleepSound = 0;
+    if(gSleepSoundCount > 0)
+        --gSleepSoundCount;
 }
 
 void Creature::fireCombatImpact(bool weaponClash, bool bodyDamage,
@@ -11262,11 +11412,14 @@ void Creature::foodEaten(double val)
     increaseUrge(ConfigManager::getSingleton().getDirtConfigDouble("UrgePerChicken"));
 }
 
-//! \brief The creature took a drink: the thirst is 0, the urge rises and a beer adds drunkenness.
+//! \brief The creature took a drink: the thirst is 0, the urge rises and a beer adds drunkenness. The drink sound plays
+//! with the own drink sound of the class.
 void Creature::drinkTaken(DrinkKind kind)
 {
     ConfigManager& config = ConfigManager::getSingleton();
     mThirst = 0.0;
+    // The gulp of every creature and the own drink sound of the class (owner decision E19)
+    fireCreatureSound(CreatureSound::Drink);
     if(kind == DrinkKind::beer)
     {
         increaseUrge(config.getTavernConfigDouble("UrgeFromBeer"));
@@ -12348,7 +12501,8 @@ void Creature::mapOldSaveMoodToStored()
     setStoredMood(CreatureMoodManager::mapOldSaveMood(CreatureMoodManager::computeOldSaveMood(*this, temporary)));
 }
 
-//! \brief Advances the stored mood by the turns that passed since the last look and reads the mood level again.
+//! \brief Advances the stored mood by the turns that passed since the last look and reads the mood level again. A mood
+//! that rises to happy or falls to angry plays the happy or angry sound of the class.
 void Creature::computeMood()
 {
     const bool hasMood = !mDefinition->getCreatureMoods().empty();
@@ -12385,6 +12539,15 @@ void Creature::computeMood()
 
     fireCosmeticEvent(static_cast<int32_t>(CosmeticEventType::moodStage), static_cast<int32_t>(mMoodValue),
         static_cast<int32_t>(oldMoodValue), true);
+
+    // The creature lets its mood be heard when it rises to happy or falls to angry (not when the mood was not known)
+    if(oldMoodValue != CreatureMoodLevel::Unknown)
+    {
+        if(mMoodValue == CreatureMoodLevel::Happy)
+            fireCreatureVoice(CreatureVoice::Happy);
+        else if((mMoodValue >= CreatureMoodLevel::Angry) && (oldMoodValue < CreatureMoodLevel::Angry))
+            fireCreatureVoice(CreatureVoice::Angry);
+    }
 
     // The anger fell below the angry level while the relief of a prayer in the temple was working: calmed
     if((oldMoodValue >= CreatureMoodLevel::Angry) && (mMoodValue < CreatureMoodLevel::Angry) &&
@@ -13523,21 +13686,26 @@ bool Creature::isWarmup() const
     return false;
 }
 
+//! \brief Server side. Starts a fight against the enemies around with the battle cry of the class.
 void Creature::fight()
 {
     clearDestinations(EntityAnimation::idle_anim, true, true);
     clearActionQueue();
     bool ko = getSeat()->getKoCreatures();
     pushAction(Utils::make_unique<CreatureActionFight>(*this, nullptr, ko, true));
+    fireCreatureVoice(CreatureVoice::BattleCry);
 }
 
+//! \brief Server side. Starts a fight against the given creature with the battle cry of the class.
 void Creature::fightCreature(Creature& creature, bool ko, bool notifyPlayerIfHit)
 {
     clearDestinations(EntityAnimation::idle_anim, true, true);
     clearActionQueue();
     pushAction(Utils::make_unique<CreatureActionFight>(*this, &creature, ko, notifyPlayerIfHit));
+    fireCreatureVoice(CreatureVoice::BattleCry);
 }
 
+//! \brief Server side. The creature flees from its enemies with the flee sound of the class.
 void Creature::flee()
 {
     recordScriptEvent(*this, "afraid");
@@ -13545,6 +13713,7 @@ void Creature::flee()
     clearDestinations(EntityAnimation::idle_anim, true, true);
     clearActionQueue();
     pushAction(Utils::make_unique<CreatureActionFlee>(*this));
+    fireCreatureVoice(CreatureVoice::Flee);
 }
 
 //! \brief A creature in a combat group does not flee on its own (G10); everywhere else the flight rules apply.
@@ -13556,7 +13725,7 @@ bool Creature::mayFleeOnItsOwn() const
     return !getGameMap()->getCombatGroups().isGroupMember(getName());
 }
 
-//! \brief Starts fear flight, optionally playing the ghost flinch before moving.
+//! \brief Starts fear flight, optionally playing the ghost flinch before moving, with the flee sound of the class.
 void Creature::fleeFromTile(Tile* fearTile, double nbTurns, bool scaredPose)
 {
     // Fear breaks the possession of the creature
@@ -13570,6 +13739,7 @@ void Creature::fleeFromTile(Tile* fearTile, double nbTurns, bool scaredPose)
     pushAction(Utils::make_unique<CreatureActionFlee>(*this, fearTile, nbTurns, scaredPose));
     if(scaredPose)
         setAnimationState("Scared", false, Ogre::Vector3::ZERO, false);
+    fireCreatureVoice(CreatureVoice::Flee);
 }
 
 //! \brief Applies a resisted temporary stun while retaining fractional duration.

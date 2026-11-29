@@ -500,6 +500,9 @@ struct CreatureDefinition
     int getBedDim2() const { return bedDim; }
 };
 
+// The shared creature sounds; the probe only needs the drink of the tavern
+enum class CreatureSound { Drink };
+
 //! \brief Supplies tavern creature state with the production fractional purse API.
 struct Creature
 {
@@ -556,6 +559,8 @@ struct Creature
     // The leisure visit limit of the real creature (PleasureVisitMax) is worked out in check_pleasure_rooms.py
     void addPleasureMood(PleasureRoomKind kind, double points) { applyMoodEvent(points, false); }
     void drinkTaken(DrinkKind kind);
+    // The sounds are not part of the rules
+    void fireCreatureSound(CreatureSound sound) {}
     bool isStaggering() const;
     double getHangoverWorkFactor() const;
     void sleepStarted();
@@ -1348,7 +1353,7 @@ constants = '\n'.join(find_line(room_cpp, r'^const (?:int32_t|uint32_t|double) '
     'TURN_EPSILON', 'DONE_WAIT_TURNS', 'PERCENT_SCALE', 'DIRECTION_EPSILON', 'NB_GAMES_WITHOUT_BEER', 'NB_GAMES_WITH_BEER',
     'KNOCK_OUT_TURN', 'GAME_OUTCOME_TURNS'))
 constants += '\n' + find_line(room_cpp, r'^const float TAVERN_SEAT_SPACING = [^;]+;$')
-constants += '\n' + '\n'.join(find_line(room_cpp, r'^const std::string ' + name + r' = "[^"]+";$') for name in ('SOUND_POUR', 'SOUND_SLAP', 'SOUND_CHEER'))
+constants += '\n' + '\n'.join(find_line(room_cpp, r'^const std::string ' + name + r' = "[^"]+";$') for name in ('SOUND_POUR', 'SOUND_SLAP', 'SOUND_CHEER', 'SOUND_INNKEEPER_LAUGH'))
 helpers = '\n'.join(extract(room_cpp, h) for h in ['double getTavernValue(', 'int32_t getUpTurns(', 'int32_t randomDuelTurns(', 'Ogre::Vector3 directionTo('])
 # The stool guests of decision 863: their body table (the struct and the table up to its closing brace) and the place
 # rules of the stools

@@ -189,6 +189,8 @@ bool CreatureActionEatChicken::handleEatChicken(Creature& creature, ChickenEntit
     creature.setAnimationState(EntityAnimation::eat_chicken_anim, false,
         walkDirection, false);
     creature.fireChickenFeeding(chicken->getName(), chicken->getPosition());
+    // The eater makes the eat sound of its class
+    creature.fireCreatureVoice(CreatureVoice::Eat);
     return false;
 }
 

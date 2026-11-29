@@ -753,6 +753,10 @@ private:
     //! \param family The sound family.
     static void playSoundAt(Tile* tile, const std::string& family);
 
+    //! \brief Server side. The innkeeper greets a guest that comes in, at most once per INNKEEPER_GREETING_GAP_SECONDS
+    //! so guests who come in together get one greeting. Nothing happens without an innkeeper.
+    void greetGuest();
+
     //! \brief True while the creature cannot play a game or lie on the floor: it fights, flees, is knocked out or is
     //! dragged to its bed.
     //! \param creature The guest.
@@ -781,6 +785,9 @@ private:
     //! \brief The figure behind the counter (server side only), nullptr while it is not on the map. Not owned: the
     //! entity is removed by removeInnkeeper.
     InnkeeperEntity* mInnkeeper;
+    //! \brief Server side. The turn the innkeeper last greeted a guest, -1 before the first greeting (see
+    //! greetGuest).
+    int64_t mLastGreetingTurn;
     //! \brief The places of the guests, by seat (server side only). A seat without entry has no guest; a large guest
     //! is kept under the first of its places.
     std::map<RoomTavernSeat, RoomTavernSpot> mSpots;
