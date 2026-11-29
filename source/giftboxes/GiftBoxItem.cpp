@@ -28,11 +28,9 @@ GiftBoxItem::GiftBoxItem(GameMap* map, const std::string& content) :
 //! \brief Creates a saved item box while retaining its appended type.
 GiftBoxItem::GiftBoxItem(GameMap* map) : GiftBoxEntity(map, GiftBoxType::item) {}
 
-//! \brief Releases only fixed Epics that did not pass to another holder.
+//! \brief Releases the box; its item goes with it.
 GiftBoxItem::~GiftBoxItem()
 {
-    if(mItem.get() != nullptr && getIsOnServerMap())
-        getGameMap()->unregisterEpic(*mItem);
 }
 
 //! \brief Treats unresolved random boxes as their requested quality for research gates.

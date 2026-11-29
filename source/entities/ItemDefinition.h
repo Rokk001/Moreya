@@ -17,6 +17,9 @@ enum class Quality : int32_t { poor, common, rare, epic };
 const std::string& qualityName(Quality quality);
 //! \brief The name of a quality as the player sees it, in the chosen language (the catalogue spelling stays the id).
 std::string qualityDisplayName(Quality quality);
+//! \brief The readable text of an item bonus kind in the chosen language (the language entry "ui.itembonus.<name>"),
+//! or the kind itself when it is unknown.
+std::string itemBonusName(const std::string& kind);
 //! \brief Parses a quality name without accepting unknown qualities.
 bool parseQuality(const std::string& name, Quality& quality);
 //! \brief Writes a quality as an int32 value.
@@ -58,6 +61,9 @@ struct ItemQuality
     std::vector<ItemBonusRange> mBonuses;
     //! \brief Fixed effect ids and values carried by this quality.
     std::vector<std::pair<std::string, double>> mEffects;
+    //! \brief Skill tree advantages of a creature weapon item: the id of the strengthened skill of creatureSkills.cfg
+    //! and its strengthening in percent; they act only for a wearer that skilled the tree of that skill.
+    std::vector<std::pair<std::string, double>> mTreeBonuses;
 };
 
 //! \brief Immutable item line with an ordered bonus catalogue for each quality.
@@ -78,6 +84,11 @@ public:
     const std::string& getWeaponClass() const { return mWeaponClass; }
     //! \brief Returns the representative equipment used to preview a weapon line.
     const std::string& getPoorEquipment() const { return mPoorEquipment; }
+    //! \brief Returns the creature class the weapon item belongs to, empty for every other item line.
+    const std::string& getCreature() const { return mCreature; }
+    //! \brief Returns the creature advantage (bonus kind and value) that acts only for the creature of the item; the
+    //! kind is empty when the line has none.
+    const std::pair<std::string, double>& getCreatureBonus() const { return mCreatureBonus; }
     //! \brief Returns one quality's bonuses, price and presentation.
     const ItemQuality& getQuality(Quality quality) const;
     //! \brief Returns the key of the language files that holds the name of one quality, for example
@@ -103,6 +114,9 @@ private:
     //! \brief Required weapon type and representative Poor equipment for previews.
     std::string mWeaponClass;
     std::string mPoorEquipment;
+    //! \brief Creature class of a creature weapon item (empty otherwise) and its creature advantage.
+    std::string mCreature;
+    std::pair<std::string, double> mCreatureBonus;
     //! \brief Quality-specific values indexed by the four Quality enum values.
     std::array<ItemQuality, 4> mQualities;
 };

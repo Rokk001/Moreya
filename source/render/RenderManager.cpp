@@ -5569,37 +5569,30 @@ void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapo
         std::string baseName = meshName.substr(0, meshName.find_last_of('.'));
         if(curWeapon->getName() == "RustySword")
             baseName = "RustySword";
-        meshName = baseName + "_" + qualitySuffix + ".mesh";
+        // A worn weapon item shows the wearer's own weapon model for the tree and quality of the item
+        // "<PoorMesh>_<Path>_<quality>.mesh"; the champion and shields show "<PoorMesh>_<quality>.mesh", as does a
+        // weapon whose tree model is not delivered yet
+        const ItemDefinition* definition = curCreature->getGameMap()->getItemDefinition(item->mDefinitionId);
+        const CreatureSkillTree::TypeInfo type = curCreature->getSkillTypeInfo();
+        const std::vector<std::string> candidates = ItemAdvantages::wornMeshNames(baseName, quality,
+            definition == nullptr ? std::string() : definition->getSlot(),
+            definition == nullptr ? std::string() : definition->getPath(), !type.mGroup.empty() || !type.mFamily.empty());
+        meshName = candidates.back() + ".mesh";
+        for(const std::string& candidate : candidates)
+        {
+            if(Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(candidate + ".mesh"))
+            {
+                meshName = candidate + ".mesh";
+                break;
+            }
+        }
     }
     Ogre::Entity* weaponEntity = mSceneManager->createEntity(curWeapon->getOgreNamePrefix()
                                 + hand + "_" + curCreature->getName(),
                                 meshName);
 
-    {
-        static const std::array<Ogre::ColourValue, 4> QUALITY_TINTS = {{
-            Ogre::ColourValue(138.0f / 255.0f, 138.0f / 255.0f, 138.0f / 255.0f), Ogre::ColourValue::White,
-            Ogre::ColourValue(62.0f / 255.0f, 123.0f / 255.0f, 1.0f),
-            Ogre::ColourValue(166.0f / 255.0f, 77.0f / 255.0f, 1.0f)}};
-        const Ogre::ColourValue tint = QUALITY_TINTS.at(static_cast<size_t>(quality));
-        const std::string suffix = "_" + qualitySuffix;
-        for(unsigned int index = 0; index < weaponEntity->getNumSubEntities(); ++index)
-        {
-            Ogre::SubEntity* sub = weaponEntity->getSubEntity(index);
-            Ogre::MaterialPtr original = sub->getMaterial();
-            const std::string originalName = original->getName();
-            if(originalName.size() >= suffix.size() && originalName.compare(originalName.size() - suffix.size(), suffix.size(), suffix) == 0)
-                continue;
-            const std::string materialName = originalName + suffix;
-            Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().getByName(materialName);
-            if(material.isNull())
-            {
-                material = original->clone(materialName);
-                material->setDiffuse(tint);
-                material->setAmbient(tint);
-            }
-            sub->setMaterial(material);
-        }
-    }
+    // The model shows its quality only by its make: no tint, no glow and no rim (plan DROP-ITEMS-ROSTER 11.8); the
+    // quality colour is shown by the interface
 
     ent->attachObjectToBone(weaponBone->getName(), weaponEntity,
                             mount.mRotation, mount.mOffset);
@@ -5626,7 +5619,7 @@ void RenderManager::rrRefreshItemBagAppearance(RenderedMovableEntity* bag, Quali
         return;
     Ogre::Entity* entity = mSceneManager->getEntity(name);
     static const std::array<Ogre::ColourValue, 4> TINTS = {{
-        Ogre::ColourValue(138.0f/255.0f, 138.0f/255.0f, 138.0f/255.0f), Ogre::ColourValue::White,
+        Ogre::ColourValue(138.0f/255.0f, 138.0f/255.0f, 138.0f/255.0f), Ogre::ColourValue(100.0f/255.0f, 230.0f/255.0f, 100.0f/255.0f),
         Ogre::ColourValue(62.0f/255.0f, 123.0f/255.0f, 1.0f), Ogre::ColourValue(166.0f/255.0f, 77.0f/255.0f, 1.0f)}};
     for(unsigned int index = 0; index < entity->getNumSubEntities(); ++index)
     {

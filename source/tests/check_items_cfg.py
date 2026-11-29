@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import content_packages  # noqa: E402
 KINDS = {"Damage%", "MaxHP%", "CritChance", "Defense%", "AttackRating%", "DefenseRating%",
          "MoveSpeed%", "Avoid", "Cooldown%", "DamageAttribute", "Life", "Mana", "ManaCost%",
-         "Wakefulness%", "Dig%", "Claim%", "Carry%"}
+         "Wakefulness%", "Dig%", "Claim%", "Carry%", "MaxMana%"}
 # Path lines per (Group, Path) of the effect-based assignment to the new roster, counted once on the branch
 # feature/drop-items-roster after the moves and the 46 new lines of the drop items plan: one line per path, slot
 # and weapon class that a creature of the path carries.
@@ -78,6 +78,8 @@ def main():
             group_paths.add((value(skill, "Group"), value(skill, "Path")))
         else:
             family_paths[value(skill, "Family")] = value(skill, "Path")
+    skill_ids = {value(skill, "Id") for skill in blocks(read("config/creatureSkills.cfg"), "Skill")}
+    class_names = {value(creature, "Name") for creature in creatures}
     path_counts, unwearable = {}, set()
     identifiers, displays, poor, paths = set(), set(), [], []
     for item in items:
@@ -98,6 +100,13 @@ def main():
         if representative != "none":
             assert representative in equipment, (item_id, representative)
         slot, weapon_class = value(item, "Slot"), value(item, "WeaponClass")
+        # A creature weapon item names an existing creature class and its creature advantage has a known bonus kind
+        owners = values(item, "Creature")
+        if owners and owners[0].strip() != "none":
+            assert slot == "weapon" and owners[0].strip() in class_names, (item_id, owners)
+            for creature_bonus in values(item, "CreatureBonus"):
+                kind, amount = creature_bonus.split()
+                assert kind in KINDS and float(amount) > 0, (item_id, creature_bonus)
         if slot in {"weapon", "shield"} and value(item, "Path") != "none":
             eligible = []
             for creature in creatures:
@@ -127,6 +136,10 @@ def main():
             for bonus in bonuses:
                 kind, low, high = bonus.split()
                 assert kind in KINDS and float(low) <= float(high), (item_id, bonus)
+            # A skill tree advantage strengthens an existing skill of creatureSkills.cfg by a positive percent
+            for tree_bonus in values(block, "TreeBonus"):
+                skill_id, percent = tree_bonus.split()
+                assert quality != "Poor" and skill_id in skill_ids and float(percent) > 0, (item_id, tree_bonus)
             actual_effects = values(block, "Effect")
             assert len(actual_effects) == {"Poor": 0, "Common": 0, "Rare": 1, "Epic": 2}[quality], item_id
             assert all(effect.split()[0] in effects for effect in actual_effects), item_id

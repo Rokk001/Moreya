@@ -1800,13 +1800,20 @@ void SocialWindow::refreshValues(const social::DungeonbookEntry& entry)
     // "none" and the names of the template and of the skills are text references
     const std::string tileValues[] = {resolveValueParts(entry.equipment, " / "), resolveValueParts(entry.path, ", "),
         resolveValueParts(entry.skills, ", ")};
+    // The weapon advantages that act now (plan DROP-ITEMS-ROSTER 11.3b), a line of the equipment tile; the creature
+    // copy of this client knows its worn items and skill ranks
+    const Creature* creature = known ? mGameMap.getCreature(entry.name) : nullptr;
+    const std::string advantages = creature == nullptr ? std::string() : creature->describeWeaponAdvantages();
     for(std::size_t i = 0; i < 3; ++i)
     {
         const std::string value = (known && !tileValues[i].empty()) ? tileValues[i] : std::string("-");
         std::map<std::string, std::string> tileText;
         tileText["tile"] = Translation::tr(tileKeys[i]);
         tileText["value"] = value;
-        const CEGUI::String tooltip = Gui::toCeguiText(Translation::tr("ui.dungeonbook.values.tiletooltip", tileText));
+        std::string tooltipText = Translation::tr("ui.dungeonbook.values.tiletooltip", tileText);
+        if(i == 0 && !advantages.empty())
+            tooltipText += "\n" + trWith("ui.dungeonbook.values.weaponadvantages", "value", advantages);
+        const CEGUI::String tooltip = Gui::toCeguiText(tooltipText);
         page->getChild(std::string(tiles[i]) + "Tile")->setTooltipText(tooltip);
         page->getChild(std::string(tiles[i]) + "Icon")->setTooltipText(tooltip);
         page->getChild(std::string(tiles[i]) + "Title")->setTooltipText(tooltip);

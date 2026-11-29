@@ -120,7 +120,7 @@ assert '"SlotBox" + std::to_string(slot) + "/Slot" + std::to_string(slot)' in in
 
 # 3. The shared fill
 fill = function_of(creature, 'void Creature::fillItemSlotWindows(')
-assert 'Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon);' in fill
+assert 'Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon, creature);' in fill
 assert 'Gui::setPlainTooltip(image, Translation::tr("ui.profile.potionlocked", lockValues));' in fill
 assert 'getParent()' not in fill, 'the shared fill does not touch the parents of the slots'
 assert 'fillItemSlotWindows(this, slotWindows, false);' not in creature, 'the shared profile page is deleted'

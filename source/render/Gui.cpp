@@ -27,7 +27,11 @@
 #include "render/RenderManager.h"
 
 #include "ODApplication.h"
+#include "entities/Creature.h"
+#include "entities/CreatureDefinition.h"
+#include "entities/ItemAdvantages.h"
 #include "entities/ItemInstance.h"
+#include "gamemap/GameMap.h"
 #include "sound/SoundEffectsManager.h"
 #include "utils/ConfigManager.h"
 #include "utils/ContentPackages.h"
@@ -2109,9 +2113,10 @@ void Gui::keepTooltipInFront()
 }
 
 //! \brief Sets the item card as the tooltip of the window; the item name is in the chosen language (UTF-8).
-void Gui::setItemTooltip(CEGUI::Window* window, const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon)
+void Gui::setItemTooltip(CEGUI::Window* window, const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon,
+    const Creature* wearer)
 {
-    window->setTooltipText(toCeguiText(describeItemTooltip(item, map, heldWeapon)));
+    window->setTooltipText(toCeguiText(describeItemTooltip(item, map, heldWeapon, wearer)));
     markItemTooltip(window, ItemInstance::getQualityColour(item.mQuality), std::string());
 }
 
@@ -2146,12 +2151,33 @@ void Gui::hideItemTooltipAtCursor()
         tooltip->hide();
 }
 
-std::string Gui::describeItemTooltip(const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon)
+std::string Gui::describeItemTooltip(const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon,
+    const Creature* wearer)
 {
     // The coin is as high as the lines of values, at every resolution and UI scale, since the font is auto scaled
     const int32_t coinSize = static_cast<int32_t>(std::ceil(
         CEGUI::FontManager::getSingleton().get(ITEM_TOOLTIP_VALUE_FONT).getFontHeight()));
-    return item.describeTooltip(map, heldWeapon, coinSize);
+    std::vector<std::string> advantages;
+    if(map != nullptr && item.mPotionId.empty() && !item.isGhostGood())
+    {
+        const ItemDefinition* definition = map->getItemDefinition(item.mDefinitionId);
+        // The own weapon held in the hand stands for the creature's own weapon item as Poor
+        if(definition == nullptr && heldWeapon != nullptr && wearer != nullptr && wearer->getDefinition() != nullptr)
+            definition = map->getCreatureWeaponItem(wearer->getDefinition()->getClassName());
+        if(definition != nullptr)
+            advantages = ItemAdvantages::describeLines(ConfigManager::getSingleton().getCreatureSkillTree(), *definition,
+                item.mQuality, wearer == nullptr ? ItemAdvantages::Wearer() : wearer->getItemWearer(),
+                ODApplication::turnsPerSecond);
+    }
+    return item.describeTooltip(map, heldWeapon, coinSize, advantages);
+}
+
+std::string Gui::itemImage(const ItemInstance& item, const Weapon* heldWeapon)
+{
+    const std::string own = "ItemImages/" + item.getImageName(heldWeapon);
+    if(CEGUI::ImageManager::getSingletonPtr() != nullptr && CEGUI::ImageManager::getSingleton().isDefined(own))
+        return own;
+    return "ItemImages/" + item.getFallbackImageName(heldWeapon);
 }
 
 //! \brief Marks the window as showing an item card. When the pointer already rests on the window (an item that came

@@ -96,8 +96,10 @@ void CreatureSkillMissileLaunch::getCreatureDamageRange(const Creature& creature
     const bool dexterityLine = carriesBow && getSkillName() != "Grenade" && !isTreeSkill();
     const double damageLevel = dexterityLine ? creature.getDexterityLevel() : static_cast<double>(creature.getLevel());
     const bool spellLine = isTreeSkill() || (!carriesBow && creature.getDefinition()->isFirstAttackSkill(this));
+    // A skill of the skill tree is a damage skill for the weapon power, every other line a normal attack
     CombatDamage::scale(creature, phyMin, phyMax, magMin, magMax, eleMin, eleMax,
-        damageLevel, spellLine ? "spell%" : "dmg%");
+        damageLevel, spellLine ? "spell%" : "dmg%",
+        isTreeSkill() ? ItemAdvantages::WeaponPowerUse::damageSkill : ItemAdvantages::WeaponPowerUse::attack);
     minSum = phyMin + magMin + eleMin;
     maxSum = phyMax + magMax + eleMax;
 }
@@ -193,8 +195,10 @@ bool CreatureSkillMissileLaunch::tryUseFight(GameMap& gameMap, Creature* creatur
     const double damageLevel = dexterityLine ? creature->getDexterityLevel() : static_cast<double>(creature->getLevel());
     // A skill of the skill tree counts as a spell: the creature level and the spell% passive
     const bool spellLine = isTreeSkill() || (!carriesBow && creature->getDefinition()->isFirstAttackSkill(this));
+    // A skill of the skill tree is a damage skill for the weapon power, every other line a normal attack
     CombatDamage::scale(*creature, phyMin, phyMax, magMin, magMax, eleMin, eleMax,
-        damageLevel, spellLine ? "spell%" : "dmg%");
+        damageLevel, spellLine ? "spell%" : "dmg%",
+        isTreeSkill() ? ItemAdvantages::WeaponPowerUse::damageSkill : ItemAdvantages::WeaponPowerUse::attack);
     // The target bonuses of the shooter (EXECUTE, BONUS_VS_ and the other rank properties) scale the creature damage
     if(attackedObject->getObjectType() == GameEntityType::creature)
     {

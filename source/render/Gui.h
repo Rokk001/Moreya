@@ -34,6 +34,7 @@
 #include <map>
 #include <initializer_list>
 
+class Creature;
 class GameMap;
 class ItemInstance;
 class SoundEffectsManager;
@@ -97,7 +98,9 @@ public:
     //! dark box with a thick frame in the colour of the item's quality (plan INGAME-QS-11 K6), the name large and the
     //! quality in colour, the price after a gold coin and the values as a short left-aligned list. The default tooltip
     //! takes that look while it shows this window and goes right of and below the hand, never over the window (K11).
-    static void setItemTooltip(CEGUI::Window* window, const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon);
+    //! The weapon advantages of the item are listed active or greyed out for the wearer (nullptr: no wearer, all greyed).
+    static void setItemTooltip(CEGUI::Window* window, const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon,
+        const Creature* wearer = nullptr);
 
     //! \brief Shows the item card of setItemTooltip for an item in the 3D world, which has no window to hover: the same
     //! content, look and place (right of and below the hand cursor) as the tooltip of an item in the Dungeonbook, at once.
@@ -108,7 +111,12 @@ public:
     void hideItemTooltipAtCursor();
 
     //! \brief The text of the item card of setItemTooltip, with the gold coin as high as a line of its values.
-    static std::string describeItemTooltip(const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon);
+    //! The weapon advantages are listed active or greyed out for the wearer (nullptr: no wearer, all greyed).
+    static std::string describeItemTooltip(const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon,
+        const Creature* wearer = nullptr);
+    //! \brief The ItemImages entry of an item: its own picture (ItemInstance::getImageName) when the atlas has it, else
+    //! the fallback picture (ItemInstance::getFallbackImageName), both with the "ItemImages/" prefix.
+    static std::string itemImage(const ItemInstance& item, const Weapon* heldWeapon);
 
     //! \brief Marks the window as showing an item card: the look OD/ItemTooltip with its frame in the quality colour
     //! (ARGB hex, ItemInstance::getQualityColour). itemArea is the box of the item on the screen as "left top right

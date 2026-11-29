@@ -462,6 +462,7 @@ set(OD_SOURCEFILES
     ${SRC}/entities/TrapEntity.cpp
     ${SRC}/entities/TreasuryObject.cpp
     ${SRC}/entities/Weapon.cpp
+    ${SRC}/entities/ItemAdvantages.cpp
     ${SRC}/entities/ItemDefinition.cpp
     ${SRC}/entities/ItemInstance.cpp
     ${SRC}/entities/ItemBagEntity.cpp

@@ -123,10 +123,10 @@ bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, f
 
     // Creatures cannot act while the wind blows them; STUN and KNOCK_DOWN of the rank lengthen it, a creature that is
     // immune to control (CONTROL_IMMUNE) is not stunned
-    const double stunTurns = std::max(static_cast<double>(mStunTurns), std::max(getPropertyValue("STUN", 0, 0.0),
+    const double stunTurns = std::max(mStunTurns, std::max(getPropertyValue("STUN", 0, 0.0),
         getPropertyValue("KNOCK_DOWN", 0, 0.0)));
     if(!attackedCreature->isControlImmune())
-        attackedCreature->stun(static_cast<int32_t>(stunTurns));
+        attackedCreature->stun(stunTurns);
     if(hasProperty("LOSE_TARGET"))
         attackedCreature->loseSkillFightTarget();
 

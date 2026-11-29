@@ -32,36 +32,27 @@ inline bool readEffectMinimum(std::istream& is, double& minimum)
     return static_cast<bool>(is >> minimum);
 }
 
-//! \brief Applies the creature curve at the given attribute level, the damage passives and the carried weapon ranges
-//! before any target defenses are subtracted. The passives (the given stat plus alldmg%) multiply the line damage only,
-//! not the weapon ranges.
+//! \brief Applies the creature curve at the given attribute level, the damage passives and the weapon power before any
+//! target defenses are subtracted. The weapon power (the factor of the weapon's quality, plan DROP-ITEMS-ROSTER 11.3f)
+//! takes the place of a fixed weapon damage: it multiplies the damage of normal attacks of every class and the damage
+//! of the skills of the damage groups.
 //! \param damageLevel The level of the curve: the Strength attribute level for melee, the Dexterity attribute level
 //! for bow lines, the creature level for every other line.
 //! \param passiveStat The damage passive stat of the line: "dmg%" or "spell%".
+//! \param use What the line is: a normal attack or a damage skill.
 inline void scale(const Creature& attacker, double& phyMin, double& phyMax,
     double& magMin, double& magMax, double& eleMin, double& eleMax, double damageLevel,
-    const std::string& passiveStat)
+    const std::string& passiveStat, ItemAdvantages::WeaponPowerUse use = ItemAdvantages::WeaponPowerUse::attack)
 {
     const double passiveFactor = 1.0 + (attacker.getSkillPassive(passiveStat) + attacker.getSkillPassive("alldmg%")) / 100.0;
-    const double multiplier = CreatureProgression::damageMultiplierAt(damageLevel) * passiveFactor;
+    const double multiplier = CreatureProgression::damageMultiplierAt(damageLevel) * passiveFactor *
+        attacker.getWeaponPowerFor(use);
     phyMin *= multiplier;
     phyMax *= multiplier;
     magMin *= multiplier;
     magMax *= multiplier;
     eleMin *= multiplier;
     eleMax *= multiplier;
-    const Weapon* weapons[] = {attacker.getWeaponL(), attacker.getWeaponR()};
-    for(const Weapon* weapon : weapons)
-    {
-        if(weapon == nullptr)
-            continue;
-        phyMin += weapon->getPhysicalDamageMin();
-        phyMax += weapon->getPhysicalDamage();
-        magMin += weapon->getMagicalDamageMin();
-        magMax += weapon->getMagicalDamage();
-        eleMin += weapon->getElementDamageMin();
-        eleMax += weapon->getElementDamage();
-    }
 }
 
 //! \brief Rolls a critical hit for a chance in percent (a chance of 0 or less never rolls). Used by shots that carry

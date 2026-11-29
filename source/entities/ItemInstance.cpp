@@ -19,8 +19,11 @@
 namespace
 {
 static const double ROLL_PRECISION = 10.0;
-static const uint32_t BONUS_KIND_COUNT = 17;
-static const std::array<std::string, 4> QUALITY_COLOURS = {{"FF8A8A8A", "FFFFFFFF", "FF3E7BFF", "FFA64DFF"}};
+static const uint32_t BONUS_KIND_COUNT = 18;
+// Poor grey, Common green, Rare blue, Epic violet (plan DROP-ITEMS-ROSTER 11.8)
+static const std::array<std::string, 4> QUALITY_COLOURS = {{"FF8A8A8A", "FF64E664", "FF3E7BFF", "FFA64DFF"}};
+// The colour on the frame images: their pictures carry Poor, Rare and Epic; the neutral Common frame takes the green
+static const std::array<std::string, 4> FRAME_TINTS = {{"FFFFFFFF", "FF64E664", "FFFFFFFF", "FFFFFFFF"}};
 static const std::array<std::string, 4> QUALITY_SUFFIXES = {{"poor", "common", "rare", "epic"}};
 
 //! \brief Resolves a map's authoritative item catalogue, or the configuration before a map exists.
@@ -52,6 +55,21 @@ std::string itemNumber(double value)
     else
         stream << std::fixed << std::setprecision(1) << value;
     return stream.str();
+}
+
+//! \brief The weapon power line of a weapon, for example "Weapon power: x2.25" (two decimals at most).
+std::string weaponPowerLine(Quality quality)
+{
+    std::ostringstream stream;
+    stream << std::fixed << std::setprecision(2) << ItemInstance::getWeaponPower(quality);
+    std::string number = stream.str();
+    while(!number.empty() && number[number.size() - 1] == '0')
+        number.erase(number.size() - 1);
+    if(!number.empty() && number[number.size() - 1] == '.')
+        number.erase(number.size() - 1);
+    std::map<std::string, std::string> values;
+    values["factor"] = number;
+    return Translation::tr("ui.item.weaponpower", values);
 }
 
 //! \brief The text of a language key in the chosen language, as the label function of the item value lines.
@@ -87,23 +105,11 @@ std::vector<std::string> describeWeaponValueLines(const Weapon& weapon)
 }
 
 //! \brief Returns the readable text of each configured bonus kind in the chosen language (the language entry
-//! "ui.itembonus.<name>"), or the kind itself when it is unknown.
+//! "ui.itembonus.<name>"), or the kind itself when it is unknown; the table is shared with the advantage lines
+//! (itemBonusName of ItemDefinition).
 std::string bonusName(const std::string& kind)
 {
-    static const std::map<std::string, std::string> KEYS = {
-        {"Damage%", "ui.itembonus.damage"}, {"MaxHP%", "ui.itembonus.maxhp"}, {"CritChance", "ui.itembonus.critchance"},
-        {"Defense%", "ui.itembonus.defense"}, {"AttackRating%", "ui.itembonus.attackrating"},
-        {"DefenseRating%", "ui.itembonus.defenserating"}, {"MoveSpeed%", "ui.itembonus.movespeed"},
-        {"Avoid", "ui.itembonus.avoid"}, {"Cooldown%", "ui.itembonus.cooldown"},
-        {"DamageAttribute", "ui.itembonus.damageattribute"}, {"Life", "ui.itembonus.life"},
-        {"Mana", "ui.itembonus.mana"}, {"ManaCost%", "ui.itembonus.manacost"},
-        {"Wakefulness%", "ui.itembonus.wakefulness"}, {"Dig%", "ui.itembonus.dig"},
-        {"Claim%", "ui.itembonus.claim"}, {"Carry%", "ui.itembonus.carry"}
-    };
-    std::map<std::string, std::string>::const_iterator found = KEYS.find(kind);
-    if(found == KEYS.end())
-        return kind;
-    return Translation::tr(found->second);
+    return itemBonusName(kind);
 }
 }
 
@@ -359,6 +365,32 @@ const std::string& ItemInstance::getQualityColour(Quality quality)
     return QUALITY_COLOURS.at(static_cast<size_t>(quality));
 }
 
+//! \brief Looks the colour of the frame image of the quality up in the frame tint table
+const std::string& ItemInstance::getFrameTint(Quality quality)
+{
+    return FRAME_TINTS.at(static_cast<size_t>(quality));
+}
+
+//! \brief Reads the weapon power of the quality from the item settings.
+double ItemInstance::getWeaponPower(Quality quality)
+{
+    static const std::array<std::string, 4> KEYS = {{"WeaponPowerPoor", "WeaponPowerCommon", "WeaponPowerRare",
+        "WeaponPowerEpic"}};
+    return ConfigManager::getSingleton().getItemSetting("ItemEffects", KEYS.at(static_cast<size_t>(quality)));
+}
+
+//! \brief A weapon item line is a weapon; without a line a Poor equipment is one unless it is a shield.
+bool ItemInstance::isWeapon(const GameMap* map, const Weapon* heldWeapon) const
+{
+    if(!mPotionId.empty() || mSoulCrystal || mGhostItem != GhostItem::none)
+        return false;
+    const ItemDefinition* definition = resolveItemDefinition(mDefinitionId, map);
+    if(definition != nullptr)
+        return definition->getSlot() == "weapon";
+    const Weapon* weapon = heldWeapon != nullptr ? heldWeapon : ConfigManager::getSingleton().getWeapon(mDefinitionId);
+    return weapon != nullptr && weapon->getWeaponType() != "shield";
+}
+
 //! \brief Resolves the base price and adds per-bonus pricing for the rolled instance.
 double ItemInstance::getPrice(const GameMap* map) const
 {
@@ -396,8 +428,22 @@ uint32_t ItemInstance::getLevelMin(const GameMap* map) const
     return definition == nullptr ? 1 : definition->getQuality(mQuality).mLevelMin;
 }
 
-//! \brief Prefers the exact spawn equipment's base picture, then a matching weapon class, otherwise the catalogue image.
+//! \brief A Poor weapon or shield shows the own Poor picture of its equipment "<Equipment name>_poor" (plan section 8);
+//! every other item shows the picture getFallbackImageName gives.
 std::string ItemInstance::getImageName(const Weapon* heldWeapon) const
+{
+    if(mQuality == Quality::poor && mPotionId.empty() && !mSoulCrystal && mGhostItem == GhostItem::none)
+    {
+        const Weapon* weapon = heldWeapon != nullptr ? heldWeapon : ConfigManager::getSingleton().getWeapon(mDefinitionId);
+        if(weapon != nullptr)
+            return weapon->getName() + "_poor";
+    }
+    return getFallbackImageName(heldWeapon);
+}
+
+//! \brief Prefers the exact spawn equipment's base picture, then a matching weapon class, otherwise the catalogue image;
+//! for a Poor weapon or shield this is the picture shown while its own Poor picture is not in the atlas.
+std::string ItemInstance::getFallbackImageName(const Weapon* heldWeapon) const
 {
     // The ghost goods share the crystal picture until pictures of their own exist
     if(mSoulCrystal || mGhostItem != GhostItem::none) return "soul_crystal";
@@ -428,12 +474,14 @@ std::string ItemInstance::getImageName(const Weapon* heldWeapon) const
     return mDefinitionId + "_" + QUALITY_SUFFIXES.at(static_cast<size_t>(mQuality));
 }
 
-//! \brief Builds the shared tooltip; spawn fallbacks show the actual held weapon's base values without rolling an item.
+//! \brief Builds the shared tooltip; spawn fallbacks show the actual held weapon's base values without rolling an item,
+//! a worn weapon item keeps its own name and shows the base values (damage) of the weapon its wearer holds.
 //! Every value line names what it is and a value of 0 is left out (plan INGAME-QS-11 K6).
 std::string ItemInstance::describe(const GameMap* map, const Weapon* heldWeapon) const
 {
     std::string text = "[colour='" + QUALITY_COLOURS.at(static_cast<size_t>(mQuality)) + "']" +
-        (heldWeapon == nullptr ? getDisplayName(map) : heldWeapon->getDisplayName())
+        (heldWeapon == nullptr || resolveItemDefinition(mDefinitionId, map) != nullptr ? getDisplayName(map) :
+        heldWeapon->getDisplayName())
         + "[colour='FFFFFFFF']";
     if(heldWeapon != nullptr)
     {
@@ -445,6 +493,9 @@ std::string ItemInstance::describe(const GameMap* map, const Weapon* heldWeapon)
             values << "\n" << line;
         text += values.str();
     }
+    // A weapon carries its power: the factor on the main output of its wearer (plan DROP-ITEMS-ROSTER 11.3f)
+    if(isWeapon(map, heldWeapon))
+        text += "\n" + weaponPowerLine(mQuality);
     for(const std::pair<std::string, double>& bonus : mBonuses)
     {
         text += "\n" + bonusName(bonus.first) + " +" + itemNumber(bonus.second);
@@ -458,14 +509,17 @@ std::string ItemInstance::describe(const GameMap* map, const Weapon* heldWeapon)
 
 //! \brief Builds the item card tooltip (owner decision 1026, finding 5): large name and quality in the quality colour,
 //! the price after a gold coin, a short left-aligned list of the values and the level in grey. The values are those of
-//! describe(); the window draws the thick frame in the quality colour (Gui::setItemTooltip).
-std::string ItemInstance::describeTooltip(const GameMap* map, const Weapon* heldWeapon, int32_t coinSize) const
+//! describe(); the window draws the thick frame in the quality colour (Gui::setItemTooltip). With a held weapon an item
+//! line keeps its own name; only a spawn fallback takes the name of the held equipment.
+std::string ItemInstance::describeTooltip(const GameMap* map, const Weapon* heldWeapon, int32_t coinSize,
+    const std::vector<std::string>& advantageLines) const
 {
     const std::string quality = "[colour='" + QUALITY_COLOURS.at(static_cast<size_t>(mQuality)) + "']";
     const std::string size = std::to_string(std::max<int32_t>(coinSize, 1));
     std::ostringstream text;
     text << "[font='MedievalSharp-13']" << quality
-        << (heldWeapon == nullptr ? getDisplayName(map) : heldWeapon->getDisplayName())
+        << (heldWeapon == nullptr || resolveItemDefinition(mDefinitionId, map) != nullptr ? getDisplayName(map) :
+        heldWeapon->getDisplayName())
         << "\n[font='MedievalSharp-10']" << quality << qualityDisplayName(mQuality)
         << "     [colour='FFF2C860'][image-size='w:" << size << " h:" << size << "'][image='OpenDungeonsIcons/GoldCoin'] "
         << itemNumber(getPrice(map)) << "[colour='FFE8DCC0']";
@@ -476,6 +530,9 @@ std::string ItemInstance::describeTooltip(const GameMap* map, const Weapon* held
         for(const std::string& line : describeWeaponValueLines(*heldWeapon))
             text << "\n" << line;
     }
+    // A weapon carries its power: the factor on the main output of its wearer (plan DROP-ITEMS-ROSTER 11.3f)
+    if(isWeapon(map, heldWeapon))
+        text << "\n" << weaponPowerLine(mQuality);
     for(const std::pair<std::string, double>& bonus : mBonuses)
     {
         text << "\n" << bonusName(bonus.first) << " +" << itemNumber(bonus.second);
@@ -484,6 +541,9 @@ std::string ItemInstance::describeTooltip(const GameMap* map, const Weapon* held
     }
     for(const std::pair<std::string, double>& effect : mEffects)
         text << "\n" << ItemEffects::getName(effect.first) << " " << itemNumber(effect.second);
+    // The weapon advantages, each in its active or greyed colour; the colour of the values follows again
+    for(const std::string& line : advantageLines)
+        text << "\n" << line << "[colour='FFE8DCC0']";
     text << "\n[colour='FF9A9080']" << translateWith("ui.item.level", "level", std::to_string(getLevelMin(map)));
     return text.str();
 }

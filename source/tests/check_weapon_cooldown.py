@@ -234,15 +234,16 @@ SHIELD_BLOCK = (6.0, 1.0, 25.0)
 WEAK_PARRY_WEAPONS = {'ZivPick': 'Ziv', 'Pickaxe': 'DwarfWorker', 'DefenderWeapon': 'Defender'}
 
 
-# Apply configured avoidance only to the explicit parry-capable types.
+# The avoidance follows the equipment (plan DROP-ITEMS-ROSTER 11.6): a creature parries when it carries a parry weapon
+# and no shield (a shield blocks), with the largest eligible held-weapon parry chance.
 def parry_of(creature, equipments, level=1):
-    """Only a parry creature uses the largest eligible held-weapon parry chance."""
-    if creature.get('avoidance') != 'parry':
+    """A creature with a parry weapon and no shield uses the largest eligible held-weapon parry chance."""
+    if any(equipments[w]['type'] == 'shield' for w in creature['weapons']):
         return 0.0
     chances = []
     for w in creature['weapons']:
         weapon_type = equipments[w]['type']
-        if weapon_type not in ('sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'scepter', 'spear', 'polearm'):
+        if weapon_type not in ('sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'spear'):
             continue
         base, per_level, maximum = equipments[w].get('parry') or GLOBAL_PARRY
         chances.append(max(0.0, min(maximum, base + per_level * level)))
@@ -250,7 +251,7 @@ def parry_of(creature, equipments, level=1):
 
 
 def parry_text(creature, equipments):
-    """Describe weapon parry only for creatures configured to parry."""
+    """Describe weapon parry only for creatures that parry by their equipment."""
     if parry_of(creature, equipments) == 0.0:
         return '-'
     best = max(creature['weapons'], key=lambda w: parry_of({'weapons': [w], 'avoidance': 'parry'}, equipments, 10))
@@ -351,15 +352,18 @@ if WITH_CONTENT:
                        ('ShieldBlockPerLevel', '0'), ('ShieldBlockMax', '25')):
         assert re.search(r'^\s+' + key + r'\t' + re.escape(value) + r'\s*$', global_cfg_text, re.M), key
     assert 'ParryBase' in header and 'ParryPerLevel' in header and 'ParryMax' in header and 'Shields have no parry' in header
-    # Only the two configured parry types use weapon parry; other types have no weapon parry.
+    # The equipment decides (plan DROP-ITEMS-ROSTER 11.6): a creature with a parry weapon and no shield parries, every
+    # other has no weapon parry.
+    parry_types = ('sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'spear')
     for name, creature in creatures.items():
+        types = [equipments[w]['type'] for w in creature['weapons']]
         for level in (1, 10, 30):
             now = parry_of(creature, equipments, level)
-            if creature['avoidance'] != 'parry':
+            if 'shield' in types or not any(t in parry_types for t in types):
                 expected = 0.0
             elif any(w in WEAK_PARRY_WEAPONS for w in creature['weapons']):
                 expected = max(0.0, min(7.5, 5.25 + 0.0 * level))
-            elif creature['weapons'] == base_creatures[name]['weapons']:
+            elif name in base_creatures and creature['weapons'] == base_creatures[name]['weapons']:
                 expected = max(0.0, min(15.0, 10.5 + 0.0 * level))
             else:
                 continue
@@ -485,7 +489,7 @@ parry_roll = function_body(read('source/entities/Creature.cpp'),
 for needle in ('parryWeapons[i]->getParryBase()', 'parryWeapons[i]->getParryPerLevel()',
                'parryWeapons[i]->getParryMax()', 'config.getShieldBlockBase()', 'config.getShieldBlockPerLevel()',
                'config.getShieldBlockMax()', 'chance = std::max(chance, DefenceChance::parryChance(',
-               'CreatureDefinition::Avoidance::parry', 'missile && avoidance == CreatureDefinition::Avoidance::parry'):
+               'kind == DefenceChance::parried', 'missile && kind == DefenceChance::parried'):
     assert needle in parry_roll, needle
 assert 'config.getParryBase()' not in parry_roll, 'the weapon values replace the global ones in the roll'
 

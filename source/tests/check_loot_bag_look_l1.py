@@ -86,12 +86,13 @@ if material_path is not None:
     sealed = body(material, 'material ItemBagSealed')
     check('texture_unit' not in sealed and '0.5500 0.0600 0.0400' in sealed, 'the sealed variant keeps its plain wax colour')
 
-QUALITY_TINTS = [(138 / 255.0,) * 3, (1.0, 1.0, 1.0), (62 / 255.0, 123 / 255.0, 1.0), (166 / 255.0, 77 / 255.0, 1.0)]
+# Poor grey, Common green (plan DROP-ITEMS-ROSTER 11.8, before white), Rare blue, Epic violet
+QUALITY_TINTS = [(138 / 255.0,) * 3, (100 / 255.0, 230 / 255.0, 100 / 255.0), (62 / 255.0, 123 / 255.0, 1.0), (166 / 255.0, 77 / 255.0, 1.0)]
 render = read('source/render/RenderManager.cpp')
 appearance = body(render, 'void RenderManager::rrRefreshItemBagAppearance(')
 check('sub->getMaterial()->clone(tintedName)' in appearance, 'the tint is applied to a clone of the textured material')
 check('setDiffuse(TINTS.at' in appearance and 'setAmbient(TINTS.at' in appearance, 'diffuse and ambient carry the tint')
-for expected in ('138.0f/255.0f, 138.0f/255.0f, 138.0f/255.0f', 'Ogre::ColourValue::White',
+for expected in ('138.0f/255.0f, 138.0f/255.0f, 138.0f/255.0f', '100.0f/255.0f, 230.0f/255.0f, 100.0f/255.0f',
                  '62.0f/255.0f, 123.0f/255.0f, 1.0f', '166.0f/255.0f, 77.0f/255.0f, 1.0f'):
     check(expected in appearance, 'quality tint ' + expected)
 

@@ -679,7 +679,8 @@ for block in blocks:
               'value line "%s" names its value and is not 0' % line)
 
 # the quality colours and the thick frame
-QUALITY = {'Poor': 'FF8A8A8A', 'Common': 'FFFFFFFF', 'Rare': 'FF3E7BFF', 'Epic': 'FFA64DFF'}
+# Common is green (plan DROP-ITEMS-ROSTER 11.8, before white)
+QUALITY = {'Poor': 'FF8A8A8A', 'Common': 'FF64E664', 'Rare': 'FF3E7BFF', 'Epic': 'FFA64DFF'}
 colours = re.search(r'QUALITY_COLOURS = \{\{"(\w+)", "(\w+)", "(\w+)", "(\w+)"\}\}', item_cpp)
 check(colours is not None and list(colours.groups()) == list(QUALITY.values()), 'the four quality colours')
 look = ET.fromstring(look_text).find("WidgetLook[@name='OD/ItemTooltip']")

@@ -88,7 +88,7 @@ assert 'image-size' in text and 'coinSize' in text
 assert 'QUALITY_COLOURS' in text, 'name and quality in the quality colour'
 assert 'mBonuses' in text and 'mEffects' in text and 'bonusName(bonus.first)' in text and 'getLevelMin(map)' in text
 assert text.count(r'<< "\n"') >= 2, 'one line per value'
-assert 'describeTooltip(const GameMap* map, const Weapon* heldWeapon, int32_t coinSize) const' in header
+assert 'describeTooltip(const GameMap* map, const Weapon* heldWeapon, int32_t coinSize,' in header
 # describe() keeps its values for the merchant stock cell tooltips and the context line
 assert 'std::string ItemInstance::describe(' in item
 
@@ -98,7 +98,7 @@ assert 'const char* const PLAIN_TOOLTIP_LOOK = "OD/Tooltip";' in gui
 moved = block(gui, 'context.setDefaultTooltipType("OD/Tooltip");', 'return true;')
 assert 'getUserString(ITEM_TOOLTIP_USER_STRING) == "1"' in moved
 assert 'tooltip->setLookNFeel(look);' in moved and 'tooltip->sizeSelf();' in moved
-assert 'describeItemTooltip(item, map, heldWeapon)' in block(gui, 'void Gui::setItemTooltip(', '\n}\n')
+assert 'describeItemTooltip(item, map, heldWeapon, wearer)' in block(gui, 'void Gui::setItemTooltip(', '\n}\n')
 assert 'getFontHeight()' in block(gui, 'std::string Gui::describeItemTooltip(', '\n}\n'), \
     'coin as high as the scaled by the display line'
 assert 'setUserString(ITEM_TOOLTIP_USER_STRING, "1")' in gui
@@ -108,7 +108,7 @@ assert 'static void setItemTooltip(' in (repo / 'source/render/Gui.h').read_text
 
 # 4. The slots
 fill = block(creature, 'void Creature::fillItemSlotWindows(', '\n}\n')
-assert 'Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon);' in fill
+assert 'Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon, creature);' in fill
 assert 'Gui::setPlainTooltip(image, ""' in fill
 assert 'Gui::copyTooltip(slot, slot->getParent());' in block(social, 'void SocialWindow::refreshInventory(', '\n}\n')
 merchant = (repo / 'source/modes/GameModeMerchant.cpp').read_text()
