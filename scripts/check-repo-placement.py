@@ -64,16 +64,21 @@ def misplaced(kind, path):
         if ext in CODE_EXTS:
             return NAMES[GAME]
         return None
-    # Text repository: rule texts at the root, plans and state below docs-internal, the HaiveQueen inbox.
+    # Text repository: rule texts at the root, plans and state below docs-internal, Mario's private tools below tools/,
+    # the HaiveQueen inbox.
+    if p.startswith("tools/") and ext not in CONTENT_EXTS:
+        return None
     if ext in CODE_EXTS:
-        return None if p.startswith("docs-internal/projects/") else NAMES[GAME]
+        if p.startswith("docs-internal/projects/"):
+            return None
+        return NAMES[INTERNAL] + " tools/ (private tool) or " + NAMES[GAME] + " (tool of the game or its public checks)"
     if ext in CONTENT_EXTS:
         return NAMES[CONTENT] + " or G:"
     if len(parts) == 1:
         return None if (ext in TEXT_EXTS or name == ".gitignore") else NAMES[GAME]
     if parts[0] in ("docs-internal", ".haivequeen") and (ext in TEXT_EXTS or name == ".gitignore"):
         return None
-    return NAMES[GAME] + " (tools) or nowhere (work leftovers)"
+    return NAMES[INTERNAL] + " tools/ (private tool) or nowhere (work leftovers)"
 
 
 ## Returns the paths added in the index of the repository at cwd.
@@ -145,7 +150,7 @@ def main(argv):
 ## Checks the rules on fixed paths and a staged commit in a temporary repository; returns 0 when all cases pass.
 def self_test():
     cases = [
-        (INTERNAL, "tools/x/build.py", True), (INTERNAL, "anim-work/run.py", True),
+        (INTERNAL, "tools/x/build.py", False), (INTERNAL, "tools/x/sheet.png", True), (INTERNAL, "anim-work/run.py", True),
         (INTERNAL, "anim-work/scan.json", True), (INTERNAL, "docs-internal/projects/g-share/g_store_check.py", False),
         (INTERNAL, "docs-internal/projects/x/PLAN.md", False), (INTERNAL, "README-REPOS.md", False),
         (INTERNAL, "docs-internal/x.png", True), (INTERNAL, ".haivequeen/inbox/a.toml", False),
@@ -162,12 +167,12 @@ def self_test():
         print("%s %s %s" % ("PASS" if ok else "FAIL", kind, path))
     with tempfile.TemporaryDirectory() as d:
         git(d, "init", "-q")
-        os.makedirs(os.path.join(d, "tools"))
-        for f in ("tools/a.py", "PLAN.md"):
+        os.makedirs(os.path.join(d, "work"))
+        for f in ("work/a.py", "PLAN.md"):
             open(os.path.join(d, f), "w").close()
         git(d, "add", ".")
         got = sorted(staged_added(d))
-        ok = got == ["PLAN.md", "tools/a.py"] and report(INTERNAL, got) == 1
+        ok = got == ["PLAN.md", "work/a.py"] and report(INTERNAL, got) == 1
         failed += not ok
         print("%s staged commit in a temporary repository" % ("PASS" if ok else "FAIL"))
     print("self-test: %d failed" % failed)

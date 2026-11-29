@@ -46,8 +46,10 @@ These instructions apply to every change made to this repository with an AI assi
 ## Which file belongs where
 
 - Before adding a file or making a worktree, read `README-REPOS.md` in the root of Moreya-Internal and follow it: game code
-  and all scripts and tools go in this repository, content goes in Moreya-Content, plans, state and notes go in
-  Moreya-Internal, binaries go on G:, and a worktree is made in the repository of the work. Hooks refuse misplaced files.
+  and the tools the build, the game or a public check uses go in this repository; Mario's private tools go in `tools/` of
+  Moreya-Internal and never here, because this repository is public; content goes in Moreya-Content; plans, state and
+  notes go in Moreya-Internal; binaries go on G:; and a worktree is made in the repository of the work. Hooks refuse
+  misplaced files.
 
 ## Binary and large archive files
 
