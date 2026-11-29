@@ -27,6 +27,7 @@
 #include "entities/Tile.h"
 #include "gamemap/GameMap.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <vector>
@@ -80,6 +81,7 @@ bool CreatureSkillAreaDamage::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Puts the zone around the tile of the target; the rank properties LONGER, LARGER_RADIUS and SLOW tune it.
+//! Plays the sound Combat/AreaSlam at the tile of the zone.
 bool CreatureSkillAreaDamage::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -118,6 +120,7 @@ bool CreatureSkillAreaDamage::tryUseFight(GameMap& gameMap, Creature* creature, 
         }
     }
 
+    SoundEvents::fireAtTile(*attackedTile, "Combat/AreaSlam");
     return true;
 }
 

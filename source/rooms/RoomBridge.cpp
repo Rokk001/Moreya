@@ -31,9 +31,12 @@
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 #include <algorithm>
 
+//! \brief Shows the tiles and the price of the bridge the player drags; a click without enough gold plays the error
+//! sound of the gold.
 void BridgeRoomFactory::checkBuildBridge(RoomType type, GameMap* gameMap, Seat* seat, const InputManager& inputManager,
     InputCommand& inputCommand, const std::vector<TileVisual>& allowedTilesVisual, bool isEditor) const
 {
@@ -175,6 +178,8 @@ void BridgeRoomFactory::checkBuildBridge(RoomType type, GameMap* gameMap, Seat* 
             std::string txt = formatBuildRoom(type, priceTotal);
             inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("room.hint.not_enough_gold", {{"text", txt}}));
             inputCommand.displayPointerText(Ogre::ColourValue::Red, "$" + Helper::toString(priceTotal));
+            if(inputManager.mCommandState == InputCommandState::validated)
+                SoundEvents::playInterface(SoundInterface::NoGold);
             return;
         }
 
@@ -315,10 +320,16 @@ bool RoomBridge::importFromStream(std::istream& is)
     return true;
 }
 
+//! \brief Removes the tile from the bridge and updates the paths; a wooden bridge tile that burned or broke (no health
+//! left) is heard falling apart.
 bool RoomBridge::removeCoveredTile(Tile* t)
 {
+    const bool woodBreaks = (getType() == RoomType::bridgeWooden) && getIsOnServerMap() && (getHP(t) <= 0.0);
     if(!Room::removeCoveredTile(t))
         return false;
+
+    if(woodBreaks)
+        SoundEvents::fireAtTile(*t, "Rooms/WoodenBridge/Break");
 
     for(Seat* seat : getGameMap()->getSeats())
         updateFloodFillTileRemoved(seat, t);

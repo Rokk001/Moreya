@@ -28,6 +28,8 @@ probe = r'''
 #include <vector>
 namespace Ogre { struct ColourValue { static const int Red=0,White=1; }; }
 namespace Helper { template<class T>std::string toString(T value){return std::to_string(value);} }
+namespace SoundInterface { const std::string PlacementInvalid="Interface/PlacementInvalid",NoGold="Interface/NoGold"; }
+namespace SoundEvents { inline void playInterface(const std::string&){} }
 enum class InputCommandState { infoOnly,building,validated };
 enum class SelectedAction { none,selectTile,buildRoom,destroyRoom,castSpell,buildTrap,destroyTrap,queryEntity,sellBuilding };
 enum class RoomType { dormitory,treasury };

@@ -80,6 +80,8 @@
 #include "rooms/RoomType.h"
 #include "sound/MusicPlayer.h"
 #include "sound/SoundEffectsManager.h"
+#include "sound/CreatureSteps.h"
+#include "sound/SoundEvents.h"
 #include "spells/SpellManager.h"
 #include "spells/SpellType.h"
 #include "traps/Trap.h"
@@ -144,6 +146,41 @@ static const char* const TIME_LIMIT_COLOUR = "FFF6CB62";
 static const char* const TIME_LIMIT_WARNING_COLOUR = "FFE05A4A";
 //! From this many seconds left the time limit is shown in the warning colour
 static const int32_t TIME_LIMIT_WARNING_SECONDS = 60;
+//! The last seconds of a time limit or countdown that tick
+static const int32_t TIME_LIMIT_TICK_SECONDS = 10;
+//! Seconds before a hero wave at which the warning horn sounds
+static const int32_t WAVE_WARNING_SECONDS = 10;
+//! The heartbeat and breathing that are heard in the possessed creature
+static const char* const POSSESSION_LOOP_FAMILY = "Spells/PossessLoop";
+//! The handle of the running possession loop (0 = none)
+static uint32_t sPossessionLoop = 0;
+
+//! \brief Starts, moves or stops the heartbeat loop of the possession: it runs at the possessed creature while the
+//! possession view is active and stops when it ends or the creature is gone.
+//! \param gameMap The map of the client.
+//! \param active True while the possession view is active.
+//! \param creatureName The name of the possessed creature.
+static void updatePossessionSound(GameMap* gameMap, bool active, const std::string& creatureName)
+{
+    SoundEffectsManager* sounds = SoundEffectsManager::getSingletonPtr();
+    if(sounds == nullptr)
+        return;
+
+    Creature* creature = (active && (gameMap != nullptr)) ? gameMap->getCreature(creatureName) : nullptr;
+    if(creature == nullptr)
+    {
+        if(sPossessionLoop != 0)
+            sounds->stopSpatialLoop(sPossessionLoop);
+        sPossessionLoop = 0;
+        return;
+    }
+
+    const Ogre::Vector3& position = creature->getPosition();
+    if(sPossessionLoop == 0)
+        sPossessionLoop = sounds->startSpatialLoop(POSSESSION_LOOP_FAMILY, position.x, position.y, position.z);
+    else
+        sounds->setSpatialLoopPosition(sPossessionLoop, position.x, position.y, position.z);
+}
 //! Tooltip of the display while it shows a countdown that ends without a defeat
 static const char* const TIME_LIMIT_TOOLTIP_COUNTDOWN = "mode.game.timelimit.countdown";
 //! Tooltip of the display while it shows a time limit
@@ -988,7 +1025,8 @@ GameMode::~GameMode()
 }
 
 //! \brief Activates the game interface with its room control windows initially hidden.
-//! \brief Activates the game interface and refreshes its room-dependent windows.
+//! \brief Activates the game interface and refreshes its room-dependent windows. A new level plays its start sting, a
+//! loaded saved game the sound of a finished load.
 void GameMode::activate()
 {
     resetIdleHand();
@@ -1059,6 +1097,12 @@ void GameMode::activate()
         mGameMap->setGamePaused(false);
         // A new dungeon: the keeper greets the level start
         SoundEffectsManager::getSingleton().playRelativeSound(SoundRelativeKeeperStatements::LevelStart);
+        // A saved game that was loaded sounds like a finished load, a new level awakens with its sting
+        const GameMap* serverMap = (ODServer::getSingletonPtr() != nullptr) ? ODServer::getSingleton().getGameMap() : nullptr;
+        const std::string& savePath = ResourceManager::getSingleton().getSaveGamePath();
+        const bool loadedSave = (serverMap != nullptr) && !savePath.empty() &&
+            (serverMap->getLevelFileName().compare(0, savePath.size(), savePath) == 0);
+        SoundEvents::playInterface(loadedSave ? SoundInterface::LoadDone : SoundInterface::LevelStart);
     }
 
     // The sandbox panel is only available in a sandbox level
@@ -2145,6 +2189,7 @@ bool GameMode::keyPressedChat(const OIS::KeyEvent &arg)
         return true;
 
     ODClient::getSingleton().queueClientNotification(ClientNotificationType::chat, chatEditBox->getText().c_str());
+    SoundEvents::playInterface(SoundInterface::ChatSent);
     chatEditBox->setText("");
     return true;
 }
@@ -2247,6 +2292,9 @@ void GameMode::refreshCreaturePanel(const CreaturePanelData& data)
 
 void GameMode::refreshPlayerGoals(const std::string& goalsDisplayString)
 {
+    // A change of the goals during the game is heard (the first goals of the level are not)
+    if(!mPlayerGoalsRaw.empty() && (goalsDisplayString != mPlayerGoalsRaw))
+        SoundEvents::playInterface(SoundInterface::ObjectiveUpdated);
     mPlayerGoalsRaw = goalsDisplayString;
     mPlayerGoalsLanguage = Translation::getLanguage();
     const std::string goalsText = Translation::resolveLines(goalsDisplayString);
@@ -2542,6 +2590,7 @@ bool GameMode::selectUserCamera(const CEGUI::EventArgs& args)
     mUserCameraSlot = static_cast<const CEGUI::WindowEventArgs&>(args).window->getID();
     CameraManager* camera = ODFrameListener::getSingleton().getCameraManager();
     camera->loadUserView(mUserCameraSlot);
+    SoundEvents::playInterface(SoundInterface::BookmarkRecall);
     mRootWindow->getChild("UserCamerasWindow")->setText(getUserCameraTitle());
     return true;
 }
@@ -2592,7 +2641,10 @@ void GameMode::refreshSpecialButtons()
 bool GameMode::storeUserCamera(const CEGUI::EventArgs&)
 {
     if(ODFrameListener::getSingleton().getCameraManager()->storeUserView(mUserCameraSlot))
+    {
+        SoundEvents::playInterface(SoundInterface::BookmarkSet);
         closeUserCameras();
+    }
     else
         mRootWindow->getChild("UserCamerasWindow")->setText(Gui::trCegui("mode.game.camera.save_failed"));
     return true;
@@ -2617,9 +2669,13 @@ void GameMode::updateCreatureIndicatorAlt(OIS::KeyCode key, bool pressed)
 
 //! \brief Updates the game HUD and the availability of keeper controls each frame.
 //! \brief Refreshes frame controls and the availability of room-specific panels, and the countdown of the raid, and
-//! sets the item names of the merchant and laboratory tooltips again after a language change.
+//! sets the item names of the merchant and laboratory tooltips again after a language change. The last seconds of a
+//! time limit tick, and a horn warns shortly before a hero wave; the heartbeat of a possession follows the creature and
+//! the creatures near the listener make their footsteps.
 void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
 {
+    updatePossessionSound(mGameMap, mPossessionViewActive, mPossessionViewCreatureName);
+    CreatureSteps::update(mGameMap, static_cast<double>(evt.timeSinceLastFrame));
     refreshRoomManager();
     if(mRootWindow->getChild("RoomManagerWindow/Pages/GhostPage")->isVisible())
         refreshGhostRoomWindow();
@@ -2713,6 +2769,9 @@ void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
     }
     else if(timeLimitReceived != mTimeLimitShown)
     {
+        // The last seconds tick
+        if((mTimeLimitShown >= 0) && (timeLimitSeconds > 0) && (timeLimitSeconds <= TIME_LIMIT_TICK_SECONDS))
+            SoundEvents::playInterface(SoundInterface::TimeTick);
         mTimeLimitShown = timeLimitReceived;
         timeLimitDisplay->setText(formatDebriefingTime(timeLimitSeconds));
         // The last minute of a time limit is shown in red
@@ -2734,6 +2793,9 @@ void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
     }
     else if(waveCountdownReceived != mWaveCountdownShown)
     {
+        // A horn warns shortly before the wave comes
+        if((mWaveCountdownShown > WAVE_WARNING_SECONDS) && (waveCountdownReceived <= WAVE_WARNING_SECONDS))
+            SoundEvents::playInterface(SoundInterface::WaveWarningHorn);
         mWaveCountdownShown = waveCountdownReceived;
         std::map<std::string, std::string> waveValues;
         waveValues["time"] = formatDebriefingTime(waveCountdownReceived);
@@ -2797,6 +2859,8 @@ void GameMode::popupExit(bool pause)
         mRestartLevel = false;
         popup->hide();
     }
+    if(pause != mGameMap->getGamePaused())
+        SoundEvents::playInterface(pause ? SoundInterface::Pause : SoundInterface::Resume);
     mGameMap->setGamePaused(pause);
 }
 
@@ -3821,6 +3885,9 @@ void GameMode::startDefeatSwirl()
 void GameMode::startDefeatBurst(float time)
 {
     mDefeatBurstDone = true;
+    // The heart explodes and the dungeon rumbles
+    SoundEvents::playAt("Rooms/Heart/Destroyed", static_cast<float>(mDefeatHeartPosition.x),
+        static_cast<float>(mDefeatHeartPosition.y));
     RenderManager& renderManager = RenderManager::getSingleton();
     if(mDefeatHeartShown)
     {
@@ -3948,7 +4015,8 @@ void GameMode::onDefeatSequenceFinished()
 }
 
 //! \brief Shows the existing result window for defeat or an acknowledged campaign victory.
-//! The window is registered with the Gui so that the "@key" texts of its layout are translated.
+//! The window is registered with the Gui so that the "@key" texts of its layout are translated. It opens with the sound
+//! of the victory or of the defeat.
 void GameMode::showDefeatDebriefing()
 {
     mDefeatDebriefing = CEGUI::WindowManager::getSingleton().loadLayoutFromFile("WindowDefeatDebriefing.layout");
@@ -3962,6 +4030,8 @@ void GameMode::showDefeatDebriefing()
     const bool hasStatistics = ODClient::getSingleton().hasLevelStatistics();
     const LevelStatistics& statistics = ODClient::getSingleton().getLevelStatistics();
     mDefeatDebriefing->getChild("Panel/Outcome")->setText(Gui::toCeguiText(debriefingOutcomeText(debriefingLevelWon(hasStatistics, statistics, false))));
+    SoundEvents::playInterface(debriefingLevelWon(hasStatistics, statistics, false) ? SoundInterface::VictoryWindow :
+        SoundInterface::DefeatWindow);
     const int64_t clientSeconds = debriefingElapsedSeconds(mGameMap->getTurnNumber(), ODApplication::turnsPerSecond);
     const int64_t seconds = debriefingSeconds(hasStatistics, statistics, clientSeconds);
     std::map<std::string, std::string> elapsedValues;
@@ -5591,9 +5661,10 @@ void GameMode::resetIdleHand()
     RenderManager::getSingleton().rrCancelIdleHandAnimation();
 }
 
-//! \brief Closes the browser before game teardown and releases active input state.
+//! \brief Closes the browser before game teardown and releases active input state; the footstep loops stop.
 void GameMode::deactivate()
 {
+    CreatureSteps::clear();
     if(mLoadBrowser && mLoadBrowser->isOpenInGame())
         mLoadBrowser->closeBrowser();
     resetIdleHand();
@@ -6125,12 +6196,14 @@ void GameMode::refreshPossessionView()
 
 //! \brief Ends the possession view: the hidden root windows, the keeper hand, the pointer, the indicators over the
 //! creatures and the own model of the creature come back as they were, the mouse is freed, the crosshair removed.
+//! The heartbeat of the possession stops.
 void GameMode::leavePossessionView()
 {
     if (!mPossessionViewActive)
         return;
 
     mPossessionViewActive = false;
+    updatePossessionSound(mGameMap, false, std::string());
     // A window destroyed meanwhile is no child any more and is skipped
     for (CEGUI::Window* window : mPossessionHiddenWindows)
     {
@@ -6376,8 +6449,10 @@ bool GameMode::toggleQuery(const CEGUI::EventArgs& e)
     return true;
 }
 
+//! \brief Switches the sell mode of the hand on or off, with the sound of the sell mode.
 bool GameMode::toggleSell(const CEGUI::EventArgs& e)
 {
+    SoundEvents::playInterface(SoundInterface::SellMode);
     toggleSelectedAction(SelectedAction::sellBuilding);
     return true;
 }
@@ -6779,6 +6854,7 @@ void GameMode::endSkillTree(bool apply)
         uint32_t nbItems = static_cast<uint32_t>(mSkillPending.size());
         ClientNotification *clientNotification = new ClientNotification(
             ClientNotificationType::askSetSkillTree);
+        SoundEvents::playInterface(SoundInterface::ResearchQueued);
         clientNotification->mPacket << nbItems;
         for(const SkillType& type : mSkillPending)
         {

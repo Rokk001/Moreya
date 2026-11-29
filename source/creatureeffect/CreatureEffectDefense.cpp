@@ -20,6 +20,7 @@
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 static const std::string CreatureEffectDefenseName = "Defense";
 
@@ -56,9 +57,14 @@ void CreatureEffectDefense::applyEffect(Creature& creature)
 }
 
 //! \brief Takes only the bonus of this effect out of the defense modifier of the creature.
+//! \brief Takes the contribution of the effect back; the effect of a keeper spell ends with the end sound of that
+//! spell (Haste, Slow, Strength, Weak or Defense).
 void CreatureEffectDefense::releaseEffect(Creature& creature)
 {
     creature.removeDefenseContribution(this);
+    const std::string family = SoundEvents::spellEffectEndFamily(getParticleEffectScript());
+    if(!family.empty() && creature.isAlive() && creature.getIsOnServerMap())
+        SoundEvents::fireAtCreature(creature, family);
 }
 
 CreatureEffectDefense* CreatureEffectDefense::load(std::istream& is)

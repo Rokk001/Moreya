@@ -32,6 +32,7 @@ sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import language_texts  # noqa: E402
+import sound_events_stub  # noqa: E402
 deps = Path(os.environ.get('BUILD_DEPS_ROOT', str(Path.home() / 'build-deps')))
 cegui_include = deps / 'install/include/cegui-0'
 cegui_lib = deps / 'install/lib'
@@ -528,7 +529,8 @@ with tempfile.TemporaryDirectory(prefix='odp-defeat-click-') as directory:
         shutil.copy(source, work / source.name)
         sources.append(source.name)
     shutil.copy(null_source / 'RenderTarget.inl', work / 'RenderTarget.inl')
-    (work / 'check.cpp').write_text(language_texts.translation_stub() + probe)
+    # The excerpts may call the own missing sounds (package P6): the stand-in of SoundEvents comes first
+    (work / 'check.cpp').write_text(language_texts.translation_stub() + sound_events_stub.stub() + probe)
     subprocess.run(['cl', '/nologo', '/EHsc', '/MD', '/std:c++17', '/W1', '/DCEGUINULLRENDERER_EXPORTS',
                     '/I', str(work), '/I', str(cegui_include), '/I', str(deps / 'install/include/OGRE'),
                     '/I', str(repo / 'source'), 'check.cpp'] + sources +

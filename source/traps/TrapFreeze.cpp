@@ -30,6 +30,7 @@
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 
 const std::string TrapFreezeName = "Freeze";
@@ -132,7 +133,7 @@ TrapFreeze::TrapFreeze(GameMap* gameMap) :
     setMeshName("");
 }
 
-//! \brief Freezes the enemies on the tile; the time follows the freeze trap research.
+//! \brief Freezes the enemies on the tile; the time follows the freeze trap research. A frozen creature is heard.
 bool TrapFreeze::shoot(Tile* tile)
 {
     // Pressure trigger: the trap only fires when an enemy creature stands on its tile
@@ -158,6 +159,7 @@ bool TrapFreeze::shoot(Tile* tile)
         {
             creature->addCreatureEffect(new CreatureEffectFrozen(
                 SkillManager::getResearchValue(getSeat(), SkillType::trapFreeze, mFreezeTurns, ResearchEffect::Duration)));
+            SoundEvents::fireAtCreature(*creature, "Traps/Freeze/Frozen");
         }
         creature->notifyFightPlayer(targetTile);
     }

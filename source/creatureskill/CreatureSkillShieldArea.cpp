@@ -20,6 +20,7 @@
 #include "creatureaction/CreatureAction.h"
 #include "creatureskill/CreatureSkillManager.h"
 #include "entities/Creature.h"
+#include "sound/SoundEvents.h"
 
 #include <vector>
 
@@ -51,6 +52,7 @@ const std::string& CreatureSkillShieldArea::getSkillName() const
 
 //! \brief Shields every own creature within the radius without a running shield of this skill while the creature
 //! fights.
+//! Plays the sound Combat/ShieldAlly at the caster when an ally was shielded.
 bool CreatureSkillShieldArea::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || !creature->isActionInList(CreatureActionType::fight))
@@ -65,6 +67,8 @@ bool CreatureSkillShieldArea::tryUseSupport(GameMap& gameMap, Creature* creature
         creature->giveSkillShield(*ally, *this, mValue, getEffectDuration());
         shielded = true;
     }
+    if(shielded)
+        SoundEvents::fireAtCreature(*creature, "Combat/ShieldAlly");
     return shielded;
 }
 

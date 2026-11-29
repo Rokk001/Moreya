@@ -25,6 +25,7 @@
 #include "entities/Tile.h"
 #include "spells/Spell.h"
 #include "utils/ConfigManager.h"
+#include "sound/SoundEvents.h"
 
 #include <vector>
 
@@ -56,6 +57,7 @@ const std::string& CreatureSkillAuraAllyDefense::getSkillName() const
 
 //! \brief Raises the defence of the own creatures within the radius while the creature fights and enough allies are
 //! near (AuraAllyMinAllies, the creature itself counted).
+//! Plays its own sound Combat/AuraAlly (no longer the heal chime).
 bool CreatureSkillAuraAllyDefense::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || !creature->isActionInList(CreatureActionType::fight))
@@ -82,7 +84,7 @@ bool CreatureSkillAuraAllyDefense::tryUseSupport(GameMap& gameMap, Creature* cre
 
     for(Tile* tile : creature->getCoveredTiles())
     {
-        Spell::fireSpellSound(*tile, "Heal");
+        SoundEvents::fireAtTile(*tile, "Combat/AuraAlly");
     }
     return true;
 }

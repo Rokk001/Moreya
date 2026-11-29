@@ -1868,7 +1868,7 @@ void Tile::claimForSeat(Seat* seat, double nDanceRate)
 }
 
 //! \brief Claims the tile for the seat and, on the server, reinforces the earth wall corners the claim completes
-//! unless applyWallCornerRule is false
+//! unless applyWallCornerRule is false. A reinforced wall, a claimed wall and a claimed floor have sounds of their own.
 void Tile::claimTile(Seat* seat, bool applyWallCornerRule)
 {
     // Claim the tile.
@@ -1884,12 +1884,15 @@ void Tile::claimTile(Seat* seat, bool applyWallCornerRule)
         return;
     }
 
+    // A wall that belonged to no keeper is reinforced (a thud); a wall taken from another keeper is claimed
+    const bool reinforcesWall = isFullTile() && (mTileVisual != TileVisual::claimedFull);
+
     // We need this because if we are a client, the tile may be from a non allied seat
     setSeat(seat);
     mClaimedPercentage = 1.0;
 
     if(isFullTile())
-        fireTileSound(TileSound::ClaimWall);
+        fireTileSound(reinforcesWall ? TileSound::WallReinforced : TileSound::ClaimWall);
     else
         fireTileSound(TileSound::ClaimGround);
 
@@ -2465,6 +2468,8 @@ bool Tile::permitsVision()
     return true;
 }
 
+//! \brief Sends the sound family of the tile event: the claim of a floor or a wall, a reinforced wall, a dug out tile
+//! or a built room or trap.
 void Tile::fireTileSound(TileSound sound)
 {
     std::string soundFamily;
@@ -2474,7 +2479,10 @@ void Tile::fireTileSound(TileSound sound)
             soundFamily = "ClaimTile";
             break;
         case TileSound::ClaimWall:
-            soundFamily = "ClaimTile";
+            soundFamily = "ClaimWall";
+            break;
+        case TileSound::WallReinforced:
+            soundFamily = "WallReinforced";
             break;
         case TileSound::Digged:
             soundFamily = "RocksFalling";

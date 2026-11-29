@@ -69,6 +69,8 @@ public:
     //! \brief A golf ball stays on the map when it stopped, so that it can be slapped again
     virtual bool staysWhenStopped() const override
     { return isGolfBall(); }
+    //! \brief The boulder smashes where it stops (it is heard on the server's tile of the boulder)
+    virtual void missileStopped() override;
 
     static MissileBoulder* getMissileBoulderFromStream(GameMap* gameMap, std::istream& is);
     static MissileBoulder* getMissileBoulderFromPacket(GameMap* gameMap, ODPacket& is);

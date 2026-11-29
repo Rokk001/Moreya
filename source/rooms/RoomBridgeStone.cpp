@@ -28,6 +28,7 @@
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 const std::string RoomBridgeStoneName = "StoneBridge";
 const std::string RoomBridgeStoneNameKey = "room.stonebridge.name";
@@ -63,13 +64,18 @@ class RoomBridgeStoneFactory : public BridgeRoomFactory
         checkBuildBridge(RoomBridgeStone::mRoomType, gameMap, player->getSeat(), inputManager, inputCommand, allowedTilesVisual, false);
     }
 
+    //! \brief Builds the stone bridge the player asked for; the stones are heard grinding into place.
     bool buildRoom(GameMap* gameMap, Player* player, ODPacket& packet) const override
     {
         std::vector<Tile*> tiles;
         if(!readBridgeFromPacket(tiles, gameMap, player->getSeat(), allowedTilesVisual, packet, false))
             return false;
 
-        return buildRoomOnTiles(gameMap, player, tiles);
+        // The stones grind into place
+        const bool built = buildRoomOnTiles(gameMap, player, tiles);
+        if(built && !tiles.empty())
+            SoundEvents::fireAtTile(*tiles.front(), "Rooms/StoneBridge/Build");
+        return built;
     }
 
     void checkBuildRoomEditor(GameMap* gameMap, const InputManager& inputManager, InputCommand& inputCommand) const override

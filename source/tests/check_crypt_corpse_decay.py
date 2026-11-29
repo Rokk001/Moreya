@@ -12,6 +12,7 @@ import tempfile
 repo = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
+import sound_events_stub  # noqa: E402
 prefix = Path(os.environ['CMAKE_PREFIX_PATH'])
 renderer = (repo / 'source/render/RenderManager.cpp').read_text()
 crypt = (repo / 'source/rooms/RoomCrypt.cpp').read_text()
@@ -205,7 +206,7 @@ if (particle is None or absent) and not content_packages.has_content(repo):
 particle = content_packages.resolve(repo, 'particles/CorpseDecay.particle')
 with tempfile.TemporaryDirectory(prefix='odp-crypt-decay-') as directory:
     work = Path(directory)
-    (work / 'check.cpp').write_text(probe)
+    (work / 'check.cpp').write_text(sound_events_stub.stub() + probe)
     subprocess.run(['cl', '/nologo', '/EHsc', '/MD', '/std:c++17',
                     f'/I{prefix / "include/OGRE"}', 'check.cpp', '/Fecheck.exe', '/link',
                     f'/LIBPATH:{prefix / "lib"}', 'OgreMain.lib'], cwd=work, check=True, stdin=subprocess.DEVNULL, timeout=180)

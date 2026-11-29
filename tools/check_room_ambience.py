@@ -348,7 +348,10 @@ def check_effect(effect, where, problems, visuals, systems, mats, counts):
     if kind == "Sound":
         family = effect.get("Family", [None])[0]
         if target == "Tile":
-            problems.append("%s: sounds only work on objects and events" % where)
+            # A sound of a tile is heard from the nearest matching tile only (RoomAmbience::scanTiles)
+            with open(os.path.join(ROOT, "source", "render", "RoomAmbience.cpp"), encoding="utf-8") as handle:
+                if "nearestSounds" not in handle.read():
+                    problems.append("%s: sounds of tiles lack their runtime (nearest tile)" % where)
         if family is None:
             problems.append("%s: sound without Family" % where)
         else:
@@ -357,14 +360,14 @@ def check_effect(effect, where, problems, visuals, systems, mats, counts):
         if "Delay" in effect and target != "Event":
             problems.append("%s: Delay only works for events" % where)
         # Object sounds inherit AmbienceEffect.mEvery when omitted; sound loops bypass that timer.
-        if target == "Object" and "Every" not in effect and effect.get("Loop", ["no"])[0] not in ("yes", "true", "1"):
+        if target in ("Object", "Tile") and "Every" not in effect and effect.get("Loop", ["no"])[0] not in ("yes", "true", "1"):
             with open(os.path.join(ROOT, "source", "render", "RoomAmbienceConfig.h"), encoding="utf-8") as handle:
                 runtime_defaults = handle.read()
             default_every = re.search(r"const double DEFAULT_EFFECT_EVERY\s*=\s*([0-9.]+)\s*;", runtime_defaults)
             if default_every is None or float(default_every.group(1)) <= 0.0 or "mEvery(DEFAULT_EFFECT_EVERY)" not in runtime_defaults:
                 problems.append("%s: a sound on an object needs Every or a positive runtime default" % where)
-        if target != "Object" and "Loop" in effect:
-            problems.append("%s: sound loops only work on objects" % where)
+        if target not in ("Object", "Tile") and "Loop" in effect:
+            problems.append("%s: sound loops only work on objects and tiles" % where)
     elif "Family" in effect or ("Delay" in effect and kind != "Crawl"):
         problems.append("%s: Family and Delay only belong to sounds" % where)
     if when in ("Locked", "Reloading", "Ready", "LowHealth", "Sleeping") and target != "Object":
@@ -525,9 +528,9 @@ def check_effect(effect, where, problems, visuals, systems, mats, counts):
             problems.append("%s: %s needs three numbers" % (where, key))
     if "Object" in effect and not (kind == "Clip" and target == "Event"):
         problems.append("%s: Object only belongs to clips of events" % where)
-    if "Loop" in effect and kind != "Clip" and not (kind == "Sound" and target == "Object"):
-        problems.append("%s: Loop only belongs to object clips or object sounds" % where)
-    if kind == "Sound" and target == "Object" and effect.get("Loop", ["no"])[0] in ("yes", "true", "1"):
+    if "Loop" in effect and kind != "Clip" and not (kind == "Sound" and target in ("Object", "Tile")):
+        problems.append("%s: Loop only belongs to object clips and to object or tile sounds" % where)
+    if kind == "Sound" and target in ("Object", "Tile") and effect.get("Loop", ["no"])[0] in ("yes", "true", "1"):
         with open(os.path.join(ROOT, "source", "render", "RoomAmbience.cpp"), encoding="utf-8") as handle:
             runtime = handle.read()
         for required in ("effect.mLoop && isSound", "startSpatialLoop(", "setSpatialLoopPosition(", "stopSpatialLoop(", "activeSoundLoops"):

@@ -21,6 +21,7 @@
 #include "creatureskill/CreatureSkillManager.h"
 #include "entities/Creature.h"
 #include "utils/ConfigManager.h"
+#include "sound/SoundEvents.h"
 
 const std::string CreatureSkillHotSelfName = "HotSelf";
 
@@ -49,6 +50,7 @@ const std::string& CreatureSkillHotSelf::getSkillName() const
 }
 
 //! \brief Heals the creature over time while it fights below SkillHealSelfBelow and no heal of this skill runs.
+//! Plays the sound Combat/HealOverTime at the caster.
 bool CreatureSkillHotSelf::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || !creature->isActionInList(CreatureActionType::fight))
@@ -64,6 +66,7 @@ bool CreatureSkillHotSelf::tryUseSupport(GameMap& gameMap, Creature* creature) c
         return false;
 
     creature->giveSkillHealOverTime(*creature, *this, mValue, getEffectDuration());
+    SoundEvents::fireAtCreature(*creature, "Combat/HealOverTime");
     return true;
 }
 

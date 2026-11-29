@@ -148,6 +148,7 @@ void SpellRevealEnemy::checkSpellCast(GameMap* gameMap, const InputManager& inpu
 
 //! \brief Casts the spell: every tile the keeper of the clicked tile has claimed is shown to the caster for
 //! RevealEnemyTurns, lengthened by the research.
+//! The cast has its own sound Spells/RevealEnemy.
 bool SpellRevealEnemy::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     Tile* tile = gameMap->tileFromPacket(packet);
@@ -170,7 +171,7 @@ bool SpellRevealEnemy::castSpell(GameMap* gameMap, Player* player, ODPacket& pac
     const uint32_t revealTurns = static_cast<uint32_t>(std::max(1L, std::lround(turns)));
     std::vector<Tile*> tiles = getClaimedTiles(gameMap, tile->getSeat());
     player->getSeat()->revealTiles(tiles, revealTurns);
-    fireSpellEffect(*tile, "", "EyeEvilCast", gameMap, player->getSeat());
+    fireSpellEffect(*tile, "", "RevealEnemy", gameMap, player->getSeat());
 
     return true;
 }

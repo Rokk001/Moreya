@@ -27,6 +27,7 @@
 #include "gamemap/LevelScript.h"
 #include "ODApplication.h"
 #include "utils/ConfigManager.h"
+#include "sound/SoundEvents.h"
 
 #include <functional>
 
@@ -36,8 +37,11 @@ std::function<bool()> CreatureActionPossessed::action()
         std::ref(mCreature));
 }
 
+//! \brief Seconds of possession that the mana must still pay before the keeper hears the warning
+static const double POSSESS_WARNING_SECONDS = 5.0;
+
 //! \brief Keeps a possession going; a possessed worker handles its gold each turn; after the free seconds the mana
-//! drain follows the possess research.
+//! drain follows the possess research, and a warning sounds once when the mana pays only a few more seconds.
 bool CreatureActionPossessed::handlePossessed(Creature& creature)
 {
     if(!creature.isPossessed())
@@ -78,6 +82,12 @@ bool CreatureActionPossessed::handlePossessed(Creature& creature)
         creature.endPossession();
         return false;
     }
+
+    // The keeper is warned once when the mana left pays only a few more seconds of the possession
+    const double warningMana = drainPerSecond * POSSESS_WARNING_SECONDS;
+    const double manaLeft = creature.getSeat()->getMana();
+    if((manaLeft < warningMana) && ((manaLeft + drainPerTurn) >= warningMana))
+        creature.getGameMap()->fireRelativeSound(std::vector<Seat*>(1, creature.getSeat()), SoundInterface::PossessManaWarning);
 
     return false;
 }

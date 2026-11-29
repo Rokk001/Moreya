@@ -25,6 +25,7 @@
 #include "utils/LogManager.h"
 #include "utils/ConfigManager.h"
 #include "utils/Random.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <vector>
@@ -66,6 +67,7 @@ bool CreatureSkillSkeletonArmy::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Summons temporary creatures within the configured radius.
+//! Plays the sound Combat/SkeletonArmy at the caster when skeletons rose.
 bool CreatureSkillSkeletonArmy::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || creature->isFrozen())
@@ -110,6 +112,8 @@ bool CreatureSkillSkeletonArmy::tryUseSupport(GameMap& gameMap, Creature* creatu
         }
     }
 
+    if(nbSummoned > 0)
+        SoundEvents::fireAtCreature(*creature, "Combat/SkeletonArmy");
     return (nbSummoned > 0);
 }
 

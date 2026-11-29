@@ -25,6 +25,7 @@
 #include "gamemap/GameMap.h"
 #include "spells/Spell.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 
@@ -71,6 +72,7 @@ bool CreatureSkillDrain::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Drains the target's health, including the caster's Hero Bane damage bonus; with MANA_DRAIN also its mana.
+//! Plays the sound Combat/DrainLife at the drained target.
 bool CreatureSkillDrain::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -92,6 +94,7 @@ bool CreatureSkillDrain::tryUseFight(GameMap& gameMap, Creature* creature, float
     if(notifyPlayerIfHit)
         attackedCreature->notifyFightPlayer(attackedTile);
 
+    SoundEvents::fireAtCreature(*attackedCreature, "Combat/DrainLife");
     return true;
 }
 

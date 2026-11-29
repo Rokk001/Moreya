@@ -26,6 +26,7 @@
 #include "render/CreatureReactions.h"
 #include "render/RenderManager.h"
 #include "sound/SoundEffectsManager.h"
+#include "sound/SoundEvents.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -208,6 +209,8 @@ std::map<std::string, double> sSoftened;
 std::map<std::string, CreatureWeaponVisuals::HitInfo> sLastHits;
 //! True once the server has sent the event hitResult in this game
 bool sHitEvents = false;
+//! The shooters whose last shot was a magic missile (no mesh): their hits sound like a magic bolt, not an arrow
+std::set<std::string> sMagicShooters;
 std::vector<PendingReaction> sPending;
 std::vector<Trail> sTrails;
 double sTickTimer = 0.0;
@@ -634,6 +637,12 @@ void removeAllTrails()
 
 void noteShot(CreatureReactions& reactions, const CosmeticEvent& event)
 {
+    // The hit of the shot sounds like a magic bolt or like an arrow
+    if(event.mText.empty())
+        sMagicShooters.insert(event.mSubject);
+    else
+        sMagicShooters.erase(event.mSubject);
+
     // A magic missile has no mesh and no arrow
     if(event.mText.empty())
         return;
@@ -707,7 +716,66 @@ void showCriticalFeedback(CreatureReactions& reactions, Creature* target, Creatu
         static_cast<float>(position.y));
 }
 
-//! \brief Shows server hit, miss and avoidance results with the existing combat reactions.
+//! \brief True when the creature holds a weapon in one of its hands.
+bool isArmed(const Creature* creature)
+{
+    return (creature->getWeaponL() != nullptr) || (creature->getWeaponR() != nullptr);
+}
+
+//! \brief Plays the sound of a server hit result: a hit sounds like the weapon in flesh (heavy for a strong hit), like
+//! claws or a bite for an unarmed attacker, like an arrow or a magic bolt for a shot; a dodge, a miss, a parry and a
+//! shield block have their own sounds. A hit against a wall or a building has no flesh sound.
+//! \param event The hit result event of the server.
+//! \param info What the client read from the event.
+//! \param attacker The creature that struck or shot, or nullptr.
+//! \param target The creature that was struck, or nullptr for a wall or a building.
+void playHitSound(const CosmeticEvent& event, const CreatureWeaponVisuals::HitInfo& info, Creature* attacker,
+    Creature* target)
+{
+    switch(event.mValue)
+    {
+        case static_cast<int32_t>(CosmeticHitResult::hit):
+        case static_cast<int32_t>(CosmeticHitResult::critical):
+        {
+            if(target == nullptr)
+                return;
+
+            std::string family;
+            if(info.mMissile)
+                family = (sMagicShooters.count(event.mSubject) != 0) ? "Combat/MagicBoltImpact" : "Combat/ArrowImpact";
+            else if((attacker != nullptr) && !isArmed(attacker))
+                family = "Combat/ClawBite";
+            else
+                family = info.mStrong ? "Combat/HitFleshHeavy" : "Combat/HitFleshLight";
+            SoundEvents::playAtCreature(family, *target);
+            return;
+        }
+        case static_cast<int32_t>(CosmeticHitResult::blocked):
+        case static_cast<int32_t>(CosmeticHitResult::dodged):
+            // The defender gets out of the way, the blow of the attacker cuts the air
+            if(target != nullptr)
+                SoundEvents::playAtCreature("Combat/Dodge", *target);
+            if((attacker != nullptr) && !info.mMissile)
+                SoundEvents::playAtCreature("Combat/Miss", *attacker);
+            return;
+        case static_cast<int32_t>(CosmeticHitResult::missed):
+            if(attacker != nullptr)
+                SoundEvents::playAtCreature("Combat/Miss", *attacker);
+            return;
+        case static_cast<int32_t>(CosmeticHitResult::parried):
+            if(target != nullptr)
+                SoundEvents::playAtCreature("Combat/Parry", *target);
+            return;
+        case static_cast<int32_t>(CosmeticHitResult::shieldBlocked):
+            if(target != nullptr)
+                SoundEvents::playAtCreature("Combat/ShieldBlock", *target);
+            return;
+        default:
+            return;
+    }
+}
+
+//! \brief Shows server hit, miss and avoidance results with the existing combat reactions and plays their sounds.
 void noteHitResult(CreatureReactions& reactions, const CosmeticEvent& event)
 {
     Creature* target = CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mObject);
@@ -725,6 +793,8 @@ void noteHitResult(CreatureReactions& reactions, const CosmeticEvent& event)
     info.mTime = now;
     if(sLastHits.size() < MAX_LAST_HITS || sLastHits.find(event.mSubject) != sLastHits.end())
         sLastHits[event.mSubject] = info;
+
+    playHitSound(event, info, attacker, target);
 
     switch(event.mValue)
     {

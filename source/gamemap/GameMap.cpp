@@ -89,6 +89,7 @@
 #include "utils/Translation.h"
 
 #include "ODApplication.h"
+#include "sound/SoundEvents.h"
 
 #include <OgreAxisAlignedBox.h>
 #include <OgreEntity.h>
@@ -2647,6 +2648,8 @@ void GameMap::updateSeatAutoWorkers(Seat* seat, double timeSinceLastTurn)
     }
 }
 
+//! \brief Follows the defence of the dungeon heart of the seat; when it starts, a human keeper hears the alarm sting and
+//! the keeper line.
 void GameMap::updateSeatHeartDefense(Seat* seat)
 {
     // Only a living heart is defended
@@ -2721,6 +2724,7 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         {
             std::vector<Seat*> seats;
             seats.push_back(seat);
+            fireRelativeSound(seats, SoundInterface::UnderAttack);
             fireRelativeSound(seats, SoundRelativeKeeperStatements::HeartUnderAttack);
         }
     }

@@ -132,6 +132,7 @@ void SpellCreatureWeak::checkSpellCast(GameMap* gameMap, const InputManager& inp
 
 //! \brief Casts the spell; the strength factor follows the weak research.
 //! A creature hidden by the Invisibility spell is no target.
+//! The spell lands on the creature with the sound Spells/WeakImpact.
 bool SpellCreatureWeak::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     std::string creatureName;
@@ -190,6 +191,8 @@ bool SpellCreatureWeak::castSpell(GameMap* gameMap, Player* player, ODPacket& pa
     CreatureEffectStrengthChange* effect = new CreatureEffectStrengthChange(duration, value, "SpellCreatureWeak");
     creature->addCreatureEffect(effect);
     fireSpellEffect(*pos, "Weak", "WeakCast", gameMap, player->getSeat());
+    // The spell lands on the creature with a sound of its own
+    fireSpellSound(*pos, "WeakImpact");
 
     return true;
 }

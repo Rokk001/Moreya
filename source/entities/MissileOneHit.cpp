@@ -27,6 +27,7 @@
 #include "network/ODPacket.h"
 #include "utils/LogManager.h"
 #include "utils/Random.h"
+#include "sound/SoundEvents.h"
 
 #include <iostream>
 
@@ -79,8 +80,14 @@ MissileOneHit::MissileOneHit(GameMap* gameMap) :
 {
 }
 
+//! \brief The mesh of the ball of the cannon trap, whose impact has a sound of its own
+static const std::string CANNONBALL_MESH = "Cannonball";
+
+//! \brief Hurts the creature that the missile hits; a cannonball is heard striking it.
 bool MissileOneHit::hitCreature(Tile* tile, GameEntity* entity)
 {
+    if((getMeshName() == CANNONBALL_MESH) && (tile != nullptr))
+        SoundEvents::fireAtTile(*tile, "Traps/Cannon/Impact");
     hurt(tile, entity);
     if(mNotifyPlayerIfHit)
         entity->notifyFightPlayer(tile);
@@ -88,8 +95,11 @@ bool MissileOneHit::hitCreature(Tile* tile, GameEntity* entity)
     return false;
 }
 
+//! \brief Hurts the entity that the missile was aimed at; a cannonball is heard striking it.
 void MissileOneHit::hitTargetEntity(Tile* tile, GameEntity* entityTarget)
 {
+    if((getMeshName() == CANNONBALL_MESH) && (tile != nullptr))
+        SoundEvents::fireAtTile(*tile, "Traps/Cannon/Impact");
     hurt(tile, entityTarget);
     if(mNotifyPlayerIfHit)
         entityTarget->notifyFightPlayer(tile);
@@ -199,9 +209,17 @@ void MissileOneHit::hurt(Tile* tile, GameEntity* entity)
     }
 }
 
-//! \brief Reports a missed single-target shot, leaving area explosions without individual miss events.
+//! \brief Reports a missed single-target shot, leaving area explosions without individual miss events. A cannonball that
+//! stops without hitting anything is heard striking the wall.
 void MissileOneHit::missileStopped()
 {
+    if((getMeshName() == CANNONBALL_MESH) && !mHasHit && getIsOnServerMap())
+    {
+        Tile* wallTile = getPositionTile();
+        if(wallTile != nullptr)
+            SoundEvents::fireAtTile(*wallTile, "Traps/Cannon/Impact");
+    }
+
     // A shot at a creature that ended without hurting anything: it hit a wall or the creature was gone from the tile
     if(!usesCreatureHitRoll() || mHasHit || mShooterName.empty() || mTargetName.empty())
         return;

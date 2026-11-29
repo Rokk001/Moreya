@@ -69,6 +69,7 @@
 #include "social/SocialProfileCache.h"
 #include "sound/MusicPlayer.h"
 #include "sound/SoundEffectsManager.h"
+#include "sound/SoundEvents.h"
 #include "spells/Spell.h"
 #include "spells/SpellType.h"
 #include "traps/Trap.h"
@@ -861,6 +862,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             Seat* seat = gameMap->getSeatById(seatId);
             ChatMessage chat(playerNick, chatMsg, seat);
             frameListener->getModeManager()->getCurrentMode()->receiveChat(chat);
+            // A message of another player is announced with a blip (the own one has the sound of the sending)
+            if((gameMap->getLocalPlayer() == nullptr) || (seat != gameMap->getLocalPlayer()->getSeat()))
+                SoundEvents::playInterface(SoundInterface::ChatReceived);
             break;
         }
 
@@ -869,6 +873,7 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             std::string evtMsg;
             EventShortNoticeType type;
             OD_ASSERT_TRUE(packetReceived >> evtMsg >> type);
+            playNoticeSound(evtMsg, type);
             // The server sends a text reference (a plain text of an older game stays as it is): each client shows it
             // in its own language
             const bool isReferenceText = Translation::isReference(evtMsg);
@@ -1861,6 +1866,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             {
                 RenderManager::getSingleton().rrSetFeedingChicken(creature,
                     gameMap->getAnimatedObject(chickenName), chickenPosition);
+                // The crunch and the gulp of the meal
+                SoundEvents::playAtCreature("Game/EatChicken", *creature);
                 if(CreatureReactions::getSingletonPtr() != nullptr)
                     CreatureReactions::getSingleton().noteChickenFeeding(creature, chickenName);
             }
@@ -2002,6 +2009,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             {
                 RenderManager::getSingleton().rrCreateCreatureCombatImpact(
                     creature, weaponClash, bodyDamage, attackerPosition);
+                // Two weapons meet: the steel rings (the flesh of a hit has its sound with the hit result)
+                if(weaponClash)
+                    SoundEvents::playAtCreature("Combat/WeaponClash", *creature);
             }
             break;
         }
@@ -2227,7 +2237,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             uint32_t nbTiles;
             OD_ASSERT_TRUE(packetReceived >> digSet >> nbTiles);
 
-            SoundEffectsManager::getSingleton().playRelativeSound(SoundRelativeInterface::PickSelector);
+            // Marking and unmarking for digging sound different
+            SoundEffectsManager::getSingleton().playRelativeSound(digSet ? SoundRelativeInterface::PickSelector :
+                SoundInterface::DigUnmark);
 
             Player* player = getPlayer();
             while(nbTiles > 0)
@@ -2249,7 +2261,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             uint32_t nbPlaces;
             OD_ASSERT_TRUE(packetReceived >> digSet >> nbPlaces);
 
-            SoundEffectsManager::getSingleton().playRelativeSound(SoundRelativeInterface::PickSelector);
+            SoundEffectsManager::getSingleton().playRelativeSound(digSet ? SoundRelativeInterface::PickSelector :
+                SoundInterface::DigUnmark);
 
             Seat* seat = getPlayer()->getSeat();
             while(nbPlaces > 0)
@@ -2789,6 +2802,25 @@ void ODClient::processClientNotifications()
         }
         delete event;
     }
+}
+
+//! \brief Plays the interface sound of a notice of the server (the text reference before it is resolved): a finished
+//! save, the hidden stone that opens a bonus chamber, a found heartstone shard, a critical notice (the heart in danger, a
+//! raid) or the chime of an important event; other notices are silent.
+void ODClient::playNoticeSound(const std::string& reference, EventShortNoticeType type)
+{
+    if((reference.compare(0, 15, "@msg.map.saved|") == 0) || (reference.compare(0, 14, "@msg.map.copy|") == 0))
+        SoundEvents::playInterface(SoundInterface::SaveDone);
+    else if(reference == "@msg.script.hiddenland")
+        SoundEvents::playInterface(SoundInterface::HiddenStoneOpens);
+    else if(reference == "@msg.script.shard")
+        SoundEvents::playInterface(SoundInterface::HeartstoneShard);
+    else if((reference.compare(0, 20, "@msg.skill.available") == 0) || (reference.compare(0, 16, "@msg.skill.level") == 0))
+        SoundEvents::playInterface(SoundInterface::ResearchFinished);
+    else if((reference.compare(0, 19, "@msg.heart.critical") == 0) || (reference.compare(0, 10, "@msg.raid.") == 0))
+        SoundEvents::playInterface(SoundInterface::CriticalPopup);
+    else if((type == EventShortNoticeType::majorGameEvent) || (type == EventShortNoticeType::aboutObjectives))
+        SoundEvents::playInterface(SoundInterface::EventPopup);
 }
 
 void ODClient::addEventMessage(EventMessage* event)

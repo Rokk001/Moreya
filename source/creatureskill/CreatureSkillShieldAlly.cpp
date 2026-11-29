@@ -19,6 +19,7 @@
 
 #include "creatureskill/CreatureSkillManager.h"
 #include "entities/Creature.h"
+#include "sound/SoundEvents.h"
 
 const std::string CreatureSkillShieldAllyName = "ShieldAlly";
 
@@ -48,6 +49,7 @@ const std::string& CreatureSkillShieldAlly::getSkillName() const
 
 //! \brief Shields the fighting ally within the range with the lowest health share that has no running shield of
 //! this skill.
+//! Plays the sound Combat/ShieldAlly at the caster.
 bool CreatureSkillShieldAlly::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -58,6 +60,7 @@ bool CreatureSkillShieldAlly::tryUseSupport(GameMap& gameMap, Creature* creature
         return false;
 
     creature->giveSkillShield(*chosen, *this, mValue, getEffectDuration());
+    SoundEvents::fireAtCreature(*creature, "Combat/ShieldAlly");
     return true;
 }
 

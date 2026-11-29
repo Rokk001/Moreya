@@ -54,6 +54,7 @@
 #include "utils/Random.h"
 #include "utils/Translation.h"
 #include "ODApplication.h"
+#include "sound/SoundEvents.h"
 
 #include <cmath>
 
@@ -224,7 +225,8 @@ void Player::notifyHandCooldown()
 }
 
 //! \brief Tells a human keeper why the pickup of a fighting creature was refused and resends the cooldown, so that
-//! the hand shows the right time (HL2). Server side only; computer keepers get nothing.
+//! the hand shows the right time (HL2), with the refusal sound of the hand. Server side only; computer keepers get
+//! nothing.
 void Player::notifyHandLimitRefusal(const GameEntity* entity)
 {
     if((mGameMap == nullptr) || !mGameMap->isServerGameMap() || !getIsHuman())
@@ -241,6 +243,7 @@ void Player::notifyHandLimitRefusal(const GameEntity* entity)
     ServerNotification* serverNotification = new ServerNotification(ServerNotificationType::chatServer, this);
     serverNotification->mPacket << message << EventShortNoticeType::genericGameInfo;
     ODServer::getSingleton().queueServerNotification(serverNotification);
+    mGameMap->fireRelativeSound(std::vector<Seat*>(1, getSeat()), SoundInterface::HandCooldown);
     notifyHandCooldown();
 }
 
@@ -423,8 +426,31 @@ void Player::restoreObjectsInHand(const std::vector<GameEntity*>& entities)
     }
 }
 
+//! \brief Plays the sound of the hand of the local keeper that picks up or drops gold, an item bag or a hen (the
+//! creatures have their own pickup and drop sounds).
+void Player::playHandSound(const GameEntity* entity, bool pickedUp)
+{
+    std::string family;
+    switch(entity->getObjectType())
+    {
+        case GameEntityType::treasuryObject:
+            family = pickedUp ? "Game/GoldPickup" : "Game/GoldDrop";
+            break;
+        case GameEntityType::itemBagEntity:
+            family = "Game/ItemBag";
+            break;
+        case GameEntityType::chickenEntity:
+            family = "Rooms/Hatchery/HenGrab";
+            break;
+        default:
+            return;
+    }
+    const Ogre::Vector3& position = entity->getPosition();
+    SoundEvents::playAt(family, static_cast<float>(position.x), static_cast<float>(position.y));
+}
+
 //! \brief Puts the entity into the hand; on the server the hand limit of a campaign level (HL1) can refuse a
-//! fighting creature, for human and computer keepers alike.
+//! fighting creature, for human and computer keepers alike. The local keeper hears the hand take gold, a bag or a hen.
 void Player::pickUpEntity(GameEntity *entity)
 {
     if(!entity->tryPickup(getSeat()))
@@ -468,6 +494,7 @@ void Player::pickUpEntity(GameEntity *entity)
         return;
     }
     RenderManager::getSingleton().rrPickUpEntity(entity, this);
+    playHandSound(entity, true);
 
     // The creature in the hand shows what it thinks of it
     if((CreatureReactions::getSingletonPtr() != nullptr) && (entity->getObjectType() == GameEntityType::creature))
@@ -500,7 +527,8 @@ bool Player::isDropHandPossible(Tile *t, unsigned int index)
 }
 
 //! \brief Drops a held entity, notifies its placement, then offers an item gift so clients first receive a valid bag.
-//! On the server a dropped fighting creature in a campaign level starts the hand cooldown (HL1).
+//! On the server a dropped fighting creature in a campaign level starts the hand cooldown (HL1). The local keeper hears
+//! the hand drop gold, a bag or a hen.
 void Player::dropHand(Tile *t, unsigned int index)
 {
     // Add the creature to the map
@@ -571,6 +599,7 @@ void Player::dropHand(Tile *t, unsigned int index)
     }
     // Send a render request to rearrange the creatures in the hand to move them all forward 1 place
     RenderManager::getSingleton().rrDropHand(entity, this);
+    playHandSound(entity, false);
 
     // The creature lands and shows how it took it
     if((CreatureReactions::getSingletonPtr() != nullptr) && (entity->getObjectType() == GameEntityType::creature))
@@ -826,7 +855,8 @@ void Player::sendLevelStatistics(bool levelWon)
     ODServer::getSingleton().queueServerNotification(serverNotification);
 }
 
-//! \brief Notifies a keeper of a fight or refreshes its existing marker and pending AI reaction.
+//! \brief Notifies a keeper of a fight or refreshes its existing marker and pending AI reaction. A new fight of a human
+//! keeper sounds the alarm sting under the keeper line.
 void Player::notifyTeamFighting(Player* player, Tile* tile)
 {
     // A defeated player has nothing left to defend: no "we are under attack"
@@ -874,9 +904,10 @@ void Player::notifyTeamFighting(Player* player, Tile* tile)
         serverNotification->mPacket << player->getId();
         ODServer::getSingleton().queueServerNotification(serverNotification);
 
-        // The keeper names whose fight it is, as the message of the client does
+        // The keeper names whose fight it is, as the message of the client does; the alarm sting sounds under it
         std::vector<Seat*> seats;
         seats.push_back(getSeat());
+        mGameMap->fireRelativeSound(seats, SoundInterface::UnderAttack);
         mGameMap->fireRelativeSound(seats, (player == this) ? SoundRelativeKeeperStatements::WeAreUnderAttack
             : SoundRelativeKeeperStatements::AllyUnderAttack);
     }
@@ -1024,7 +1055,7 @@ void Player::notifyCreatureCannotFindFood(Creature& creature, bool hatcheryEmpty
     }
 }
 
-//! \brief Reports an unaffordable purchase after the existing notice interval.
+//! \brief Reports an unaffordable purchase after the existing notice interval, with the error sound of the gold.
 void Player::notifyNotEnoughGold()
 {
     if(mHasLost)
@@ -1048,6 +1079,8 @@ void Player::notifyNotEnoughGold()
         ServerNotificationType::chatServer, this);
     serverNotification->mPacket << chatMsg << EventShortNoticeType::genericGameInfo;
     ODServer::getSingleton().queueServerNotification(serverNotification);
+    // The error buzz of the gold is heard at once, the keeper line follows
+    mGameMap->fireRelativeSound(std::vector<Seat*>(1, getSeat()), SoundInterface::NoGold);
     mGameMap->fireKeeperLine(this, SoundRelativeKeeperStatements::NotEnoughGold);
 }
 

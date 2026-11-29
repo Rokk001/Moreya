@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import sound_events_stub  # noqa: E402
 
 root = Path(__file__).resolve().parents[2]
 
@@ -148,7 +149,8 @@ int main(){
 probe = probe.replace('CONSTANTS', 'namespace {\n' + constants + '\n}').replace('DEFENCE', defence)
 with tempfile.TemporaryDirectory(prefix='odp-worker-ko-') as directory:
     work = Path(directory)
-    (work / 'probe.cpp').write_text(probe, encoding='utf-8')
+    # The excerpts may call the own missing sounds (package P6): the stand-in of SoundEvents comes first
+    (work / 'probe.cpp').write_text(sound_events_stub.stub() + probe, encoding='utf-8')
     subprocess.run(['cl', '/nologo', '/EHsc', '/MD', '/std:c++17', '/I' + str(root / 'source'), 'probe.cpp', '/Fe:probe.exe'],
                    cwd=work, check=True)
     subprocess.run([str(work / 'probe.exe')], cwd=work, check=True)

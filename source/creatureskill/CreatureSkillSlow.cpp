@@ -26,6 +26,7 @@
 #include "gamemap/GameMap.h"
 #include "spells/Spell.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <vector>
@@ -78,6 +79,7 @@ bool CreatureSkillSlow::canBeUsedBy(const Creature* creature) const
 //! \brief Puts the effect on the attacked creature; a skill of the skill tree tags it with its id. Rank properties:
 //! AREA slows every enemy within its radius of the target, LONGER multiplies the turns, HOLD also holds the target in
 //! place for its first number of turns.
+//! Plays the sound Combat/SlowHit at the slowed target.
 bool CreatureSkillSlow::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -116,6 +118,7 @@ bool CreatureSkillSlow::tryUseFight(GameMap& gameMap, Creature* creature, float 
         attackedCreature->addCreatureEffect(hold);
     }
 
+    SoundEvents::fireAtCreature(*attackedCreature, "Combat/SlowHit");
     return true;
 }
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sound_events_stub  # noqa: E402
 
 repo = Path(__file__).resolve().parents[2]
 
@@ -29,7 +30,8 @@ def run_probe(name, code):
     with tempfile.TemporaryDirectory(prefix=name+'-') as directory:
         work = Path(directory)
         source, binary = work/'check.cpp', work/'check.exe'
-        source.write_text(code, encoding='utf-8')
+        # The excerpts may call the own missing sounds (package P6): the stand-in of SoundEvents comes first
+        source.write_text(sound_events_stub.stub() + code, encoding='utf-8')
         subprocess.run(['cl','/nologo','/EHsc','/MD','/std:c++17',str(source),'/Fe:'+str(binary)],
             cwd=work, check=True, stdin=subprocess.DEVNULL, timeout=180)
         subprocess.run([str(binary)], cwd=work, check=True, stdin=subprocess.DEVNULL, timeout=180)

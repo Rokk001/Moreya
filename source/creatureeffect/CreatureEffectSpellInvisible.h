@@ -52,6 +52,9 @@ public:
 protected:
     //! \brief Called every turn while the effect lasts; the invisible state is deduced from the effect itself.
     virtual void applyEffect(Creature& creature) override;
+
+    //! \brief Plays the sound Spells/InvisibilityEnd when the effect ends (the creature becomes visible again).
+    void releaseEffect(Creature& creature) override;
 };
 
 #endif // CREATUREEFFECTSPELLINVISIBLE_H

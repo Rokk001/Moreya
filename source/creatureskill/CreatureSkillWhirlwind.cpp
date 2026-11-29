@@ -26,6 +26,7 @@
 #include "gamemap/GameMap.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <algorithm>
 #include <istream>
@@ -78,6 +79,7 @@ bool CreatureSkillWhirlwind::canBeUsedBy(const Creature* creature) const
 
 //! \brief Pushes the target through traversable tiles, reduced by its Brace equipment effect. The rank properties
 //! PULL, STUN, KNOCK_DOWN, LOSE_TARGET, AREA and LARGER_RADIUS widen it.
+//! Plays the sound Combat/Whirlwind at the spinning creature.
 bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -148,6 +150,7 @@ bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, f
         }
     }
 
+    SoundEvents::fireAtCreature(*creature, "Combat/Whirlwind");
     return true;
 }
 

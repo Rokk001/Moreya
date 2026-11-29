@@ -46,7 +46,8 @@ SETTINGS = ("MaxSimultaneous", "MaxCameraDistance", "GroupStaggerMin", "GroupSta
 DRAG_EVENTS = ("DragWounded", "DraggedGroan", "PutWoundedDown")
 RELATION_EVENTS = ("RelationFriend", "RelationBestFriend", "RelationLovers", "RelationNemesis", "RelationHated",
                    "RelationBreakUp")
-EVENT_KEYS = ("Name", "Priority", "Cooldown", "Probability", "GroupMax", "WhileWorking", "InHand", "Dying")
+# Sound: the sound family (below sounds/Spatial) played at the creature when the event is triggered
+EVENT_KEYS = ("Name", "Priority", "Cooldown", "Probability", "GroupMax", "WhileWorking", "InHand", "Dying", "Sound")
 VARIANT_KEYS = ("Name", "Weight", "Clip", "Fallback", "Emote", "Effect", "Motion", "Cooldown", "Probability",
                 "Creatures", "Groups", "Jobs", "Moods", "RequiresSleepNeed", "RequiresWall", "RequiresNeighbour", "LookAtRoom",
                 "LateEmote", "LateEffect", "Prop", "Spreads")
@@ -241,6 +242,8 @@ def main():
                     error("event %s: %s must be a number" % (event["Name"], key))
                 elif key == "Probability" and not 0.0 <= float(words[1]) <= 1.0:
                     error("event %s: Probability must be between 0 and 1" % event["Name"])
+                elif key == "Sound" and "/" not in words[1]:
+                    error("event %s: Sound must be a family below sounds/Spatial (Folder/Name)" % event["Name"])
                 if key in EVENT_KEYS and len(words) >= 2:
                     event.setdefault(key, words[1])
             else:

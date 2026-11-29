@@ -20,6 +20,7 @@
 #include "creatureskill/CreatureSkillManager.h"
 #include "entities/Creature.h"
 #include "utils/ConfigManager.h"
+#include "sound/SoundEvents.h"
 
 #include <vector>
 
@@ -51,6 +52,7 @@ const std::string& CreatureSkillHotArea::getSkillName() const
 
 //! \brief Heals every own creature within the radius over time when one of them is below SkillHealAreaBelow; a
 //! creature with a running heal of this skill is left out.
+//! Plays the sound Combat/HealOverTime at the caster.
 bool CreatureSkillHotArea::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -73,6 +75,7 @@ bool CreatureSkillHotArea::tryUseSupport(GameMap& gameMap, Creature* creature) c
 
     for(Creature* ally : targets)
         creature->giveSkillHealOverTime(*ally, *this, mValue, getEffectDuration());
+    SoundEvents::fireAtCreature(*creature, "Combat/HealOverTime");
     return true;
 }
 

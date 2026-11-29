@@ -96,11 +96,15 @@ bool SpellCallToWar::canSlap(Seat* seat)
     return true;
 }
 
+//! \brief The keeper slaps the flag away: Call to War ends with its end sound.
 void SpellCallToWar::slap()
 {
     if(!getIsOnServerMap())
         return;
 
+    Tile* tile = getPositionTile();
+    if(tile != nullptr)
+        fireSpellSound(*tile, "RallyEnd");
     removeFromGameMap();
     deleteYourself();
 }

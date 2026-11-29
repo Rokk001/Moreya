@@ -439,6 +439,8 @@ bool CreatureReactionConfig::loadEvents(std::istream& file)
     return false;
 }
 
+//! \brief Reads the keys of one [Event] block (with its sound family, its priority and its [Variant] blocks) up to
+//! [/Event].
 bool CreatureReactionConfig::loadEvent(std::istream& file, ReactionEvent& event)
 {
     std::vector<std::string> words;
@@ -473,6 +475,10 @@ bool CreatureReactionConfig::loadEvent(std::istream& file, ReactionEvent& event)
         if(words[0] == "Name")
         {
             event.mName = words[1];
+        }
+        else if(words[0] == "Sound")
+        {
+            event.mSound = words[1];
         }
         else if(words[0] == "Priority")
         {

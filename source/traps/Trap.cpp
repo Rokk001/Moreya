@@ -37,6 +37,7 @@
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
 #include "utils/Random.h"
+#include "sound/SoundEvents.h"
 
 #include <algorithm>
 #include <iomanip>
@@ -160,6 +161,7 @@ void Trap::doUpkeep()
 }
 
 //! \brief Fires the trap on the tile and starts the reload; the part of the last reload period that was used up is kept.
+//! A trap that used up its last shot is heard running dry, a secret door that new keepers discover is heard opening up.
 bool Trap::fireTile(Tile* tile, TrapTileData* trapTileData)
 {
     // A trap fizzles if its owner cannot pay the mana needed to fire
@@ -188,10 +190,16 @@ bool Trap::fireTile(Tile* tile, TrapTileData* trapTileData)
         // All shots used up: only a new load (crafted trap or a worker) arms the tile again
         trapTileData->setExhausted(true);
         deactivate(tile);
+        if(!isDoor())
+            fireTrapSound(*tile, "Trap/Exhausted");
     }
 
     const std::vector<Seat*>& seats = tile->getSeatsWithVision();
+    const size_t nbSeatsBefore = trapTileData->mSeatsVision.size();
     trapTileData->seatsSawTriggering(seats);
+    // A secret door that new keepers see is revealed with a sound
+    if((getType() == TrapType::doorSecret) && (trapTileData->mSeatsVision.size() > nbSeatsBefore))
+        SoundEvents::fireAtTile(*tile, "Doors/Secret/Reveal");
 
     for(Seat* seat : trapTileData->mSeatsVision)
         seat->setVisibleBuildingOnTile(this, tile);
@@ -358,10 +366,16 @@ int32_t Trap::getNbNeededCraftedTrap() const
     return nbNeededCraftedTrap;
 }
 
+//! \brief Removes the tile from the trap; a trap tile that is destroyed (no health left) is heard breaking apart (a door
+//! has its own wrecked sound).
 bool Trap::removeCoveredTile(Tile* t)
 {
+    const bool destroyed = !isDoor() && getIsOnServerMap() && (getHP(t) <= 0.0);
     if(!Building::removeCoveredTile(t))
         return false;
+
+    if(destroyed)
+        fireTrapSound(*t, "Trap/Destroyed");
 
     TrapTileData* trapTileData = static_cast<TrapTileData*>(mTileData.at(t));
     trapTileData->setRemoveTrap(true);

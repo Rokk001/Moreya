@@ -23,6 +23,7 @@
 #include "entities/Tile.h"
 #include "gamemap/GameMap.h"
 #include "spells/Spell.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 
@@ -59,6 +60,7 @@ bool CreatureSkillStrike::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Arms the next melee blow while the creature fights and no blow is armed yet.
+//! Plays its own sound Combat/StrikeSkill (no longer the heal chime).
 bool CreatureSkillStrike::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -77,7 +79,7 @@ bool CreatureSkillStrike::tryUseSupport(GameMap& gameMap, Creature* creature) co
 
     for(Tile* tile : creature->getCoveredTiles())
     {
-        Spell::fireSpellSound(*tile, "Heal");
+        SoundEvents::fireAtTile(*tile, "Combat/StrikeSkill");
     }
 
     return true;
