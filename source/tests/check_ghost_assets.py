@@ -63,7 +63,7 @@ def clips(credits):
     creatures = read('config/creatures.cfg')
     # Roster change: Witch, Ghoul and Hunter take the fear of Roach, Spider and Dwarf1; the Banshee takes the fear of
     # the Rat (D23) and also hunts ghosts in the ghost room, so it needs both clip sets (as in check_ghost_config.py)
-    scared = ('Witch','Ghoul','CaveHornet','Goblin','Adventurer','Elf','Gnome','Hunter','Dwarf2','Banshee')
+    scared = ('Witch','Ghoul','CaveHornet','Goblin','Adventurer','Elf','Gnome','Hunter','DwarfWarrior','Banshee')
     hunters = ('PitDemon','Troll','Skeleton','RunelordDwarf','Knight','Defender','Banshee')
     for creature in sorted(set(scared+hunters)):
         block = next(block for block in re.findall(r'\[Creature\](.*?)\[/Creature\]',creatures,re.S)

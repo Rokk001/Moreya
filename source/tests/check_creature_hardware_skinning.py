@@ -6,7 +6,7 @@ creature on the CPU (Mesh::softwareVertexBlend), in the main pass and again in t
 An entity is skinned on the GPU only when the first pass of ALL its sub entity materials uses a vertex program that
 includes skeletal animation, and a hardware skinned entity needs a skinning shadow caster, otherwise its shadow
 would show the bind pose. This check follows that chain: shader, material scripts, the shadow caster, the meshes
-that use the creature materials, the contour pass and the Wyvern metal part.
+that use the creature materials and the contour pass.
 
 Material scripts and models are read from the public tree and the content packages (scripts/content_packages.py);
 without the content the skinning shadow caster is named as not checked.
@@ -84,7 +84,7 @@ caster = read('shaders/CreatureShadowCaster.vert')
 assert 'blendWeights' in caster and 'blendIndices' in caster and 'boneMatrices[768]' in caster
 assert 'boneMatrices[768]' in vert
 
-# Every skinned mesh of a creature material must use creature materials only (plus the Wyvern metal), because one
+# Every skinned mesh of a creature material must use creature materials only, because one
 # unskinned sub entity material makes Ogre skin the whole entity on the CPU again.
 reflmetal = read('materials/scripts/ReflMetal.material')
 skinned_metal = reflmetal.split('material ReflMetalSkinned')[1]
@@ -130,10 +130,7 @@ for mesh in meshes:
         continue
     checked += 1
     others = [m for m in mats if m not in creature_material_names]
-    if mesh.name == 'Wyvern.mesh':
-        assert others == ['ReflMetal'], (mesh.name, others)
-    else:
-        assert not others, '%s has sub entity materials without hardware skinning: %s' % (mesh.name, others)
+    assert not others, '%s has sub entity materials without hardware skinning: %s' % (mesh.name, others)
 # most skinned creature meshes lie in the content package creatures: without the content only the public ones are
 # checked one by one above and their number is named as not checked
 if HAS_CONTENT:
@@ -147,7 +144,7 @@ for skeleton in content_packages.data_glob(repo, 'models', '*.skeleton'):
     if skeleton.stem + '.mesh' not in [m.name for m in meshes]:
         continue
     bones = skeleton.read_bytes().count(b'\x00\x30\x0a\x00\x00\x00') + 1
-    if skeleton.stem in ('RunelordDwarf', 'NatureMonster', 'Cultist', 'Monk'):
+    if skeleton.stem in ('RunelordDwarf', 'Cultist', 'Monk'):
         assert bones <= max_bones, (skeleton.name, bones, max_bones)
 
 # The contour pass of a highlighted creature skins like the creature, or it would show the bind pose

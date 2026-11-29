@@ -22,7 +22,7 @@ assert 'mCreature.setDestination(' not in external
 sys.path.insert(0, str(root / 'scripts'))
 import content_packages  # noqa: E402
 missing = []
-for name in ('Kobold', 'Dwarf1'):
+for name in ('Ziv', 'DwarfWorker'):
     skeleton = content_packages.data_file(root, 'models/' + name + '.skeleton')
     if skeleton is None and not content_packages.has_content(root):
         missing.append(name + '.skeleton')
@@ -50,7 +50,7 @@ assert start.index('dragged_anim') < start.index('rrSetObjectAnimationState')
 down = render.split('bool RenderManager::rrIsCreatureDown')[1].split('void RenderManager::rrRefreshCreatureGoldSack')[0]
 assert '"CorpseDecay"' in down
 # (b) The corpse was pulled at the configured gap of 0.9 tiles, less than the half length of a lying Troll or Dragon
-#     plus the worker: the body lay over the small worker (Kobold, 0.3 high) and hid it. The gap now covers both bodies.
+#     plus the worker: the body lay over the small worker (Ziv, 0.3 high) and hid it. The gap now covers both bodies.
 assert 'double dragGap(Creature& worker, Creature& dragged)' in action
 creature = (root / 'source/entities/Creature.cpp').read_text(encoding='utf-8')
 gap = creature.split('double Creature::getDragGap')[1].split(chr(10) + '}' + chr(10))[0]
@@ -79,7 +79,7 @@ assert 'convertLocalToWorldPosition' in render.split('static bool dragBonePoint'
 import re
 bounds = (root / 'source/gamemap/RoomObjectBounds.h').read_text(encoding='utf-8')
 radii = dict(re.findall(r'\{"(\w+)\.mesh", (\.\d+)f, -', bounds.split('walkingRadii[]')[1]))
-kobold = float(radii['Kobold'])
+ziv = float(radii['Ziv'])
 for big in ('Troll', 'Dragon', 'PitDemon', 'CrystalGolem', 'lich'):
-    assert float(radii[big]) + kobold + 0.1 > 0.9, big
+    assert float(radii[big]) + ziv + 0.1 > 0.9, big
 print('ok')

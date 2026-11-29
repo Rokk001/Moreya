@@ -20,12 +20,11 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import content_packages  # noqa: E402  (skeletons are read from the public tree or the content packages)
 
 # Skeletons that carry the mirrored blow clip
-ATTACK_LEFT = ['Adventurer', 'Cultist', 'Dwarf1', 'Dwarf2', 'Gnome', 'Goblin', 'Knight', 'Monk', 'Orc', 'RunelordDwarf']
+ATTACK_LEFT = ['Adventurer', 'Cultist', 'DwarfWorker', 'DwarfWarrior', 'Gnome', 'Goblin', 'Knight', 'Monk', 'Orc', 'RunelordDwarf']
 # Skeletons that carry the parry clip
-WEAPON_PARRY = ['Adventurer', 'Cultist', 'Dwarf2', 'Gnome', 'Goblin', 'Knight', 'LavaSpawn', 'Monk', 'NatureMonster',
-                'Orc', 'RunelordDwarf']
+WEAPON_PARRY = ['Adventurer', 'Cultist', 'DwarfWarrior', 'Gnome', 'Goblin', 'Knight', 'Monk', 'Orc', 'RunelordDwarf']
 # Skeletons that must carry the weapon bones (appended after the existing bones, so the meshes stay valid)
-WEAPON_BONES = ['Dwarf1', 'Goblin', 'LavaSpawn', 'NatureMonster']
+WEAPON_BONES = ['DwarfWorker', 'Goblin']
 # Every clip a skeleton of the combat set already had stays in the file
 BASE_CLIPS = [b'Idle', b'Walk', b'Attack1']
 

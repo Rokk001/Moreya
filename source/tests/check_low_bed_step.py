@@ -17,7 +17,7 @@ sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
 
 #: The files the preview loads
-PREVIEW_FILES = ('models/Kobold.mesh', 'models/GoblinBed.mesh', 'materials/textures/Kobold.png',
+PREVIEW_FILES = ('models/Ziv.mesh', 'models/GoblinBed.mesh', 'materials/textures/Ziv.png',
                  'materials/textures/GoblinBed.png')
 if not content_packages.has_content(repo):
     content_packages.unchecked('check_low_bed_step', ['probe (BedStepMaxHeight of config/global.cfg)'])
@@ -48,7 +48,7 @@ struct RenderedMovableEntity {
 struct BuildingObject:RenderedMovableEntity {Ogre::Vector2 scale;auto getFurnitureScale(){return scale;}};
 struct GameMap {std::vector<RenderedMovableEntity*> objects;const auto& getRenderedMovableEntities(){return objects;}};
 struct Creature {
- Ogre::SceneNode* node;GameMap* map;std::string mesh="Kobold.mesh";int level=30;
+ Ogre::SceneNode* node;GameMap* map;std::string mesh="Ziv.mesh";int level=30;
  Ogre::Vector3 pos{2,5,0},direction{1,0,0};bool moving=true,onMap=true;std::string animation="Walk";
  const std::string& getAnimationStateName(){return animation;}
  Ogre::SceneNode* getEntityNode(){return node;}bool getIsOnMap(){return onMap;}bool isAlive(){return true;}bool isMoving(){return moving;}
@@ -78,8 +78,8 @@ void renderPreview(const std::string& repo,const std::string& prefix,const std::
  auto* cameraNode=scene->getRootSceneNode()->createChildSceneNode(Ogre::Vector3(6.8f,2.5f,1.8f));cameraNode->attachObject(camera);
  cameraNode->setOrientation(Ogre::Vector3::NEGATIVE_UNIT_Z.getRotationTo((Ogre::Vector3(5,5,.25f)-cameraNode->getPosition()).normalisedCopy()));
  auto* viewport=window->addViewport(camera);viewport->setBackgroundColour(Ogre::ColourValue(.12f,.12f,.12f));viewport->setMaterialScheme(Ogre::RTShader::ShaderGenerator::DEFAULT_SCHEME_NAME);
- for(const auto& name:{"Kobold","GoblinBed"}){auto material=materials.create(std::string(name)+"Preview","Graphics");auto* pass=material->getTechnique(0)->getPass(0);pass->setLightingEnabled(false);pass->createTextureUnitState(std::string(name)+".png");pass->setCullingMode(Ogre::CULL_NONE);}
- auto* workerEntity=scene->createEntity("Kobold.mesh");workerEntity->setMaterialName("KoboldPreview","Graphics");
+ for(const char* name:{"Ziv","GoblinBed"}){Ogre::MaterialPtr material=materials.create(std::string(name)+"Preview","Graphics");Ogre::Pass* pass=material->getTechnique(0)->getPass(0);pass->setLightingEnabled(false);pass->createTextureUnitState(std::string(name)+".png");pass->setCullingMode(Ogre::CULL_NONE);}
+ Ogre::Entity* workerEntity=scene->createEntity("Ziv.mesh");workerEntity->setMaterialName("ZivPreview","Graphics");
  auto* workerNode=scene->getRootSceneNode()->createChildSceneNode();workerNode->attachObject(workerEntity);workerNode->setScale(1.6f,1.6f,1.6f);workerNode->setOrientation(Ogre::Vector3::NEGATIVE_UNIT_Y.getRotationTo(Ogre::Vector3::UNIT_X));
  auto* bedEntity=scene->createEntity("GoblinBed.mesh");bedEntity->setMaterialName("GoblinBedPreview","Graphics");
  auto* bedNode=scene->getRootSceneNode()->createChildSceneNode();bedNode->attachObject(bedEntity);

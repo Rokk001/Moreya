@@ -2701,17 +2701,17 @@ ProtectDungeonTemple	NULL
 [Creatures]
 # SeatId	Name	MeshName	PosX	PosY	PosZ	ClassName	Level	CurrentXP	CurrentHP	CurrentWakefulness	CurrentHunger	GoldToDeposit	LeftWeapon	RightWeapon	CarriedSkill	CarriedWeapon	NbCreatureEffects	N*CreatureEffects
 1	Goblin1	Goblin.mesh	13	13	0	Goblin	5	0	max	100	0	0	none	none	nullSkillType	none	0
-1	Spider1	Ghoul.mesh	14	13	0	Ghoul	5	0	max	100	0	0	none	none	nullSkillType	none	0
-1	Wyvern1	Werewolf.mesh	13	14	0	Werewolf	5	0	max	100	0	0	none	none	nullSkillType	none	0
+1	Ghoul1	Ghoul.mesh	14	13	0	Ghoul	5	0	max	100	0	0	none	none	nullSkillType	none	0
+1	Werewolf1	Werewolf.mesh	13	14	0	Werewolf	5	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Orc1	Orc.mesh	14	14	0	Orc	5	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Cultist1	Cultist.mesh	13	15	0	Cultist	5	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Skeleton1	skeleton.mesh	14	15	0	Skeleton	5	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Troll1	Troll.mesh	13	16	0	Troll	5	0	max	100	0	0	none	none	nullSkillType	none	0
 1	PitDemon1	PitDemon.mesh	14	16	0	PitDemon	5	0	max	100	0	0	none	none	nullSkillType	none	0
-1	Kobold1	Kobold.mesh	13	17	0	Kobold	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	Kobold2	Kobold.mesh	14	17	0	Kobold	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	Kobold3	Kobold.mesh	13	18	0	Kobold	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	Kobold4	Kobold.mesh	14	18	0	Kobold	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	Ziv1	Ziv.mesh	13	17	0	Ziv	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	Ziv2	Ziv.mesh	14	17	0	Ziv	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	Ziv3	Ziv.mesh	13	18	0	Ziv	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	Ziv4	Ziv.mesh	14	18	0	Ziv	1	0	max	100	0	0	none	none	nullSkillType	none	0
 [/Creatures]
 
 [Spells]

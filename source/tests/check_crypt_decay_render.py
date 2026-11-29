@@ -65,7 +65,7 @@ int main(int argc,char** argv){try{
  std::vector<std::vector<Ogre::MaterialPtr>> originals(3);
  std::vector<Creature> creatures(3);RenderManager renderer;renderer.mSceneManager=scene;
  for(int i=0;i<3;++i){
-  Ogre::Entity* entity=scene->createEntity("body"+std::to_string(i),"Dwarf1.mesh","Graphics");
+  Ogre::Entity* entity=scene->createEntity("body"+std::to_string(i),"DwarfWorker.mesh","Graphics");
   Ogre::SceneNode* node=scene->getRootSceneNode()->createChildSceneNode();node->attachObject(entity);node->setPosition(float(i-1)*3,0,0);
   const std::string name=createCreatureDecayAnimation(entity,"Die",30);
   Ogre::AnimationState* animation=entity->getAnimationState(name);animation->setEnabled(true);animation->setLoop(false);animation->setTimePosition(i*15.f);

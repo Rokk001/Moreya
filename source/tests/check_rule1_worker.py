@@ -49,7 +49,7 @@ def main():
         return
     roster = Roster(ROOT)
     world = World(roster)
-    worker = world.unit("Kobold", 1, -1)[0]
+    worker = world.unit("Ziv", 1, -1)[0]
     crit = world.glob["CritDamageMultiplier"]
     bonus = common_weapon_damage_percent()
     blows = []
@@ -76,7 +76,7 @@ def main():
     assert math.isclose(strength, 1.2) and math.isclose(potion, 1.1), (strength, potion)
     total = blow * strength * potion
     assert math.isclose(total, 65.5147328, abs_tol=1e-9), total
-    for worker_name in ("Kobold", "DwarfWorker"):
+    for worker_name in ("Ziv", "DwarfWorker"):
         hp = roster.number(roster.creatures[worker_name][0], "MinHP")
         assert hp > total, (worker_name, hp, total)
     print("rule 1 worker ok: %.4f < both workers' MinHP" % total)

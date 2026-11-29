@@ -27,7 +27,7 @@ parser.add_argument('--benchmark', action='store_true')
 parser.add_argument('--packed-beds', action='store_true', help='Check the reported full-capacity dormitory transit regression')
 parser.add_argument('--room-layouts', action='store_true', help='Check furnished room transit with production placement offsets')
 parser.add_argument('--saved-terrain', type=Path)
-parser.add_argument('--saved-worker', default='Kobold8', help='Exact saved worker name used for approach benchmarks')
+parser.add_argument('--saved-worker', default='Ziv8', help='Exact saved worker name used for approach benchmarks')
 parser.add_argument('--furniture-log', type=Path)
 parser.add_argument('--saved-food-cases', action='store_true')
 parser.add_argument('--saved-beds', action='store_true', help='Include exact saved bed positions, rotations and configured dimensions')
@@ -152,7 +152,7 @@ struct Creature {
  GameMap* map;Ogre::Vector3 pos{1,5,0};Tile* home=nullptr;std::set<CreatureActionType> actions;int level=1;
  //! \brief Names the fixture creature for infirmary reservation matching.
  std::string getName()const{return "walker";}
- std::string mesh="Kobold.mesh";const std::string& getMeshName()const{return mesh;}
+ std::string mesh="Ziv.mesh";const std::string& getMeshName()const{return mesh;}
  Ogre::Vector3 direction{0,-1,0};const Ogre::Vector3& getWalkDirection()const{return direction;}
  int cooldown=0,popped=0,walkActions=0,feeding=0,workReady=0;double food=0,hp=10;
  std::vector<Ogre::Vector2> walk;bool distortion=true,alreadyRefined=false;std::string animation;
@@ -297,7 +297,7 @@ int main(){
     RoomObjectNavigation::refine(creature,transit);
     check(transit.size()==2&&transit.back()==Ogre::Vector2(10,5),"landmark transit retains its destination");
    }
-   creature.mesh="Kobold.mesh";creature.level=1;
+   creature.mesh="Ziv.mesh";creature.level=1;
    continue;
   }
   const auto furnitureScale=RoomObjectPath::furnitureScale(row);
@@ -465,7 +465,7 @@ int main(){
   BuildingObject dummy;dummy.mesh="TrainingDummy1";dummy.pos={8,8.2f,0};
   workRoom.objects[stations.getTile(8,8)]=&dummy;
   Creature first{&stations},second{&stations},passing{&stations};
-  first.mesh="Rat.mesh";second.mesh="Spider.mesh";first.pos={3,4,0};second.pos={4,4,0};
+  first.mesh="UnlistedSmall.mesh";second.mesh="UnlistedWide.mesh";first.pos={3,4,0};second.pos={4,4,0};
   const Ogre::Vector2 wanted(8,7.7f),facing(8,8.2f);
   std::vector<Ogre::Vector2> route;
   check(RoomObjectNavigation::workApproach(first,dummy,wanted,{0,0},route)&&!route.empty(),"first station user obtains an endpoint");
@@ -561,8 +561,8 @@ probe = probe.replace('PACKED_BEDS', r'''
  {
   struct BedLayout{const char* name;int width,height;};
   const BedLayout layouts[]={
-   {"Bed",1,2},{"WorkerBed",1,1},{"GoblinBed",1,1},{"SpiderBed",1,1},
-   {"TentacleBed",1,1},{"KnightCoffin",1,2},{"StoneCoffin",1,2},
+   {"Bed",1,2},{"WorkerBed",1,1},{"GoblinBed",1,1},
+   {"KnightCoffin",1,2},{"StoneCoffin",1,2},
    {"LizardmanBed",1,2},{"OrcBed",1,2},{"RangerBed",1,2},
    {"DragonBed",2,2},{"TrollBed",2,2}
   };
@@ -627,14 +627,14 @@ probe = probe.replace('ROOM_LAYOUTS', r'''
    auto& bed=beds[y*3+x];bed.mesh="WorkerBed";
    placeBed(bed,4+x,4+y,1,1,0,"Creature"+std::to_string(y*3+x));dormitory.objects[packed.getTile(4+x,4+y)]=&bed;
   }
-  Creature walker{&packed};walker.mesh="Rat.mesh";walker.level=2;
+  Creature walker{&packed};walker.mesh="UnlistedSmall.mesh";walker.level=2;
   walker.pos={vertical?5.f:reverse?8.f:2.f,vertical?(reverse?8.f:2.f):5.f,0};
   const Ogre::Vector2 food(vertical?5.f:reverse?2.f:8.f,vertical?(reverse?2.f:8.f):5.f);
   std::vector<Ogre::Vector2> direct{food};RoomObjectNavigation::refine(walker,direct);
-  check(!direct.empty(),"rat fits the measured tall-bed lane in both directions");
+  check(!direct.empty(),"small body fits the measured tall-bed lane in both directions");
   std::vector<Ogre::Vector2> approach;
   check(RoomObjectNavigation::foodApproach(walker,food,approach),"food search must use the same usable bed lane as ordinary movement");
-  if(!approach.empty())check(!RoomObjectNavigation::blocked(walker,approach),"food lane keeps the actual rat body outside tall beds");
+  if(!approach.empty())check(!RoomObjectNavigation::blocked(walker,approach),"food lane keeps the actual small body outside tall beds");
  }
  for(bool lowNest:{false,true})for(bool reverse:{false,true}){
   GameMap packed(12,12);Room dormitory;dormitory.type=RoomType::dormitory;packed.rooms={&dormitory};
@@ -658,7 +658,7 @@ probe = probe.replace('ROOM_LAYOUTS', r'''
   }
  }
  for(bool lowNest:{false,true}){
-  // Actual Rat bodies and Kobold lower-body triangles fit their respective
+  // Unlisted small bodies and Ziv lower-body triangles fit their respective
   // lanes; neither a root-aligned grid nor upper-body overhang may hide them.
   GameMap packed(12,12);Room dormitory;dormitory.type=RoomType::dormitory;
   packed.rooms={&dormitory};for(auto& tile:packed.tiles)tile.room=&dormitory;
@@ -669,7 +669,7 @@ probe = probe.replace('ROOM_LAYOUTS', r'''
    dormitory.objects[packed.getTile(4+x,4+y)]=&bed;
   }
   for(bool vertical:{false,true})for(bool reverse:{false,true})for(bool coarseDetour:{false,true}){
-   Creature walker{&packed};walker.mesh=lowNest?"Kobold.mesh":"Rat.mesh";
+   Creature walker{&packed};walker.mesh=lowNest?"Ziv.mesh":"UnlistedSmall.mesh";
    walker.pos={vertical?5.f:reverse?8.f:2.f,vertical?(reverse?8.f:2.f):5.f,0};
    const Ogre::Vector2 goal(vertical?5.f:reverse?2.f:8.f,vertical?(reverse?2.f:8.f):5.f);
    std::vector<Ogre::Vector2> path;
@@ -702,8 +702,8 @@ probe = probe.replace('ROOM_LAYOUTS', r'''
   check(!RoomObjectNavigation::bodyObstacles(walker).empty(),"higher obstacles still block the same flyer");
   nest.pos.z=0;walker.mesh="Unknown.mesh";
   check(!RoomObjectPath::clearPoint(RoomObjectNavigation::bodyObstacles(walker),{5,5}),"unknown bodies retain conservative collision");
-  walker.mesh="Spider.mesh";const auto spider=RoomObjectNavigation::bodyObstacles(walker);
-  check(spider.size()==1&&spider.front().bodyMaximum.x-spider.front().bodyMinimum.x>.7f,"wide ground legs are not narrowed to manufacture a route");
+  walker.mesh="UnlistedWide.mesh";const std::vector<RoomObjectPath::Obstacle> wide=RoomObjectNavigation::bodyObstacles(walker);
+  check(wide.size()==1&&wide.front().bodyMaximum.x-wide.front().bodyMinimum.x>.7f,"wide ground legs are not narrowed to manufacture a route");
  }
  {
   struct Layout{const char* mesh;float angle,yOffset;int spacing;};
@@ -833,7 +833,7 @@ if args.saved_terrain:
         assert bed_count > 0, 'Saved-bed fixture found no bedroom records'
         print(f'SAVED_BEDS={bed_count}', flush=True)
     assert objects and floor
-    worker = re.search(r'^1\t' + re.escape(args.saved_worker) + r'\tKobold.mesh\t([^\t]+)\t([^\t]+)\t[^\t]+\tKobold\t(\d+)\t', saved, re.M)
+    worker = re.search(r'^1\t' + re.escape(args.saved_worker) + r'\tZiv.mesh\t([^\t]+)\t([^\t]+)\t[^\t]+\tZiv\t(\d+)\t', saved, re.M)
     assert worker, f'Save fixture requires the selected worker {args.saved_worker}'
     saved_probe = f'GameMap savedMap({sx},{sy});Room savedRoom;savedMap.rooms={{&savedRoom}};\n'
     saved_probe += 'for(auto& tile:savedMap.tiles){tile.walkable=false;tile.room=&savedRoom;}\n'
@@ -916,7 +916,7 @@ probe = probe.replace('CRYPT_DELIVERY', r'''
     auto p=rotate(spot);auto* tile=map.getTile(int(p.x),int(p.y));auto* delivery=crypt.getDeliveryTile(tile);
     check(delivery&&delivery->room==&crypt&&!crypt.objects.count(delivery),"crypt delivery avoids statues and stays in its own room");
     if(!delivery)continue;
-    for(const char* mesh:{"Kobold.mesh","Dwarf1.mesh"})for(int level:{1,30}){
+    for(const char* mesh:{"Ziv.mesh","DwarfWorker.mesh"})for(int level:{1,30}){
      Creature worker{&map};worker.mesh=mesh;worker.level=level;auto entrance=rotate({1,5});worker.pos={entrance.x,entrance.y,0};
      std::vector<Ogre::Vector2> path;Creature::tileToVector2(map.path(&worker,delivery),path,true,0);RoomObjectNavigation::refine(worker,path);
      check(!path.empty(),"crypt delivery has a collision-safe approach");

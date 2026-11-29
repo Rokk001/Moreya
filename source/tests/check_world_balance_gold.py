@@ -60,7 +60,7 @@ assert 'DigCoefGold' not in config_header and 'DigCoefGem' not in config_header
 
 creatures_cfg = read('config/creatures.cfg')
 if WITH_CONTENT:
-    for worker in ('Kobold', 'DwarfWorker'):
+    for worker in ('Ziv', 'DwarfWorker'):
         block = re.search(r'\[Creature\]\s*\n\s*Name\s+' + worker + r'\b.*?\[/Creature\]', creatures_cfg, re.S)
         assert block is not None, worker
         assert re.search(r'^\s*MaxGoldCarryable\s+100\s*$', block.group(0), re.M), worker + ' must carry 100 gold'

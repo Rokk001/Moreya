@@ -38,7 +38,7 @@ files with the same names in the selected output directory. Existing local
 preview scripts are not needed. The export uses a hidden rendering window and
 does not launch the game or access saved games or user settings.
 
-Each configured mesh produces `portrait-<mesh-name>.png`; the existing Kobold and
+Each configured mesh produces `portrait-<mesh-name>.png`; the existing Ziv and
 Orc GUI composition checks additionally produce `portrait-gui-<mesh-name>.png`.
 Compilation output, renderer messages and results use the `portrait-export-`
 prefix. Successful runs report `PORTRAITS=<count>` and return zero.

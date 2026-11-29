@@ -628,7 +628,7 @@ def check_ziv_names(failures):
         "source/spells/SpellSummonWorker.cpp": ('SpellSummonWorkerName = "summonWorker";',),
         "source/game/SkillType.cpp": ('"spellSummonWorker"',),
         "config/creatures.cfg": ("CreatureJob\tWorker",),
-        "config/factions.cfg": ("WorkerClass\tKobold",),
+        "config/factions.cfg": ("WorkerClass\tZiv",),
     }
     for path, texts in kept.items():
         if missing_own_rows(path):

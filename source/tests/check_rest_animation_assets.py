@@ -46,7 +46,7 @@ GROUND = 0.0
 #: value; 0.01 before).
 #: The dragon's AmbientSit and AmbientLie of the fix3 rig (approved by Mario 2026-11-27) set the body down onto the floor
 #: and reach 3.7 % of its height from the idle floor (measured once).
-FLOOR_TOLERANCE = {'Dwarf2.skeleton': 0.0117, 'Dragon.skeleton': 0.037}
+FLOOR_TOLERANCE = {'DwarfWarrior.skeleton': 0.0117, 'Dragon.skeleton': 0.037}
 #: Sole lift bound of AmbientSit per skeleton where the approved pose lifts the soles: the dragon's keyframed sit of
 #: 2026-11-27 (approved by Mario) sits back on the haunches and tips the hind soles up by 16.7 % of its height (fix3
 #: rig of 2026-11-27; 12.5 % on the rig before).
@@ -71,12 +71,11 @@ def check_landing(points, hover, height, hold):
 
 # Require every original rest track and keep unweighted mounts passive outside their exact authored clips.
 def rest_track_names(skeleton, skeleton_name, weighted):
-    """Require original rest tracks and exactly two animated Scarab drinking mount clips."""
+    """Require original rest tracks and keep passive mounts unanimated."""
     required = set(skeleton.names)
     parent = {'skeleton.skeleton': 'itemRightHand', 'lich.skeleton': 'itemRightHand',
-              'PitDemon.skeleton': 'Hand_R', 'Kreatur.skeleton': 'tentafr4_r', 'Scarab.skeleton': 'Bone.001_R.005'}.get(skeleton_name)
-    # The figures rebuilt on the shared Meshy rig hold their passive mount under the right hand of that rig; the native
-    # drinking attachment of the former Scarab rig (its two animated clips and its rest values) belongs to that rig only
+              'PitDemon.skeleton': 'Hand_R'}.get(skeleton_name)
+    # The figures rebuilt on the shared Meshy rig hold their passive mount under the right hand of that rig
     meshy = all(bone in skeleton.idx for bone in ('Hips', 'LeftUpLeg', 'RightUpLeg', 'RightHand'))
     if parent is not None and meshy:
         parent = 'RightHand'
@@ -86,15 +85,8 @@ def rest_track_names(skeleton, skeleton_name, weighted):
         assert mount not in weighted, (skeleton_name, 'passive mount deforms creature')
         assert skeleton.names[skeleton.parent[mount]] == parent, (skeleton_name, 'wrong weapon parent')
         animated = {name for name, clip in skeleton.clips.items() if 'Weapon_R' in clip.tracks}
-        expected = {'Drink', 'SitDrink'} if skeleton_name == 'Scarab.skeleton' and not meshy else set()
+        expected = set()
         assert animated == expected, (skeleton_name, 'unexpected animated mount clips', animated)
-        if skeleton_name == 'Scarab.skeleton' and not meshy:
-            # Original native attachment: only the two drinking clips may move held items.
-            assert np.allclose(skeleton.rest_pos[mount], (0.0, 0.0, 0.0), atol=1e-7, rtol=0.0)
-            original_turn = np.array((0.6978285179755769, -0.5362445049233607,
-                                      -0.11414896591829919, 0.4609199540259597))
-            assert abs(float(np.dot(skeleton.rest_q[mount], original_turn))) >= 1.0 - 1e-8
-            assert np.allclose(skeleton.rest_s[mount], (1.0, 1.0, 1.0), atol=1e-7, rtol=0.0)
         required.remove('Weapon_R')
     return required
 

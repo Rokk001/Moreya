@@ -35,7 +35,7 @@
 const std::string SpellSummonChampionName = "summonChampion";
 const std::string SpellSummonChampionNameKey = "spell.summonchampion.name";
 const std::string SpellSummonChampionCooldownKey = "SummonChampionCooldown";
-const std::string SpellSummonChampionCreatureClass = "Champion";
+const std::string SpellSummonChampionCreatureClass = "ShadowLord";
 const SpellType SpellSummonChampion::mSpellType = SpellType::summonChampion;
 //! Turns the look of the champion that was just summoned stays on it
 static const int32_t CHAMPION_AURA_TURNS = 12;

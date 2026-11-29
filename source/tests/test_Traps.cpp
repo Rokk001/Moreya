@@ -115,55 +115,55 @@ BOOST_AUTO_TEST_CASE(test_Creatures)
 
     std::string cmd;
     // We spawn a creature with hp=1 from seat 0 near the seat 1 traps and check it is killed
-    cmd = "addcreature 0 Wyvern1 Wyvern 1 16 0 Wyvern 1 0 1 100 0 0 none none 4 none 0";
+    cmd = "addcreature 0 Werewolf1 Werewolf.mesh 1 16 0 Werewolf 1 0 1 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern1";
+    client.mAwaitedEntityName = "Werewolf1";
     client.mAwaitedEntityAnimation = "Die";
     client.runFor(5000);
 
     BOOST_CHECK(client.mResultTest);
 
     // We spawn a creature with hp=1 from seat 1 near the seat 1 traps and check it is not killed
-    cmd = "addcreature 1 Wyvern2 Wyvern 1 16 0 Wyvern 1 0 1 100 0 0 none none 4 none 0";
+    cmd = "addcreature 1 Werewolf2 Werewolf.mesh 1 16 0 Werewolf 1 0 1 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern2";
+    client.mAwaitedEntityName = "Werewolf2";
     client.mAwaitedEntityAnimation = "Die";
     client.runFor(5000);
 
     BOOST_CHECK(!client.mResultTest);
 
     // We spawn a creature with hp=1 from seat 1 near the seat 0 traps and check it is killed
-    cmd = "addcreature 1 Wyvern3 Wyvern 8 15 0 Wyvern 1 0 1 100 0 0 none none 4 none 0";
+    cmd = "addcreature 1 Werewolf3 Werewolf.mesh 8 15 0 Werewolf 1 0 1 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern3";
+    client.mAwaitedEntityName = "Werewolf3";
     client.mAwaitedEntityAnimation = "Die";
     client.runFor(5000);
 
     BOOST_CHECK(client.mResultTest);
 
     // We spawn a creature with hp=1 from seat 1 near the seat 1 traps and check it is not killed
-    cmd = "addcreature 0 Wyvern4 Wyvern 8 15 0 Wyvern 1 0 1 100 0 0 none none 4 none 0";
+    cmd = "addcreature 0 Werewolf4 Werewolf.mesh 8 15 0 Werewolf 1 0 1 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern4";
+    client.mAwaitedEntityName = "Werewolf4";
     client.mAwaitedEntityAnimation = "Die";
     client.runFor(5000);
 
     BOOST_CHECK(!client.mResultTest);
 
     // We spawn a creature with hp=1 from seat 0 near the seat 1 unactivated trap and check it is not killed
-    cmd = "addcreature 0 Wyvern5 Wyvern 5 13 0 Wyvern 1 0 1 100 0 0 none none 4 none 0";
+    cmd = "addcreature 0 Werewolf5 Werewolf.mesh 5 13 0 Werewolf 1 0 1 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern5";
+    client.mAwaitedEntityName = "Werewolf5";
     client.mAwaitedEntityAnimation = "Die";
     client.runFor(5000);
 

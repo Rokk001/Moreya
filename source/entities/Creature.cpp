@@ -178,6 +178,7 @@
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
 #include "utils/MakeUnique.h"
+#include "utils/NameAliases.h"
 #include "utils/Random.h"
 #include "utils/ResourceManager.h"
 #include "utils/Translation.h"
@@ -1506,7 +1507,8 @@ void Creature::exportToStream(std::ostream& os) const
 //! \brief Reads legacy creature data with optional appearance, mana, skill state, item and possession data, and
 //! the optional [Plague] block of a sick creature. A removed class of an older savegame or level is loaded as its
 //! successor, and in a file written before the current creature roster a keeper-side or rogue creature of the class
-//! that moved to the hero side as that class's successor; the creature then takes the mesh of its new class.
+//! that moved to the hero side as that class's successor; the creature then takes the mesh of its new class. A former
+//! model file name is read as the current one.
 bool Creature::importFromStream(std::istream& is)
 {
     // Beware: A generic class name might be used here so we shouldn't use mDefinition
@@ -1529,6 +1531,10 @@ bool Creature::importFromStream(std::istream& is)
             setMeshName(successor->getMeshName());
         OD_LOG_INF("Creature " + getName() + " of an older file is loaded as " + mDefinitionString);
     }
+    // A creature of an older file may carry the former name of its model
+    const std::string currentMesh = NameAliases::resolveCreatureMesh(getMeshName());
+    if(currentMesh != getMeshName())
+        setMeshName(currentMesh);
     if(!(is >> mLevel))
         return false;
     if(!(is >> mExp))

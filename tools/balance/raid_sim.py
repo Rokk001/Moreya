@@ -124,8 +124,8 @@ GUILDS = {
 # Warrior tanks with Ironclad, Adventurer melee, Elf ranged, Wizard caster, Monk healer with Mender; owner decision of
 # 2026-11-27: tank slots are tanks, the healer slot a healer).
 ROLE_CLASSES = {
-    "tank": [("Knight", "Ironclad"), ("Dwarf2", "Ironclad")],
-    "heavy": [("Knight", "Ironclad"), ("Dwarf2", "Ironclad")],
+    "tank": [("Knight", "Ironclad"), ("DwarfWarrior", "Ironclad")],
+    "heavy": [("Knight", "Ironclad"), ("DwarfWarrior", "Ironclad")],
     "monks": [("Knight", "Ironclad")],
     "melee": [("Adventurer", "Assassin"), ("Hunter", "Assassin"), ("Adventurer", "Whirlwind"), ("Knight", "Ironclad")],
     "ranged": [("Elf", "Sharpshooter"), ("Elf", "Poisoner"), ("Elf", "Barrager")],

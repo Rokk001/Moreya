@@ -21,7 +21,7 @@ else:
     palettes, portraits, errors = tints.load_config(content_packages.resolve(repo, 'config/portrait-tints.cfg'))
     assert not errors, 'portrait-tints.cfg would not load in game: ' + '; '.join(errors)
 
-    required = ('Kobold Dwarf1 Dwarf2 RunelordDwarf Gnome Adventurer Monk Knight Wizard Defender Cultist Elf DarkElf '
+    required = ('Ziv DwarfWorker DwarfWarrior RunelordDwarf Gnome Adventurer Monk Knight Wizard Defender Cultist Elf DarkElf '
                 'Goblin Orc Troll Lizardman').split()
     for mesh in required:
         assert mesh + '.mesh' in portraits and portraits[mesh + '.mesh'], 'no tint regions for ' + mesh

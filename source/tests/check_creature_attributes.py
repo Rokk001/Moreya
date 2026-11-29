@@ -232,36 +232,36 @@ GROUP_VALUES = {
     'worker': (15.0, 25.0, 15.0, 25.0, 1.0, 2.0, 1.0, 1.0, 2.0),
 }
 PROFILE_MEMBERS = {
-    'mana10': 'Knight Dwarf2 Troll Orc Skeleton Butcher Defender CrystalGolem Cyclops',
+    'mana10': 'Knight DwarfWarrior Troll Orc Skeleton Butcher Defender CrystalGolem Cyclops',
     'mana40': 'Paladin PitDemon Minotaur Dragon',
     'mana44': 'Adventurer Hunter DarkElf Goblin Ghoul CaveHornet Werewolf',
     'mana22': 'Elf Gnoll Gnome',
     'mana70': 'Priestess Vampire Cultist Wizard Lich Banshee Witch',
     'mana60': 'RunelordDwarf LizardMan',
     'mana70strong': 'Monk',
-    'worker': 'Kobold DwarfWorker',
+    'worker': 'Ziv DwarfWorker',
 }
 GROUP_MEMBERS = {
-    'tank': 'Knight Dwarf2 Paladin Troll Orc PitDemon CrystalGolem Cyclops',
+    'tank': 'Knight DwarfWarrior Paladin Troll Orc PitDemon CrystalGolem Cyclops',
     'healer': 'Priestess Vampire Monk Cultist',
     'supporter': 'RunelordDwarf LizardMan',
     'warrior': 'Defender Skeleton Butcher Minotaur Dragon',
     'skirmisher': 'Adventurer Hunter DarkElf Goblin Ghoul CaveHornet Werewolf',
     'marksman': 'Elf Gnoll Gnome',
     'mage': 'Wizard Lich Banshee Witch',
-    'worker': 'Kobold DwarfWorker',
+    'worker': 'Ziv DwarfWorker',
 }
 FAMILY_MEMBERS = {
-    'greenskin': 'Orc Troll Goblin Butcher', 'dwarf': 'Dwarf2 RunelordDwarf', 'undead': 'Skeleton Lich Ghoul Banshee',
+    'greenskin': 'Orc Troll Goblin Butcher', 'dwarf': 'DwarfWarrior RunelordDwarf', 'undead': 'Skeleton Lich Ghoul Banshee',
     'vermin': 'CaveHornet', 'demon': 'PitDemon', 'elf': 'Elf DarkElf',
     'human': 'Adventurer Monk Knight Defender Paladin Priestess Hunter', 'arcane': 'Wizard Gnome Witch',
-    'dragonkin': 'LizardMan Dragon', 'workfolk': 'Kobold DwarfWorker', 'blood': 'Vampire Cultist',
+    'dragonkin': 'LizardMan Dragon', 'workfolk': 'Ziv DwarfWorker', 'blood': 'Vampire Cultist',
     'beast': 'Minotaur Werewolf Gnoll', 'stone': 'CrystalGolem Cyclops',
 }
 PRE_SKILLS = dict({name: 'TNK_A1' for name in GROUP_MEMBERS['tank'].split()}, **{
     'Monk': 'HLR_A1', 'Cultist': 'HLR_A1', 'Priestess': 'HLR_B1', 'Vampire': 'HLR_B1', 'RunelordDwarf': 'SUP_A1',
     'LizardMan': 'SUP_A1', 'DarkElf': 'SKR_A1', 'Goblin': 'SKR_A1', 'Elf': 'MRK_C1', 'Gnome': 'MRK_C1', 'Wizard': 'MAG_A1',
-    'Lich': 'UND_1', 'Dragon': 'DRK_1', 'CaveHornet': 'VRM_1', 'Kobold': 'WRK_C1', 'DwarfWorker': 'WRK_C1',
+    'Lich': 'UND_1', 'Dragon': 'DRK_1', 'CaveHornet': 'VRM_1', 'Ziv': 'WRK_C1', 'DwarfWorker': 'WRK_C1',
 })
 # Ghoul and Dark Elf: high damage with critical hits (roster plan section 7, first estimate)
 CRIT_BONUS = {'Ghoul': 10.0, 'DarkElf': 10.0}
@@ -320,7 +320,7 @@ def check_part_h():
         for member in members.split():
             assert member not in family_of, member
             family_of[member] = family
-    assert set(group_of) | {'Champion'} == set(creatures), set(creatures) ^ (set(group_of) | {'Champion'})
+    assert set(group_of) | {'ShadowLord'} == set(creatures), set(creatures) ^ (set(group_of) | {'ShadowLord'})
     assert set(family_of) == set(group_of), 'every type has a family'
     # Every attribute profile gives 5 attribute points per level
     for profile, values in GROUP_VALUES.items():
@@ -362,11 +362,11 @@ def check_part_h():
         if group in ('marksman', 'mage'):
             assert 'MissileLaunch' in stats['_block'], name
     # Champion: the attribute values of mana pool 40, no skill tree, critical chance bonus 15
-    champion = creatures['Champion']
-    check_values('Champion', champion, 'mana40', 'none', 'none', 'none', 'none')
+    champion = creatures['ShadowLord']
+    check_values('ShadowLord', champion, 'mana40', 'none', 'none', 'none', 'none')
     assert float(champion['CritChanceBonus']) == CHAMPION_CRIT_BONUS
     # Worker hit points follow the rebalance (70)
-    assert creatures['Kobold']['MinHP'] == '70' and creatures['DwarfWorker']['MinHP'] == '70'
+    assert creatures['Ziv']['MinHP'] == '70' and creatures['DwarfWorker']['MinHP'] == '70'
 
     # Level-file creature definitions: the values of the type whose mesh they use
     found_classes = set()

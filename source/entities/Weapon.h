@@ -94,7 +94,7 @@ public:
 
     //! \brief The name the player reads (optional DisplayName field of the equipment file). A weapon without one, or a
     //! copy received from the server, takes the display name of the configured equipment of the same name; without
-    //! that the internal name is split into words ("KoboldPick" -> "Kobold Pick"). Never the bare internal name. The
+    //! that the internal name is split into words ("ZivPick" -> "Ziv Pick"). Never the bare internal name. The
     //! text of the language files under getNameKey() comes first, except for a name that differs from the configured
     //! one (a name written into a level).
     std::string getDisplayName() const;

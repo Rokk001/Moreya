@@ -42,13 +42,13 @@ if WITH_CONTENT:
     champions = [b for b in blocks if re.search(r"^\s+Champion\s+1\s*$", b, re.M)]
     assert len(champions) == 1, "exactly one creature definition is the champion"
     champion = champions[0]
-    assert re.search(r"^\s+Name\s+Champion\s*$", champion, re.M), "the spell looks the class up by this name"
+    assert re.search(r"^\s+Name\s+ShadowLord\s*$", champion, re.M), "the spell looks the class up by this name"
     for key in ("WakefulnessLost/Turn", "HungerGrowth/Turn", "FeeBase"):
         assert re.search(rf"^\s+{re.escape(key)}\s+0\s*$", champion, re.M), f"the champion has no {key}"
     assert "Melee" in champion and "AttackEnemy" in champion
     assert "FleeWhenWeak" not in champion and "LeaveDungeonWhenFurious" not in champion, "the champion never runs away"
 faction = read("config/factions.cfg")
-assert "Champion" not in faction, "no portal attracts the champion"
+assert "ShadowLord" not in faction, "no portal attracts the champion"
 
 # The definition carries the flag through every path
 definition = read("source/entities/CreatureDefinition.cpp")

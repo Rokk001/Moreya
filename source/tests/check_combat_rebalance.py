@@ -31,7 +31,7 @@ import content_packages  # noqa: E402
 # CREATURE-ROSTER W4a: the new roster with the first-estimate values of the roster plan, section 7). The Vampire is
 # undead like its predecessor the Lich (D30/D38), so its healing reference carries the undead heal factor.
 EXPECTED = """
-Kobold 70 .05319375292565641 0 562 188 3.21 4.07 0.0 0.0 0.0 0.0 none
+Ziv 70 .05319375292565641 0 562 188 3.21 4.07 0.0 0.0 0.0 0.0 none
 DwarfWorker 70 .05319375292565641 0 562 188 3.21 4.07 0.0 0.0 0.0 0.0 none
 Banshee 106.5 .080930 0 486 162 0 0 16.97 22.63 0 0 dodge
 Orc 35.5 .026977 0 247 82 0 0 0 0 5.99 8.08 none
@@ -51,7 +51,7 @@ Priestess 184.5 .140204 0 233 78 0 0 37.97 52.74 0 0 none
 Adventurer 35.5 .026977 0 356 119 0 0 0 0 5.81 7.98 dodge
 Monk 35.5 .026977 0 304 101 0 0 0 0 6.47 8.64 block
 Hunter 61.5 .046735 0 407 136 9.29 13.27 0 0 0 0 none
-Dwarf2 106.5 .080930 0 520 173 12.44 16.59 0 0 0 0 none
+DwarfWarrior 106.5 .080930 0 520 173 12.44 16.59 0 0 0 0 none
 Knight 35.5 .026977 0 389 130 0 0 5.26 7.04 0 0 block
 Wizard 106.5 .080931 0 341 114 0 0 17.8 23.82 0 0 none
 DarkElf 52.3 .039743 0 352 117 6.77 9.48 0 0 0 0 none
@@ -299,9 +299,9 @@ def check_other_damage(roster):
             if "shield" not in name.lower():
                 assert roster.number(fields, channel + "DamageMin") == math.ceil(maximum * 2 / 3 * 100 - 1e-9) / 100, (name, channel)
         assert roster.number(fields, "AttackRating") == 0 and roster.number(fields, "DefenseRating") == 0
-    champion = roster.creatures["Champion"][0]
+    champion = roster.creatures["ShadowLord"][0]
     assert roster.number(champion, "AttackRating") == 300 and roster.number(champion, "DefenseRating") == 100
-    attack, _, start = roster.attack("Champion")
+    attack, _, start = roster.attack("ShadowLord")
     assert tuple(map(float, attack[start:start + 6])) == (146.8, 220.2, 0, 0, 0, 0)
 
 
@@ -333,7 +333,7 @@ def check_simulation(roster):
     for name in roster.fighters():
         if roster.number(roster.creatures[name][0], "FeeBase") > 200:
             continue
-        for worker in ("Kobold", "DwarfWorker"):
+        for worker in ("Ziv", "DwarfWorker"):
             target = roster.unit(worker)
             assert damage_bounds(roster.unit(name), target)[1] < target.hp, (name, worker)
     print("Simulation: %d fighters, 150 seeded duels per pair, 60 fights per level comparison" % len(result["averages"]))
@@ -357,7 +357,7 @@ RULE_TWO_LEVEL_TEN = 0.8
 RULE_TWO_LEVEL_TEN_DRAGON = 0.6
 RULE_TWO_LEVEL_THIRTY = 0.95
 RULE_FOUR_RATIO = 0.97
-RULE_FOUR_RATIO_EXCEPTIONS = {"Goblin": 0.82, "Cultist": 0.82, "Dwarf2": 0.82, "Knight": 0.82}
+RULE_FOUR_RATIO_EXCEPTIONS = {"Goblin": 0.82, "Cultist": 0.82, "DwarfWarrior": 0.82, "Knight": 0.82}
 
 
 # Check the attribute simulation of tools/balance/combat_sim.py (attribute levels, critical hits, mana, skill templates)

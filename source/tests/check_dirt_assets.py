@@ -166,8 +166,8 @@ for name, skeleton in skeletons.items():
         assert b'Relieve\n' in clips, skeleton + ' of ' + name + ' has neither RelievePit nor Relieve'
 if HAS_CONTENT:
     assert len(bent_over) == 26, sorted(bent_over)
-    assert {'Kobold', 'DwarfWorker', 'Knight', 'Troll', 'Skeleton'} <= bent_over, sorted(bent_over)
-for name in ('Kobold', 'DwarfWorker'):
+    assert {'Ziv', 'DwarfWorker', 'Knight', 'Troll', 'Skeleton'} <= bent_over, sorted(bent_over)
+for name in ('Ziv', 'DwarfWorker'):
     # a worker whose model lies in the content package creatures is already named as not checked above
     if name not in skeletons and not HAS_CONTENT:
         continue

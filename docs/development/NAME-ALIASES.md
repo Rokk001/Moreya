@@ -30,14 +30,17 @@ It is called at the points where such names are parsed:
 - `CreatureEffectManager::load` (effect names stored with creatures),
 - `Skills::fromString` (skill names in levels, savegames and level scripts),
 - `ConfigManager` (keys of the game, room, spell, trap and skill config),
-- `Seat::readTilesVisualInitialStates` (tile visual tags in the seat block of savegames).
+- `Seat::readTilesVisualInitialStates` (tile visual tags in the seat block of savegames),
+- `GameMap::getWeapon`, `GameMap::getItemDefinition` and `ConfigManager::getItem` (equipment and item lines of
+  savegames and levels; asked only when no line of that name exists).
 
 Shipped levels and configs use the current names directly, so the alias path is only taken for
 older data. Tileset files are not covered: their material names are shipped with the game.
 
-Removed creature classes have a table of their own (`CREATURE_CLASS_ALIASES`, same hash), so that
-only creature class names are mapped to a creature class. `NameAliases::resolveCreatureClass(name)`
-returns the class of the successor. It is used by:
+Removed and renamed creature classes have a table of their own (`CREATURE_CLASS_ALIASES`, same
+hash), so that only creature class names are mapped to a creature class.
+`NameAliases::resolveCreatureClass(name)` returns the class of the successor or the current name of
+a renamed class. It is used by:
 
 - `GameMap::getClassDescription` and `GameMap::resolveClassName` (every lookup of a class by its
   name: creatures, ghosts, prisoners, portal waves, level scripts, raids), asked only when the map
@@ -45,7 +48,12 @@ returns the class of the successor. It is used by:
 - `GameMap::getClassDescriptionForTuning` (the `[CreatureDefinitions]` tuning of an older level
   tunes the successor),
 - `Creature::importFromStream` (the creature takes the class and the mesh of its successor),
-- `GhostEntity::importFromStream` (the ghost keeps the class of its successor).
+- `GhostEntity::importFromStream` (the ghost keeps the class of its successor),
+- `DirtPileEntity::importFromSaveStream` (a dirt pile of a saved game keeps the class of its successor).
+
+Renamed creature model files have a third table (`CREATURE_MESH_ALIASES`, same hash):
+`NameAliases::resolveCreatureMesh(name)` returns the current model file name and is used by
+`Creature::importFromStream`, because savegames and levels store the model of every creature.
 
 Levels and saved games carry the line `CreatureRoster` in their `[Info]` block. While the
 creatures and ghosts of a file without it (written before the current roster) are read,

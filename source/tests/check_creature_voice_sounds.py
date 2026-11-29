@@ -33,10 +33,10 @@ CATEGORIES = (('BattleCry', 2), ('AttackGrunt', 3), ('Pain', 3), ('Death', 2), (
               ('Dropped', 2), ('Happy', 2), ('Angry', 2), ('Laugh', 2), ('Idle', 2), ('Sleep', 1), ('Eat', 2),
               ('Drink', 1), ('LevelUp', 1), ('Flee', 2))
 # The classes of the creature table (fixed, counted once on this branch)
-CLASSES = ('Adventurer', 'Banshee', 'Butcher', 'CaveHornet', 'Champion', 'CrystalGolem', 'Cultist', 'Cyclops', 'DarkElf',
-           'Defender', 'Dragon', 'Dwarf2', 'DwarfWorker', 'Elf', 'Ghoul', 'Gnoll', 'Gnome', 'Goblin', 'Hunter', 'Knight',
-           'Kobold', 'Lich', 'LizardMan', 'Minotaur', 'Monk', 'Orc', 'Paladin', 'PitDemon', 'Priestess', 'RunelordDwarf',
-           'Skeleton', 'Troll', 'Vampire', 'Werewolf', 'Witch', 'Wizard')
+CLASSES = ('Adventurer', 'Banshee', 'Butcher', 'CaveHornet', 'CrystalGolem', 'Cultist', 'Cyclops', 'DarkElf',
+           'Defender', 'Dragon', 'DwarfWarrior', 'DwarfWorker', 'Elf', 'Ghoul', 'Gnoll', 'Gnome', 'Goblin', 'Hunter', 'Knight',
+           'Lich', 'LizardMan', 'Minotaur', 'Monk', 'Orc', 'Paladin', 'PitDemon', 'Priestess', 'RunelordDwarf',
+           'ShadowLord', 'Skeleton', 'Troll', 'Vampire', 'Werewolf', 'Witch', 'Wizard', 'Ziv')
 FILES_PER_CLASS = 32
 CLASS_FILES = 1152
 # The innkeeper families of the tavern and their fixed number of files

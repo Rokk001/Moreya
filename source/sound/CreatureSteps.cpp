@@ -133,9 +133,9 @@ void playAt(const std::string& family, const Ogre::Vector3& position)
 StepSound CreatureSteps::stepSoundOfClass(const std::string& className)
 {
     StepSound sound;
-    static const char* const smallClasses[] = {"Kobold", "DwarfWorker", "Goblin", "Gnome", "Dwarf2", "RunelordDwarf"};
+    static const char* const smallClasses[] = {"Ziv", "DwarfWorker", "Goblin", "Gnome", "DwarfWarrior", "RunelordDwarf"};
     static const char* const heavyClasses[] = {"Minotaur", "Butcher", "PitDemon", "Werewolf"};
-    static const char* const armouredClasses[] = {"Knight", "Paladin", "Defender", "Champion"};
+    static const char* const armouredClasses[] = {"Knight", "Paladin", "Defender", "ShadowLord"};
     static const char* const hugeClasses[] = {"Cyclops", "Dragon", "Troll"};
     static const char* const floatingClasses[] = {"Banshee", "Lich"};
     for(const char* name : smallClasses)

@@ -62,10 +62,17 @@ const AliasEntry ALIASES[] =
     { 0x6bfc6edafe8335dcULL, "ManaWellBonusPerTile" },
     { 0x72e77dd3320fce48ULL, "RoomConvertClaimRate" },
     { 0xcabd9ef942198d29ULL, "manaWellGround" },
+    // Equipment and item lines renamed with the creature roster (worker pick, dwarf warrior hammer, Stonekin set)
+    { 0x6f8505947e7affc1ULL, "ZivPick" },
+    { 0xb5781543e9f1cc55ULL, "BasicHammerDwarfWarrior" },
+    { 0x401741b4db4eb3dcULL, "STN_Head" },
+    { 0x27c51ca5fa02f11aULL, "STN_Armour" },
+    { 0xa2332c3da1e18dbfULL, "STN_Boots" },
+    { 0x92e1c3dd8eab7ee8ULL, "STN_Ring" },
 };
 
-// Hash (see hashName) of a removed creature class and the class of its successor. Kept apart from ALIASES so that
-// only creature class names are mapped to a creature class.
+// Hash (see hashName) of a removed or renamed creature class and the class of its successor or its current name.
+// Kept apart from ALIASES so that only creature class names are mapped to a creature class.
 const AliasEntry CREATURE_CLASS_ALIASES[] =
 {
     { 0x89f6be1960ff4c78ULL, "Banshee" },
@@ -80,6 +87,18 @@ const AliasEntry CREATURE_CLASS_ALIASES[] =
     { 0x7153171d9afb2c02ULL, "Cyclops" },
     { 0xa494741dbc7edaa5ULL, "Minotaur" },
     { 0xcb5b3bd5f628d1ccULL, "Werewolf" },
+    { 0x3685534aa73efc68ULL, "Ziv" },
+    { 0x3c55021b39a7e98bULL, "DwarfWarrior" },
+    { 0xc198eae4b3ad0746ULL, "ShadowLord" },
+};
+
+// Hash (see hashName) of a renamed creature model file and its current name: savegames and levels store the model of
+// every creature.
+const AliasEntry CREATURE_MESH_ALIASES[] =
+{
+    { 0x865c9e8559f5069bULL, "Ziv.mesh" },
+    { 0xdd5b0b18145e6e45ULL, "DwarfWorker.mesh" },
+    { 0xe45f11e670445152ULL, "DwarfWarrior.mesh" },
 };
 
 // The class that left its side: a keeper-side or rogue creature of this class in a file written before the current
@@ -135,6 +154,12 @@ std::string resolveCreatureClass(const std::string& className)
 {
     return lookUp(CREATURE_CLASS_ALIASES, sizeof(CREATURE_CLASS_ALIASES) / sizeof(CREATURE_CLASS_ALIASES[0]),
         className);
+}
+
+//! \brief Looks the model file name up in the table of the renamed creature models.
+std::string resolveCreatureMesh(const std::string& meshName)
+{
+    return lookUp(CREATURE_MESH_ALIASES, sizeof(CREATURE_MESH_ALIASES) / sizeof(CREATURE_MESH_ALIASES[0]), meshName);
 }
 
 //! \brief The class that left its side becomes its successor on every side but the hero side.

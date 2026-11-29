@@ -82,7 +82,7 @@ assert '!std::isfinite(experience) || experience < 0 || mLevel >= MAX_LEVEL' in 
 assert 'mExp += experience * (1.0 + getItemEffect("Trainer") / 100.0);' in receive
 if HAS_VALUES:
     roster = Roster(root)
-    for name in roster.fighters() + ['Kobold', 'DwarfWorker']:
+    for name in roster.fighters() + ['Ziv', 'DwarfWorker']:
         fields = roster.creatures[name][0]
         hp = defense = 0
         for level in range(1, 31):

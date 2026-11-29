@@ -3,7 +3,7 @@
 
 The shown class name of config/social-texts.cfg (ClassName lines, read by SocialGenerator::displayClassName for the
 Dungeonbook, the social feed and the hover texts) is the English display name of D15 for each of the 36 creatures:
-Dwarf2 is shown as Dwarf Warrior, the Champion as Shadow Lord, the Kobold as Ziv; a removed class has no ClassName
+DwarfWarrior is shown as Dwarf Warrior, the Champion as Shadow Lord, the Ziv as Ziv; a removed class has no ClassName
 line. The skills of config/creatureSkills.cfg carry the approved names of section 5c (D36) per group, path and tier,
 and the new families their path and skill names. The template names are asserted by check_roster_cr4_groups.py and
 the tier 4 names by check_roster_cr5_cr8_skills.py; that no player text calls the Ziv a worker is asserted by

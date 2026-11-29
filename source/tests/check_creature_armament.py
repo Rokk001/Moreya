@@ -20,37 +20,36 @@ ASSIGNMENTS = {
     'RunelordDwarf': 'BasicHammer', 'Priestess': 'Staff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
 }
 UNCHANGED = {
-    'Kobold': ('KoboldPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
+    'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
     'Knight': ('RustySword', 'RustyShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
-    'Dwarf2': ('BasicHammerDwarf2', 'RustyShield'), 'Paladin': ('none', 'RustyShield'),
+    'DwarfWarrior': ('BasicHammerDwarfWarrior', 'RustyShield'), 'Paladin': ('none', 'RustyShield'),
     'DarkElf': ('Knife', 'Knife'), 'Elf': ('none', 'Bow'),
     'Defender': ('DefenderWeapon', 'none'),
 }
 UNARMED = ('Monk', 'Hunter', 'Vampire', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
-           'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'Champion')
+           'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'ShadowLord')
 TYPES = {
     'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood'), 1),
     'dagger': (('Knife', 'RitualDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('Staff', 'StaffLich', 'LizardManStaff'), 2), 'bow': (('Bow',), 2),
-    'tool': (('KoboldPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
+    'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
 EXPECTED_TYPES.update({name: ('sword', 2) for name in ('Longsword', 'T3SwordGood', 'T4SwordGood', 'DefenderWeapon')})
-EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammer', 'BasicHammerDwarf2')})
+EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammer', 'BasicHammerDwarfWarrior')})
 EXPECTED_TYPES.update({name: ('hammer', 2) for name in ('T2HammerGood', 'T3HammerGood', 'T4HammerGood')})
 EXPECTED_TYPES['HandAxe'] = ('axe', 1)
 # The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
 EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield')})
 EXPECTED_TYPES.update({f'T{tier}Shield{side}': ('shield', 1) for tier in (2, 3, 4) for side in ('Good', 'Evil')})
-# The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg; the class Dwarf1 uses
-# Jaeger.mesh) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
+# The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
 # the content package creatures, the same for all twelve figures
 PARENTS = {
     'Orc': ('Orc', 'RightHand'), 'Troll': ('Troll', 'RightHand'), 'Cultist': ('Cultist', 'RightHand'),
     'Gnome': ('Gnome', 'RightHand'), 'Adventurer': ('Adventurer', 'RightHand'),
-    'Dwarf1': ('Jaeger', 'RightHand'), 'Dwarf2': ('Dwarf2', 'RightHand'), 'Wizard': ('Wizard', 'RightHand'),
+    'DwarfWarrior': ('DwarfWarrior', 'RightHand'), 'Wizard': ('Wizard', 'RightHand'),
     'LizardMan': ('Lizardman', 'RightHand'), 'Skeleton': ('skeleton', 'RightHand'),
     'Lich': ('lich', 'RightHand'), 'PitDemon': ('PitDemon', 'RightHand'),
 }
@@ -144,13 +143,13 @@ def check_equipment(equipment):
             assert float(item.get(field, '0')) == 0, (name, field)
         assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
     for name in ('BasicSword', 'BasicAxe', 'BasicHammer', 'Staff', 'BasicAxeOrc',
-                 'BasicHammerDwarf2', 'StaffLich', 'LizardManStaff', 'SkeletonSword'):
+                 'BasicHammerDwarfWarrior', 'StaffLich', 'LizardManStaff', 'SkeletonSword'):
         for field in ('PhysicalDamage', 'PhysicalDamageMin', 'MagicalDamage', 'MagicalDamageMin',
                       'ElementDamage', 'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense'):
             assert float(equipment[name][field]) == 0, (name, field)
     # The copies differ from their originals only in Name, MeshName and the name the player reads (DisplayName,
     # plan INGAME-QS-11 K6), which every equipment has
-    for name, original in (('BasicAxeOrc', 'HandAxe'), ('BasicHammerDwarf2', 'BasicHammer'), ('StaffLich', 'Staff'),
+    for name, original in (('BasicAxeOrc', 'HandAxe'), ('BasicHammerDwarfWarrior', 'BasicHammer'), ('StaffLich', 'Staff'),
                            ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club'),
                            ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'),
                            ('OrcShield', 'RustyShield')):
@@ -194,7 +193,7 @@ def check_creatures(creatures, equipment):
 # Require every delivered asset/tool and its explicit credit row, plus the shared material binding.
 def check_assets():
     paths = ['models/' + name + '.mesh' for name in NEW_WEAPONS]
-    paths += ['models/' + name + '.mesh' for name in ('BasicAxeOrc', 'BasicHammerDwarf2', 'StaffLich')]
+    paths += ['models/' + name + '.mesh' for name in ('BasicAxeOrc', 'BasicHammerDwarfWarrior', 'StaffLich')]
     paths += ['models/' + name + '.skeleton' for name in ('StaffLich', 'skeleton', 'lich', 'PitDemon')]
     paths += ['materials/scripts/ArmamentWeapons.material', 'materials/textures/ArmamentWeaponsSurface.png',
               'tools/gen_armament_weapons.py', 'tools/gen_scaled_weapons.py', 'tools/add_weapon_bones.py',

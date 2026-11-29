@@ -286,7 +286,7 @@ bool Weapon::update(Weapon* weapon, std::stringstream& defFile)
     return true;
 }
 
-//! \brief Splits an internal equipment name into words ("KoboldPick" -> "Kobold Pick").
+//! \brief Splits an internal equipment name into words ("ZivPick" -> "Ziv Pick").
 std::string Weapon::makeReadableName(const std::string& name)
 {
     std::string result;

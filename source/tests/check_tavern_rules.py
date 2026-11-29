@@ -201,10 +201,10 @@ bench_half = 0.78 * scale
 assert all(abs(value) + 0.5 * spacing <= bench_half + 1e-3 for value in places), 'every place lies on the bench'
 # The seated widths (tiles) decide how many places a large guest takes; a place is 0.328 wide, a bench 1.31
 widths = dict(re.findall(r'\{ "(\w+\.mesh)", ([0-9.]+)f \}', extract(room_cpp, 'uint32_t RoomTavern::getPlacesOf(').replace('}, {', '}\n{')))
-assert {name: float(width) for name, width in widths.items()} == {'Kreatur.mesh': 1.03, 'PitDemon.mesh': 1.11, 'Scarab.mesh': 1.18, 'Troll.mesh': 1.22, 'Dragon.mesh': 0.78}, widths
+assert {name: float(width) for name, width in widths.items()} == {'PitDemon.mesh': 1.11, 'Troll.mesh': 1.22, 'Dragon.mesh': 0.78}, widths
 import math
 places_of = {name: max(1, min(4, math.ceil(float(width) / spacing - 0.001))) for name, width in widths.items()}
-assert places_of == {'Kreatur.mesh': 4, 'PitDemon.mesh': 4, 'Scarab.mesh': 4, 'Troll.mesh': 4, 'Dragon.mesh': 3}, places_of
+assert places_of == {'PitDemon.mesh': 4, 'Troll.mesh': 4, 'Dragon.mesh': 3}, places_of
 # Everyone fits side by side: the dragon (0.78) leaves room for one more guest of a bench of 1.31, no other large guest does
 assert 0.78 + spacing <= 4 * spacing and 0.78 + 2 * spacing > 4 * spacing
 assert all(float(width) + spacing > 4 * spacing for name, width in widths.items() if name != 'Dragon.mesh')

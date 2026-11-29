@@ -914,7 +914,7 @@ BOOST_AUTO_TEST_CASE(test_terrain_and_world_actions)
         "Cond\ttagged\t1\tHole\t>=\t2\n"
         "Cond\ttagged\t1\tHole\tall\n"
         "Cond\tpossessed\t1\tHole\n"
-        "Cond\tpossessed\t1\tHole\tWyvern\n"
+        "Cond\tpossessed\t1\tHole\tWerewolf\n"
         "Cond\tboulder\tHole\t>=\t1\n"
         "Action\tterrain\t5\t5\t7\t7\trock\n"
         "Action\tterrain\t8\t8\t8\t8\tclaimed\t1\n"
@@ -956,7 +956,7 @@ BOOST_AUTO_TEST_CASE(test_terrain_and_world_actions)
     BOOST_CHECK_EQUAL(trigger.mConditions[2].mNumber, 2);
     BOOST_CHECK_EQUAL(trigger.mConditions[3].mNumber, -1);
     BOOST_CHECK(trigger.mConditions[4].mType == LevelScriptConditionType::possessedInRegion);
-    BOOST_CHECK_EQUAL(trigger.mConditions[5].mName2, "Wyvern");
+    BOOST_CHECK_EQUAL(trigger.mConditions[5].mName2, "Werewolf");
     BOOST_CHECK(trigger.mConditions[6].mType == LevelScriptConditionType::boulderInRegion);
     BOOST_REQUIRE_EQUAL(trigger.mActions.size(), 15u);
     BOOST_CHECK(trigger.mActions[0].mType == LevelScriptActionType::alterTerrain);
@@ -1604,7 +1604,7 @@ BOOST_AUTO_TEST_CASE(stone_carrier_recovery_round_trip)
     LevelScript script;
     std::istringstream input("[Trigger]\nName recovery\nMode repeat 0\n"
         "Cond event CairnBearer2 created == 0\nCond flag stoneDone 0\n"
-        "Action spawn 1 5 22 1 Spider:3@CairnBearer2\n"
+        "Action spawn 1 5 22 1 Ghoul:3@CairnBearer2\n"
         "Action stoneattach CairnBearer2\n[/Trigger]\n[/Triggers]\n");
     BOOST_REQUIRE(script.importFromStream(input));
     std::ostringstream saved;

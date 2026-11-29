@@ -127,7 +127,7 @@ namespace Translation
     std::string makeNameReference(const std::string& key, const std::string& fallback);
 
     //! \brief The id of a game object as a part of a key: lowercase, every character that a key may not have becomes
-    //! '_' (for example "Arena" gives "arena", "Dwarf2" gives "dwarf2").
+    //! '_' (for example "Arena" gives "arena", "DwarfWarrior" gives "dwarfwarrior").
     std::string toKeyPart(const std::string& id);
 
     //! \brief True when the text is a text reference: it starts with '@' followed by a key (lowercase letters,
