@@ -95,6 +95,8 @@ struct BuildingObject {
  Ogre::Vector2 furnitureScale=Ogre::Vector2::ZERO;const Ogre::Vector2& getFurnitureScale()const{return furnitureScale;}
 };
 struct Creature;
+// The own sound categories of a class; the probe only needs the eat sound
+enum class CreatureVoice { Eat };
 void placeBed(BuildingObject& bed,int x,int y,int width,int height,float rotation,const std::string& owner){
  for(const auto& bounds:RoomObjectPath::meshBounds)if(bed.mesh==bounds.name){
   const auto placed=RoomObjectPath::bedPlacement(bounds,x,y,width,height,rotation,owner);
@@ -177,6 +179,8 @@ struct Creature {
  //! \brief The fixture creature has no urgent need that interrupts eating or work.
  bool needInterrupt(bool)const{return false;}
  void computeCreatureOverlayHealthValue(){}void fireChickenFeeding(const std::string&,const Ogre::Vector3&){++feeding;}
+ //! \brief The eat sound of the class is not part of the navigation.
+ void fireCreatureVoice(CreatureVoice){}
  void clearDestinations(const std::string& state,bool,bool){walk.clear();animation=state;}
  void setAnimationState(const std::string& state,bool,const Ogre::Vector3&,bool){animation=state;}
  void setWalkPath(const std::string&,const std::string&,bool,bool,const std::vector<Ogre::Vector2>&,bool,bool=false);

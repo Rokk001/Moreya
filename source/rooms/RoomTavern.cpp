@@ -158,6 +158,12 @@ const std::string SOUND_POUR = "Rooms/Tavern/Pour";
 const std::string SOUND_SLAP = "Creatures/Default/Slap";
 //! \brief Sound family of the cheer when a game ends.
 const std::string SOUND_CHEER = "Creatures/Default/Cheer";
+//! \brief Sound family of the innkeeper who greets a guest that comes in.
+const std::string SOUND_INNKEEPER_GREETING = "Rooms/Tavern/InnkeeperGreeting";
+//! \brief Sound family of the innkeeper who laughs when a game ends.
+const std::string SOUND_INNKEEPER_LAUGH = "Rooms/Tavern/InnkeeperLaugh";
+//! \brief Shortest time in seconds between two greetings of the innkeeper.
+const double INNKEEPER_GREETING_GAP_SECONDS = 10.0;
 //! \brief Turns the loser of a slap duel needs to get up from the floor: CreatureGetUpSeconds (6 s) rounded up.
 int32_t getUpTurns()
 {
@@ -665,6 +671,7 @@ RoomTavern::RoomTavern(GameMap* gameMap) :
     Room(gameMap),
     mCounterTile(nullptr),
     mInnkeeper(nullptr),
+    mLastGreetingTurn(-1),
     mLayoutCounter(nullptr)
 {
     setMeshName("Room");
@@ -1470,8 +1477,28 @@ bool RoomTavern::addCreatureUsingRoom(Creature* creature)
         mPendingSpots.erase(pending);
         showSpotState(seat.mTable, it->second);
     }
+    else
+    {
+        // A guest that comes in (not one bound again to its saved seat) is greeted by the innkeeper
+        greetGuest();
+    }
 
     return true;
+}
+
+//! \brief Server side. Plays the greeting of the innkeeper at the counter, at most once per gap.
+void RoomTavern::greetGuest()
+{
+    if((mInnkeeper == nullptr) || (mCounterTile == nullptr))
+        return;
+
+    const int64_t turn = getGameMap()->getTurnNumber();
+    const int64_t gapTurns = static_cast<int64_t>(std::ceil(INNKEEPER_GREETING_GAP_SECONDS * ODApplication::turnsPerSecond));
+    if((mLastGreetingTurn >= 0) && ((turn - mLastGreetingTurn) < gapTurns))
+        return;
+
+    mLastGreetingTurn = turn;
+    playSoundAt(mCounterTile, SOUND_INNKEEPER_GREETING);
 }
 
 void RoomTavern::removeCreatureUsingRoom(Creature* creature)
@@ -2252,6 +2279,7 @@ void RoomTavern::cheerSpectators(const RoomTavernGame& game)
     }
 }
 
+//! \brief Ends a game: mood and experience of the winner, the cheer of the spectators and the laugh of the innkeeper.
 void RoomTavern::concludeGame(std::map<RoomTavernSeat, RoomTavernGame>::iterator it, Creature* winner, uint32_t underdogLevels)
 {
     RoomTavernGame game = it->second;
@@ -2279,7 +2307,11 @@ void RoomTavern::concludeGame(std::map<RoomTavernSeat, RoomTavernGame>::iterator
     }
 
     if(mInnkeeper != nullptr)
+    {
         mInnkeeper->onCheer();
+        // The innkeeper laughs with the cheering guests
+        playSoundAt(mCounterTile, SOUND_INNKEEPER_LAUGH);
+    }
     playSoundAt(mCounterTile, SOUND_CHEER);
 
     // Both players are done; the loser of a slap duel goes down

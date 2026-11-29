@@ -104,7 +104,8 @@ SOUND_CHANNELS = 1
 SOUND_RATE = 44100
 # The own recordings the tavern plays, by family below sounds/Spatial (fixed counts of the approved families)
 TAVERN_SOUND_FAMILIES = (('Rooms/Tavern/Pour', 2), ('Rooms/Tavern/Murmur', 1), ('Rooms/Tavern/Clink', 2),
-                         ('Creatures/Default/Slap', 6), ('Creatures/Default/Cheer', 2))
+                         ('Creatures/Default/Slap', 6), ('Creatures/Default/Cheer', 2),
+                         ('Rooms/Tavern/InnkeeperGreeting', 2), ('Rooms/Tavern/InnkeeperLaugh', 2))
 TAVERN_SOUNDS = ['sounds/Spatial/%s/%02d.ogg' % (family, number) for family, count in TAVERN_SOUND_FAMILIES
                  for number in range(1, count + 1)]
 
@@ -278,7 +279,7 @@ else:
     assert 'System      TavernSmoke' in ambience and 'Match       TavernCounter' in ambience, 'the counter smoke is wired in roomAmbience.cfg'
 assert 'DuelBirds' in read('source/render/RenderManager.cpp'), 'the bird particle is attached by the render code'
 
-# 5. Sounds: the own recordings of the five families as mono 44100 Hz Vorbis, the two ambience families, the
+# 5. Sounds: the own recordings of the seven families as mono 44100 Hz Vorbis, the two ambience families, the
 # ambience entries
 for sound in TAVERN_SOUNDS:
     if room_packages.is_missing_packaged(root, sound):

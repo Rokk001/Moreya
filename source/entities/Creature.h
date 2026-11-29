@@ -77,6 +77,7 @@ struct CosmeticEvent;
 
 enum class CreatureActionType;
 enum class CreatureMoodLevel;
+enum class CreatureVoice;
 enum class SkillType;
 
 namespace CEGUI
@@ -113,6 +114,8 @@ enum class DrinkKind
     beer
 };
 
+//! \brief The shared creature sounds (sounds/Spatial/Creatures/Default/... or the family of the definition). Pickup, Drop,
+//! Attack, Die, Slap and Drink also play the own sound of the class of that event (CreatureVoice) together with it.
 enum class CreatureSound
 {
     Pickup,
@@ -122,7 +125,9 @@ enum class CreatureSound
     Slap,
     Dig,
     Relieve,
-    Clean
+    Clean,
+    //! The creature drinks in the tavern (Default/Drink and the own drink sound of the class).
+    Drink
 };
 
 //! \brief A skill of a creature together with its running cooldown and warmup counters.
@@ -1580,7 +1585,13 @@ public:
     //! slapped event for the level script.
     void slap() override;
 
+    //! \brief Server side. Plays the shared sound of the event at the creature for the seats that see it and, for the
+    //! events with an own sound of the class (pickup, drop, attack, death, slap, drink), that own sound with it.
     void fireCreatureSound(CreatureSound sound);
+    //! \brief Server side. Plays only the own sound of the class for the given category at the creature for the seats
+    //! that see it. Nothing plays when the class has no sound of that category or the same category played less than
+    //! its minimum gap ago (so frequent events do not repeat the sound constantly).
+    void fireCreatureVoice(CreatureVoice voice);
     //! \brief Tells the clients that see this creature that it was hit, so they can show the reaction.
     //! weaponClash is true when both fighters carry weapons, bodyDamage when the hit did damage.
     void fireCombatImpact(bool weaponClash, bool bodyDamage,
@@ -2522,6 +2533,16 @@ private:
     double mGhostCaptureShown = 0.0;
     double mGhostBeamSample = 0.0;
     uint32_t mGhostBeamSound = 0;
+    //! \brief Client side. Handle of the snore loop of the sleeping creature (SoundFamilySleep), 0 when none plays.
+    uint32_t mSleepSound = 0;
+    //! \brief Server side. The turn each own sound category of the class (CreatureVoice) last played, for the gaps of
+    //! fireCreatureVoice; a category that never played is missing.
+    std::map<uint32_t, int64_t> mLastVoiceTurns;
+    //! \brief Client side. Starts the snore loop while the sleep clip is shown, moves it with the creature and stops it
+    //! when the creature wakes up.
+    void updateSleepSound();
+    //! \brief Client side. Stops the snore loop if one plays.
+    void stopSleepSound();
     Ogre::SceneNode* mGhostBackpackNode = nullptr;
     //! \brief The chest bone the pack is strapped to (owner decision of 2026-11-28), empty without a skeleton, and the
     //! pack node's place and turn in that bone's frame, taken from the binding pose; the node follows the bone every frame.
