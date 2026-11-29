@@ -65,7 +65,9 @@ def mesh_exists(name):
 # 229 since Crossbow.mesh was removed with the crossbow (Mario 2026-11-27; counted on feature/drop-items-roster; was 230)
 # 215 since the models, the bed and the piles of removed creatures left preparedobjects.cfg (counted on
 # fix/roster-internal-names; was 229)
-LISTED = 215
+# 224 with the nine hero weapon and shield items of feature/hero-weapons-main (215 + 9, counted after its merge
+# into feature/creature-weapons-3d)
+LISTED = 224
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')

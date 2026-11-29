@@ -27,7 +27,7 @@ def field(block, key, default="none"):
 
 
 def main():
-    """Verify 36 classes, 20 distinct defaults, real atlas entries and production tooltip probe generation."""
+    """Verify 36 classes, 24 distinct defaults, real atlas entries and production tooltip probe generation."""
     creatures = blocks("config/creatures.cfg", "Creature")
     weapons = {field(b, "Name"): b for b in blocks("config/equipments.cfg", "Equipment")}
     defaults = {field(b, "WeaponSpawn" + hand) for b in creatures for hand in ("R", "L")} - {"none"}
@@ -37,11 +37,14 @@ def main():
     # more (the wand and the crossbow later left the game), BasicAxe and BasicHammer are (Minotaur, Runelord Dwarf);
     # the keeper weapons add LizardManStaff, SkeletonSword and OrcShield, and BasicAxeOrc replaces HandAxe for the orc
     # (2026-11-28)
+    # Hero weapons: AdventurerSword takes the place of BasicSword and KnightSword of RustySword; KnightShield,
+    # PaladinShield and WizardStaff are defaults beside the entries they copy; DwarfWarriorShield, RunelordHammer and
+    # PriestessStaff take the place of RustyShield, BasicHammer and Staff, DarkElfDagger is one beside the Knife
     if content_packages.has_content(ROOT):
         assert len(creatures) == 36, len(creatures)
-        assert len(defaults) == 20, defaults
+        assert len(defaults) == 24, defaults
     else:
-        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 36 classes, 20 defaults"])
+        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 36 classes, 24 defaults"])
     # The item catalogue and the item atlas lie in the content packages (core-config, core-gui)
     if not content_packages.has_content(ROOT):
         content_packages.unchecked("check_dungeonbook_defaults_922", ["config/items.cfg", "gui/Items.imageset coverage"])
@@ -119,7 +122,7 @@ int main(int argc, char** argv) {
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(probe, encoding="utf-8")
         coverage = "atlas coverage passed" if content_packages.has_content(ROOT) else "atlas coverage not checked"
-        print("decision 922: 36 classes, 20 defaults, " + coverage + "; C++ probe emitted, not compiled")
+        print("decision 922: 36 classes, 24 defaults, " + coverage + "; C++ probe emitted, not compiled")
     else:
         compile_and_run("dungeonbook-defaults-922", probe)
 
