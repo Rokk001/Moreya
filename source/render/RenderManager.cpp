@@ -5672,6 +5672,33 @@ namespace
 {
 const std::string WORKER_TOOL_MESH = "DwarfPick.mesh";
 const std::string WORKER_TOOL_PREFIX = "WorkerTool_";
+//! Material of the pick that is part of the worker's own model (Ziv, Kobold.mesh): such a worker gets no tool pick
+const std::string BUILT_IN_PICK_MATERIAL = "ZivPickMeshy";
+
+//! \brief True when the model of the entity carries a pick of its own: a submesh with the material
+//! BUILT_IN_PICK_MATERIAL, as named in the mesh file (so a material the game changed later still counts)
+bool hasBuiltInPick(const Ogre::Entity& entity)
+{
+    const Ogre::MeshPtr& mesh = entity.getMesh();
+    for(unsigned short i = 0; i < mesh->getNumSubMeshes(); ++i)
+    {
+        if(mesh->getSubMesh(i)->getMaterialName() == BUILT_IN_PICK_MATERIAL)
+            return true;
+    }
+    return false;
+}
+
+//! \brief Shows or hides the pick of the entity's own model (the submeshes with BUILT_IN_PICK_MATERIAL); the bone Pick
+//! that once put it away by its scale is gone from the model
+void setBuiltInPickVisible(Ogre::Entity& entity, bool visible)
+{
+    const Ogre::MeshPtr& mesh = entity.getMesh();
+    for(unsigned short i = 0; i < mesh->getNumSubMeshes() && i < entity.getNumSubEntities(); ++i)
+    {
+        if(mesh->getSubMesh(i)->getMaterialName() == BUILT_IN_PICK_MATERIAL)
+            entity.getSubEntity(i)->setVisible(visible);
+    }
+}
 }
 
 void RenderManager::rrCreateWorkerTool(Creature* curCreature)
@@ -5686,8 +5713,9 @@ void RenderManager::rrCreateWorkerTool(Creature* curCreature)
 
     Ogre::Entity* ent = mSceneManager->getEntity(curCreature->getOgreNamePrefix() + curCreature->getName());
     Ogre::Skeleton* skeleton = ent->getSkeleton();
-    // The kobold has a pick in its own model; the dwarf worker has the bone for a weapon only
-    if((skeleton == nullptr) || skeleton->hasBone("Pick") || !skeleton->hasBone("Weapon_R"))
+    // The kobold has a pick in its own model (its submesh ZivPickMeshy; older exports also had a bone Pick); the dwarf
+    // worker has the bone for a weapon only
+    if((skeleton == nullptr) || skeleton->hasBone("Pick") || hasBuiltInPick(*ent) || !skeleton->hasBone("Weapon_R"))
         return;
 
     if(!Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(WORKER_TOOL_MESH))
@@ -9311,6 +9339,10 @@ void RenderManager::updateCreatureCleaningBroom(Creature* creature)
     const std::string toolName = WORKER_TOOL_PREFIX + creature->getName();
     if(mSceneManager->hasEntity(toolName))
         mSceneManager->getEntity(toolName)->setVisible(!sweeping);
+    // The pick of Ziv's own model goes away while it sweeps as well
+    const std::string bodyName = creature->getOgreNamePrefix() + creature->getName();
+    if(mSceneManager->hasEntity(bodyName) && hasBuiltInPick(*mSceneManager->getEntity(bodyName)))
+        setBuiltInPickVisible(*mSceneManager->getEntity(bodyName), !sweeping);
 
     if(!sweeping)
     {
@@ -9672,6 +9704,10 @@ void RenderManager::placeDice(const std::string& objectName, const std::string& 
 void RenderManager::updateClipProp(const std::string& objectName, const std::string& clip)
 {
     removeClipProp(objectName);
+    // Ziv puts the pick of its own model away while it holds the pick of Lean or the sword of Sharpen or sweeps
+    if(mSceneManager->hasEntity(objectName) && hasBuiltInPick(*mSceneManager->getEntity(objectName)))
+        setBuiltInPickVisible(*mSceneManager->getEntity(objectName), (clip != EntityAnimation::lean_anim) &&
+            (clip != EntityAnimation::sharpen_anim) && !EntityAnimation::holdsBroom(clip));
 
     std::string meshName;
     if(clip == EntityAnimation::lean_anim)
