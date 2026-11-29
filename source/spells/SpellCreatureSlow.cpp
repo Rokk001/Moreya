@@ -133,6 +133,7 @@ void SpellCreatureSlow::checkSpellCast(GameMap* gameMap, const InputManager& inp
 
 //! \brief Casts the spell; the speed factor follows the slow research.
 //! A creature hidden by the Invisibility spell is no target.
+//! The spell lands on the creature with the sound Spells/Slow.
 bool SpellCreatureSlow::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     std::string creatureName;
@@ -192,6 +193,8 @@ bool SpellCreatureSlow::castSpell(GameMap* gameMap, Player* player, ODPacket& pa
     creature->addCreatureEffect(effect);
 
     fireSpellEffect(*pos, "Slow", "SlowCast", gameMap, player->getSeat());
+    // The spell lands on the creature with a sound of its own
+    fireSpellSound(*pos, "Slow");
 
     return true;
 }

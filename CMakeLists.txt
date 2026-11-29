@@ -585,6 +585,7 @@ set(OD_SOURCEFILES
     ${SRC}/render/DebugDrawer.cpp    
     ${SRC}/render/LoadingScreen.cpp
     ${SRC}/render/Gui.cpp
+    ${SRC}/render/GuiSounds.cpp
     ${SRC}/render/CreaturePortrait.cpp
     ${SRC}/render/PortraitTint.cpp
     ${SRC}/render/PortraitCatalog.cpp
@@ -680,9 +681,11 @@ set(OD_SOURCEFILES
     ${SRC}/rooms/WallTorchConfig.cpp
     ${SRC}/rooms/WallTorches.cpp
 
+    ${SRC}/sound/CreatureSteps.cpp
     ${SRC}/sound/KeeperLines.cpp
     ${SRC}/sound/MusicPlayer.cpp
     ${SRC}/sound/SoundEffectsManager.cpp
+    ${SRC}/sound/SoundEvents.cpp
     ${SRC}/sound/SoundVolumes.cpp
     ${SRC}/sound/VoiceLanguage.cpp
 

@@ -36,6 +36,7 @@
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 static const std::string EMPTY_STRING;
 
@@ -54,6 +55,8 @@ std::string RoomFactory::formatBuildRoom(RoomType type, uint32_t price) const
     return Translation::tr("room.hint.build", {{"name", RoomManager::getRoomReadableName(type)}, {"price", Helper::toString(price)}});
 }
 
+//! \brief Shows the tiles and the price of the room the player drags; a click on a place where nothing can be built
+//! plays the sound of an invalid placement, a click without enough gold the error sound of the gold.
 void RoomFactory::checkBuildRoomDefault(GameMap* gameMap, RoomType type, const InputManager& inputManager, InputCommand& inputCommand) const
 {
     Player* player = gameMap->getLocalPlayer();
@@ -69,6 +72,8 @@ void RoomFactory::checkBuildRoomDefault(GameMap* gameMap, RoomType type, const I
     {
         inputCommand.displayTileBuildFailure(gameMap->getTile(inputManager.mXPos, inputManager.mYPos),
             player->getSeat());
+        if(inputManager.mCommandState == InputCommandState::validated)
+            SoundEvents::playInterface(SoundInterface::PlacementInvalid);
         return;
     }
 
@@ -78,6 +83,8 @@ void RoomFactory::checkBuildRoomDefault(GameMap* gameMap, RoomType type, const I
         std::string txt = formatBuildRoom(type, priceTotal);
         inputCommand.displayText(Ogre::ColourValue::Red, Translation::tr("room.hint.not_enough_gold", {{"text", txt}}));
         inputCommand.displayPointerText(Ogre::ColourValue::Red, "$" + Helper::toString(priceTotal));
+        if(inputManager.mCommandState == InputCommandState::validated)
+            SoundEvents::playInterface(SoundInterface::NoGold);
         return;
     }
 
@@ -596,6 +603,8 @@ void RoomManager::checkSellRoomTiles(GameMap* gameMap, const InputManager& input
     checkSellRoomTiles(gameMap, inputManager, inputCommand, tiles);
 }
 
+//! \brief Shows the price of the room tiles the player would sell; a confirmed sale is sent with the sound of the coins
+//! that come back.
 void RoomManager::checkSellRoomTiles(GameMap* gameMap, const InputManager& inputManager, InputCommand& inputCommand,
     const std::vector<Tile*>& tiles)
 {
@@ -649,6 +658,8 @@ void RoomManager::checkSellRoomTiles(GameMap* gameMap, const InputManager& input
     for(Tile* tile : sellTiles)
         gameMap->tileToPacket(clientNotification->mPacket, tile);
 
+    // The coins come back
+    SoundEvents::playInterface(SoundInterface::SellConfirm);
     ODClient::getSingleton().queueClientNotification(clientNotification);
 }
 
@@ -751,6 +762,7 @@ std::string RoomManager::formatSellRoom(int price)
     return Translation::tr("ui.cursor.sell_gold", {{"gold", Helper::toString(price)}});
 }
 
+//! \brief Removes the room or trap tiles the editor selects, with the erase sound of the editor.
 void RoomManager::checkSellRoomTilesEditor(GameMap* gameMap, const InputManager& inputManager, InputCommand& inputCommand)
 {
     if(inputManager.mCommandState == InputCommandState::infoOnly)
@@ -801,6 +813,7 @@ void RoomManager::checkSellRoomTilesEditor(GameMap* gameMap, const InputManager&
     for(Tile* tile : sellTiles)
         gameMap->tileToPacket(clientNotification->mPacket, tile);
 
+    SoundEvents::playInterface(SoundInterface::EditorErase);
     ODClient::getSingleton().queueClientNotification(clientNotification);
 }
 

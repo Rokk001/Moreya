@@ -5,6 +5,7 @@ attack), and everyone returns to work when the enemy leaves or the heart is dest
 from pathlib import Path
 import subprocess
 import tempfile
+import sound_events_stub  # noqa: E402
 
 repo = Path(__file__).resolve().parents[2]
 
@@ -107,11 +108,13 @@ struct GameMap {
  std::vector<Room*> mRooms;
  std::vector<Creature*> mCreatures;
  int alarms=0;
+ // The alarm sting of the own missing sounds (P6) that comes with the keeper line
+ int stings=0;
  std::string lastSound="";
  std::vector<Room*>& getRooms(){return mRooms;}
  std::vector<Creature*>& getCreatures(){return mCreatures;}
  void fireRelativeSound(const std::vector<Seat*>& seats, const std::string& soundFamily)
- {(void)seats;++alarms;lastSound=soundFamily;}
+ {(void)seats;if(soundFamily.compare(0,7,"Keeper/")==0){++alarms;lastSound=soundFamily;}else if(soundFamily==SoundInterface::UnderAttack){++stings;}}
  void updateSeatHeartDefense(Seat* seat);
  Tile* getHeartDefenceTargetTile(Creature& runner, Seat* seat);
 };
@@ -144,6 +147,7 @@ int main(){
  map.updateSeatHeartDefense(&owner);
  check(owner.mHeartDefenceActive,"an enemy six tiles from the heart triggers the defence");
  check(map.alarms==1&&map.lastSound=="Keeper/HeartUnderAttack","the defence start sounds the alarm call");
+ check(map.stings==1,"the defence start sounds the alarm sting under the call");
  map.updateSeatHeartDefense(&owner);
  check(map.alarms==1,"the alarm call does not sound again while the defence is on");
 
@@ -333,6 +337,6 @@ assert sorted(offenders) == ["source/game/Seat.cpp", "source/game/Seat.h", "sour
 
 with tempfile.TemporaryDirectory(prefix="odp-heart-defence-") as directory:
     work = Path(directory)
-    (work / "check.cpp").write_text(probe)
+    (work / "check.cpp").write_text(sound_events_stub.stub() + probe)
     subprocess.run(["cl", "/nologo", "/EHsc", "/MD", "/std:c++17", "check.cpp", "/Fecheck.exe"], cwd=work, check=True)
     subprocess.run([str(work / "check.exe")], cwd=work, check=True)

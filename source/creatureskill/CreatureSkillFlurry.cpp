@@ -21,6 +21,7 @@
 #include "creatureskill/CreatureSkillManager.h"
 #include "entities/Creature.h"
 #include "entities/GameEntityType.h"
+#include "sound/SoundEvents.h"
 
 #include <algorithm>
 #include <istream>
@@ -70,6 +71,7 @@ bool CreatureSkillFlurry::canBeUsedBy(const Creature* creature) const
 //! \brief Strikes every enemy within the radius (the attacked one included) with the blows of the rank, moves them by
 //! PUSH or PULL and leaves the bleeding of BLEED_ON_HIT; DOUBLE_CAST strikes twice. The hits shorten the cooldown by
 //! COOLDOWN_PER_HIT of the caster.
+//! Plays the sound Combat/Flurry at the striking creature.
 bool CreatureSkillFlurry::tryUseFight(GameMap& gameMap, Creature* creature, float range,
     GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -118,6 +120,7 @@ bool CreatureSkillFlurry::tryUseFight(GameMap& gameMap, Creature* creature, floa
     creature->addSkillCooldownCut(static_cast<double>(hits) * creature->getSkillPropertyValue("COOLDOWN_PER_HIT", 0, 0.0));
     if(notifyPlayerIfHit)
         attacked->notifyFightPlayer(attackedTile);
+    SoundEvents::fireAtCreature(*creature, "Combat/Flurry");
     return true;
 }
 

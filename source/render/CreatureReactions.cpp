@@ -42,6 +42,7 @@
 #include "rooms/Room.h"
 #include "rooms/RoomManager.h"
 #include "rooms/RoomType.h"
+#include "sound/SoundEvents.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -803,6 +804,21 @@ void CreatureReactions::eraseRunning(const std::string& creatureName)
     }
 }
 
+//! \brief Plays the sound of the event at the creature at most once per cooldown of the event.
+void CreatureReactions::playEventSound(Creature* creature, const ReactionEvent& event, bool forced)
+{
+    if(event.mSound.empty())
+        return;
+
+    const std::string key = "sound|" + creature->getName() + "|" + event.mName;
+    std::map<std::string, double>::const_iterator itCooldown = mCooldownEnd.find(key);
+    if(!forced && (itCooldown != mCooldownEnd.end()) && (itCooldown->second > mTime))
+        return;
+
+    mCooldownEnd[key] = mTime + event.mCooldown;
+    SoundEvents::playAtCreature(event.mSound, *creature);
+}
+
 bool CreatureReactions::trigger(Creature* creature, const std::string& eventName, bool forced,
         const std::string& variantName)
 {
@@ -831,6 +847,9 @@ bool CreatureReactions::trigger(Creature* creature, const std::string& eventName
     {
         return false;
     }
+
+    // The sound of the event is heard even when the creature shows no reaction (too many at once, the dice)
+    playEventSound(creature, *event, forced);
 
     if(!forced)
     {

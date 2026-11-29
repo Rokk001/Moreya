@@ -20,6 +20,7 @@
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
 #include "gamemap/GameMap.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <ostream>
@@ -64,11 +65,21 @@ CreatureEffectDamageOverTime* CreatureEffectDamageOverTime::copyForSpread(double
     return copy;
 }
 
-//! \brief Deals the damage of the turn (only the active fraction in the last turn); tells the attacker of a kill.
+//! \brief Deals the damage of the turn (only the active fraction in the last turn); tells the attacker of a kill. Every
+//! turn plays the tick sound of the kind (bleeding, poison, burning or curse) at the creature.
 void CreatureEffectDamageOverTime::applyEffect(Creature& creature)
 {
     if(!creature.isAlive() || creature.getPositionTile() == nullptr)
         return;
+
+    if(mKind == KIND_BLEED)
+        SoundEvents::fireAtCreature(creature, "Combat/BleedTick");
+    else if(mKind == KIND_POISON)
+        SoundEvents::fireAtCreature(creature, "Combat/PoisonTick");
+    else if(mKind == KIND_BURN)
+        SoundEvents::fireAtCreature(creature, "Combat/BurnTick");
+    else if(mKind == KIND_CURSE)
+        SoundEvents::fireAtCreature(creature, "Combat/CurseTick");
 
     Creature* attacker = mAttackerName.empty() ? nullptr : creature.getGameMap()->getCreature(mAttackerName);
     creature.takeDamage(attacker, mDamagePerTurn * getTurnFraction(), 0.0, 0.0, 0.0, creature.getPositionTile(),

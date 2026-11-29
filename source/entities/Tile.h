@@ -79,7 +79,10 @@ enum class TileType
 enum class TileSound
 {
     ClaimGround,
+    //! A wall of another keeper is taken over
     ClaimWall,
+    //! A wall that belonged to no keeper is reinforced
+    WallReinforced,
     Digged,
     BuildRoom,
     BuildTrap
@@ -643,6 +646,7 @@ public:
     inline bool getIsTrap() const
     { return mIsTrap; }
 
+    //! \brief Plays the sound of the tile event (below sounds/Spatial/Game) for the keepers that see the tile.
     void fireTileSound(TileSound sound);
 
     //! \brief Returns the movement speed for this floor or terrain.

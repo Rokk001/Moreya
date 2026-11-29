@@ -640,6 +640,7 @@ print('WIRING OK: the statistics area is a scrollable pane and the debriefing bu
 # The CEGUI arrow of this game is fully transparent: without the keeper hand the debriefing had no visible
 # pointer at all, which looked like a blocked mouse
 from PIL import Image
+import sound_events_stub  # noqa: E402
 # The skin atlas gui/ODSkin.imageset and gui/ODSkin.png lies whole in a content package (found through
 # scripts/content_packages.py)
 if content_packages.data_file(repo, 'gui/ODSkin.imageset') is None or content_packages.data_file(repo, 'gui/ODSkin.png') is None:
@@ -673,7 +674,7 @@ if layout_path is None:
 
 with tempfile.TemporaryDirectory(prefix='odp-defeat-debriefing-') as directory:
     work = Path(directory)
-    (work / 'check.cpp').write_text(TEXT_STUB + probe)
+    (work / 'check.cpp').write_text(TEXT_STUB + sound_events_stub.stub() + probe)
     subprocess.run(['cl', '/nologo', '/EHsc', '/MD', '/std:c++17', '/I', str(repo / 'source'), 'check.cpp', '/Fecheck.exe'],
                    cwd=work, check=True)
     # Windows application control errors must reach the runner without restarting this executable.

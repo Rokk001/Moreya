@@ -26,6 +26,7 @@
 #include "gamemap/GameMap.h"
 #include "spells/Spell.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 
@@ -72,6 +73,7 @@ bool CreatureSkillFreeze::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Freezes the attacked creature (not one that is immune to control), with the LONGER and SHATTER properties.
+//! Plays the sound Combat/FreezeHit at the frozen target.
 bool CreatureSkillFreeze::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -98,6 +100,7 @@ bool CreatureSkillFreeze::tryUseFight(GameMap& gameMap, Creature* creature, floa
         attackedCreature->addCreatureEffect(shatter);
     }
 
+    SoundEvents::fireAtCreature(*attackedCreature, "Combat/FreezeHit");
     return true;
 }
 

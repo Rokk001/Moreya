@@ -143,6 +143,7 @@ bool SpellPlague::isValidTarget(const Creature& creature, const Seat* caster)
 }
 
 //! \brief Casts the spell: the creature is sick until an infirmary cot cures it or it dies.
+//! The cast has its own sound Spells/Plague.
 bool SpellPlague::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     std::string creatureName;
@@ -168,7 +169,7 @@ bool SpellPlague::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 
     creature->catchPlague(player->getSeat()->getId());
     // The sound of the cast; the sick creature shows its green look from its next turn on
-    fireSpellEffect(*creature->getPositionTile(), "", "Curse", gameMap, player->getSeat());
+    fireSpellEffect(*creature->getPositionTile(), "", "Plague", gameMap, player->getSeat());
 
     return true;
 }

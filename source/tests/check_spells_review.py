@@ -446,10 +446,11 @@ if content_packages.has_content(ROOT):
     need(language_package_texts.english(ROOT).get("research.cost.mana") == "{value} mana", "the price line of the six spells reads {value} mana")
 
 # ---------------------------------------------------------------------------------------------------------------------
-# N8 Sounds and looks: spell source, effect name, sound family
+# N8 Sounds and looks: spell source, effect name, sound family. Plague, Break Wall and Reveal Enemy play their own
+# sounds since the own missing sounds (package P6) instead of the sounds of Curse, Tremor and Evil Eye
 LOOKS = {"SpellCurse": ("Weak", "Curse"), "SpellBlessing": ("Strength", "Boost"), "SpellInvisibility": ("", "Dark"),
-         "SpellPlague": ("", "Curse"), "SpellBreakWall": ("Tremor", "TremorImpact"),
-         "SpellRevealEnemy": ("", "EyeEvilCast")}
+         "SpellPlague": ("", "Plague"), "SpellBreakWall": ("Tremor", "BreakWall"),
+         "SpellRevealEnemy": ("", "RevealEnemy")}
 credits = CREDITS
 for cls, (effect, family) in LOOKS.items():
     need('"%s", "%s", gameMap, player->getSeat())' % (effect, family) in sources[cls], "%s plays %s" % (cls, family))

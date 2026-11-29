@@ -267,7 +267,8 @@ public:
     static const std::string REM_BUTTON_BACK;
     static const std::string REM_LIST_REPLAYS;
 
-    //! \brief Callback function that plays a button click sound.
+    //! \brief Callback function that plays a button click sound (the selection buttons of the build tabs play the sound
+    //! of their kind).
     bool playButtonClickSound(const CEGUI::EventArgs& e = {});
 
 private:

@@ -64,6 +64,7 @@
 #include <functional>
 #include <map>
 #include "ODApplication.h"
+#include "sound/SoundEvents.h"
 
 
 #if OGRE_PLATFORM == OGRE_PLATFORM_WIN32
@@ -2046,6 +2047,7 @@ void EditorMode::onFrameEnded(const Ogre::FrameEvent& evt)
     DebugDrawer::getSingleton().clear();
 }
 
+//! \brief Answers the buttons of the editor; a placed worker, fighter or map light plays the place sound.
 void EditorMode::notifyGuiAction(GuiAction guiAction)
 {
     switch(guiAction)
@@ -2059,6 +2061,7 @@ void EditorMode::notifyGuiAction(GuiAction guiAction)
                     clientNotification->mPacket << getModeManager().getInputManager().mSeatIdSelected;
                     clientNotification->mPacket << mCurrentCreatureLevel;
                     ODClient::getSingleton().queueClientNotification(clientNotification);
+                    SoundEvents::playInterface(SoundInterface::EditorPlace);
                 }
                 break;
             }
@@ -2078,6 +2081,7 @@ void EditorMode::notifyGuiAction(GuiAction guiAction)
                     clientNotification->mPacket << def->getClassName();
                     clientNotification->mPacket << mCurrentCreatureLevel;
                     ODClient::getSingleton().queueClientNotification(clientNotification);
+                    SoundEvents::playInterface(SoundInterface::EditorPlace);
                 }
                 break;
             }
@@ -2088,6 +2092,7 @@ void EditorMode::notifyGuiAction(GuiAction guiAction)
                     ClientNotification *clientNotification = new ClientNotification(
                         ClientNotificationType::editorAskCreateMapLight);
                     ODClient::getSingleton().queueClientNotification(clientNotification);
+                    SoundEvents::playInterface(SoundInterface::EditorPlace);
                 }
                 break;
             }
@@ -2904,6 +2909,7 @@ void EditorMode::checkInputCommand()
     }
 }
 
+//! \brief Sends the painted tiles of the drag to the server, with the paint sound of the editor.
 void EditorMode::handlePlayerActionChangeTile()
 {
     const InputManager& inputManager = mModeManager->getInputManager();
@@ -2973,6 +2979,7 @@ void EditorMode::handlePlayerActionChangeTile()
     clientNotification->mPacket << seatId;
     clientNotification->mPacket << mCurrentGoldDensity;
     ODClient::getSingleton().queueClientNotification(clientNotification);
+    SoundEvents::playInterface(SoundInterface::EditorPaint);
 }
 
 void EditorMode::handlePlayerActionSelectTile()

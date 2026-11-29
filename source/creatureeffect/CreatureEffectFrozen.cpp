@@ -20,6 +20,7 @@
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
 #include "entities/ItemEffects.h"
+#include "sound/SoundEvents.h"
 
 static const std::string CreatureEffectFrozenName = "Frozen";
 
@@ -51,6 +52,13 @@ void CreatureEffectFrozen::startEffect(Creature& creature)
     if(!mItemResistanceApplied)
         mNbTurnsEffect *= ItemEffects::remainingFactor(creature, "ThickSkull");
     mItemResistanceApplied = true;
+}
+
+//! \brief Plays the sound Traps/Freeze/Thaw at the creature when the effect ends and it is still alive.
+void CreatureEffectFrozen::releaseEffect(Creature& creature)
+{
+    if(creature.isAlive() && creature.getIsOnServerMap())
+        SoundEvents::fireAtCreature(creature, "Traps/Freeze/Thaw");
 }
 
 void CreatureEffectFrozen::applyEffect(Creature& creature)

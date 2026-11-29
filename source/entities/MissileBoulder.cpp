@@ -28,6 +28,7 @@
 #include "network/ODPacket.h"
 #include "utils/LogManager.h"
 #include "utils/Random.h"
+#include "sound/SoundEvents.h"
 
 #include <iostream>
 
@@ -96,6 +97,14 @@ void MissileBoulder::slapFrom(float fromX, float fromY)
 
     direction.normalise();
     launch(direction, GOLF_START_SPEED);
+}
+
+//! \brief Plays the smash of the boulder at the tile where it stopped.
+void MissileBoulder::missileStopped()
+{
+    Tile* tile = getPositionTile();
+    if(getIsOnServerMap() && (tile != nullptr))
+        SoundEvents::fireAtTile(*tile, "Traps/Boulder/Smash");
 }
 
 bool MissileBoulder::stopsOnTile(Tile* tile)

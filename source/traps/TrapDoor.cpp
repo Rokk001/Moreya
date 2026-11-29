@@ -39,6 +39,7 @@
 #include "utils/Random.h"
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 #include <algorithm>
 #include <iomanip>
@@ -406,6 +407,9 @@ double TrapDoor::takeDamage(GameEntity* attacker, double absoluteDamage, double 
     return damageDone;
 }
 
+//! \brief A runed door that mends itself hums about once in this many turns
+static const uint32_t RUNED_REPAIR_HUM_ONE_IN = 8;
+
 TrapDoor::TrapDoor(GameMap* gameMap, TrapType doorType) :
     Trap(gameMap),
     mDoorType(doorType),
@@ -457,7 +461,8 @@ double TrapDoor::getDefaultTileHP() const
     }
 }
 
-//! \brief The runed door burns the enemies on it; the damage follows the runed door research.
+//! \brief The runed door burns the enemies on it (with the burn sound of the runes); the damage follows the runed door
+//! research.
 bool TrapDoor::shoot(Tile* tile)
 {
     if(mDoorType == TrapType::doorSecret)
@@ -497,6 +502,8 @@ bool TrapDoor::shoot(Tile* tile)
         return true;
 
     fireTrapEffect(TrapEffectKind::fired, tile, 1.0);
+    // The runes burn the enemies in the door
+    SoundEvents::fireAtTile(*tile, "Doors/Runed/Burn");
     const double damageMin = SkillManager::getResearchValue(getSeat(), SkillType::trapDoorRuned,
         ConfigManager::getSingleton().getTrapConfigDouble("RunedDoorDamageMin"), ResearchEffect::Damage);
     const double damageMax = SkillManager::getResearchValue(getSeat(), SkillType::trapDoorRuned,
@@ -512,7 +519,7 @@ bool TrapDoor::shoot(Tile* tile)
     return true;
 }
 
-//! \brief Advances the door cooldown and updates its covered tiles.
+//! \brief Advances the door cooldown and updates its covered tiles; a runed door that mends itself hums now and then.
 void TrapDoor::doUpkeep()
 {
     if(mFireCooldownTurns > 0.0)
@@ -534,10 +541,12 @@ void TrapDoor::doUpkeep()
             trapTileData->mHP = 0.0;
         }
 
-        // The runed door slowly repairs itself
+        // The runed door slowly repairs itself; the runes hum now and then while they mend it
         if((mDoorType == TrapType::doorRuned) &&
            (mTileData[tile]->mHP > 0.0))
         {
+            if((mTileData[tile]->mHP < getDefaultTileHP()) && (Random::Uint(0, RUNED_REPAIR_HUM_ONE_IN - 1) == 0))
+                SoundEvents::fireAtTile(*tile, "Doors/Runed/Repair");
             double regen = ConfigManager::getSingleton().getTrapConfigDouble("RunedDoorRegenPerTurn");
             mTileData[tile]->mHP = std::min(getDefaultTileHP(), mTileData[tile]->mHP + regen);
         }
@@ -619,6 +628,7 @@ bool TrapDoor::appearsAsWallForSeat(Tile* tile, Seat* seat) const
     return std::find(seatsVision.begin(), seatsVision.end(), seat) == seatsVision.end();
 }
 
+//! \brief The keeper locks or unlocks the door with the hand; the lock and the unlock have sounds of their own.
 void TrapDoor::notifyDoorSlapped(DoorEntity* doorEntity, Tile* tile)
 {
     // A barricade cannot be opened
@@ -627,6 +637,8 @@ void TrapDoor::notifyDoorSlapped(DoorEntity* doorEntity, Tile* tile)
 
     mIsLocked = !mIsLocked;
     changeDoorState(doorEntity, tile, mIsLocked);
+    if(getIsOnServerMap())
+        SoundEvents::fireAtTile(*tile, mIsLocked ? "Doors/Door/Lock" : "Doors/Door/Unlock");
 
     mIsLockedState = mIsLocked;
 }
@@ -642,8 +654,10 @@ void TrapDoor::claimForSeat(Seat* seat, Tile* tile, double danceRate)
         Trap::claimForSeat(seat, tile, danceRate);
 }
 
+//! \brief Sets the mission lock of the door; a key-locked door that is opened with its key is heard.
 void TrapDoor::setKeyLocked(bool locked)
 {
+    const bool openedWithKey = mKeyLocked && !locked && getIsOnServerMap();
     mKeyLocked = locked;
     mIsLocked = locked;
     for(Tile* tile : mCoveredTiles)
@@ -655,6 +669,8 @@ void TrapDoor::setKeyLocked(bool locked)
             if(entity->getTrapEntityType() == TrapEntityType::doorEntity)
                 changeDoorState(static_cast<DoorEntity*>(entity), tile, locked);
         }
+        if(openedWithKey)
+            SoundEvents::fireAtTile(*tile, "Doors/Door/KeyUnlock");
     }
     mIsLockedState = locked;
 }

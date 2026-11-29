@@ -19,6 +19,7 @@
 
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
+#include "sound/SoundEvents.h"
 
 const std::string CreatureEffectSpellInvisible::EFFECT_NAME = "SpellInvisible";
 
@@ -49,6 +50,13 @@ const std::string& CreatureEffectSpellInvisible::getEffectName() const
 }
 
 //! \brief Nothing changes from turn to turn: the invisible state is deduced from the running effect.
+//! \brief Plays the sound Spells/InvisibilityEnd at the creature when the effect ends and it is still alive.
+void CreatureEffectSpellInvisible::releaseEffect(Creature& creature)
+{
+    if(creature.isAlive() && creature.getIsOnServerMap())
+        SoundEvents::fireAtCreature(creature, "Spells/InvisibilityEnd");
+}
+
 void CreatureEffectSpellInvisible::applyEffect(Creature& creature)
 {
 }

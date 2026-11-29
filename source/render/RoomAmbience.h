@@ -417,6 +417,9 @@ private:
     void syncWallTorches();
     //! \brief Finds the objects near the camera that have effects and collects the candidates for them
     void scanObjects(Ogre::Camera* camera, const Ogre::Vector3& cameraPosition);
+    //! \brief Finds the tiles near the camera that have effects and collects the candidates for them. A sound of a tile
+    //! (Kind Sound on Target Tile: the hum of a mana well, the loop of a lava lake) is heard from the nearest matching
+    //! tile only, so a large lake or rock face gives one sound and not one per tile.
     void scanTiles(Ogre::Camera* camera, const Ogre::Vector3& cameraPosition, const Ogre::Vector3& lookPoint);
     void scanEntityEvents(Ogre::Camera* camera, const Ogre::Vector3& cameraPosition);
     //! \brief Detects creature events using logical sleep states rather than rendered clip names.

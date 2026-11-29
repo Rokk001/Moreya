@@ -43,6 +43,7 @@
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
 #include "ODApplication.h"
+#include "sound/SoundEvents.h"
 
 #include <algorithm>
 #include <cmath>
@@ -327,7 +328,8 @@ void RaidManager::update()
 }
 
 //! \brief Lets the seconds pass on the schedule; a group whose countdown ended comes through the gate, the portcullis
-//! sinks when the gate opens and rises when the gate closes behind a group while the next one waits for the keeper.
+//! sinks when the gate opens and rises when the gate closes behind a group while the next one waits for the keeper. The
+//! opening and the closing of the gate are heard at the gate.
 void RaidManager::advanceSchedule(double seconds)
 {
     const bool wasOpen = mSchedule.mGateOpen;
@@ -345,6 +347,11 @@ void RaidManager::advanceSchedule(double seconds)
     RoomPortalWave* gate = getGateRoom();
     if(gate != nullptr)
         gate->setMoreyaGateOpen(mSchedule.mGateOpen, raidConfig("RaidGatePortcullisSink"));
+
+    // The portcullis sinks or rises with its own sound
+    Tile* gateTile = getGateTile();
+    if(gateTile != nullptr)
+        SoundEvents::fireAtTile(*gateTile, mSchedule.mGateOpen ? "Game/RaidGateOpen" : "Game/RaidGateClose");
 
     if(!mSchedule.mGateOpen)
         tellKeepers(Translation::makeReference("msg.raid.gateclosed"));
@@ -693,7 +700,7 @@ std::vector<Room*> RaidManager::plunderableRooms() const
 //! \brief Each standing member in a plunderable room takes what it can still carry (carryCapacity, RA7); the gold
 //! leaves the keeper at once and the member carries it (a fallen member drops it, as every creature drops the gold it
 //! carries; a member escaping through the gate takes it along). The rooms a member entered are remembered for the
-//! detour of the leader and the first plunder of a room is told to the keeper.
+//! detour of the leader and the first plunder of a room is told to the keeper. Every take is heard at the member.
 void RaidManager::plunder()
 {
     if(mGroups.empty())
@@ -742,6 +749,7 @@ void RaidManager::plunder()
                 continue;
 
             creature->addGoldStolen(taken);
+            SoundEvents::fireAtCreature(*creature, "Game/RaidPlunder");
             mGameMap.getLevelScript().recordEvent(name, "steals");
             OD_LOG_INF("Raid member " + name + " plunders " + Helper::toString(taken) + " gold from " + room->getName());
             if(firstInRoom)

@@ -22,6 +22,7 @@
 
 #include "render/Gui.h"
 #include "game/HeartHealthRing.h"
+#include "render/GuiSounds.h"
 #include "render/ItemTooltipPlacement.h"
 #include "render/RenderManager.h"
 
@@ -2066,6 +2067,8 @@ Gui::Gui(SoundEffectsManager* soundEffectsManager, const std::string& ceguiLogFi
     ges.subscribeEvent(
         CEGUI::Window::EventNamespace + "/" + CEGUI::Window::EventMouseEntersSurface,
         CEGUI::Event::Subscriber(&onWindowEnteredForTooltip));
+    // The other widgets and the game windows have interface sounds of their own
+    GuiSounds::subscribe();
 }
 
 Gui::~Gui()
@@ -2692,9 +2695,12 @@ void Gui::setRenderTarget(Ogre::RenderTarget& renderTarget)
         ->setDefaultRootRenderTarget(renderTarget);
 }
 
-bool Gui::playButtonClickSound(const CEGUI::EventArgs&)
+//! \brief Plays the click of a push button; a selection button of the rooms, traps or spells tab plays the sound of its
+//! kind instead (GuiSounds::clickFamilyOf).
+bool Gui::playButtonClickSound(const CEGUI::EventArgs& e)
 {
-    mSoundEffectsManager->playRelativeSound(SoundRelativeInterface::Click);
+    const CEGUI::WindowEventArgs* windowArgs = dynamic_cast<const CEGUI::WindowEventArgs*>(&e);
+    mSoundEffectsManager->playRelativeSound(GuiSounds::clickFamilyOf((windowArgs != nullptr) ? windowArgs->window : nullptr));
     return true;
 }
 

@@ -26,6 +26,7 @@
 #include "gamemap/GameMap.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 //! \brief Number of turns the summon particle effect stays on a summoned creature
 static const int32_t SUMMON_EFFECT_NB_TURNS = 3;
@@ -56,6 +57,8 @@ Creature* summonTemporaryCreature(GameMap& gameMap, const Creature& caster, cons
     summoned->setPosition(spawnPosition);
     summoned->addCreatureEffect(new CreatureEffectTemporary(nbTurns));
     caster.getSeat()->notifyCreatureArrival(definition->getClassName());
+    // The summoned creature appears with a sound of its own
+    SoundEvents::fireAtTile(*tile, "Combat/Summon");
 
     return summoned;
 }

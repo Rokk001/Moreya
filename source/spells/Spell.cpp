@@ -39,6 +39,7 @@
 #include "utils/Translation.h"
 
 #include "ODApplication.h"
+#include "sound/SoundEvents.h"
 #include <algorithm>
 #include <iomanip>
 #include <istream>
@@ -100,6 +101,8 @@ bool Spell::importFromStream(std::istream& is)
     return true;
 }
 
+//! \brief Counts the turns of a spell that lasts and removes it when they are over; the flag of Call to War and the
+//! Evil Eye end with a sound of their own.
 void Spell::doUpkeep()
 {
     if(mNbTurns < 0.0)
@@ -109,6 +112,15 @@ void Spell::doUpkeep()
     {
         mNbTurns = std::max(0.0, mNbTurns - 1.0);
         return;
+    }
+
+    Tile* tile = getPositionTile();
+    if(getIsOnServerMap() && (tile != nullptr))
+    {
+        if(getSpellType() == SpellType::callToWar)
+            fireSpellSound(*tile, "RallyEnd");
+        else if(getSpellType() == SpellType::eyeEvil)
+            fireSpellSound(*tile, "EyeEvilClose");
     }
 
     removeFromGameMap();
@@ -243,7 +255,8 @@ bool Spell::isTileSeenBy(Tile& tile, const Seat* seat)
     return std::find(seats.begin(), seats.end(), seat) != seats.end();
 }
 
-//! \brief Plays the not enough mana line only for a confirmed cast, through the keeper line queue of the client.
+//! \brief Plays the not enough mana line only for a confirmed cast, through the keeper line queue of the client. The
+//! fizzle of the refused spell is heard at once, before the line.
 void Spell::playNotEnoughManaLine(const InputManager& inputManager)
 {
     if(inputManager.mCommandState != InputCommandState::validated)
@@ -251,7 +264,10 @@ void Spell::playNotEnoughManaLine(const InputManager& inputManager)
 
     SoundEffectsManager* soundEffects = SoundEffectsManager::getSingletonPtr();
     if(soundEffects != nullptr)
+    {
+        soundEffects->playRelativeSound(SoundInterface::NoMana);
         soundEffects->playRelativeSound(SoundRelativeKeeperStatements::NotEnoughMana);
+    }
 }
 
 void Spell::fireSpellSound(Tile& tile, const std::string& soundFamily)

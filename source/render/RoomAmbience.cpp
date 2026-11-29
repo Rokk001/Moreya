@@ -1269,6 +1269,8 @@ void RoomAmbience::scanTiles(Ogre::Camera* camera, const Ogre::Vector3& cameraPo
     int32_t minY = std::max(0, centerY - radius);
     int32_t maxY = std::min(sizeY - 1, centerY + radius);
     const uint8_t firstRoomVisual = static_cast<uint8_t>(TileVisual::dungeonTempleRoom);
+    // The nearest tile of every tile sound effect: only that one is heard
+    std::map<uint32_t, Candidate> nearestSounds;
     for(int32_t x = minX; x <= maxX; ++x)
     {
         for(int32_t y = minY; y <= maxY; ++y)
@@ -1444,10 +1446,27 @@ void RoomAmbience::scanTiles(Ogre::Camera* camera, const Ogre::Vector3& cameraPo
                 if(!candidate.mActive)
                     continue;
 
+                if(effect.mKind == AmbienceKind::sound)
+                {
+                    std::map<uint32_t, Candidate>::iterator nearest = nearestSounds.find(index);
+                    if((nearest == nearestSounds.end()) || (candidate.mDistance < nearest->second.mDistance))
+                        nearestSounds[index] = candidate;
+                    continue;
+                }
+
                 if((effect.mKind == AmbienceKind::particle) || (effect.mKind == AmbienceKind::model))
                     mParticleCandidates.push_back(candidate);
             }
         }
+    }
+
+    // The sound of the effect comes from its nearest tile; a loop keeps one key, so it moves with the camera instead
+    // of starting again at every tile
+    for(std::map<uint32_t, Candidate>::iterator it = nearestSounds.begin(); it != nearestSounds.end(); ++it)
+    {
+        Candidate candidate = it->second;
+        candidate.mTarget = "tileSound";
+        mClipCandidates.push_back(candidate);
     }
 }
 

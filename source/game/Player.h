@@ -146,6 +146,10 @@ public:
     unsigned int numCreaturesInHand(const Seat* seat = nullptr) const;
     unsigned int numObjectsInHand() const;
 
+    //! \brief Plays the sound of the hand of the local keeper that picks up (pickedUp) or drops gold, an item bag or a
+    //! hen; other entities have no hand sound here.
+    void playHandSound(const GameEntity* entity, bool pickedUp);
+
     /*! \brief Check to see if it is the user or another player picking up the creature and act accordingly.
      *
      * This function takes care of all of the operations required for a player to

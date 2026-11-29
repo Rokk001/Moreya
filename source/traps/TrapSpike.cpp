@@ -130,7 +130,7 @@ TrapSpike::TrapSpike(GameMap* gameMap) :
     setMeshName("");
 }
 
-//! \brief Hurts the creatures on the spikes; the damage follows the spike trap research.
+//! \brief Hurts the creatures on the spikes; the damage follows the spike trap research. A hit in flesh is heard.
 bool TrapSpike::shoot(Tile* tile)
 {
     std::vector<Tile*> visibleTiles;
@@ -160,6 +160,9 @@ bool TrapSpike::shoot(Tile* tile)
             SkillManager::getResearchValue(getSeat(), SkillType::trapSpike, mMaxDamage, ResearchEffect::Damage)), 0.0, 0.0, tile, false);
         target->notifyFightPlayer(tile);
     }
+    // The spikes go into flesh
+    if(!enemyCreatures.empty() || !alliedCreatures.empty())
+        fireTrapSound(*tile, "Spike/FleshHit");
     return true;
 }
 

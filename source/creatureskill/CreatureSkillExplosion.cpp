@@ -29,6 +29,7 @@
 #include "sound/SoundEffectsManager.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <vector>
@@ -115,6 +116,7 @@ bool CreatureSkillExplosion::canBeUsedBy(const Creature* creature) const
 
 //! \brief Puts the blast on the attacked creature; the rank properties AREA, LARGER_RADIUS, WEAKEN, FEAR and
 //! BURNING_GROUND widen it and the target bonuses of the caster scale it per creature hit.
+//! Plays the sound Combat/Explosion at the tile of the blast.
 bool CreatureSkillExplosion::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -174,6 +176,9 @@ bool CreatureSkillExplosion::tryUseFight(GameMap& gameMap, Creature* creature, f
     // Rank property BURNING_GROUND: the ground around the target burns (damage per turn, turns, radius)
     if(hasProperty("BURNING_GROUND"))
         creature->addSkillBurningGround(*this, attackedTile);
+
+    // The blast is heard at the attacked tile
+    SoundEvents::fireAtTile(*attackedTile, "Combat/Explosion");
 
     // Look only: a creature type with the key ThrownBomb throws its bomb at the target; the hit above is unchanged
     if(creature->getDefinition()->throwsBomb())

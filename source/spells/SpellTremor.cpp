@@ -141,6 +141,7 @@ void SpellTremor::checkSpellCast(GameMap* gameMap, const InputManager& inputMana
 }
 
 //! \brief Casts the spell; the damage follows the tremor research.
+//! Collapsing enemy walls are heard with the sound Spells/TremorDebris.
 bool SpellTremor::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     int x;
@@ -189,6 +190,7 @@ bool SpellTremor::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 
     // Claimed enemy ground and walls turn back to dirt. Rooms, traps, doors and bridges are not affected.
     std::vector<Tile*> tiles = getTilesInRadius(gameMap, x, y, radius);
+    bool debrisPlayed = false;
     for(Tile* tile : tiles)
     {
         if(!tile->isClaimed())
@@ -199,6 +201,13 @@ bool SpellTremor::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 
         if((tile->getCoveringBuilding() != nullptr) || tile->getHasBridge())
             continue;
+
+        // The debris of the walls that collapse is heard once
+        if(!debrisPlayed && tile->isFullTile())
+        {
+            fireSpellSound(*tile, "TremorDebris");
+            debrisPlayed = true;
+        }
 
         // We notify the previous owner that the tile is lost, like when it is claimed by an enemy
         tile->getSeat()->notifyTileClaimedByEnemy(tile);

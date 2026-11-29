@@ -31,6 +31,7 @@
 #include "utils/Helper.h"
 #include "utils/ConfigManager.h"
 #include "utils/MakeUnique.h"
+#include "sound/SoundEvents.h"
 
 #include <Ogre.h>
 
@@ -214,6 +215,7 @@ bool GameEditorModeBase::cameraInputBlocked()
     return false;
 }
 
+//! \brief Moves the camera to the clicked place of the minimap, with the sound of the camera jump.
 bool GameEditorModeBase::onMinimapClick(const CEGUI::EventArgs& arg)
 {
     const CEGUI::MouseEventArgs& mouseEvt = static_cast<const CEGUI::MouseEventArgs&>(arg);
@@ -245,6 +247,7 @@ bool GameEditorModeBase::onMinimapClick(const CEGUI::EventArgs& arg)
         frameListener.getCameraManager()->jumpToViewTarget(cc);
     else
         frameListener.getCameraManager()->onMiniMapClick(cc);
+    SoundEvents::playInterface(SoundInterface::MinimapJump);
 
     return true;
 }

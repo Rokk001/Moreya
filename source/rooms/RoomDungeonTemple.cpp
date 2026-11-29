@@ -52,6 +52,7 @@
 #include "utils/LogManager.h"
 #include "utils/Random.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1117,7 +1118,7 @@ Tile* RoomDungeonTemple::askSpotForCarriedEntity(GameEntity* carriedEntity)
     }
 }
 
-//! \brief Applies delivered gifts, stores specials, and leaves gold to the treasury.
+//! \brief Applies delivered gifts (an opened gift box is heard), stores specials, and leaves gold to the treasury.
 void RoomDungeonTemple::notifyCarryingStateChanged(Creature* carrier, GameEntity* carriedEntity)
 {
     // The carried entity was removed, died or was picked up on the way: the carry has already let it go
@@ -1143,6 +1144,8 @@ void RoomDungeonTemple::notifyCarryingStateChanged(Creature* carrier, GameEntity
         case GameEntityType::giftBoxEntity:
         {
             GiftBoxEntity* giftBox = static_cast<GiftBoxEntity*>(carriedEntity);
+            // The box is opened at the heart
+            SoundEvents::fireAtCreature(*carrier, "Game/GiftBoxOpen");
             Player* owner = getSeat()->getPlayer();
             if((giftBox->getGiftBoxType() != GiftBoxType::skill) && (owner != nullptr))
             {

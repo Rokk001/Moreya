@@ -159,7 +159,7 @@ class GameMode final : public GameEditorModeBase, public InputCommand
     void activate() override;
     void deactivate() override;
 
-    //! \brief Called when exit button is pressed
+    //! \brief Called when exit button is pressed; pausing and resuming the game have their sounds
     void popupExit(bool pause);
 
     virtual void notifyGuiAction(GuiAction guiAction) override;
@@ -396,7 +396,7 @@ class GameMode final : public GameEditorModeBase, public InputCommand
 
     void toggleAllowTileDebugWindow(){ showTileDebugWindow = !showTileDebugWindow ;};
     //! \brief Refreshes the player current goals. The text holds one text or text reference per line (Translation::
-    //! resolveLines); it is kept and shown again when the language changes.
+    //! resolveLines); it is kept and shown again when the language changes. A change of the goals is heard.
     void refreshPlayerGoals(const std::string& goalsDisplayString);
 
     //! \brief Refreshed the main ui data, such as mana, gold, ...
@@ -428,7 +428,7 @@ class GameMode final : public GameEditorModeBase, public InputCommand
     //! tab gate they needed was removed), checking them in order with the rules of the server
     void dropInvalidPendingSkills();
     //! \brief Called when the player closes the skill tree. If apply is true, the changes
-    //! should be sent to the server. If false, the changes should be canceled.
+    //! should be sent to the server (with the sound of the queued research). If false, the changes should be canceled.
     void endSkillTree(bool apply);
 
     //! \brief Called at each frame. It checks if the Gui should be refreshed (for example,
@@ -499,7 +499,7 @@ protected:
     //! \brief Handles normal shortcuts, including K for trading and L for the laboratory overview.
     virtual bool keyPressedNormal   (const OIS::KeyEvent &arg);
 
-    //! \brief Handle the keyboard input when chat is activated
+    //! \brief Handle the keyboard input when chat is activated; a sent message has its sound
     virtual bool keyPressedChat     (const OIS::KeyEvent &arg);
 
     //! \brief Handle the keyboard input in normal mode
@@ -735,10 +735,10 @@ private:
     //! \brief Closes the window to define a user camera.
     bool closeUserCameras(const CEGUI::EventArgs& = {});
 
-    //! \brief Selects the user camera whose button was clicked and shows its stored view.
+    //! \brief Selects the user camera whose button was clicked and shows its stored view (with the recall sound).
     bool selectUserCamera(const CEGUI::EventArgs&);
 
-    //! \brief Stores the current view in the selected user camera.
+    //! \brief Stores the current view in the selected user camera (with the sound of a set bookmark).
     bool storeUserCamera(const CEGUI::EventArgs&);
     //! \brief The player pressed the button of a stored special: asks the server to use it
     bool useSpecial(const CEGUI::EventArgs& args);
@@ -1013,7 +1013,7 @@ private:
     void hideInterfaceForDefeat();
     void startDefeatSwirl();
     //! The copy of the heart bursts: it is removed, the burst effects start (unless time is already past the
-    //! explosion phase) and the rubble is created
+    //! explosion phase), the explosion of the heart is heard and the rubble is created
     void startDefeatBurst(float time);
     //! Removes every scene object of the sequence (effects, copy of the heart, rubble); safe to call again
     void stopDefeatEffects();

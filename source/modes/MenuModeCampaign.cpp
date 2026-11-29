@@ -48,6 +48,7 @@
 #include <CEGUI/RendererModules/Ogre/Renderer.h>
 #include <CEGUI/widgets/ProgressBar.h>
 #include "boost/filesystem.hpp"
+#include "sound/SoundEvents.h"
 
 #include <Ogre.h>
 
@@ -449,8 +450,9 @@ bool MenuModeCampaign::loadCampaign()
     return true;
 }
 
-//! \brief Opens the campaign map and logs when a lost-level message is shown. The menu track plays, after the win
-//! that ends the campaign the campaign end jingle instead.
+//! rief Opens the campaign map and logs when a lost-level message is shown. The menu track plays, after the win
+//! that ends the campaign the campaign end jingle instead; a won level that unlocked the next one plays the fanfare of
+//! the unlocked level.
 void MenuModeCampaign::activate()
 {
     // Loads the corresponding Gui sheet.
@@ -503,7 +505,11 @@ void MenuModeCampaign::activate()
                 mResultText += Translation::tr("mode.menu.campaign.bonus_cleared");
             }
             else
+            {
                 mResultText += Translation::tr("mode.menu.campaign.next_unlocked");
+                // The next level is open: a fanfare on the map
+                SoundEvents::playInterface(SoundInterface::LevelUnlocked);
+            }
 
             // The numbers of the level, as sent by the server when it was won
             std::string summary = campaign.getLevelSummary();
@@ -1276,7 +1282,8 @@ bool MenuModeCampaign::mapLeft(const CEGUI::EventArgs&)
 }
 
 //! \brief Opens the briefing of the clicked cave when it can be played: the current level, a defeated level (played
-//! again as today) or a found bonus cave. A locked cave only gets a message; nothing starts on the click itself.
+//! again as today) or a found bonus cave. A locked cave only gets a message; nothing starts on the click itself. A click
+//! on a cave plays the select sound of the map.
 bool MenuModeCampaign::mapClicked(const CEGUI::EventArgs& e)
 {
     const CEGUI::MouseEventArgs& args = static_cast<const CEGUI::MouseEventArgs&>(e);
@@ -1293,6 +1300,8 @@ bool MenuModeCampaign::mapClicked(const CEGUI::EventArgs& e)
     size_t cave = findCaveAt(args.position, args.window);
     if(cave >= mWorld.getCaves().size())
         return true;
+
+    SoundEvents::playInterface(SoundInterface::MapNodeSelect);
 
     size_t level = campaign.getNumLevels();
     CampaignCaveState state = mWorld.getCaveState(campaign, cave, level);
@@ -1314,9 +1323,10 @@ bool MenuModeCampaign::mapClicked(const CEGUI::EventArgs& e)
 }
 
 //! \brief Shows the unchanged story beside the actual goals and optional preview of the selected level. Title and
-//! story are shown in the chosen language.
+//! story are shown in the chosen language. The briefing opens with its sound.
 void MenuModeCampaign::showBriefing(size_t level)
 {
+    SoundEvents::playInterface(SoundInterface::BriefingOpen);
     Campaign& campaign = Campaign::getSingleton();
     CEGUI::Window* sheet = getModeManager().getGui().getGuiSheet(Gui::guiSheet::campaignMenu);
     const CampaignLevel& campaignLevel = campaign.getLevel(level);

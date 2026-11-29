@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sound_events_stub  # noqa: E402
 
 root = Path(__file__).resolve().parents[2]
 source = (root / 'source/modes/GameMode.cpp').read_text()
@@ -110,6 +111,6 @@ int main(){
 '''.replace('METHODS', methods).replace('ELIGIBLE', eligible)
 with tempfile.TemporaryDirectory(prefix='od-idle-hand-') as temporary:
     out = Path(temporary)
-    (out / 'check.cpp').write_text(probe)
+    (out / 'check.cpp').write_text(sound_events_stub.stub() + probe)
     subprocess.run(['cl', '/nologo', '/EHsc', '/std:c++17', 'check.cpp', '/Fe:check.exe'], cwd=out, check=True)
     subprocess.run([str(out / 'check.exe')], cwd=out, check=True)

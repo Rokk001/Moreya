@@ -4,7 +4,7 @@
     python source/tests/check_trap_door_sounds.py
 
 Checks that every sound family of the config has a sound file, that every sound file of the traps and doors is
-used by the config and has a CREDITS line, that the config reader knows the new keys, that the declarations in the
+used by the config (or played by the game, CODE_PLAYED) and has a CREDITS line, that the config reader knows the new keys, that the declarations in the
 headers match the definitions in the sources, that doors report opening and closing, and that the sounds of a
 secret door are only heard by its keeper.
 The config and the sounds lie in the content packages (scripts/content_packages.py); without the content the code
@@ -41,6 +41,34 @@ if not config_present:
     content_packages.unchecked("check_trap_door_sounds", ["config/roomAmbienceTraps.cfg", "sounds/Spatial"])
     config = ""
 families = set(re.findall(r"^\s*Family\s+(\S+)", config, re.M))
+# The own sounds of the traps and doors that were missing (package P6): the room ambience plays a part of them from
+# roomAmbienceSounds.cfg, the game plays the others at their events. The played ones are counted once for this branch
+# (CODE_PLAYED, each with its file and the text there); a family nothing plays still counts as unused.
+sounds_config = content("config", "roomAmbienceSounds.cfg")
+if sounds_config is not None:
+    families |= set(f for f in re.findall(r"^\s*Family\s+(\S+)", sounds_config, re.M)
+                    if f.startswith(("Traps/", "Doors/")))
+CODE_PLAYED = (
+    ("Traps/Cannon/Impact", "source/entities/MissileOneHit.cpp", '"Traps/Cannon/Impact"'),
+    ("Traps/Spike/FleshHit", "source/traps/TrapSpike.cpp", '"Spike/FleshHit"'),
+    ("Traps/Boulder/Smash", "source/entities/MissileBoulder.cpp", '"Traps/Boulder/Smash"'),
+    ("Traps/Gas/Cough", "source/traps/TrapGas.cpp", '"Gas/Cough"'),
+    ("Traps/Freeze/Frozen", "source/traps/TrapFreeze.cpp", '"Traps/Freeze/Frozen"'),
+    ("Traps/Freeze/Thaw", "source/creatureeffect/CreatureEffectFrozen.cpp", '"Traps/Freeze/Thaw"'),
+    ("Traps/Trap/Exhausted", "source/traps/Trap.cpp", '"Trap/Exhausted"'),
+    ("Traps/Trap/Destroyed", "source/traps/Trap.cpp", '"Trap/Destroyed"'),
+    ("Doors/Door/Lock", "source/traps/TrapDoor.cpp", '"Doors/Door/Lock"'),
+    ("Doors/Door/Unlock", "source/traps/TrapDoor.cpp", '"Doors/Door/Unlock"'),
+    ("Doors/Door/KeyUnlock", "source/traps/TrapDoor.cpp", '"Doors/Door/KeyUnlock"'),
+    ("Doors/Secret/Reveal", "source/traps/Trap.cpp", '"Doors/Secret/Reveal"'),
+    ("Doors/Runed/Burn", "source/traps/TrapDoor.cpp", '"Doors/Runed/Burn"'),
+    ("Doors/Runed/Repair", "source/traps/TrapDoor.cpp", '"Doors/Runed/Repair"'),
+)
+for family, source_file, text in CODE_PLAYED:
+    if text in read(*source_file.split("/")):
+        families.add(family)
+    else:
+        problems.append("%s does not play %s" % (source_file, family))
 for family in sorted(families):
     if not content_packages.data_glob(ROOT, "sounds/Spatial/" + family, "*.ogg"):
         problems.append("no sound file for family %s" % family)

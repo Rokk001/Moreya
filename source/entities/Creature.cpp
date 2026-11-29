@@ -169,6 +169,7 @@
 #include "rooms/RoomToilet.h"
 #include "sound/KeeperLines.h"
 #include "sound/SoundEffectsManager.h"
+#include "sound/SoundEvents.h"
 #include "spells/Spell.h"
 #include "spells/SpellType.h"
 #include "traps/Trap.h"
@@ -575,6 +576,8 @@ static const Ogre::Real JUMP_ARC_FACTOR = 4.0f;
 static const double THIRST_STATE_MAX = 100.0;
 //! \brief The highest value of the urge and of the creature dirt (both go from 0 to this value).
 static const double NEED_MAX = 100.0;
+//! \brief A creature sick with the plague coughs about once in this many turns
+static const uint32_t PLAGUE_COUGH_ONE_IN = 12;
 //! \brief Divisor that turns the creature dirt (0 - NEED_MAX) into the share (0 - 1) of the trail dirt it leaves.
 static const double CREATURE_DIRT_SHARE_DIVISOR = NEED_MAX;
 
@@ -3169,7 +3172,8 @@ void Creature::dropCarriedEquipment()
 //! Spaces authoritative standing bodies and interrupts activities for urgent needs. Runs the plague of a sick
 //! creature and sends it to a free infirmary cot. A member of a combat group follows its group, a fleeing raid leader
 //! runs to the gate. A heal or strengthening cast in a fight gives the experience of an attack (CR7), and the rank
-//! properties of the skill tree that act every turn (REGEN, DASH, CHASE, Hold) run here.
+//! properties of the skill tree that act every turn (REGEN, DASH, CHASE, Hold) run here. The body of an undead creature
+//! that vanishes plays the sound Combat/DeathVanish.
 void Creature::doUpkeep()
 {
     upkeepGhostHunt();
@@ -3512,6 +3516,9 @@ void Creature::doUpkeep()
                         Ogre::Radian(std::atan2(direction.x, -direction.y)).valueDegrees();
                     DirtPileEntity::createBones(getGameMap(), getPositionTile(), getPosition(), angle, getLevelScale());
                 }
+                // The body falls apart with a puff
+                if(getIsOnServerMap())
+                    SoundEvents::fireAtCreature(*this, "Combat/DeathVanish");
                 removeFromGameMap();
                 deleteYourself();
                 return;
@@ -6566,7 +6573,8 @@ bool Creature::isSkillCriticalFromBehind(const Creature& target) const
     return facing.dotProduct(toAttacker) < 0.0f;
 }
 
-//! \brief The rank properties after a melee blow: DODGE_HASTE, DODGE_COOLDOWN and DODGE_TAUNT_RESET of the target that
+//! \brief The rank properties after a melee blow (the counter strike plays the sound Combat/ParryCounter):
+//! DODGE_HASTE, DODGE_COOLDOWN and DODGE_TAUNT_RESET of the target that
 //! dodged, COUNTER and STUN of its parry skill, STAGGER, HASTE_ON_CRIT and SLOW_ON_CRIT of a critical hit, STUN,
 //! KNOCK_DOWN and RESET_ON_KILL of the armed strike.
 void Creature::onSkillMeleeResult(Creature& target, DefenceChance::Outcome defence, bool critical, double damageDone,
@@ -6598,6 +6606,8 @@ void Creature::onSkillMeleeResult(Creature& target, DefenceChance::Outcome defen
        !sSkillCounterRunning && target.isAlive() && isAlive())
     {
         sSkillCounterRunning = true;
+        // The counter strike of the parry skill has a sound of its own
+        SoundEvents::fireAtCreature(target, "Combat/ParryCounter");
         target.skillMeleeBlow(*this, parrySkill->getPropertyValue("COUNTER", 0, 1.0), true, false);
         if(parrySkill->hasProperty("STUN") && isAlive() && !isControlImmune())
             stun(parrySkill->getPropertyValue("STUN", 0, 0.0));
@@ -9619,7 +9629,8 @@ bool Creature::tryDrop(Seat* seat, Tile* tile)
     return false;
 }
 
-//! \brief Drops the creature and lets a worker perform at most one forced task.
+//! \brief Drops the creature and lets a worker perform at most one forced task. A creature that is stunned by the drop
+//! plays the sound Combat/Stunned.
 void Creature::drop(const Ogre::Vector3& v)
 {
     interruptGhostHunt();
@@ -9644,6 +9655,9 @@ void Creature::drop(const Ogre::Vector3& v)
 
     // The creature is temporary KO
     mKoTurnCounter = mDefinition->getTurnsStunDropped();
+    // It lands with a thud and is dazed for a moment
+    if(getIsOnServerMap() && (mKoTurnCounter > 0))
+        SoundEvents::fireAtCreature(*this, "Combat/Stunned");
     computeCreatureOverlayMoodValue();
 
     // Action queue should be empty but it shouldn't hurt
@@ -12458,7 +12472,8 @@ void Creature::computeMoodDirtRooms()
     }
 }
 
-//! \brief Lets every running effect act for the turns that passed and drops the ones that ended.
+//! \brief Lets every running effect act for the turns that passed and drops the ones that ended; the end of the
+//! Curse and of the Blessing is heard.
 void Creature::computeMoodEffects(int32_t turns)
 {
     for(std::vector<CreatureMoodEffect>::iterator it = mMoodEffects.begin(); it != mMoodEffects.end();)
@@ -12472,6 +12487,11 @@ void Creature::computeMoodEffects(int32_t turns)
         it->mTurnsLeft -= effectTurns;
         if(it->mTurnsLeft <= 0.0)
         {
+            // The Curse and the Blessing of the keeper end with a sound of their own
+            if(getIsOnServerMap() && (it->mName == "Curse"))
+                SoundEvents::fireAtCreature(*this, "Spells/CurseEnd");
+            else if(getIsOnServerMap() && (it->mName == "Blessing"))
+                SoundEvents::fireAtCreature(*this, "Spells/BlessingEnd");
             it = mMoodEffects.erase(it);
             mNeedFireRefresh = true;
         }
@@ -13186,7 +13206,7 @@ void Creature::curePlague()
     }
 }
 
-//! \brief Server side. Damage, infection and look of a sick creature for one turn.
+//! \brief Server side. Damage, infection and look of a sick creature for one turn; now and then it coughs.
 void Creature::upkeepPlague()
 {
     if(!mPlagueSick || !getIsOnServerMap() || !isAlive())
@@ -13211,6 +13231,10 @@ void Creature::upkeepPlague()
     Tile* myTile = getPositionTile();
     if(myTile == nullptr)
         return;
+
+    // The sick creature coughs now and then
+    if(Random::Uint(0, PLAGUE_COUGH_ONE_IN - 1) == 0)
+        Spell::fireSpellSound(*myTile, "PlagueCough");
 
     const ConfigManager& config = ConfigManager::getSingleton();
 
@@ -14158,6 +14182,7 @@ bool Creature::handleChampionIdle()
     return false;
 }
 
+//! \brief Sends the summoned champion away (with the sound Spells/ChampionLeave) and tells its keeper.
 void Creature::dismissChampion()
 {
     if(!getIsOnServerMap())
@@ -14175,6 +14200,8 @@ void Creature::dismissChampion()
     }
 
     clearDestinations(EntityAnimation::idle_anim, true, true);
+    // The Shadow Lord leaves with a sound of its own
+    SoundEvents::fireAtCreature(*this, "Spells/ChampionLeave");
     removeFromGameMap();
     deleteYourself();
 }

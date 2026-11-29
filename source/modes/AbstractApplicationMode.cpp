@@ -24,6 +24,7 @@
 
 #include <OgreRenderWindow.h>
 #include "render/ODFrameListener.h"
+#include "sound/SoundEvents.h"
 
 #include <CEGUI/System.h>
 #include <CEGUI/GUIContext.h>
@@ -194,12 +195,14 @@ bool AbstractApplicationMode::keyPressed(const OIS::KeyEvent& arg)
     return true;
 }
 
+//! \brief Takes a screenshot on the Print key, with the shutter sound.
 bool AbstractApplicationMode::handleScreenshotKey(const OIS::KeyEvent& arg)
 {
     if(arg.key != OIS::KC_SYSRQ)
         return false;
 
     ResourceManager::getSingleton().takeScreenshot(ODFrameListener::getSingleton().getRenderWindow());
+    SoundEvents::playInterface(SoundInterface::Screenshot);
     return true;
 }
 

@@ -22,6 +22,7 @@
 #include "entities/Creature.h"
 #include "entities/GameEntityType.h"
 #include "game/Seat.h"
+#include "sound/SoundEvents.h"
 
 #include <vector>
 
@@ -58,6 +59,7 @@ double CreatureSkillMark::getRangeMax(const Creature* creature, GameEntity* enti
 }
 
 //! \brief Marks the attacked creature (and the enemies of EXTRA_TARGETS near it).
+//! Plays the sound Combat/Mark at the tile of the marked target.
 bool CreatureSkillMark::tryUseFight(GameMap& gameMap, Creature* creature, float range,
     GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -73,6 +75,7 @@ bool CreatureSkillMark::tryUseFight(GameMap& gameMap, Creature* creature, float 
         tagEffect(effect);
         target->addCreatureEffect(effect);
     }
+    SoundEvents::fireAtTile(*attackedTile, "Combat/Mark");
     return true;
 }
 
