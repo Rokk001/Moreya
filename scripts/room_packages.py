@@ -103,7 +103,7 @@ PACKAGED_ASSETS = {
     ),
     'AlchemyLab': (
         'materials/textures/AlchemyLabFloor.png', 'materials/textures/AlchemyLabFloorNormal.png',
-        'models/Cauldron.mesh', 'models/Cauldron.skeleton', 'models/StillShelf.mesh',
+        'materials/textures/CauldronBrew.png', 'models/Cauldron.mesh', 'models/Cauldron.skeleton', 'models/StillShelf.mesh',
         'sounds/Spatial/Rooms/AlchemyLab/Bang/01.ogg', 'sounds/Spatial/Rooms/AlchemyLab/Bang/02.ogg',
         'sounds/Spatial/Rooms/AlchemyLab/Bubble/01.ogg', 'sounds/Spatial/Rooms/AlchemyLab/Hiss/01.ogg',
         'sounds/Spatial/Rooms/AlchemyLab/Hiss/02.ogg',

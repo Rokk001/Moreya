@@ -47,8 +47,9 @@ import room_packages  # noqa: E402
 #: Files of each room package, counted once for this branch (Package.cfg included)
 #: (Merchant 35 -> 33, Tavern 84 -> 82, Infirmary 32 -> 30, Spa 25 -> 23 when the meshes and skeletons of their
 #: figures moved into the creatures content package; 333 -> 325 in all; Tavern 82 -> 88 and Infirmary 30 -> 39 with the
-#: clip props jug, dice, rattle, bucket and flask, 340 in all)
-PACKAGE_FILES = {"GuardRoom": 5, "Temple": 3, "Toilet": 41, "Merchant": 32, "HerbGarden": 24, "AlchemyLab": 11,
+#: clip props jug, dice, rattle, bucket and flask, 340 in all; AlchemyLab 11 -> 12 with the cauldron brew texture
+#: CauldronBrew.png, 353 -> 354 in all)
+PACKAGE_FILES = {"GuardRoom": 5, "Temple": 3, "Toilet": 41, "Merchant": 32, "HerbGarden": 24, "AlchemyLab": 12,
                  "Tavern": 87, "Infirmary": 41, "GhostRoom": 84, "Spa": 25}
 #: The level of the runtime part and the packaged rooms it holds
 RUNTIME_LEVEL = "levels/skirmish/TestSpa.level"
@@ -113,8 +114,8 @@ def phase(name, started):
 
 
 started = time.monotonic()
-check(len(room_packages.ROOMS) == 10 and sum(PACKAGE_FILES.values()) == 353,
-      "ten packaged rooms with 353 package files are fixed for this branch")
+check(len(room_packages.ROOMS) == 10 and sum(PACKAGE_FILES.values()) == 354,
+      "ten packaged rooms with 354 package files are fixed for this branch")
 check(all(len(room_packages.PACKAGED_ASSETS[name]) + 1 == PACKAGE_FILES[name] for name in room_packages.ROOM_NAMES),
       "PACKAGED_ASSETS of room_packages.py must list the package files of this branch")
 
