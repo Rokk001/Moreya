@@ -95,15 +95,15 @@ int main(int argc, char** argv) {
     check(tooltip.find("Physical damage: 0.14-0.2")!=std::string::npos,"base values retain sub-unit precision");
     check(tooltip.find("Magical damage")==std::string::npos&&tooltip.find(" / ")==std::string::npos,"no line of 0 values");
     check(tooltip.find("Rusty Sword")!=std::string::npos&&tooltip.find("RustySword")==std::string::npos,"display name");
-    check(sword.getImageName(actual)=="BLK_A_Sword_base","exact-equipment picture before type fallback");
+    check(sword.getImageName(actual)=="Ritter_Ironclad_base","exact-equipment picture before type fallback");
     std::stringstream tuned("Name RustySword [Stats] MeshName Longsword.mesh WeaponType axe Hands 2 PhysicalDamageMin 0.375 PhysicalDamage 0.625 [/Stats] [/Equipment]");
     std::unique_ptr<Weapon> overrideWeapon(Weapon::load(tuned));
     check(overrideWeapon.get()!=nullptr,"authoritative override parsed");
     check(sword.describe(&map,overrideWeapon.get()).find("0.375-0.625")!=std::string::npos,"actual held values override global config");
-    check(sword.getImageName(overrideWeapon.get())=="BLK_A_Axe_base","actual held class controls fallback image");
-    ItemInstance rare; rare.mDefinitionId="BLK_A_Sword"; rare.mQuality=Quality::rare;
+    check(sword.getImageName(overrideWeapon.get())=="Ork_Ironclad_base","actual held class controls fallback image");
+    ItemInstance rare; rare.mDefinitionId="Skelett_Slayer"; rare.mQuality=Quality::rare;
     rare.mBonuses.push_back(std::make_pair("Damage%",12.3));
-    check(rare.getImageName()=="BLK_A_Sword_rare","rolled picture retained");
+    check(rare.getImageName()=="Skelett_Slayer_rare","rolled picture retained");
     check(rare.describe(&map).find("Damage +12.3%")!=std::string::npos,"rolled bonus retained");
 '''
     for name in sorted(defaults):
