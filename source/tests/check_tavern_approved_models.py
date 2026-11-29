@@ -4,8 +4,8 @@
 Owner decision of 2026-11-17 on the triangle budget (INGAME-QS-10 A1c): the innkeeper went from 248891 to 33291
 triangles with no visible change from the game camera; his cloth was two layers, the inner one a reversed copy of the
 outer one. Since CS10a (2026-11-26) the innkeeper is the approved Meshy figure of the content package creatures: one
-closed surface with one material (InnkeeperMeshy, one colour texture) on the shared 24-bone humanoid rig, so there are
-no cloth layers to keep and no tangents. Checked here on the delivered file:
+closed surface with one material (InnkeeperMeshy, one colour texture) on the shared 24-bone humanoid rig (since
+2026-11-29 with finger and thumb bones on both hands, 54 bones), so there are no cloth layers to keep and no tangents. Checked here on the delivered file:
   budget        INNKEEPER_BUDGET triangles, the count of the approved export fixed, the delivered file unchanged
   look          a small software render of the bind pose from the game camera and from the front (flat texture
                 colour, two-sided Lambert light, back faces culled like the game) differs from the stored render of the
@@ -68,8 +68,10 @@ CLIPS = {'Idle': 4.0, 'Pour': 5.0, 'Cheer': 2.0}
 # owner budget of 2026-11-17 for the former two-layer figure was 20000 to 35000)
 INNKEEPER_BUDGET = (9000, 35000)
 INNKEEPER_TRIANGLES = {'InnkeeperMeshy': 9993}
-INNKEEPER_SHA256 = 'd2d8f922b1bbfacb7f2cbe9b0613d7379713d9e092f1a250fa62793f4d184f7a'
-INNKEEPER_BONES = 24              # shared Meshy humanoid rig (the former rig had 15 bones)
+# 2026-11-29: the export with finger and thumb bones on both hands (bones and weights only, the same surface)
+INNKEEPER_SHA256 = '619f4595e47aec380646751fe895ac6a67b62df973c5b226f834fdde79bda234'
+INNKEEPER_BONES = 54              # shared Meshy humanoid rig (the former rig had 15 bones), since 2026-11-29 with
+                                  # 15 finger and thumb bones on each hand (24 before)
 # Vertices with a tangent per mesh: the Meshy counter and innkeeper are not normal mapped and have no tangents
 TANGENTS = {'Innkeeper': 0, 'TavernCounter': 0}
 # Material script and texture folder of the materials whose colour texture the render reads
