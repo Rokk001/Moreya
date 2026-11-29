@@ -135,9 +135,11 @@ assert 'CosmeticEventType::hitResult' in handler and 'sHitEvents = true;' in han
 assert handler.index('sHitEvents = true;') < handler.index('isActive(reactions)')
 result = function_body(visuals, 'void noteHitResult(')
 for needle in ('CosmeticHitResult::hit', 'CosmeticHitResult::glanced', 'CosmeticHitResult::blocked', 'CosmeticHitResult::missed',
-               '"BlowGlanced"', '"BlowDodged"', '"BlowMissed"', 'getHitStrongShare()', 'sLastHits[event.mSubject] = info;',
-               'CreatureCombatReactions::noteHitEvent('):
+               '"BlowGlanced"', '"BlowDodged"', '"BlowMissed"', 'readHitInfo(event, now)',
+               'sLastHits[event.mSubject] = info;', 'CreatureCombatReactions::noteHitEvent('):
     assert needle in result, needle
+# The client reads the strong hit share of the event in one place, also for the hit sounds of the inactive visuals
+assert 'getHitStrongShare()' in function_body(visuals, 'CreatureWeaponVisuals::HitInfo readHitInfo(')
 blow = function_body(visuals, 'void noteBlow(')
 assert blow.index('if(sHitEvents)') < blow.index('"BlowDodged"'), 'the older kind drives the reactions only without hitResult'
 assert 'startTrail(reactions, attacker)' in blow, 'the existing trail trigger is untouched'

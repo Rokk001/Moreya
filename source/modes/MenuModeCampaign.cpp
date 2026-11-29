@@ -450,7 +450,7 @@ bool MenuModeCampaign::loadCampaign()
     return true;
 }
 
-//! rief Opens the campaign map and logs when a lost-level message is shown. The menu track plays, after the win
+//! \brief Opens the campaign map and logs when a lost-level message is shown. The menu track plays, after the win
 //! that ends the campaign the campaign end jingle instead; a won level that unlocked the next one plays the fanfare of
 //! the unlocked level.
 void MenuModeCampaign::activate()

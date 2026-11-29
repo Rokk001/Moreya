@@ -2649,7 +2649,7 @@ void GameMap::updateSeatAutoWorkers(Seat* seat, double timeSinceLastTurn)
     }
 }
 
-//! rief Starts and ends the heart defence of the seat and notes whether heroes are among the enemies at the heart;
+//! \brief Starts and ends the heart defence of the seat and notes whether heroes are among the enemies at the heart;
 //! when it starts, a human keeper hears the alarm sting and the keeper line.
 void GameMap::updateSeatHeartDefense(Seat* seat)
 {
