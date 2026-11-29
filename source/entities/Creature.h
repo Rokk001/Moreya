@@ -1212,6 +1212,12 @@ public:
     //! \brief Clients only: blends the tile speed ratio of the walk clips (see mClientTileSpeedRatio)
     virtual void updateClientPose(double timeSinceLastFrame) override;
 
+    //! \brief Clients only: a shot of an archer with the key BowDraw starts its draw clip at the release
+    virtual void onClientClipStarted() override;
+
+    //! \brief Clients only: runs the draw clip of an archer with the key BowDraw as its draw cycle (BowStringVisuals)
+    virtual bool advanceClientClip(double clipSeconds, double gameSeconds) override;
+
     //! Client: resolves animated contact after all creatures have moved (decision 892)
     void updateDragTether();
 

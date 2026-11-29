@@ -579,6 +579,7 @@ set(OD_SOURCEFILES
     ${SRC}/render/CreatureReactions.cpp
     ${SRC}/render/CreatureCombatReactions.cpp
     ${SRC}/render/CreatureWeaponVisuals.cpp
+    ${SRC}/render/BowStringVisuals.cpp
     ${SRC}/render/WeaponTrail.cpp
     ${SRC}/render/WorkerReactions.cpp
     ${SRC}/render/WorkerExtras.cpp
