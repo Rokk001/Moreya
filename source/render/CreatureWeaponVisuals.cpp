@@ -635,13 +635,21 @@ void removeAllTrails()
     sTrails.clear();
 }
 
-void noteShot(CreatureReactions& reactions, const CosmeticEvent& event)
+//! \brief Remembers whether the last shot of the shooter was a magic missile (no mesh): its hits sound like a magic
+//! bolt, else like an arrow. Done in every mode of the creature reactions, for the sounds.
+//! \param event The missile launch event of the server.
+void rememberShotKind(const CosmeticEvent& event)
 {
-    // The hit of the shot sounds like a magic bolt or like an arrow
     if(event.mText.empty())
         sMagicShooters.insert(event.mSubject);
     else
         sMagicShooters.erase(event.mSubject);
+}
+
+void noteShot(CreatureReactions& reactions, const CosmeticEvent& event)
+{
+    // The hit of the shot sounds like a magic bolt or like an arrow
+    rememberShotKind(event);
 
     // A magic missile has no mesh and no arrow
     if(event.mText.empty())
@@ -786,14 +794,12 @@ void playHitSound(const CosmeticEvent& event, const CreatureWeaponVisuals::HitIn
     }
 }
 
-//! \brief Shows server hit, miss and avoidance results with the existing combat reactions and plays their sounds.
-void noteHitResult(CreatureReactions& reactions, const CosmeticEvent& event)
+//! \brief What the client reads from a hit result event of the server: the result, the health share, whether the hit
+//! was strong or came from a missile, the target and the time.
+//! \param event The hit result event of the server.
+//! \param now The time of the creature reactions.
+CreatureWeaponVisuals::HitInfo readHitInfo(const CosmeticEvent& event, double now)
 {
-    Creature* target = CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mObject);
-    Creature* attacker = CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mSubject);
-    double now = CreatureWeaponVisuals::getTime(reactions);
-
-    // Readable for the looks that follow a strong hit
     CreatureWeaponVisuals::HitInfo info;
     info.mResult = event.mValue;
     info.mHealthPermille = event.mValue2;
@@ -802,6 +808,18 @@ void noteHitResult(CreatureReactions& reactions, const CosmeticEvent& event)
     info.mMissile = (event.mText == "missile");
     info.mTarget = event.mObject;
     info.mTime = now;
+    return info;
+}
+
+//! \brief Shows server hit, miss and avoidance results with the existing combat reactions and plays their sounds.
+void noteHitResult(CreatureReactions& reactions, const CosmeticEvent& event)
+{
+    Creature* target = CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mObject);
+    Creature* attacker = CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mSubject);
+    double now = CreatureWeaponVisuals::getTime(reactions);
+
+    // Readable for the looks that follow a strong hit
+    CreatureWeaponVisuals::HitInfo info = readHitInfo(event, now);
     if(sLastHits.size() < MAX_LAST_HITS || sLastHits.find(event.mSubject) != sLastHits.end())
         sLastHits[event.mSubject] = info;
 
@@ -976,10 +994,18 @@ bool CreatureWeaponVisuals::noteCosmeticEvent(CreatureReactions& reactions, cons
 
     if(!CreatureWeaponVisuals::isActive(reactions))
     {
-        // The sound of a critical hit does not depend on the setting of the creature reactions, only its sparks do
-        if(result && (event.mValue == static_cast<int32_t>(CosmeticHitResult::critical)))
-            playCriticalSound(CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mObject),
-                CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mSubject));
+        // The sounds of the hits, dodges, misses and critical hits do not depend on the setting of the creature
+        // reactions, only their sparks, trails and arrows do
+        if(shot)
+            rememberShotKind(event);
+        if(result)
+        {
+            Creature* target = CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mObject);
+            Creature* attacker = CreatureWeaponVisuals::getGameMap(reactions)->getCreature(event.mSubject);
+            playHitSound(event, readHitInfo(event, CreatureWeaponVisuals::getTime(reactions)), attacker, target);
+            if(event.mValue == static_cast<int32_t>(CosmeticHitResult::critical))
+                playCriticalSound(target, attacker);
+        }
         return true;
     }
 

@@ -16,8 +16,10 @@ Static part, always:
   * the setting of the room ambience changes no sound: the effects of the kind sound and the sound of a visual effect
     run in every mode, the update and the trap notifications are not stopped by the mode off, the wall torches keep
     their crackling with the mode off;
-  * the setting of the creature reactions changes no sound: the worker sounds and the critical hit sound do not
-    depend on the mode, the workers are followed with the setting off;
+  * the setting of the creature reactions changes no sound: the worker sounds, the sounds of the hit results (hit,
+    dodge, miss, parry, shield block, critical hit) and the sounds of the reaction events (Sound in the config) do not
+    depend on the mode; the workers and the events are followed with the setting off, where trigger plays the sound
+    of the event and shows nothing;
   * Game/BuildRoom and Game/BuildTrap play once per build action: no tile fires them, EXPECTED_BUILD_SOUND_SITES calls
     of GameMap::fireBuildSound (setting up a room, the tiles of a room that change hands, repairing a room, setting up
     a trap).
@@ -299,11 +301,20 @@ def check_settings_change_no_sound():
         function = body(reactions, signature)
         check('(mMode == Mode::off) || !mConfigLoaded' not in function and 'WorkerReactions::' in function,
               '%s follows the workers also with the setting off' % signature)
-    check('CreatureWeaponVisuals::noteCosmeticEvent(*this, event);' in
-          body(reactions, 'void CreatureReactions::noteCosmeticEvent('), 'hit results reach the critical sound when off')
+    cosmetic = body(reactions, 'void CreatureReactions::noteCosmeticEvent(')
+    check('CreatureWeaponVisuals::noteCosmeticEvent(*this, event)' in cosmetic and 'Mode::off' not in cosmetic,
+          'hit results reach the hit sounds when off')
     weapons = read('source/render/CreatureWeaponVisuals.cpp')
-    check('playCriticalSound(' in body(weapons, 'bool CreatureWeaponVisuals::noteCosmeticEvent('),
-          'the critical hit sound plays in every mode of the creature reactions')
+    inactive = body(weapons, 'bool CreatureWeaponVisuals::noteCosmeticEvent(')
+    check('playCriticalSound(' in inactive and 'playHitSound(' in inactive and 'rememberShotKind(event);' in inactive,
+          'the hit and critical hit sounds play in every mode of the creature reactions')
+    trigger = body(reactions, 'bool CreatureReactions::trigger(')
+    check('Mode::off) ||' not in trigger and 'playEventSound(creature, *event, forced);' in trigger
+          and trigger.index('playEventSound(creature, *event, forced);') < trigger.index('if(mMode == Mode::off)'),
+          'the sound of a reaction event plays before the setting off stops the visual reaction')
+    check(len(re.findall(r'\(mMode == Mode::off\) \|\|', reactions)) == 0
+          and 'mMode != Mode::off' not in reactions,
+          'no event of the creature reactions is left out with the setting off (trigger plays its sound)')
 
 
 def check_build_sounds():
