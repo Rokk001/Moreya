@@ -77,6 +77,7 @@
 #include "spells/Spell.h"
 #include "sound/SoundEffectsManager.h"
 #include "sound/KeeperLines.h"
+#include "sound/MusicRules.h"
 #include "traps/Trap.h"
 #include "traps/TrapType.h"
 #include "traps/TrapManager.h"
@@ -2647,6 +2648,7 @@ void GameMap::updateSeatAutoWorkers(Seat* seat, double timeSinceLastTurn)
     }
 }
 
+//! \brief Starts and ends the heart defence of the seat and notes whether heroes are among the enemies at the heart.
 void GameMap::updateSeatHeartDefense(Seat* seat)
 {
     // Only a living heart is defended
@@ -2671,12 +2673,15 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         // No living heart: no defence, and a running defence ends
         seat->mHeartDefenceActive = false;
         seat->mHeartDefenceHeartDamaged = false;
+        seat->mHeartAttackedByHeroes = false;
         return;
     }
 
-    // The nearest living enemy creature in range of the heart
+    // The nearest living enemy creature in range of the heart; a hero among the enemies in range means heroes attack
+    // the heart (the boss music of the keeper)
     Tile* nearestEnemyTile = nullptr;
     int nearestDistanceSquared = heartDefenceRangeSquared() + 1;
+    bool heroInRange = false;
     for (Creature* creature : getCreatures())
     {
         if (creature == nullptr)
@@ -2693,12 +2698,15 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         if (creatureTile == nullptr)
             continue;
         const int distanceSquared = Pathfinding::squaredDistanceTile(*heartTile, *creatureTile);
+        if ((distanceSquared <= heartDefenceRangeSquared()) && SandboxMode::isHeroSeat(creature->getSeat()))
+            heroInRange = true;
         if (distanceSquared < nearestDistanceSquared)
         {
             nearestDistanceSquared = distanceSquared;
             nearestEnemyTile = creatureTile;
         }
     }
+    seat->mHeartAttackedByHeroes = heroInRange;
 
     if (nearestEnemyTile == nullptr)
     {
@@ -4890,13 +4898,27 @@ void GameMap::setScriptWaveCountdown(int64_t seconds)
     mLevelScript->setWaveCountdownSeconds(elapsedSeconds + seconds);
 }
 
-//! \brief Sends the time limit, the wave countdown and the raid countdown with the state of the gate to every human
-//! player when one of them changed.
+//! \brief Sends the time limit, the wave countdown and the raid countdown with the state of the gate, and to each
+//! human player the threat of its music, to every human player when one of them changed.
 void GameMap::sendTimeLimit(int32_t remainingSeconds)
 {
+    // The threat of the music of a keeper: heroes at its heart (boss), else a raid group in the level (raid)
+    const bool raidGroupInLevel = mRaid->isRaidGroupInLevel();
+    bool musicThreatChanged = false;
+    for(Player* player : getPlayers())
+    {
+        if(!player->getIsHuman() || (player->getSeat() == nullptr))
+            continue;
+
+        const int32_t threat = static_cast<int32_t>(MusicRules::getThreat(
+            player->getSeat()->getHeartAttackedByHeroes(), raidGroupInLevel));
+        if(threat != player->getSeat()->getMusicThreatSent())
+            musicThreatChanged = true;
+    }
+
     if((remainingSeconds == mTimeLimitSentSeconds) && (mWaveCountdownToSend == mWaveCountdownSentSeconds) &&
        (mRaidCountdownToSend == mRaidCountdownSentSeconds) && (mRaidGateClosedToSend == mRaidGateClosedSent) &&
-       (mRaidWaitsToSend == mRaidWaitsSent))
+       (mRaidWaitsToSend == mRaidWaitsSent) && !musicThreatChanged)
         return;
 
     mTimeLimitSentSeconds = remainingSeconds;
@@ -4916,6 +4938,15 @@ void GameMap::sendTimeLimit(int32_t remainingSeconds)
         serverNotification->mPacket << mRaidCountdownToSend;
         serverNotification->mPacket << mRaidGateClosedToSend;
         serverNotification->mPacket << mRaidWaitsToSend;
+        // Appended last: a client reads it only when the packet goes on (older recorded packets end before it)
+        int32_t musicThreat = static_cast<int32_t>(MusicRules::Threat::none);
+        if(player->getSeat() != nullptr)
+        {
+            musicThreat = static_cast<int32_t>(MusicRules::getThreat(
+                player->getSeat()->getHeartAttackedByHeroes(), raidGroupInLevel));
+            player->getSeat()->setMusicThreatSent(musicThreat);
+        }
+        serverNotification->mPacket << musicThreat;
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }
 }

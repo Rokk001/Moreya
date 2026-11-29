@@ -299,6 +299,7 @@ static bool areSavedGameSeatsFixed(const GameMap& gameMap)
 //! \brief Applies a server notification to the current client state.
 //! \brief Records frame-stall operation timing without changing the operation.
 //! \brief The time limit message also carries the raid countdown and the state of the Moreya gate.
+//! \brief The fight, the music threat and the end of the level are passed on to the music player.
 bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceived)
 {
     const std::string notificationName = ServerNotification::typeString(cmd);
@@ -691,6 +692,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             mHeartStageHitRemaining.clear();
             mSandboxStatus = SandboxStatus();
             mHasSandboxRealmComplete = false;
+            // The music of the new game starts without the fight, the threat and the end of the last one
+            MusicPlayer::getSingleton().resetLevelMusic();
 
             OD_ASSERT_TRUE(packetReceived >> nbPlayers);
             for(int i = 0; i < nbPlayers; ++i)
@@ -1234,6 +1237,12 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             {
                 mLevelStatistics = statistics;
                 mHasLevelStatistics = true;
+                // The jingle of the end of the level: the victory jingle (the level music follows it while the keeper
+                // stays) or the defeat jingle (no music follows)
+                if(statistics.mLevelWon)
+                    MusicPlayer::getSingleton().playLevelJingle(MusicRules::VICTORY_JINGLE);
+                else
+                    MusicPlayer::getSingleton().playLevelEndJingle(MusicRules::DEFEAT_JINGLE);
                 // A won campaign level shows its numbers in the campaign menu
                 if(statistics.mLevelWon && (gameMap->getLocalPlayer() != nullptr)
                    && (gameMap->getLocalPlayer()->getSeat() != nullptr))
@@ -1277,6 +1286,14 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                     mRaidWaitsForKeeper = (waits != 0);
                 }
             }
+            // The threat of the music of this keeper follows since the own music (older recorded packets end before
+            // it: no threat)
+            int32_t musicThreat = static_cast<int32_t>(MusicRules::Threat::none);
+            if(!packetReceived.endOfPacket())
+            {
+                OD_ASSERT_TRUE(packetReceived >> musicThreat);
+            }
+            MusicPlayer::getSingleton().setLevelThreat(MusicRules::toThreat(musicThreat));
             break;
         }
 
@@ -1450,6 +1467,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
         {
             OD_ASSERT_TRUE(packetReceived >> mSandboxRealmId >> mSandboxNextLevel >> mSandboxRealmText);
             mHasSandboxRealmComplete = true;
+            // The realm is mastered: the victory jingle, then the level music goes on (the keeper may stay)
+            MusicPlayer::getSingleton().playLevelJingle(MusicRules::VICTORY_JINGLE);
             break;
         }
 
@@ -1526,16 +1545,14 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 addEventMessage(new EventMessage(Translation::tr("ui.attack.ally"), EventShortNoticeType::majorGameEvent));
             }
 
-            std::string fightMusic = gameMap->getLevelFightMusicFile();
-            if (fightMusic.empty())
-                break;
-            MusicPlayer::getSingleton().play(fightMusic);
+            // The battle pool of the level (FightMusic) plays; an empty entry plays the battle pool too
+            MusicPlayer::getSingleton().setLevelFighting(true);
             break;
         }
 
         case ServerNotificationType::playerNoMoreFighting:
         {
-            MusicPlayer::getSingleton().play(gameMap->getLevelMusicFile());
+            MusicPlayer::getSingleton().setLevelFighting(false);
             break;
         }
 

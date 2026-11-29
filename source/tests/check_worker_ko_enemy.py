@@ -88,8 +88,11 @@ struct ConfigManager { static ConfigManager& getSingleton(){static ConfigManager
  double getRoomConfigDouble(const std::string&)const{return 7.0;} };
 struct Player { bool getIsHuman()const{return true;} bool getHasLost()const{return false;} };
 struct Seat { int team;Player* player=nullptr;bool mHeartDefenceActive=false;bool mHeartDefenceHeartDamaged=false;
+ bool mHeartAttackedByHeroes=false;
  Seat(int t):team(t){} Player* getPlayer()const{return player;}
  bool isAlliedSeat(const Seat* o)const{return o!=nullptr&&(o==this||o->team==team);} };
+// Stands in for the hero faction test of the sandbox mode: no seat of this probe is a hero seat
+struct SandboxMode { static bool isHeroSeat(const Seat*){return false;} };
 struct Creature { Seat* seat;Tile* tile;bool alive=true;int koCounter=0;bool defending=false;
  Creature(Seat* s,Tile* t):seat(s),tile(t){} Seat* getSeat()const{return seat;} bool isAlive()const{return alive;}
  bool getIsOnMap()const{return true;} Tile* getPositionTile()const{return tile;}
