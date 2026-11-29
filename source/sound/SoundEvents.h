@@ -14,6 +14,8 @@ class Tile;
 //! \brief The volume group of a sound family: the settings give every group its own volume. The sounds a room makes
 //! (every family below "Rooms/", in every room, the dungeon heart included) form the group of the room sounds; every
 //! other sound effect (creatures, combat, footsteps, traps, doors, spells, the world, the interface) is an effect.
+//! The groups are the ones of the sliders of the settings (SoundVolumes::Group roomSounds and effects); the sound
+//! manager plays every family with the volume of its slider.
 enum class SoundGroup
 {
     roomSounds,
@@ -26,11 +28,12 @@ enum class SoundGroup
 //! the recordings; one of them is chosen at random.
 namespace SoundEvents
 {
-    //! \brief Prefix of the families of the sounds that rooms make (the group SoundGroup::roomSounds).
+    //! \brief Prefix of the families of the sounds that rooms make (the group SoundGroup::roomSounds); the same as
+    //! SoundVolumes::ROOM_SOUNDS_PREFIX.
     extern const std::string ROOM_FAMILY_PREFIX;
 
     //! \brief The volume group of a family: SoundGroup::roomSounds for the families below ROOM_FAMILY_PREFIX,
-    //! SoundGroup::effects for every other family.
+    //! SoundGroup::effects for every other family; it follows SoundVolumes::getSpatialGroup, the rule of the sliders.
     //! \param family The family below sounds/Spatial or sounds/Relative/<voice>.
     SoundGroup groupOfFamily(const std::string& family);
 

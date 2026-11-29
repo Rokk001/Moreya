@@ -5,7 +5,8 @@ Fixed expected values, counted once for this branch: EXPECTED_ROWS rows with EXP
 sounds click and dig marking of the list were made before and are not rows here); EXPECTED_WIRING rows per wiring
 (K: an event existed, only a config entry and the file were missing; C: a new event or call site; R: an unused slot
 that is wired now); EXPECTED_ROOM_ROWS rows whose families lie below Rooms/ (the sounds that rooms make, the volume
-group "room sounds" of the settings, see sound/SoundEvents.h groupOfFamily; every other row is an effect).
+group "room sounds" of the settings, see sound/SoundVolumes.h getSpatialGroup, which sound/SoundEvents.h
+groupOfFamily follows; every other row is an effect).
 
 Per row the table names the family, its number of files, the wiring, the volume group and one place that plays the
 family: a file of this repository ("code") or a configuration file of the content package core-config ("content")
@@ -340,11 +341,18 @@ def check_files(rows, sounds, credits_text):
 
 
 def group_rule_problems():
-    """The code gives the room sounds the prefix Rooms/ (the rule the table follows)."""
+    """The code gives the room sounds the prefix Rooms/ (the rule the table follows): the sliders name it
+    (sound/SoundVolumes.h), and SoundEvents takes both the prefix and the group of a family from the sliders."""
+    volumes = (REPO / 'source' / 'sound' / 'SoundVolumes.h').read_text(encoding='utf-8')
     events = (REPO / 'source' / 'sound' / 'SoundEvents.cpp').read_text(encoding='utf-8')
-    if 'const std::string SoundEvents::ROOM_FAMILY_PREFIX = "Rooms/";' not in events:
-        return ['sound/SoundEvents.cpp does not name Rooms/ as the prefix of the room sounds']
-    return []
+    problems = []
+    if 'const std::string ROOM_SOUNDS_PREFIX = "Rooms/";' not in volumes:
+        problems.append('sound/SoundVolumes.h does not name Rooms/ as the prefix of the room sounds')
+    if 'const std::string SoundEvents::ROOM_FAMILY_PREFIX = SoundVolumes::ROOM_SOUNDS_PREFIX;' not in events:
+        problems.append('sound/SoundEvents.cpp does not take the prefix of the room sounds from SoundVolumes')
+    if 'SoundVolumes::getSpatialGroup(family)' not in events:
+        problems.append('sound/SoundEvents.cpp groupOfFamily does not follow SoundVolumes::getSpatialGroup')
+    return problems
 
 
 def self_test():

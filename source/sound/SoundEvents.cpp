@@ -12,15 +12,18 @@
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
 #include "sound/SoundEffectsManager.h"
+#include "sound/SoundVolumes.h"
 
 #include <vector>
 
-const std::string SoundEvents::ROOM_FAMILY_PREFIX = "Rooms/";
+// The prefix of the room sounds is the one of the sliders (SoundVolumes), so both name the same families
+const std::string SoundEvents::ROOM_FAMILY_PREFIX = SoundVolumes::ROOM_SOUNDS_PREFIX;
 
-//! \brief SoundGroup::roomSounds for a family below "Rooms/", else SoundGroup::effects.
+//! \brief SoundGroup::roomSounds for a family below "Rooms/", else SoundGroup::effects. The rule is the one of the
+//! sliders (SoundVolumes::getSpatialGroup), which decides the volume every sound is played with.
 SoundGroup SoundEvents::groupOfFamily(const std::string& family)
 {
-    if(family.compare(0, ROOM_FAMILY_PREFIX.size(), ROOM_FAMILY_PREFIX) == 0)
+    if(SoundVolumes::getSpatialGroup(family) == SoundVolumes::Group::roomSounds)
         return SoundGroup::roomSounds;
 
     return SoundGroup::effects;
