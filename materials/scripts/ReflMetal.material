@@ -51,7 +51,7 @@ material ReflMetal
     }
 }
 
-// Hardware skinned variant for the metal parts (the Wyvern mesh) of animated creatures.
+// Hardware skinned variant for the metal parts of animated creatures.
 // ReflMetal itself stays unskinned for the weapons and shields, which have no skeleton.
 // RenderManager switches the ReflMetal sub entities of creatures to this material.
 vertex_program myReflMetalSkinnedVertexShader glsl

@@ -105,13 +105,13 @@ for name, (side, wage, group, family, _display) in sorted(plan.ROSTER.items()):
           % (name, expected_pre, stat(name, "PreSkill", "none")))
     check(stat(name, "MeshName") == plan.MESH[name], "CR1: %s model %s (config %s)"
           % (name, plan.MESH[name], stat(name, "MeshName")))
-    expected_tier4 = "none" if name == "Champion" else "T4_" + name
+    expected_tier4 = "none" if name == "ShadowLord" else "T4_" + name
     check(stat(name, "TierFourSkill", "none") == expected_tier4, "CR1/CR8: %s tier 4 skill id %s (config %s)"
           % (name, expected_tier4, stat(name, "TierFourSkill", "none")))
     lines = tuple(row[0] for row in (CREATURES[name]["[CreatureSkills]"] or []))
     if name == "Dragon":
         expected_lines = plan.ATTACK_LINES_DRAGON
-    elif name == "Champion":
+    elif name == "ShadowLord":
         expected_lines = plan.ATTACK_LINES_CHAMPION
     elif name in plan.RANGED:
         expected_lines = ("MissileLaunch",)

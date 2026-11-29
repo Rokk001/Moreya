@@ -55,7 +55,7 @@ for faction, tiers in sorted(plan.SPAWN_POOLS.items()):
                   "CR9: %s of the %s pool has the wage class %d (config %s)"
                   % (name, faction, wage, (CREATURES.get(name, {}).get("FeeBase") or [None])[0]))
 pooled = set(name for pool in pools.values() for name in pool)
-for name in ("Skeleton", "Lich", "Kobold", "DwarfWorker"):
+for name in ("Skeleton", "Lich", "Ziv", "DwarfWorker"):
     check(name not in pooled, "CR9: %s does not come through the portal" % name)
 check(re.search(r"^\s*PrisonSpawnClass\s+(\S+)", ROOMS_CFG, re.M).group(1) == plan.PRISON_CLASS,
       "CR9: the Skeleton comes from the prison")

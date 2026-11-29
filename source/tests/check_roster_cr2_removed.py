@@ -3,11 +3,18 @@
 
 CR2: no shipped config file (config/*.cfg) and no GUI layout or image set (gui/) names a removed class (Rat, Roach,
 Spider, Scarab, TentacleAlbine, TentacleGreen, NatureMonster, Dwarf1, Slime, LavaSpawn, Kreatur, Wyvern) as a word;
-the model file Dwarf1.mesh of the hero worker is the one allowed use. No config file uses the removed families
+no model file of a removed class is kept. No config file uses the removed families
 tentacle and wild (SkillFamily, Family, Path lines). No player text of a level (the Info block and the message, hint
 and objective actions) names a removed creature. The class uses inside the levels are checked by
 check_roster_levels.py; the old-name table of the savegames keeps only hashes and is checked by
 check_name_aliases.py.
+
+CR2 internal names (ROSTER-INTERNAL-NAMES): no shipped config, level, layout, image set, material script or text of
+the public tree and the content packages, and no file name of a model, skeleton, texture or material, uses an
+internal name the roster replaced (the classes Kobold, Dwarf2 and Champion, the model names Dwarf1, Jaeger and
+Schattenfuerst, and the model, material, bed and pile names of the removed creatures); the summon mechanic keeps the
+generic word Champion. Without the content packages only the public tree is scanned and the packages are named as
+not checked.
 
 CR3: the temple recipes of rooms.cfg are the 23 recipes of the base commit with the successors put in (the keeper
 DarkElf of recipes 8 and 18-23 is the Banshee, D20); the number of recipes per successor is fixed. The level counts
@@ -27,6 +34,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import roster_plan_data as plan  # noqa: E402
+sys.path.insert(0, os.path.join(plan.ROOT, "scripts"))
+import content_packages  # noqa: E402
 
 START = time.perf_counter()
 CHECK = plan.Checker()
@@ -99,6 +108,38 @@ for path in levels:
     hits = [(number, TEXT_WORD.search(text).group(0)) for number, text in level_texts(path) if TEXT_WORD.search(text)]
     check(not hits, "CR2: a player text of %s names a removed creature: %s"
           % (relative(path), ", ".join("line %d '%s'" % hit for hit in hits)))
+
+# ------------------------------------------------------------------------- CR2 internal names of the roster
+RENAMED_WORD = re.compile(plan.RENAMED_WORD)
+RENAMED_CLASS = re.compile(plan.RENAMED_CLASS_LINE)
+# The shipped text data of the public tree and of every content package: (data folder, pattern, recursive)
+SHIPPED_TEXT = (("config", "*.cfg", False), ("levels", "*.level", True), ("gui", "*.layout", False),
+                ("gui", "*.imageset", False), ("gui", "*.scheme", False), ("materials", "*.material", True),
+                ("texts", "*.txt", False))
+# The shipped asset folders whose file names are checked
+SHIPPED_FILES = ("models", "materials", "gui", "sounds")
+scanned = 0
+for folder, pattern, recursive in SHIPPED_TEXT:
+    for path in content_packages.data_glob(plan.ROOT, folder, pattern, recursive):
+        scanned += 1
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        hits = [m.group(0) for m in RENAMED_WORD.finditer(text)] + [m.group(0).strip() for m in RENAMED_CLASS.finditer(text)]
+        check(not hits, "CR2: %s uses a replaced internal name: %s" % (
+            content_packages.relative_path(plan.ROOT, path), ", ".join(sorted(set(hits))[:8])))
+names = 0
+for folder in SHIPPED_FILES:
+    for path in content_packages.data_glob(plan.ROOT, folder, "*", True):
+        names += 1
+        hit = RENAMED_WORD.search(path.name) or re.search(r"Champion/|^Pile_Champion", path.as_posix())
+        check(hit is None, "CR2: the file name %s uses a replaced internal name" % content_packages.relative_path(
+            plan.ROOT, path))
+if content_packages.has_content(plan.ROOT):
+    check(scanned > 400 and names > 5000, "CR2: shipped texts (%d) and asset files (%d) of the public tree and the "
+          "content packages found" % (scanned, names))
+else:
+    check(scanned > 60, "CR2: shipped texts of the public tree found (%d)" % scanned)
+    content_packages.unchecked("check_roster_cr2_removed", ["internal names in the content packages"])
 
 # ------------------------------------------------------------------------------------------ CR3 temple recipes
 rooms = plan.read("config/rooms.cfg")

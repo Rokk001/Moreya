@@ -1694,36 +1694,36 @@ DwarfWorker	1
 
 [Creatures]
 # SeatId	Name	MeshName	PosX	PosY	PosZ	ClassName	Level	CurrentXP	CurrentHP	CurrentWakefulness	CurrentHunger	GoldToDeposit	LeftWeapon	RightWeapon	CarriedSkill	CarriedWeapon	NbCreatureEffects	N*CreatureEffects
-1	DefaultWorker1	Kobold.mesh	11	11	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
-2	DefaultWorker2	Kobold.mesh	12	39	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	NatureMonster1	Paladin	7	7	0	Paladin	1	0	10	100	0	0	Longsword	none	nullSkillType	none	0
+1	DefaultWorker1	Ziv.mesh	11	11	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+2	DefaultWorker2	Ziv.mesh	12	39	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	Paladin1	Paladin	7	7	0	Paladin	1	0	10	100	0	0	Longsword	none	nullSkillType	none	0
 1	DragonBoss1	Dragon	7	9	0	DragonBoss	1	0	10	100	0	0	none	none	nullSkillType	none	0
 1	Adventurer2	Adventurer	7	8	0	Adventurer	1	0	10	100	0	0	none	SpecialStaff	nullSkillType	none	0
 2	Adventurer3	Adventurer	7	40	0	Adventurer	1	0	10	100	0	0	none	none	nullSkillType	none	0
-3	TentacleAlbine1	CrystalGolem	5	15	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
-3	TentacleAlbine2	CrystalGolem	5	11	0	CrystalGolem	10	0	10	100	0	0	none	none	nullSkillType	none	0
-3	TentacleAlbine3	CrystalGolem	5	13	0	CrystalGolem	25	0	10	100	0	0	none	none	nullSkillType	none	0
-3	TentacleAlbine4	CrystalGolem	5	9	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
-3	TentacleAlbine5	CrystalGolem	5	7	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
-3	Kobold2	Kobold	1	19	0	Kobold	1	0	max	100	0	0	none	none	nullSkillType	none	0
+3	CrystalGolem1	CrystalGolem	5	15	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
+3	CrystalGolem2	CrystalGolem	5	11	0	CrystalGolem	10	0	10	100	0	0	none	none	nullSkillType	none	0
+3	CrystalGolem3	CrystalGolem	5	13	0	CrystalGolem	25	0	10	100	0	0	none	none	nullSkillType	none	0
+3	CrystalGolem4	CrystalGolem	5	9	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
+3	CrystalGolem5	CrystalGolem	5	7	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
+3	Ziv2	Ziv	1	19	0	Ziv	1	0	max	100	0	0	none	none	nullSkillType	none	0
 3	Orc3	Orc	3	20	0	Orc	1	0	0	100	0	0	none	none	nullSkillType	none	0
-0	Wyvern1	Werewolf	15	18	0	Werewolf	1	0	max	100	0	0	none	none	roomTrainingHall	none	0
-2	DefaultWorker3	Kobold.mesh	12	9	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Wyvern2	Werewolf.mesh	18	32	0	Werewolf	1	0	max	100	0	0	none	none	nullSkillType	none	1	Explosion	100	SpellCreatureExplosion	0.01
-1	TentacleAlbine6	CrystalGolem	11	5	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Werewolf1	Werewolf	15	18	0	Werewolf	1	0	max	100	0	0	none	none	roomTrainingHall	none	0
+2	DefaultWorker3	Ziv.mesh	12	9	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Werewolf2	Werewolf.mesh	18	32	0	Werewolf	1	0	max	100	0	0	none	none	nullSkillType	none	1	Explosion	100	SpellCreatureExplosion	0.01
+1	CrystalGolem6	CrystalGolem	11	5	0	CrystalGolem	1	0	max	100	0	0	none	none	nullSkillType	none	0
 0	Wizard1	Wizard.mesh	20	19	0	Wizard	1	0	max	100	0	0	RustyShield	none	nullSkillType	none	0
-2	Wyvern3	Werewolf.mesh	7	37	0	Werewolf	1	0	max	100	0	0	none	none	nullSkillType	none	0
+2	Werewolf3	Werewolf.mesh	7	37	0	Werewolf	1	0	max	100	0	0	none	none	nullSkillType	none	0
 0	Troll1	Troll.mesh	48	21	0	Troll	1	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Wizard2	Wizard.mesh	12	8	0	Wizard	1	0	max	100	0	0	RustyShield	none	nullSkillType	none	0
 0	Troll2	Troll.mesh	26	5	0	Troll	1	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Skeleton1	skeleton.mesh	12	9	0	Skeleton	1	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Lich1	lich.mesh	13	10	0	Lich	1	0	max	100	0	0	none	none	nullSkillType	none	0
-0	NatureMonster2	Knight.mesh	22	6	0	Paladin	1	0	max	100	0	0	RustyShield	RustySword	nullSkillType	none	0
-1	DefaultWorker4	Kobold.mesh	13	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	DefaultWorker5	Kobold.mesh	14	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	DefaultWorker6	Kobold.mesh	15	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	DefaultWorker7	Kobold.mesh	12	14	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	DefaultWorker8	Kobold.mesh	12	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Paladin2	Knight.mesh	22	6	0	Paladin	1	0	max	100	0	0	RustyShield	RustySword	nullSkillType	none	0
+1	DefaultWorker4	Ziv.mesh	13	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	DefaultWorker5	Ziv.mesh	14	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	DefaultWorker6	Ziv.mesh	15	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	DefaultWorker7	Ziv.mesh	12	14	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	DefaultWorker8	Ziv.mesh	12	15	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
 1	Orc4	Orc.mesh	11	14	0	Orc	1	0	max	100	0	0	none	none	nullSkillType	none	0
 [/Creatures]
 
@@ -1815,7 +1815,7 @@ DwarfWorker	1
 pile	Orc	15	10	100	0
 pile	Troll	14	11	100	0
 pile	Goblin	13	11	100	0
-pile	Kobold	15	7	100	0
+pile	Ziv	15	7	100	0
 blood	Orc	13	10	100	0
 [/DirtPiles]
 

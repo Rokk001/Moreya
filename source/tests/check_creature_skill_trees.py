@@ -157,7 +157,7 @@ EXPECTED_SKILLS = [
 
 # (Creature, Name, Kind, Value, Cooldown, Duration, Mana, Radius, Range, BaseLine, Properties)
 EXPECTED_TIER_FOUR = [
-    ('Kobold', 'Gold Rush', 'PASSIVE_dig%', '40', '-', '-', '-', '-', '-', '-', '-'),
+    ('Ziv', 'Gold Rush', 'PASSIVE_dig%', '40', '-', '-', '-', '-', '-', '-', '-'),
     ('DwarfWorker', 'Mountain Heart', 'PASSIVE_dig%', '40', '-', '-', '-', '-', '-', '-', '-'),
     ('Banshee', 'Death Scream', 'EXPLOSION', '0.379', '120', '1', '40', '-', '-', 'Explosion 40 2 6 12 1 30.75 20.5', 'AREA 3 WEAKEN 0.8 10'),
     ('Orc', 'Iron Will', 'BUFF_SELF_Defense', '39.862', '140', '10', '35', '-', '-', '-', '-'),
@@ -177,7 +177,7 @@ EXPECTED_TIER_FOUR = [
     ('Adventurer', "Hero's Moment", 'BUFF_SELF_StrengthChange', '1.037', '140', '20', '30', '-', '-', '-', '-'),
     ('Monk', 'Laying on of Hands', 'HEAL_INSTANT', '34.369', '140', '-', '38', '-', '6', '-', '-'),
     ('Hunter', 'Hunting Fever', 'BUFF_SELF_StrengthChange', '1.023', '140', '20', '30', '-', '-', '-', '-'),
-    ('Dwarf2', 'Anvil Stand', 'BUFF_SELF_Defense', '40', '140', '10', '35', '-', '-', '-', '-'),
+    ('DwarfWarrior', 'Anvil Stand', 'BUFF_SELF_Defense', '40', '140', '10', '35', '-', '-', '-', '-'),
     ('Knight', 'Oath of Steel', 'BUFF_SELF_Defense', '40', '140', '10', '35', '-', '-', '-', '-'),
     ('Wizard', 'Arcane Cataclysm', 'EXPLOSION', '0.388', '120', '1', '40', '-', '-', 'Explosion 40 2 6 12 1 30.75 20.5', '-'),
     ('DarkElf', 'Assassination', 'STRIKE', '1.977', '120', '-', '30', '-', '-', '-', '-'),
@@ -234,7 +234,7 @@ EXPECTED_TYPES = {
     'DarkElf': ('skirmisher', 'elf', 'SKR_A1', 'T4_DarkElf'),
     'Defender': ('warrior', 'human', 'none', 'T4_Defender'),
     'Dragon': ('warrior', 'dragonkin', 'DRK_1', 'T4_Dragon'),
-    'Dwarf2': ('tank', 'dwarf', 'TNK_A1', 'T4_Dwarf2'),
+    'DwarfWarrior': ('tank', 'dwarf', 'TNK_A1', 'T4_DwarfWarrior'),
     'DwarfWorker': ('worker', 'workfolk', 'WRK_C1', 'T4_DwarfWorker'),
     'Elf': ('marksman', 'elf', 'MRK_C1', 'T4_Elf'),
     'Ghoul': ('skirmisher', 'undead', 'none', 'T4_Ghoul'),
@@ -243,7 +243,7 @@ EXPECTED_TYPES = {
     'Goblin': ('skirmisher', 'greenskin', 'SKR_A1', 'T4_Goblin'),
     'Hunter': ('skirmisher', 'human', 'none', 'T4_Hunter'),
     'Knight': ('tank', 'human', 'TNK_A1', 'T4_Knight'),
-    'Kobold': ('worker', 'workfolk', 'WRK_C1', 'T4_Kobold'),
+    'Ziv': ('worker', 'workfolk', 'WRK_C1', 'T4_Ziv'),
     'Lich': ('mage', 'undead', 'UND_1', 'T4_Lich'),
     'LizardMan': ('supporter', 'dragonkin', 'SUP_A1', 'T4_LizardMan'),
     'Minotaur': ('warrior', 'beast', 'none', 'T4_Minotaur'),
@@ -1171,7 +1171,7 @@ def check_type_keys(skills, tiers):
         assert family in families, name
         assert pre == 'none' or pre in skill_ids, name
         assert tier_four in tier_ids, name
-    champion = creatures['Champion'][0][0]
+    champion = creatures['ShadowLord'][0][0]
     assert champion.get('SkillGroup') == 'none' and champion.get('SkillFamily') == 'none', champion
     assert champion.get('PreSkill', 'none') == 'none' and champion.get('TierFourSkill', 'none') == 'none'
     # Level-file classes carry the keys of their base type and every id they name exists
@@ -1194,7 +1194,7 @@ def check_removed_lines():
         for name, entries in creature_blocks(relative).items():
             for keys, skill_lines in entries:
                 names = [tokens[0] for tokens in skill_lines]
-                if name == 'Champion':
+                if name == 'ShadowLord':
                     continue
                 for line_name in names:
                     assert line_name not in REMOVED_LINES, (relative, name, line_name)
@@ -1204,7 +1204,7 @@ def check_removed_lines():
     if HAS_CONTENT:
         creatures = creature_blocks('config/creatures.cfg')
         # The Champion keeps every line it has (Melee and its Explosion), the Explosion line is not removed
-        assert sorted(t[0] for t in creatures['Champion'][0][1]) == ['Explosion', 'Melee']
+        assert sorted(t[0] for t in creatures['ShadowLord'][0][1]) == ['Explosion', 'Melee']
         # The shooters keep their first MissileLaunch, the Dragon its second attack line (a MissileLaunch after Melee),
         # everything else has none
         for name, (group, family, pre, tier_four) in EXPECTED_TYPES.items():

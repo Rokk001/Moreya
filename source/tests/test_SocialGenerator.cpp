@@ -60,7 +60,7 @@ std::string getGoldenFile()
 
 bool isWorkerClass(const std::string& className)
 {
-    return (className == "Kobold") || (className == "DwarfWorker");
+    return (className == "Ziv") || (className == "DwarfWorker");
 }
 
 std::string goldenLine(const social::SocialData& data, const std::string& name, const std::string& className)
@@ -120,7 +120,7 @@ BOOST_AUTO_TEST_CASE(test_SocialDataLoads)
         BOOST_TEST_MESSAGE(data.getErrors()[i]);
     BOOST_CHECK(data.getErrors().empty());
     BOOST_CHECK_EQUAL(data.getGroups().size(), 13u);
-    BOOST_CHECK(data.hasGroupForClass("Kobold"));
+    BOOST_CHECK(data.hasGroupForClass("Ziv"));
     BOOST_CHECK(data.hasGroupForClass("Minotaur"));
     BOOST_CHECK(!data.hasGroupForClass("NoSuchClass"));
     BOOST_CHECK_EQUAL(social::SocialGenerator::displayClassName(data, "CaveHornet"), "Cave Hornet");
@@ -158,7 +158,7 @@ BOOST_AUTO_TEST_CASE(test_SocialGenderMatchesProfile)
 {
     social::SocialData data;
     data.loadFromDirectory(getConfigDirectory());
-    const char* classes[3] = {"Orc", "Kobold", "CaveHornet"};
+    const char* classes[3] = {"Orc", "Ziv", "CaveHornet"};
     for(uint32_t c = 0; c < 3; ++c)
     {
         for(uint32_t i = 0; i < 40; ++i)
@@ -308,7 +308,7 @@ BOOST_AUTO_TEST_CASE(test_SocialFallbacks)
     BOOST_CHECK(!noGroup.loadNames(emptyNames, "empty-names"));
     std::istringstream emptyTexts("# only a comment\n");
     BOOST_CHECK(!noGroup.loadTexts(emptyTexts, "empty-texts"));
-    checkNoEmptyField(social::SocialGenerator::makeProfile(noGroup, "Kobold4", "Kobold", true), false);
+    checkNoEmptyField(social::SocialGenerator::makeProfile(noGroup, "Ziv4", "Ziv", true), false);
 
     // Broken lines are reported and skipped, the rest is used
     social::SocialData broken;
@@ -404,7 +404,7 @@ BOOST_AUTO_TEST_CASE(test_SocialMoodPosts)
     }
 
     // A creature of every kind of name group has a text for a cause that also has texts of its own for the group
-    const char* classes[] = {"Kobold", "DwarfWorker", "Knight", "Elf", "Goblin", "Orc", "LizardMan", "Skeleton", "PitDemon",
+    const char* classes[] = {"Ziv", "DwarfWorker", "Knight", "Elf", "Goblin", "Orc", "LizardMan", "Skeleton", "PitDemon",
         "CaveHornet", "Troll", "Minotaur", "Cyclops"};
     for(std::size_t i = 0; i < sizeof(classes) / sizeof(classes[0]); ++i)
     {

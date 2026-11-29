@@ -63,7 +63,7 @@ std::map<unsigned short,Ogre::AxisAlignedBox> boneBounds,lowBoneBounds;
 // 2026-11-27): the meshes and the index of their first weapon submesh (the weapon parts are appended after the body, the
 // probe loads no material scripts, so the part is found by its index)
 const std::set<std::string> WALKING_RADIUS_CARRIED_MESHES={"Defender.mesh","Hunter.mesh","ShadowLord.mesh","Paladin.mesh",
- "Kobold.mesh"};
+ "Ziv.mesh"};
 const unsigned WALKING_RADIUS_CARRIED_FIRST_SUB=1;
 // Largest XY distance of the skinned vertices of the current pose (body only); also fills the pose bounds and, over
 // every part, the height bands

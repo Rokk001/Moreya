@@ -81,10 +81,10 @@ LEVEL_SCALE_LOW = 1.0
 LEVEL_SCALE_HIGH = 1.1
 LEVEL_SCALE_MIDDLE = 1.05
 # Types with a bed of 2x2 in creatures.cfg have a whole bench; every other guest has half of it.
-LARGE_MODELS = ('PitDemon', 'Troll', 'Scarab', 'Dragon', 'Kreatur')
+LARGE_MODELS = ('PitDemon', 'Troll', 'Dragon')
 # Bodies that do not sit on a bench but rest on it in the pose they rest in on the ground, tried turned in this order: along
 # the bench first. The head of a body along the bench looks towards the table.
-RESTING_MODELS = ('CaveHornet', 'Kreatur', 'LavaSpawn', 'Rat', 'Roach', 'Scarab', 'Slime', 'Spider', 'Tentacle', 'Wyvern')
+RESTING_MODELS = ('CaveHornet',)
 REST_TURNS = (90.0, -90.0, 0.0, 180.0)
 # A body that may not turn its back to the table, tried in this order.
 REST_TURN_LIMITS = {'Scarab': (90.0, -90.0, 0.0)}
@@ -108,7 +108,7 @@ REST_BACK_MAX = 0.8
 REST_TOLERANCE = 0.015
 REST_TURN_ADVANTAGE = 0.25
 # A snake body rolls up on the bench, and the tail of every other resting body curls around it: the degrees per joint.
-COILED_MODELS = ('Tentacle', 'LavaSpawn')
+COILED_MODELS = ()
 COIL_TAIL_DEGREES = 110.0
 CURL_TAIL_DEGREES = 40.0
 # The clips a resting body takes its pose from, tried in this order; a snake body keeps its upper body up.
@@ -196,7 +196,7 @@ MUG_GIRTH = 1.8
 MUG_WAY_STEPS = 65
 TABLE_SAMPLES_COARSE = 97
 # The skeletons that have no hand or limb for the mug mount: the mug is not shown for them in SitDrink.
-NO_MUG_MOUNT = ('CaveHornet', 'Defender', 'Rat', 'Roach', 'Spider', 'Tentacle')
+NO_MUG_MOUNT = ('CaveHornet', 'Defender')
 MUG_TURN = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])
 # Share of a clip at each end in which the upper body goes from the seat pose to the source clip and back.
 BLEND_SHARE = 0.12

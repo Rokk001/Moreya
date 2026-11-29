@@ -124,7 +124,7 @@ for names, cleanliness, dirt_factor in [
         ('Banshee Witch Ghoul CaveHornet Priestess', '0.25', '1.75'),
         ('Orc Troll Goblin PitDemon Butcher CrystalGolem Cyclops Werewolf Gnoll Minotaur LizardMan', '0.5', '1.5'),
         ('Skeleton Lich Vampire', '0.5', '0.25'),
-        ('Kobold DwarfWorker Hunter Dwarf2 RunelordDwarf Gnome Cultist Dragon Paladin Champion', '1', '1'),
+        ('Ziv DwarfWorker Hunter DwarfWarrior RunelordDwarf Gnome Cultist Dragon Paladin ShadowLord', '1', '1'),
         ('Adventurer Monk Knight Wizard Defender', '1.5', '0.75'),
         ('Elf DarkElf', '2', '0.5')]:
     for name in names.split():

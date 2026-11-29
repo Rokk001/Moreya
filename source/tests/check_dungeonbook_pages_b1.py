@@ -19,7 +19,7 @@ arrow in the title bar, at 640x480, 1920x1200 and 7680x4320 (and 1024x768) with 
    every screen and UI scale above); the profile layout holds no skill tree button.
 5. The single-creature view hides the creature list (showPage) and shows the back arrow inside the title bar, left of
    the title and clear of the close button, and the head "< Name >" below the title (K3).
-6. The item tooltip (K6): the held KoboldPick shows its display name and no value line, every value line of every
+6. The item tooltip (K6): the held ZivPick shows its display name and no value line, every value line of every
    equipment names its value and none is 0; a Poor, Common, Rare and Epic item get a frame in their quality colour that
    is at least as thick as the inner border of the window frame (ODMenuTemplate/FrameLeft) at every screen.
 7. The tooltip position (K11): for cursor positions in the four quadrants of 640x480 and 1920x1200 and on every slot
@@ -625,12 +625,12 @@ pick = None
 for block in blocks:
     name = re.search(r'^\s*Name\s+(\S+)', block, re.M)[1]
     display = re.search(r'^\s*DisplayName\s+(.+?)\s*$', block, re.M)
-    # every equipment has a display name, which is never a joined internal name like "KoboldPick"
+    # every equipment has a display name, which is never a joined internal name like "ZivPick"
     check(display is not None and not re.search(r'[a-z0-9][A-Z]', display[1]), '%s has a display name' % name)
     values = {k: float(v) for k, v in re.findall(r'^\s*(\w+)\s+(-?[0-9.]+)\s*$', block, re.M)}
-    if name == 'KoboldPick':
+    if name == 'ZivPick':
         pick = (display[1] if display else '', values)
-check(pick is not None and pick[0] == 'Kobold Pick', 'the KoboldPick reads "Kobold Pick"')
+check(pick is not None and pick[0] == 'Ziv Pick', 'the ZivPick reads "Ziv Pick"')
 check('if (nextParam == "DisplayName")' in weapon_cpp and 'std::string Weapon::getDisplayName() const' in weapon_cpp,
       'Weapon reads the DisplayName')
 for function in ('std::string ItemInstance::describe(', 'std::string ItemInstance::describeTooltip('):
@@ -670,7 +670,7 @@ def weapon_lines(values):
     return result
 
 
-check(weapon_lines(pick[1] if pick else {}) == [], 'the KoboldPick tooltip has no value line (all its values are 0)')
+check(weapon_lines(pick[1] if pick else {}) == [], 'the ZivPick tooltip has no value line (all its values are 0)')
 for block in blocks:
     values = {k: float(v) for k, v in re.findall(r'^\s*(\w+)\s+(-?[0-9.]+)\s*$', block, re.M)}
     for line in weapon_lines(values):
@@ -745,8 +745,8 @@ def place(cursor, hand, item, size, screen, gap):
 
 
 def card_size(screen, user):
-    """Pixel size of the item card of the KoboldPick: name, quality and price, type, hands, level, inside the frame."""
-    lines = [('MedievalSharp-13', 'Kobold Pick'), ('MedievalSharp-10', 'Poor     00 20'),
+    """Pixel size of the item card of the ZivPick: name, quality and price, type, hands, level, inside the frame."""
+    lines = [('MedievalSharp-13', 'Ziv Pick'), ('MedievalSharp-10', 'Poor     00 20'),
              ('MedievalSharp-10', 'Type: tool'), ('MedievalSharp-10', 'Hands: 1'), ('MedievalSharp-10', 'Level 1')]
     inset = 2 * (frame_design * layout_scale(screen, user) + 8.0)
     return (max(text_width(f, t, screen, user) for f, t in lines) + inset,

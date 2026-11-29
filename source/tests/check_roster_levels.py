@@ -144,11 +144,10 @@ def removed_tokens(lines):
         fields = text.split()
         if fields[0] == "Action" and len(fields) > 1 and fields[1] in TEXT_ACTIONS:
             continue
-        # The hero worker keeps its own model file Dwarf1.mesh; only the class Dwarf1 is removed.
-        worker_line = "/".join(stack) == "Creatures" and len(fields) >= 7 and fields[6] == "DwarfWorker"
+        # No model file of a removed class is kept (the hero worker's model is DwarfWorker.mesh)
         for token in TOKEN_SPLIT.split(text):
             base = token[:-5] if token.endswith(".mesh") else token
-            if base in REMOVED and not (worker_line and token == "Dwarf1.mesh"):
+            if base in REMOVED:
                 yield number, token
 
 

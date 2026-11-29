@@ -626,7 +626,7 @@ def biped(S, body, head, leg, arm_l, arm_r, press=True, spine=None, phase=None, 
 MESHY_BIPED_BONES = ("Hips", "Head", "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot",
                      "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand")
 # Figures whose configuration lets both arms hang instead of pressing one to the body (press=False below)
-MESHY_HANGING_ARMS = ("Elf", "Defender", "Knight", "Monk", "NatureMonster", "RunelordDwarf", "Troll", "PitDemon")
+MESHY_HANGING_ARMS = ("Elf", "Defender", "Knight", "Monk", "RunelordDwarf", "Troll", "PitDemon")
 
 
 def lcabody(S, a, b):
@@ -662,7 +662,7 @@ def config(name, S):
         return hum(["LeftUpLeg", "LeftLeg", "LeftFoot"], "Head", ["LeftArm", "LeftForeArm", "LeftHand"], press=False)
     if name == "Goblin":
         return hum(["LeftUpLeg", "LeftLeg", "LeftFoot"], "Head", ["LeftArm", "LeftForeArm", "LeftHand"])
-    if name in ("Dwarf1", "Dwarf2"):
+    if name in ("DwarfWorker", "DwarfWarrior"):
         return hum(["leg_l", "lowleg_l", "foot_l"], "head", ["arm_l", "forearm_l", "hand_l"])
     if name == "Gnome":
         return hum(["leg_l", "lowleg_l", "foot_l"], "head", ["arm_l", "forearm_l", "hand_l"])
@@ -683,7 +683,7 @@ def config(name, S):
         return a + b
     if name == "Troll":
         return hum(["hip.L", "leg1.L", "leg2.L"], "head", ["shoulder.L", "upperhand.L", "arm.L"], press=False)
-    if name == "Kobold":
+    if name == "Ziv":
         r = biped(S, ["TorsoLower", "TorsoUpper", "Sack"], "Head", ["LegUpper.L", "LegLower.L", "Foot.L"],
                   ["ArmUpper.L", "ArmLower.L", "Hand.L"], ["ArmUpper.R", "ArmLower.R", "Hand.R"],
                   spine=["TorsoUpper", "Neck"])
@@ -764,9 +764,8 @@ def config(name, S):
     return "no configuration"
 
 
-ALL = ("Adventurer CaveHornet Cultist DarkElf Defender Dragon Dwarf1 Dwarf2 Elf Gnome Goblin Knight Kobold Kreatur "
-       "LavaSpawn Lizardman Monk NatureMonster Orc PitDemon Rat Roach RunelordDwarf Scarab Slime SmallSpider Spider "
-       "Tentacle Troll Wizard Wyvern lich skeleton").split()
+ALL = ("Adventurer CaveHornet Cultist DarkElf Defender Dragon DwarfWorker DwarfWarrior Elf Gnome Goblin Knight Ziv Lizardman "
+       "Monk Orc PitDemon RunelordDwarf SmallSpider Troll Wizard lich skeleton").split()
 
 
 def main(argv):

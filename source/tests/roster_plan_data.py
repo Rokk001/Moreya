@@ -21,7 +21,7 @@ WORKER, PRISON, CRYPT, SUMMONED = "worker", "prison", "crypt", "summoned"
 ROSTER = {
     # Hero side (13)
     "Knight": (HERO, 50, "tank", "human", "Knight"),
-    "Dwarf2": (HERO, 200, "tank", "dwarf", "Dwarf Warrior"),
+    "DwarfWarrior": (HERO, 200, "tank", "dwarf", "Dwarf Warrior"),
     "Paladin": (HERO, 400, "tank", "human", "Paladin"),
     "Priestess": (HERO, 400, "healer", "human", "Priestess"),
     "Monk": (HERO, 50, "healer", "human", "Monk"),
@@ -48,7 +48,7 @@ ROSTER = {
     "Lich": (KEEPER, CRYPT, "mage", "undead", "Lich"),
     "Banshee": (KEEPER, 200, "mage", "undead", "Banshee"),
     "Witch": (KEEPER, 100, "mage", "arcane", "Witch"),
-    "Kobold": (KEEPER, WORKER, "worker", "workfolk", "Ziv"),
+    "Ziv": (KEEPER, WORKER, "worker", "workfolk", "Ziv"),
     # Neutral side (7 rogue creatures and the summoned creature)
     "CrystalGolem": (NEUTRAL, 100, "tank", "stone", "Crystal Golem"),
     "Cyclops": (NEUTRAL, 100, "tank", "stone", "Cyclops"),
@@ -57,7 +57,7 @@ ROSTER = {
     "Gnoll": (NEUTRAL, 100, "marksman", "beast", "Gnoll"),
     "Gnome": (NEUTRAL, 50, "marksman", "arcane", "Gnome"),
     "Dragon": (NEUTRAL, 400, "warrior", "dragonkin", "Dragon"),
-    "Champion": (NEUTRAL, SUMMONED, "none", "none", "Shadow Lord"),
+    "ShadowLord": (NEUTRAL, SUMMONED, "none", "none", "Shadow Lord"),
 }
 
 # The removed classes (CR2) and their successors (D6); keeper-side and rogue DarkElfs become the Banshee (D20, D35)
@@ -68,8 +68,16 @@ SUCCESSORS = {
 }
 REMOVED = tuple(sorted(SUCCESSORS))
 REMOVED_FAMILIES = ("tentacle", "wild")
-# The hero worker keeps the model file Dwarf1.mesh; only the class Dwarf1 is removed (contract of the roster work)
-KEPT_MESH_OF_REMOVED = {"Dwarf1.mesh": "DwarfWorker"}
+# No model file of a removed class is kept: the hero worker's model is DwarfWorker.mesh (ROSTER-INTERNAL-NAMES)
+KEPT_MESH_OF_REMOVED = {}
+# Internal names the roster replaced although their creature stays (ROSTER-INTERNAL-NAMES): the classes Kobold
+# (Ziv), Dwarf2 (DwarfWarrior) and Champion (ShadowLord, only as a class: the summon mechanic keeps the word), the
+# German model copies of the Hunter and the Shadow Lord, and the model names of removed creatures that live on in
+# materials, beds and piles
+RENAMED_WORD = r"(?<![A-Za-z0-9])(Kobold|Dwarf1|Dwarf2|Jaeger|Schattenfuerst|TentacleAlbine|TentacleGreen|NatureMonster|" \
+    r"LavaSpawn|Wyvern|Scarab|TentacleBed|SpiderBed|Kreatur(?=Meshy|Axe|\.mesh|\.skeleton|\.png|\.material)|(?:Rat|Roach|Spider|Slime)(?=\.mesh|" \
+    r"\.skeleton|\.png|Meshy|Bed)|Pile_(?:Champion|Rat|Roach|Spider|Slime))"
+RENAMED_CLASS_LINE = r"(?m)^\s*Name\tChampion\s*$|Creatures/Champion/|(?<![A-Za-z])creature\.champion\.|(?<![a-z])kobold"
 
 # The creature whose values a new creature takes over (D23, D30): the successor table, the Gnoll from the Werewolf
 # (whose values are the Wyvern's) and the Vampire from the Lich
@@ -82,12 +90,12 @@ PREDECESSOR = {
 # Model file of every creature: kept creatures keep theirs, a new creature has <Class>.mesh, the Champion
 # ShadowLord.mesh (contract of the roster work)
 MESH = {
-    "Kobold": "Kobold.mesh", "DwarfWorker": "Dwarf1.mesh", "Orc": "Orc.mesh", "LizardMan": "Lizardman.mesh",
+    "Ziv": "Ziv.mesh", "DwarfWorker": "DwarfWorker.mesh", "Orc": "Orc.mesh", "LizardMan": "Lizardman.mesh",
     "Goblin": "Goblin.mesh", "PitDemon": "PitDemon.mesh", "Troll": "Troll.mesh", "Cultist": "Cultist.mesh",
     "CaveHornet": "CaveHornet.mesh", "Skeleton": "skeleton.mesh", "Lich": "lich.mesh",
-    "Adventurer": "Adventurer.mesh", "Monk": "Monk.mesh", "Dwarf2": "Dwarf2.mesh", "Knight": "Knight.mesh",
+    "Adventurer": "Adventurer.mesh", "Monk": "Monk.mesh", "DwarfWarrior": "DwarfWarrior.mesh", "Knight": "Knight.mesh",
     "Wizard": "Wizard.mesh", "DarkElf": "DarkElf.mesh", "Elf": "Elf.mesh", "RunelordDwarf": "RunelordDwarf.mesh",
-    "Defender": "Defender.mesh", "Gnome": "Gnome.mesh", "Dragon": "Dragon.mesh", "Champion": "ShadowLord.mesh",
+    "Defender": "Defender.mesh", "Gnome": "Gnome.mesh", "Dragon": "Dragon.mesh", "ShadowLord": "ShadowLord.mesh",
 }
 for _name in ("Paladin", "Priestess", "Hunter", "Vampire", "Ghoul", "Butcher", "Banshee", "Witch", "CrystalGolem",
               "Cyclops", "Minotaur", "Werewolf", "Gnoll"):
@@ -106,21 +114,21 @@ CLASS_VALUES = {50: (35.5, 1.0, 50, 8), 100: (61.5, 1.25, 100, 16), 200: (106.5,
 LOW_LIFE = {"Ghoul": 0.85, "DarkElf": 0.85}
 # Creatures that keep today's wage and life (section 7): MinHP, HP/Level, FeeBase, FeePerLevel (None = no wage)
 KEPT_VALUES = {"Skeleton": (106.5, 1.5, 200, 32), "Lich": (106.5, 1.5, 200, 32),
-               "Kobold": (70.0, 1.0, None, None), "DwarfWorker": (70.0, 1.0, None, None),
-               "Champion": (600.0, 0.0, 0, 0)}
+               "Ziv": (70.0, 1.0, None, None), "DwarfWorker": (70.0, 1.0, None, None),
+               "ShadowLord": (600.0, 0.0, 0, 0)}
 # Mana pool (Mana x ManaPerPoint), Strength and Dexterity at level 1 (values proposal sections 2-4, first estimate;
 # the proposal rounds a pool of 43.75 to 44)
 ATTRIBUTES = {
     "Troll": (10, 30, 20), "Orc": (10, 30, 20), "PitDemon": (40, 25, 20), "Vampire": (70, 10, 25),
     "Cultist": (70, 10, 25), "LizardMan": (60, 20, 20), "Skeleton": (10, 30, 20), "Goblin": (44, 20, 20),
     "Ghoul": (44, 20, 20), "Butcher": (10, 30, 20), "CaveHornet": (44, 20, 20), "Lich": (70, 10, 25),
-    "Banshee": (70, 10, 25), "Witch": (70, 10, 25), "Kobold": (50, 15, 25),
-    "Knight": (10, 30, 20), "Dwarf2": (10, 30, 20), "Paladin": (40, 25, 20), "Priestess": (70, 10, 25),
+    "Banshee": (70, 10, 25), "Witch": (70, 10, 25), "Ziv": (50, 15, 25),
+    "Knight": (10, 30, 20), "DwarfWarrior": (10, 30, 20), "Paladin": (40, 25, 20), "Priestess": (70, 10, 25),
     "Monk": (70, 30, 20), "RunelordDwarf": (60, 20, 20), "Defender": (10, 30, 20), "Adventurer": (44, 20, 20),
     "Hunter": (44, 20, 20), "DarkElf": (44, 20, 20), "Elf": (22.5, 20, 25), "Wizard": (70, 10, 25),
     "DwarfWorker": (50, 15, 25),
     "CrystalGolem": (10, 30, 20), "Cyclops": (10, 30, 20), "Minotaur": (40, 25, 20), "Werewolf": (44, 20, 20),
-    "Gnoll": (22.5, 20, 25), "Gnome": (22.5, 20, 25), "Dragon": (40, 25, 20), "Champion": (40, 25, 20),
+    "Gnoll": (22.5, 20, 25), "Gnome": (22.5, 20, 25), "Dragon": (40, 25, 20), "ShadowLord": (40, 25, 20),
 }
 MANA_POOL_TOLERANCE = 0.5
 # Walking speed set by the plan: Butcher slow (0.5), Werewolf fast (1.2), Crystal Golem slow (at most 0.5)
@@ -165,7 +173,7 @@ TEMPLATE_NAMES["worker"] = ("Digger", "Claimer", "Survivor")
 # Families (D8, D19): family id -> (path name, tier 1-3 names or None when the names stay as today), members
 FAMILIES = {
     "greenskin": ("Greenskin", None, ("Troll", "Orc", "Goblin", "Butcher")),
-    "dwarf": ("Dwarf", None, ("Dwarf2", "RunelordDwarf")),
+    "dwarf": ("Dwarf", None, ("DwarfWarrior", "RunelordDwarf")),
     "undead": ("Undead", None, ("Skeleton", "Lich", "Ghoul", "Banshee")),
     "vermin": ("Vermin", None, ("CaveHornet",)),
     "demon": ("Demon", None, ("PitDemon",)),
@@ -173,7 +181,7 @@ FAMILIES = {
     "human": ("Human", None, ("Knight", "Paladin", "Priestess", "Monk", "Defender", "Adventurer", "Hunter")),
     "arcane": ("Arcane", None, ("Wizard", "Witch", "Gnome")),
     "dragonkin": ("Dragonkin", None, ("LizardMan", "Dragon")),
-    "workfolk": ("Workfolk", None, ("Kobold", "DwarfWorker")),
+    "workfolk": ("Workfolk", None, ("Ziv", "DwarfWorker")),
     "blood": ("Bloodbound", ("Blood Thrift", "Blood Mending", "Thick Blood"), ("Vampire", "Cultist")),
     "beast": ("Beastkin", ("Wild Hide", "Fleet Paws", "Feral Strength"), ("Minotaur", "Werewolf", "Gnoll")),
     "stone": ("Stonekin", ("Stone Skin", "Rock Guard", "Granite Body"), ("CrystalGolem", "Cyclops")),
@@ -188,7 +196,7 @@ _MIGHT = ("SUP_A1", "supporter", "Empowerer", "Aura of Might")
 _WEAK_SPOT = ("SKR_A1", "skirmisher", "Assassin", "Weak Spot")
 _BLAST = ("MRK_C1", "marksman", "Barrager", "Blast Shot")
 PRE_SKILL = {
-    "Knight": _TAUNT, "Dwarf2": _TAUNT, "Paladin": _TAUNT, "Troll": _TAUNT, "Orc": _TAUNT, "PitDemon": _TAUNT,
+    "Knight": _TAUNT, "DwarfWarrior": _TAUNT, "Paladin": _TAUNT, "Troll": _TAUNT, "Orc": _TAUNT, "PitDemon": _TAUNT,
     "CrystalGolem": _TAUNT, "Cyclops": _TAUNT,
     "Monk": _MEND, "Cultist": _MEND, "Priestess": _CIRCLE, "Vampire": _CIRCLE,
     "RunelordDwarf": _MIGHT, "LizardMan": _MIGHT,
@@ -201,7 +209,7 @@ PRE_SKILL = {
     "CaveHornet": ("VRM_1", "family:vermin", "Vermin", "Buzzing Spin"),
     "Dragon": ("DRK_1", "family:dragonkin", "Dragonkin", "Hail of Scales"),
     # Workers keep theirs
-    "Kobold": ("WRK_C1", "worker", "Survival", "Blink"), "DwarfWorker": ("WRK_C1", "worker", "Survival", "Blink"),
+    "Ziv": ("WRK_C1", "worker", "Survival", "Blink"), "DwarfWorker": ("WRK_C1", "worker", "Survival", "Blink"),
 }
 for _name in ROSTER:
     PRE_SKILL.setdefault(_name, None)
@@ -213,7 +221,7 @@ _SINGLE_HEAL = ("HEAL_ALLY", "HEAL_INSTANT")
 _AREA_HEAL = ("HEAL_AREA", "HOT_AREA")
 _AURA = ("AURA_ALLY_Defense", "AURA_ALLY_StrengthChange")
 TIER_FOUR = {
-    "Knight": ("Oath of Steel", _TANK_DEFENCE), "Dwarf2": ("Anvil Stand", _TANK_DEFENCE),
+    "Knight": ("Oath of Steel", _TANK_DEFENCE), "DwarfWarrior": ("Anvil Stand", _TANK_DEFENCE),
     "Troll": ("Mossback", _TANK_DEFENCE), "Orc": ("Iron Will", _TANK_DEFENCE),
     "CrystalGolem": ("Crystal Shell", _TANK_DEFENCE), "Cyclops": ("Giant's Bulwark", _TANK_DEFENCE),
     "Paladin": ("Radiant Circle", _AREA_HEAL), "PitDemon": ("Life Leech", ("DRAIN_HEAL_ALLIES",)),
@@ -233,17 +241,17 @@ TIER_FOUR = {
     "Minotaur": ("Bull Charge", ("STRIKE",)), "Werewolf": ("Blood Moon", _SELF_STRENGTH),
     "Gnoll": ("Spear Hail", ("HAILSTORM",)), "Gnome": ("Bomb Hail", ("EXPLOSION",)),
     # Workers keep theirs
-    "Kobold": ("Gold Rush", ("PASSIVE_dig%",)), "DwarfWorker": ("Mountain Heart", ("PASSIVE_dig%",)),
+    "Ziv": ("Gold Rush", ("PASSIVE_dig%",)), "DwarfWorker": ("Mountain Heart", ("PASSIVE_dig%",)),
 }
 
 # Portal (D5, D7): faction spawn pools by wage class (sections 2-3), workers by spell, prison and crypt
 SPAWN_POOLS = {
     "Keeper": (("Orc", "Cultist", "Ghoul"), ("Goblin", "CaveHornet", "Witch"), ("Troll", "LizardMan", "Banshee"),
                ("PitDemon", "Vampire", "Butcher")),
-    "Hero": (("Knight", "Monk", "Adventurer"), ("Hunter", "DarkElf", "Elf"), ("Dwarf2", "RunelordDwarf", "Wizard"),
+    "Hero": (("Knight", "Monk", "Adventurer"), ("Hunter", "DarkElf", "Elf"), ("DwarfWarrior", "RunelordDwarf", "Wizard"),
              ("Paladin", "Priestess", "Defender")),
 }
-WORKER_CLASS = {"Keeper": "Kobold", "Hero": "DwarfWorker"}
+WORKER_CLASS = {"Keeper": "Ziv", "Hero": "DwarfWorker"}
 PRISON_CLASS, CRYPT_CLASS = "Skeleton", "Lich"
 # Required room of every portal creature and favourite room of every neutral creature (D32; room type ids of
 # rooms.cfg: Torture is the torture chamber)
@@ -252,7 +260,7 @@ REQUIRED_ROOM = {
     "Knight": "TrainingHall",
     "Goblin": "Workshop", "Witch": "HerbGarden", "CaveHornet": "GuardRoom", "Hunter": "GuardRoom", "Elf": "HerbGarden",
     "DarkElf": "Casino",
-    "Troll": "Prison", "LizardMan": "AlchemyLab", "Banshee": "GhostRoom", "Dwarf2": "Workshop",
+    "Troll": "Prison", "LizardMan": "AlchemyLab", "Banshee": "GhostRoom", "DwarfWarrior": "Workshop",
     "RunelordDwarf": "GhostRoom", "Wizard": "AlchemyLab",
     "PitDemon": "Torture", "Vampire": "Crypt", "Butcher": "Temple", "Paladin": "Temple", "Priestess": "Infirmary",
     "Defender": "Prison",

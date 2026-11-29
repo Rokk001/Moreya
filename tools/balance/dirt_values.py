@@ -111,12 +111,12 @@ def read_key(path, key):
     raise SystemExit(str(path) + ': key ' + key + ' missing')
 
 
-# Returns the ClaimRate of the Kobold (the cleaning worker of the reference) from creatures.cfg.
+# Returns the ClaimRate of the Ziv (the cleaning worker of the reference) from creatures.cfg.
 def read_claim_rate():
     text = config_text(ROOT / 'config' / 'creatures.cfg')
-    match = re.search(r'\[Creature\]\s*Name\s+Kobold\b.*?ClaimRate\s+([0-9.]+)', text, re.S)
+    match = re.search(r'\[Creature\]\s*Name\s+Ziv\b.*?ClaimRate\s+([0-9.]+)', text, re.S)
     if match is None:
-        raise SystemExit('creatures.cfg: Kobold ClaimRate missing')
+        raise SystemExit('creatures.cfg: Ziv ClaimRate missing')
     return float(match.group(1))
 
 

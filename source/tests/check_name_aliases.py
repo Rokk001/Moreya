@@ -30,14 +30,18 @@ def fnv(name):
 assert "14695981039346656037ULL" in alias_src and "1099511628211ULL" in alias_src, "hash constants changed"
 assert "std::tolower" in alias_src, "names are not lowercased before hashing"
 
-ENTRY = r'\{\s*0x([0-9a-f]{16})ULL,\s*"([A-Za-z0-9]+)"\s*\}'
-# The general table ALIASES and the table of the removed creature classes are read apart
+ENTRY = r'\{\s*0x([0-9a-f]{16})ULL,\s*"([A-Za-z0-9_.]+)"\s*\}'
+# The general table ALIASES, the table of the removed and renamed creature classes and the table of the renamed
+# creature models are read apart
 general_src = alias_src.split("const AliasEntry ALIASES[] =", 1)[1].split("};", 1)[0]
 creature_src = alias_src.split("const AliasEntry CREATURE_CLASS_ALIASES[] =", 1)[1].split("};", 1)[0]
+mesh_src = alias_src.split("const AliasEntry CREATURE_MESH_ALIASES[] =", 1)[1].split("};", 1)[0]
 table = {int(h, 16): n for h, n in re.findall(ENTRY, general_src)}
 creature_table = {int(h, 16): n for h, n in re.findall(ENTRY, creature_src)}
+mesh_table = {int(h, 16): n for h, n in re.findall(ENTRY, mesh_src)}
 assert len(table) >= 29, f"alias table has {len(table)} entries"
-assert len(re.findall(ENTRY, alias_src)) == len(table) + len(creature_table), "an alias entry outside the two tables"
+assert len(re.findall(ENTRY, alias_src)) == len(table) + len(creature_table) + len(mesh_table), \
+    "an alias entry outside the three tables"
 
 # Old names from fragments
 a, b, c, d, e = "Turn" + "coat", "Chi" + "cken", "Guard" + "Post", "Bra" + "ced", "Ma" + "gic"
@@ -60,6 +64,13 @@ cases["trap" + c] = "trapWatchBanner"
 cases[v + "BonusPerTile"] = "ManaWellBonusPerTile"
 cases["RoomConvert" + "Refer" + "ence" + "ClaimRate"] = "RoomConvertClaimRate"
 cases[v + "Ground"] = "manaWellGround"
+# Equipment and item lines renamed with the creature roster (ROSTER-INTERNAL-NAMES: worker pick, dwarf warrior hammer,
+# the four Stonekin items formerly named after the removed family)
+w, f = "Ko" + "bold", "Dwarf" + "2"
+cases[w + "Pick"] = "ZivPick"
+cases["BasicHammer" + f] = "BasicHammerDwarfWarrior"
+for s in ("Head", "Armour", "Boots", "Ring"):
+    cases["TN" + "T_" + s] = "STN_" + s
 
 for old, new in cases.items():
     # lookup is case-insensitive
@@ -96,7 +107,11 @@ def count(path, text):
 
 assert count("source/creatureeffect/CreatureEffectManager.cpp", "NameAliases::resolve(") == 1
 assert count("source/game/SkillType.cpp", "NameAliases::resolve(") == 1
-assert count("source/utils/ConfigManager.cpp", "NameAliases::resolve(") == 5
+assert count("source/utils/ConfigManager.cpp", "NameAliases::resolve(") == 6
+# equipment and item lines of older files: the equipment lookup and both item lookups
+assert count("source/gamemap/GameMap.cpp", "NameAliases::resolve(") == 2
+assert count("source/entities/Creature.cpp", "NameAliases::resolveCreatureMesh(getMeshName())") == 1
+assert count("source/entities/DirtPileEntity.cpp", "NameAliases::resolveCreatureClass(creatureClass)") == 1
 # Seat block of an older savegame: the tile visual tags are read through the alias table, written with the new name
 seat_src = (repo / "source/game/Seat.cpp").read_text(encoding="utf-8")
 assert seat_src.count("resolveTileVisualTag(") == 3, "Seat tile visual tags are not resolved"
@@ -124,19 +139,31 @@ creature_cases = {
     "Sli" + "me": "DarkElf", "Dwarf" + "1": "Hunter", "Nature" + "Monster": "Paladin", "Sca" + "rab": "Priestess",
     "Tentacle" + "Albine": "CrystalGolem", "Tentacle" + "Green": "Cyclops", "Kre" + "atur": "Minotaur",
     "Wy" + "vern": "Werewolf",
+    # renamed classes of the roster (ROSTER-INTERNAL-NAMES): 3 classes
+    w: "Ziv", f: "DwarfWarrior", "Cham" + "pion": "ShadowLord",
 }
-assert len(creature_cases) == 12 and len(creature_table) == 12, f"{len(creature_table)} creature class entries"
+assert len(creature_cases) == 15 and len(creature_table) == 15, f"{len(creature_table)} creature class entries"
 for old, new in creature_cases.items():
     for variant in (old, old.lower(), old.upper()):
         assert creature_table.get(fnv(variant)) == new, f"removed class {variant} does not resolve to {new}"
         assert fnv(variant) not in table, f"removed class {variant} must not be in the general table"
+# The generic word of the summon mechanic and its config key stays untouched by the general table
+assert fnv("Cham" + "pion") not in table and fnv("Summon" + "Cham" + "pion" + "Price") not in table
+# Renamed creature model files of older savegames and levels: 3 models
+mesh_cases = {w + ".mesh": "Ziv.mesh", "Dwarf" + "1.mesh": "DwarfWorker.mesh", f + ".mesh": "DwarfWarrior.mesh"}
+assert len(mesh_cases) == 3 and len(mesh_table) == 3, f"{len(mesh_table)} creature model entries"
+for old, new in mesh_cases.items():
+    for variant in (old, old.lower(), old.upper()):
+        assert mesh_table.get(fnv(variant)) == new, f"old model {variant} does not resolve to {new}"
+assert "lookUp(CREATURE_MESH_ALIASES" in alias_src, "resolveCreatureMesh reads the creature model table"
 # The classes of the roster keep their names (36 creatures)
-ROSTER = ("Knight Dwarf2 Paladin Priestess Monk RunelordDwarf Defender Adventurer Hunter DarkElf Elf Wizard DwarfWorker "
-          "Troll Orc PitDemon Vampire Cultist LizardMan Skeleton Goblin Ghoul Butcher CaveHornet Lich Banshee Witch "
-          "Kobold CrystalGolem Cyclops Minotaur Werewolf Gnoll Gnome Dragon Champion").split()
+ROSTER = ("Knight DwarfWarrior Paladin Priestess Monk RunelordDwarf Defender Adventurer Hunter DarkElf Elf Wizard "
+          "DwarfWorker Troll Orc PitDemon Vampire Cultist LizardMan Skeleton Goblin Ghoul Butcher CaveHornet Lich Banshee "
+          "Witch Ziv CrystalGolem Cyclops Minotaur Werewolf Gnoll Gnome Dragon ShadowLord").split()
 assert len(ROSTER) == 36
 for name in ROSTER + ["DefaultWorker", ""]:
     assert fnv(name) not in creature_table and fnv(name) not in table, f"{name!r} would be changed"
+    assert fnv(name + ".mesh") not in mesh_table, f"{name}.mesh would be changed"
 assert "lookUp(CREATURE_CLASS_ALIASES" in alias_src, "resolveCreatureClass reads the creature class table"
 assert 'SIDE_MOVED_CLASS = "DarkElf"' in alias_src and 'SIDE_SUCCESSOR_CLASS = "Banshee"' in alias_src
 

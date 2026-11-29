@@ -23,6 +23,7 @@
 #include "network/ODPacket.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
+#include "utils/NameAliases.h"
 
 #include <istream>
 #include <ostream>
@@ -271,7 +272,8 @@ void DirtPileEntity::exportToSaveStream(std::ostream& os) const
            << "\t" << getRotationAngle() << "\t" << mBoneScale;
 }
 
-//! \brief Restores dirt and any saved collapsed skeleton pose.
+//! \brief Restores dirt and any saved collapsed skeleton pose; a removed or renamed class of an older file is read as
+//! its successor or current name.
 bool DirtPileEntity::importFromSaveStream(GameMap* gameMap, std::istream& is)
 {
     std::string kindText;
@@ -289,6 +291,8 @@ bool DirtPileEntity::importFromSaveStream(GameMap* gameMap, std::istream& is)
 
     if(creatureClass == NO_CLASS_TEXT)
         creatureClass.clear();
+    else
+        creatureClass = NameAliases::resolveCreatureClass(creatureClass);
 
     if(gameMap->getTile(x, y) == nullptr)
         return false;

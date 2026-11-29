@@ -10,7 +10,7 @@ CR13: each of the 36 creatures has its portrait materials/textures/portrait-<Mes
 the profile card and the Dungeonbook; the hand icon is the square crop of the same picture) and a Dungeonbook entry:
 a shown class name and a job line in config/social-texts.cfg and a name group of config/social-names.cfg. No removed
 creature has a portrait, a portrait prompt record (materials/portraits/<Mesh>.md), a tint entry in
-config/portrait-tints.cfg, a job line or a name group; the model Dwarf1.mesh stays as the hero worker's.
+config/portrait-tints.cfg, a job line or a name group; the model DwarfWorker.mesh stays as the hero worker's.
 
 An Ogre skeleton stores the name of a clip as plain text after the animation chunk id (0x4000, little endian) and the
 chunk length; the check searches for that pattern. The expected values are the fixed data of

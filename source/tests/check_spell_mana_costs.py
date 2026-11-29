@@ -64,10 +64,10 @@ if WITH_CONTENT:
         match = re.search(r"^\s+PossessManaCost\s+(\d+)\s*$", block, re.M)
         assert match, f"{name} has no PossessManaCost"
         costs[name] = int(match.group(1))
-    for name in ("Kobold", "DwarfWorker"):
+    for name in ("Ziv", "DwarfWorker"):
         assert costs[name] == 0, f"{name} (worker) possesses for free"
     # Roster change (CREATURE-ROSTER W4a): 0.8 x FeeBase of the new wage classes
-    for name, value in {"Skeleton": 160, "Hunter": 80, "Dwarf2": 160, "Goblin": 80, "Troll": 160, "Monk": 40,
+    for name, value in {"Skeleton": 160, "Hunter": 80, "DwarfWarrior": 160, "Goblin": 80, "Troll": 160, "Monk": 40,
                         "Wizard": 160, "DarkElf": 80, "Elf": 80, "Orc": 40, "Knight": 40, "Dragon": 320}.items():
         assert costs[name] == value, f"{name} is {costs[name]}, expected {value}"
 action = (repo / "source/creatureaction/CreatureActionPossessed.cpp").read_text()

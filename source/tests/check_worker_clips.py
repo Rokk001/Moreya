@@ -14,14 +14,14 @@ sys.path.insert(0, str(root / 'scripts'))
 import content_packages  # noqa: E402
 WORKER_CLIPS = ('PickUp', 'PutDown', 'Toss', 'Pat', 'Hammer', 'Shove', 'Panic', 'Cheer', 'Sweep', 'Sharpen', 'Lean', 'Rest')
 OLD_CLIPS = ('Idle', 'Walk', 'Attack1', 'Die', 'Dig', 'Claim', 'Drag')
-FILES = ['config/creatureReactions.cfg', 'models/Dwarf1.skeleton', 'models/Kobold.skeleton']
+FILES = ['config/creatureReactions.cfg', 'models/DwarfWorker.skeleton', 'models/Ziv.skeleton']
 found = {relative: content_packages.data_file(root, relative) for relative in FILES}
 
 if None in found.values():
     content_packages.unchecked('check_worker_clips', [relative for relative, path in found.items() if path is None])
 else:
     cfg = found['config/creatureReactions.cfg'].read_text(encoding='utf-8')
-    skeletons = {name: found['models/' + name + '.skeleton'].read_bytes() for name in ('Dwarf1', 'Kobold')}
+    skeletons = {name: found['models/' + name + '.skeleton'].read_bytes() for name in ('DwarfWorker', 'Ziv')}
 
     used = set()
     for match in re.finditer(r'\[Event\](.*?)\[/Event\]', cfg, re.S):

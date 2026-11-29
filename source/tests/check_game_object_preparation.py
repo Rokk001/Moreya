@@ -63,7 +63,9 @@ def mesh_exists(name):
 # feature/keeper-weapons)
 # 230 since Wand.mesh was removed with the wand (Mario 2026-11-27; counted on feature/drop-items-roster; was 231)
 # 229 since Crossbow.mesh was removed with the crossbow (Mario 2026-11-27; counted on feature/drop-items-roster; was 230)
-LISTED = 229
+# 215 since the models, the bed and the piles of removed creatures left preparedobjects.cfg (counted on
+# fix/roster-internal-names; was 229)
+LISTED = 215
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')
@@ -134,7 +136,7 @@ def coverage():
 def rejected_stalls(render_manager, with_list=True):
     """The first-use work of the two stalls the owner rejected in build 61 (367.97 ms in the minute to 18:44:39,
     780.06 ms in the minute to 18:45:39 of 2026-11-11) is done during the map load: the first BloodStain and the first
-    GoblinBed of that session are listed objects, and the contour and hover copies created then (Kobold green, Roach
+    GoblinBed of that session are listed objects, and the contour and hover copies created then (Ziv green, Roach
     red, "couldn't find ... cloning") are made for every configured creature and every seat before play. Without the
     content (with_list False) the listed objects are not checked, only the code."""
     if with_list:

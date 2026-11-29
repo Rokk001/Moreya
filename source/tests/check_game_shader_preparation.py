@@ -11,7 +11,7 @@ Owner check of build 61 (decisions 1072 and 1079): frames of 368 ms and 780 ms d
    and compiled their generated shaders in that frame (Ogre.log of build 61: CreatureEmote_Steam, new fragment shader,
    184 ms frame). They are prepared during the map load, after the light count is fixed.
 3. The contour copy of a creature material for a seat colour and its brighter copy were made the first time a creature
-   of that seat appeared or the hand was over it (18:43:59 Kobold green, 18:45:02 and 18:45:24 Roach red in the owner
+   of that seat appeared or the hand was over it (18:43:59 Ziv green, 18:45:02 and 18:45:24 Roach red in the owner
    log). The first creature with a material now makes the copies for every seat.
 
 The material scripts are read from the public tree and from the content packages (scripts/content_packages.py); without

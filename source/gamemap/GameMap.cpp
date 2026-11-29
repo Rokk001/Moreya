@@ -697,7 +697,8 @@ void GameMap::addItemDefinition(const ItemDefinition* definition)
     mItemDefinitions.push_back(definition);
 }
 
-//! \brief Looks up an item line in this map's authoritative catalogue.
+//! \brief Looks up an item line in this map's authoritative catalogue; an item of an older file is found under its
+//! current id.
 const ItemDefinition* GameMap::getItemDefinition(const std::string& id) const
 {
     for(const ItemDefinition* definition : mItemDefinitions)
@@ -705,6 +706,10 @@ const ItemDefinition* GameMap::getItemDefinition(const std::string& id) const
         if(definition->getId() == id)
             return definition;
     }
+    // An item line of an older file under its former id
+    const std::string current = NameAliases::resolve(id);
+    if(current != id)
+        return getItemDefinition(current);
     return nullptr;
 }
 
@@ -970,6 +975,8 @@ const Weapon* GameMap::getWeapon(int index)
     return def.first;
 }
 
+//! \brief Returns the equipment of that name; an equipment of an older file under its former name is found under its
+//! current name (NameAliases::resolve).
 const Weapon* GameMap::getWeapon(const std::string& name)
 {
     for (std::pair<const Weapon*,Weapon*>& def : mWeapons)
@@ -983,6 +990,9 @@ const Weapon* GameMap::getWeapon(const std::string& name)
             return def.first;
     }
 
+    const std::string current = NameAliases::resolve(name);
+    if(current != name)
+        return getWeapon(current);
     return nullptr;
 }
 

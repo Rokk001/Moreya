@@ -38,7 +38,7 @@ def scale_xml(source, target, factor, skeleton=False):
 def main():
     for folder in ('xml','logs','orig','prev'):
         (WORK/folder).mkdir(parents=True,exist_ok=True)
-    for original,name,factor in (('BasicAxe','BasicAxeOrc',1.55),('BasicHammer','BasicHammerDwarf2',.74),('Staff','StaffLich',1.54)):
+    for original,name,factor in (('BasicAxe','BasicAxeOrc',1.55),('BasicHammer','BasicHammerDwarfWarrior',.74),('Staff','StaffLich',1.54)):
         source=WORK/'xml'/(original+'.mesh.xml')
         target=WORK/'xml'/(name+'.mesh.xml')
         convert(ROOT/'models'/(original+'.mesh'),source)
