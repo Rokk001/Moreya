@@ -205,13 +205,22 @@ for path in files:
     # The rows of the toilet seat and its source stand in the CREDITS of the content repository
     if room_packages.is_missing_packaged(root, path) or (not TOILET and 'ToiletSeat' in path):
         continue
+    # The generators are code: the CREDITS header covers every code file, so the generator itself must be present
+    if path.startswith('tools/'):
+        assert (root / path).is_file(), path + ' is missing'
+        continue
     # The rows of the files of the content packages and of their asset sources stand in the CREDITS of the content
     # repository: without the content a row that is not in the public CREDITS is not checked
     if not HAS_CONTENT and not path.startswith('tools/') and not credited(path):
         content_packages.unchecked('check_dirt_assets', ['CREDITS row of ' + path])
         continue
     assert credited(path), 'CREDITS has no row for ' + path
-assert re.search(r'^gui/ODIcons\.png \(ToiletButton\)', credits, re.M), 'CREDITS row for the toilet icon'
+# The toilet icon is content (interface package): its row stands in the CREDITS of the content repository; without the
+# content it is not checked
+if HAS_CONTENT:
+    assert re.search(r'^gui/ODIcons\.png \(ToiletButton\)', credits, re.M), 'CREDITS row for the toilet icon'
+else:
+    content_packages.unchecked('check_dirt_assets', ['CREDITS row of the toilet icon'])
 for skeleton in sorted(set(skeletons.values())):
     if not HAS_CONTENT and not re.search(r'^models/' + re.escape(skeleton) + r' \(clip', credits, re.M | re.I):
         # the row may stand in the CREDITS of the content repository

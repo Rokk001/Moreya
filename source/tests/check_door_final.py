@@ -64,8 +64,9 @@ else:
                 problems.append("%s.skeleton lacks the clip %s" % (name, clip.decode()))
         if "models/%s.skeleton" % name not in credits:
             problems.append("models/%s.skeleton is not in CREDITS" % name)
-if "tools/blender-assets/door_skeletons.py" not in credits:
-    problems.append("door_skeletons.py is not in CREDITS")
+# The rig tool is code: the CREDITS header covers every code file, so the tool itself must be present
+if not os.path.isfile(os.path.join(ROOT, "tools", "blender-assets", "door_skeletons.py")):
+    problems.append("tools/blender-assets/door_skeletons.py is missing")
 if HAS_CONTENT and b"Collapse" not in read("models", "WoodenDoor.skeleton", binary=True):
     problems.append("WoodenDoor.skeleton lost its clips")
 

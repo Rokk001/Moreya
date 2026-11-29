@@ -210,7 +210,10 @@ def check_assets():
             absent.append(path)  # a file of a content package and its row are not checked without the content
             continue
         assert data(path).is_file(), path
-        assert re.search(r'^' + re.escape(path) + r'\s+', credits, re.M), 'Missing credit: ' + path
+        # Code and text files of the public tree (tools, checks, material scripts) are covered by the header of the
+        # public CREDITS; every asset file needs its own row
+        public_text = path.endswith(('.py', '.material')) and (ROOT / path).is_file()
+        assert public_text or re.search(r'^' + re.escape(path) + r'\s+', credits, re.M), 'Missing credit: ' + path
     if absent:
         content_packages.unchecked('check_creature_armament', absent)
         return

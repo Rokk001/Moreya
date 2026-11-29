@@ -31,7 +31,7 @@ for family in families if SOUNDS_PRESENT else ():
         assert ogg.stat().st_size > 1000, ogg
         assert ogg.stat().st_size < 60000, ogg
         assert 'sounds/Spatial/Rooms/Hatchery/%s/%s' % (family, ogg.name) in credits, ogg.name
-assert 'tools/hatchery/gen_hatchery_sounds.py' in credits
+# The generator is code: the CREDITS header covers every code file, so the generator itself must be present
 assert (root / 'tools/hatchery/gen_hatchery_sounds.py').exists()
 
 # The server plays them through the room sound message (family "Rooms/Hatchery/<Family>")

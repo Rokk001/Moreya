@@ -89,10 +89,13 @@ def main():
     assert not content or 'LichVerminShell' in credits, 'CREDITS has no row for the vermin materials'
     assert 'LichBeetleModel' not in materials and 'LichBeetle.png' not in materials, 'the 2D beetle materials must be gone'
 
-    for entry in ('models/skeleton.skeleton (new Die clip)', 'models/lich.skeleton (new Die clip)',
-                  'models/Pile_Skeleton.mesh (bone heap)', 'materials/textures/Pile_Skeleton.png'):
-        # The rows of the bone heap moved with its files into the CREDITS of the content repository
-        assert entry in credits or (not content and 'Pile_Skeleton' in entry), 'CREDITS has no entry ' + entry
+    for entry in ('models/skeleton.skeleton', 'models/lich.skeleton', 'models/Pile_Skeleton.mesh',
+                  'materials/textures/Pile_Skeleton.png'):
+        # The skeletons of Skelett and Lich (with their Die clips) and the bone heap are content: their rows stand in the
+        # CREDITS of the content repository; without the content they are not checked
+        assert entry in credits or not content, 'CREDITS has no entry ' + entry
+    # The bone heap keeps the skeleton material of the original project, whose texture stays public with its row
+    assert 'materials/textures/undead_color.png' in credits, 'CREDITS has no entry materials/textures/undead_color.png'
 
     if content:
         pile = data_path('models/Pile_Skeleton.mesh').read_bytes()
