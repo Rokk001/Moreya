@@ -21,7 +21,9 @@ repo = Path(__file__).resolve().parents[2]
 # Fixed expected values, counted once on this branch
 # SHA-256 of the bodies of the server shot on origin/main: the launch of the arrow missile and the attack that starts
 # it stay exactly as they are, so hit, damage and timing are unchanged
-MISSILE_LAUNCH_SHA256 = 'c7c9904c25b9df1055eb30930481c1dff4dc13a65ef8480491b8944d6e24817b'
+# (counted again on 2026-11-30 after merging the branch with main: main changed the launch since, the bow string still
+# leaves it as it is)
+MISSILE_LAUNCH_SHA256 = 'b73b13f7d580baaadcf2940be9230930ac06b851a84ac77d90d2216d5010202c'
 USE_ATTACK_SHA256 = '12d7ace1ef4009db4b93bc05634c1a4c9d3909b2e7c824ccb1918598e196d876'
 # The cycle constants of BowStringVisuals (game seconds and the largest draw speed)
 SHOT_MEMORY = 10.0
