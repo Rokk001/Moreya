@@ -113,6 +113,8 @@ Seat::Seat(GameMap* gameMap) :
     mWorkerPopCountdown(-1.0),
     mHeartDefenceActive(false),
     mHeartDefenceHeartDamaged(false),
+    mHeartAttackedByHeroes(false),
+    mMusicThreatSent(0),
     mDefaultWorkerClass(nullptr),
     mTeamIndex(0),
     mIsDebuggingVision(false),

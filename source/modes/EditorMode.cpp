@@ -539,6 +539,7 @@ EditorMode::EditorMode(ModeManager* modeManager):
     syncTabButtonTooltips(Gui::EDITOR);
 }
 
+//! \brief Opens the editor interface; the menu track goes on (or starts) in the editor.
 void EditorMode::activate()
 {
     // Loads the corresponding Gui sheet.
@@ -581,8 +582,8 @@ void EditorMode::activate()
     
     giveFocus();
 
-    // Stop the game music.
-    MusicPlayer::getSingleton().stop();
+    // Stop the game music: the editor plays the menu track, which goes on from the editor menus without restarting.
+    MusicPlayer::getSingleton().play(ConfigManager::getSingleton().getMainMenuMusic());
 
     // By default, we set the current seat id to the connected player
     Player* player = mGameMap->getLocalPlayer();
@@ -3318,8 +3319,8 @@ bool EditorMode::launchNewLevelPressed(const CEGUI::EventArgs&)
     // We create some basic map at first. The map maker will be able to add/edit map properties
     // once the map editor has run.
     gameMap->setTileSetName(std::string()); // default one.
-    gameMap->setLevelMusicFile("Searching_yd.ogg");
-    gameMap->setLevelFightMusicFile("TheDarkAmulet_MP.ogg");
+    gameMap->setLevelMusicFile(MusicRules::CALM_POOL);
+    gameMap->setLevelFightMusicFile(MusicRules::BATTLE_POOL);
     Seat* seat = new Seat(gameMap);
     seat->setId(1);
     seat->setTeamId(1);

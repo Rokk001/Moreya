@@ -1078,6 +1078,27 @@ bool RaidManager::isStanding(const std::string& creatureName) const
         (creature->getSeat() != nullptr) && !CombatGroupManager::isKeeperSeat(creature->getSeat());
 }
 
+//! \brief An arrived raid group with a standing member.
+bool RaidManager::isRaidGroupInLevel() const
+{
+    if(!mHasGate)
+        return false;
+
+    for(std::vector<RaidGroupData>::const_iterator group = mGroups.begin(); group != mGroups.end(); ++group)
+    {
+        if(!group->mArrived)
+            continue;
+
+        for(std::vector<std::string>::const_iterator name = group->mSpawned.begin(); name != group->mSpawned.end();
+            ++name)
+        {
+            if(isStanding(*name))
+                return true;
+        }
+    }
+    return false;
+}
+
 //! \brief On a tile of the gate room or within RaidGateArrivalTiles of the gate tile.
 bool RaidManager::isAtGate(const Creature& creature) const
 {

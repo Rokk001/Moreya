@@ -65,6 +65,9 @@ struct Seat {
  Player* player=nullptr;
  bool mHeartDefenceActive=false;
  bool mHeartDefenceHeartDamaged=false;
+ // The boss music: a creature of a hero seat at the heart (the probe marks such seats with hero)
+ bool mHeartAttackedByHeroes=false;
+ bool hero=false;
  Seat(int t):team(t){}
  Player* getPlayer()const{return player;}
  bool getHeartDefenceActive()const{return mHeartDefenceActive;}
@@ -72,6 +75,8 @@ struct Seat {
  bool isAlliedSeat(const Seat* other)const
  {return other!=nullptr&&(other==this||other->team==team);}
 };
+// Stands in for the hero faction test of the sandbox mode
+struct SandboxMode {static bool isHeroSeat(const Seat* seat){return seat!=nullptr&&seat->hero;}};
 struct Creature {
  Seat* seat;bool alive=true;bool onMap=true;Tile* tile;
  int koCounter=0;bool contained=false;
@@ -235,6 +240,14 @@ int main(){
   "a damaged heart is in defence with the heart damaged");
  t=map.getHeartDefenceTargetTile(runner,&owner);
  check(t==&heart,"with a damaged heart the runner goes to the heart");
+ check(!owner.mHeartAttackedByHeroes,"an enemy of a keeper seat is no hero attack");
+ // A creature of a hero seat at the heart: heroes attack the heart (boss music)
+ enemySeat.hero=true;
+ map.updateSeatHeartDefense(&owner);
+ check(owner.mHeartAttackedByHeroes,"a hero within reach of the heart is a hero attack");
+ enemySeat.hero=false;
+ map.updateSeatHeartDefense(&owner);
+ check(!owner.mHeartAttackedByHeroes,"the hero attack ends with the hero");
  std::cout<<"CHECKS="<<checks<<" FAILURES="<<failures<<"\n";return failures?1:0;
 }
 """

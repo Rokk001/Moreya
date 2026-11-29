@@ -2,8 +2,8 @@ OpenDungeons_Version:0.7.1  # The version of OpenDungeons which created this fil
 [Info]
 Name	@level.testcreatureshowcase.name
 Description	@level.testcreatureshowcase.description
-Music	Searching_yd.ogg
-FightMusic	TheDarkAmulet_MP.ogg
+Music	calm
+FightMusic	battle
 Sandbox	1
 [/Info]
 [Seats]

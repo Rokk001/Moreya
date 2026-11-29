@@ -449,7 +449,8 @@ bool MenuModeCampaign::loadCampaign()
     return true;
 }
 
-//! \brief Opens the campaign map and logs when a lost-level message is shown.
+//! \brief Opens the campaign map and logs when a lost-level message is shown. The menu track plays, after the win
+//! that ends the campaign the campaign end jingle instead.
 void MenuModeCampaign::activate()
 {
     // Loads the corresponding Gui sheet.
@@ -457,8 +458,12 @@ void MenuModeCampaign::activate()
 
     giveFocus();
 
-    // Play the main menu music
-    MusicPlayer::getSingleton().play(ConfigManager::getSingleton().getMainMenuMusic());
+    // Play the main menu music; the campaign end message gets the campaign end jingle once (the main menu that follows
+    // plays the menu track again)
+    if(Campaign::getSingleton().isPlayedLevelCampaignEnd())
+        MusicPlayer::getSingleton().playOnce(MusicRules::CAMPAIGN_END_JINGLE);
+    else
+        MusicPlayer::getSingleton().play(ConfigManager::getSingleton().getMainMenuMusic());
 
     // We may come from a finished game: show the menu scene and clean the map
     GameMap* gameMap = ODFrameListener::getSingleton().getClientGameMap();

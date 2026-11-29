@@ -1045,8 +1045,10 @@ void GameMode::activate()
 
     giveFocus();
 
-    // Play the game music.
-    MusicPlayer::getSingleton().play(mGameMap->getLevelMusicFile()); // in game music
+    // Play the game music: the calm and battle pools of the level entries; a level resumed from another mode (like
+    // console) goes on with its fight, its threat and its ended state (reset when the client joins a game).
+    MusicPlayer::getSingleton().startLevelMusic(mGameMap->getLevelMusicFile(),
+        mGameMap->getLevelFightMusicFile()); // in game music
 
     if(mGameMap->getTurnNumber() != -1)
     {
