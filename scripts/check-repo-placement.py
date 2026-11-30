@@ -64,8 +64,8 @@ def misplaced(kind, path):
         if ext in CODE_EXTS:
             return NAMES[GAME]
         return None
-    # Text repository: rule texts at the root, plans and state below docs-internal, Mario's private tools below tools/,
-    # the HaiveQueen inbox.
+    # Text repository: rule texts at the root, plans and state below docs-internal, Mario's private tools below tools/.
+    # HaiveQueen files (.haivequeen/) belong in no Moreya repository.
     if p.startswith("tools/") and ext not in CONTENT_EXTS:
         return None
     if ext in CODE_EXTS:
@@ -76,7 +76,9 @@ def misplaced(kind, path):
         return NAMES[CONTENT] + " or G:"
     if len(parts) == 1:
         return None if (ext in TEXT_EXTS or name == ".gitignore") else NAMES[GAME]
-    if parts[0] in ("docs-internal", ".haivequeen") and (ext in TEXT_EXTS or name == ".gitignore"):
+    if parts[0] == ".haivequeen":
+        return "HaiveQueen-Internal (HaiveQueen files belong in no Moreya repository)"
+    if parts[0] == "docs-internal" and (ext in TEXT_EXTS or name == ".gitignore"):
         return None
     return NAMES[INTERNAL] + " tools/ (private tool) or nowhere (work leftovers)"
 
@@ -153,7 +155,7 @@ def self_test():
         (INTERNAL, "tools/x/build.py", False), (INTERNAL, "tools/x/sheet.png", True), (INTERNAL, "anim-work/run.py", True),
         (INTERNAL, "anim-work/scan.json", True), (INTERNAL, "docs-internal/projects/g-share/g_store_check.py", False),
         (INTERNAL, "docs-internal/projects/x/PLAN.md", False), (INTERNAL, "README-REPOS.md", False),
-        (INTERNAL, "docs-internal/x.png", True), (INTERNAL, ".haivequeen/inbox/a.toml", False),
+        (INTERNAL, "docs-internal/x.png", True), (INTERNAL, ".haivequeen/inbox/a.toml", True),
         (GAME, "models/New.mesh", True), (GAME, "materials/textures/New.png", True),
         (GAME, "source/Game.cpp", False), (GAME, "tools/x/build.py", False), (GAME, "dist/hicolor/a.png", False),
         (GAME, "docs/internal/PLAN.md", True), (GAME, "assets/a.blend", True),
