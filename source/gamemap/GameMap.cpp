@@ -77,6 +77,7 @@
 #include "spells/Spell.h"
 #include "sound/SoundEffectsManager.h"
 #include "sound/KeeperLines.h"
+#include "sound/MusicRules.h"
 #include "traps/Trap.h"
 #include "traps/TrapType.h"
 #include "traps/TrapManager.h"
@@ -89,6 +90,7 @@
 #include "utils/Translation.h"
 
 #include "ODApplication.h"
+#include "sound/SoundEvents.h"
 
 #include <OgreAxisAlignedBox.h>
 #include <OgreEntity.h>
@@ -695,7 +697,8 @@ void GameMap::addItemDefinition(const ItemDefinition* definition)
     mItemDefinitions.push_back(definition);
 }
 
-//! \brief Looks up an item line in this map's authoritative catalogue.
+//! \brief Looks up an item line in this map's authoritative catalogue; an item of an older file is found under its
+//! current id.
 const ItemDefinition* GameMap::getItemDefinition(const std::string& id) const
 {
     for(const ItemDefinition* definition : mItemDefinitions)
@@ -703,6 +706,10 @@ const ItemDefinition* GameMap::getItemDefinition(const std::string& id) const
         if(definition->getId() == id)
             return definition;
     }
+    // An item line of an older file under its former id
+    const std::string current = NameAliases::resolve(id);
+    if(current != id)
+        return getItemDefinition(current);
     return nullptr;
 }
 
@@ -968,6 +975,8 @@ const Weapon* GameMap::getWeapon(int index)
     return def.first;
 }
 
+//! \brief Returns the equipment of that name; an equipment of an older file under its former name is found under its
+//! current name (NameAliases::resolve).
 const Weapon* GameMap::getWeapon(const std::string& name)
 {
     for (std::pair<const Weapon*,Weapon*>& def : mWeapons)
@@ -981,6 +990,9 @@ const Weapon* GameMap::getWeapon(const std::string& name)
             return def.first;
     }
 
+    const std::string current = NameAliases::resolve(name);
+    if(current != name)
+        return getWeapon(current);
     return nullptr;
 }
 
@@ -2647,6 +2659,8 @@ void GameMap::updateSeatAutoWorkers(Seat* seat, double timeSinceLastTurn)
     }
 }
 
+//! \brief Starts and ends the heart defence of the seat and notes whether heroes are among the enemies at the heart;
+//! when it starts, a human keeper hears the alarm sting and the keeper line.
 void GameMap::updateSeatHeartDefense(Seat* seat)
 {
     // Only a living heart is defended
@@ -2671,12 +2685,15 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         // No living heart: no defence, and a running defence ends
         seat->mHeartDefenceActive = false;
         seat->mHeartDefenceHeartDamaged = false;
+        seat->mHeartAttackedByHeroes = false;
         return;
     }
 
-    // The nearest living enemy creature in range of the heart
+    // The nearest living enemy creature in range of the heart; a hero among the enemies in range means heroes attack
+    // the heart (the boss music of the keeper)
     Tile* nearestEnemyTile = nullptr;
     int nearestDistanceSquared = heartDefenceRangeSquared() + 1;
+    bool heroInRange = false;
     for (Creature* creature : getCreatures())
     {
         if (creature == nullptr)
@@ -2693,12 +2710,15 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         if (creatureTile == nullptr)
             continue;
         const int distanceSquared = Pathfinding::squaredDistanceTile(*heartTile, *creatureTile);
+        if ((distanceSquared <= heartDefenceRangeSquared()) && SandboxMode::isHeroSeat(creature->getSeat()))
+            heroInRange = true;
         if (distanceSquared < nearestDistanceSquared)
         {
             nearestDistanceSquared = distanceSquared;
             nearestEnemyTile = creatureTile;
         }
     }
+    seat->mHeartAttackedByHeroes = heroInRange;
 
     if (nearestEnemyTile == nullptr)
     {
@@ -2721,6 +2741,7 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         {
             std::vector<Seat*> seats;
             seats.push_back(seat);
+            fireRelativeSound(seats, SoundInterface::UnderAttack);
             fireRelativeSound(seats, SoundRelativeKeeperStatements::HeartUnderAttack);
         }
     }
@@ -4890,13 +4911,27 @@ void GameMap::setScriptWaveCountdown(int64_t seconds)
     mLevelScript->setWaveCountdownSeconds(elapsedSeconds + seconds);
 }
 
-//! \brief Sends the time limit, the wave countdown and the raid countdown with the state of the gate to every human
-//! player when one of them changed.
+//! \brief Sends the time limit, the wave countdown and the raid countdown with the state of the gate, and to each
+//! human player the threat of its music, to every human player when one of them changed.
 void GameMap::sendTimeLimit(int32_t remainingSeconds)
 {
+    // The threat of the music of a keeper: heroes at its heart (boss), else a raid group in the level (raid)
+    const bool raidGroupInLevel = mRaid->isRaidGroupInLevel();
+    bool musicThreatChanged = false;
+    for(Player* player : getPlayers())
+    {
+        if(!player->getIsHuman() || (player->getSeat() == nullptr))
+            continue;
+
+        const int32_t threat = static_cast<int32_t>(MusicRules::getThreat(
+            player->getSeat()->getHeartAttackedByHeroes(), raidGroupInLevel));
+        if(threat != player->getSeat()->getMusicThreatSent())
+            musicThreatChanged = true;
+    }
+
     if((remainingSeconds == mTimeLimitSentSeconds) && (mWaveCountdownToSend == mWaveCountdownSentSeconds) &&
        (mRaidCountdownToSend == mRaidCountdownSentSeconds) && (mRaidGateClosedToSend == mRaidGateClosedSent) &&
-       (mRaidWaitsToSend == mRaidWaitsSent))
+       (mRaidWaitsToSend == mRaidWaitsSent) && !musicThreatChanged)
         return;
 
     mTimeLimitSentSeconds = remainingSeconds;
@@ -4916,6 +4951,15 @@ void GameMap::sendTimeLimit(int32_t remainingSeconds)
         serverNotification->mPacket << mRaidCountdownToSend;
         serverNotification->mPacket << mRaidGateClosedToSend;
         serverNotification->mPacket << mRaidWaitsToSend;
+        // Appended last: a client reads it only when the packet goes on (older recorded packets end before it)
+        int32_t musicThreat = static_cast<int32_t>(MusicRules::Threat::none);
+        if(player->getSeat() != nullptr)
+        {
+            musicThreat = static_cast<int32_t>(MusicRules::getThreat(
+                player->getSeat()->getHeartAttackedByHeroes(), raidGroupInLevel));
+            player->getSeat()->setMusicThreatSent(musicThreat);
+        }
+        serverNotification->mPacket << musicThreat;
         ODServer::getSingleton().queueServerNotification(serverNotification);
     }
 }
@@ -5341,6 +5385,64 @@ void GameMap::fireGameSound(Tile& tile, const std::string& soundFamily)
             ServerNotificationType::playSpatialSound, seat->getPlayer());
         serverNotification->mPacket << sound << tile.getX() << tile.getY();
         ODServer::getSingleton().queueServerNotification(serverNotification);
+    }
+}
+
+namespace
+{
+//! \brief Orders the tiles of a build action by their squared distance to the middle; equal distances keep their order
+struct NearerBuildTile
+{
+    //! \brief True if the first tile is nearer to the middle than the second
+    bool operator()(const std::pair<double, Tile*>& first, const std::pair<double, Tile*>& second) const
+    {
+        return first.first < second.first;
+    }
+};
+}
+
+//! \brief One sound per human seat for the whole build action, at its seen tile nearest to the middle of the tiles.
+void GameMap::fireBuildSound(const std::vector<Tile*>& tiles, const std::string& soundFamily)
+{
+    if(!isServerGameMap() || tiles.empty())
+        return;
+
+    double middleX = 0.0;
+    double middleY = 0.0;
+    for(Tile* tile : tiles)
+    {
+        middleX += static_cast<double>(tile->getX());
+        middleY += static_cast<double>(tile->getY());
+    }
+    middleX /= static_cast<double>(tiles.size());
+    middleY /= static_cast<double>(tiles.size());
+
+    // The tiles from the middle outwards; a seat hears the sound at the first tile it sees
+    std::vector<std::pair<double, Tile*>> order;
+    for(Tile* tile : tiles)
+    {
+        const double dx = static_cast<double>(tile->getX()) - middleX;
+        const double dy = static_cast<double>(tile->getY()) - middleY;
+        order.push_back(std::make_pair(dx * dx + dy * dy, tile));
+    }
+    std::stable_sort(order.begin(), order.end(), NearerBuildTile());
+
+    const std::string sound = "Game/" + soundFamily;
+    std::set<Seat*> served;
+    for(const std::pair<double, Tile*>& entry : order)
+    {
+        Tile* tile = entry.second;
+        for(Seat* seat : tile->getSeatsWithVision())
+        {
+            if((seat->getPlayer() == nullptr) || !seat->getPlayer()->getIsHuman() || (served.count(seat) != 0))
+                continue;
+
+            served.insert(seat);
+            ServerNotification *serverNotification = new ServerNotification(
+                ServerNotificationType::playSpatialSound, seat->getPlayer());
+            serverNotification->mPacket << sound << tile->getX() << tile->getY();
+            ODServer::getSingleton().queueServerNotification(serverNotification);
+        }
     }
 }
 

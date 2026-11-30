@@ -201,10 +201,10 @@ bench_half = 0.78 * scale
 assert all(abs(value) + 0.5 * spacing <= bench_half + 1e-3 for value in places), 'every place lies on the bench'
 # The seated widths (tiles) decide how many places a large guest takes; a place is 0.328 wide, a bench 1.31
 widths = dict(re.findall(r'\{ "(\w+\.mesh)", ([0-9.]+)f \}', extract(room_cpp, 'uint32_t RoomTavern::getPlacesOf(').replace('}, {', '}\n{')))
-assert {name: float(width) for name, width in widths.items()} == {'Kreatur.mesh': 1.03, 'PitDemon.mesh': 1.11, 'Scarab.mesh': 1.18, 'Troll.mesh': 1.22, 'Dragon.mesh': 0.78}, widths
+assert {name: float(width) for name, width in widths.items()} == {'PitDemon.mesh': 1.11, 'Troll.mesh': 1.22, 'Dragon.mesh': 0.78}, widths
 import math
 places_of = {name: max(1, min(4, math.ceil(float(width) / spacing - 0.001))) for name, width in widths.items()}
-assert places_of == {'Kreatur.mesh': 4, 'PitDemon.mesh': 4, 'Scarab.mesh': 4, 'Troll.mesh': 4, 'Dragon.mesh': 3}, places_of
+assert places_of == {'PitDemon.mesh': 4, 'Troll.mesh': 4, 'Dragon.mesh': 3}, places_of
 # Everyone fits side by side: the dragon (0.78) leaves room for one more guest of a bench of 1.31, no other large guest does
 assert 0.78 + spacing <= 4 * spacing and 0.78 + 2 * spacing > 4 * spacing
 assert all(float(width) + spacing > 4 * spacing for name, width in widths.items() if name != 'Dragon.mesh')
@@ -500,6 +500,9 @@ struct CreatureDefinition
     int getBedDim2() const { return bedDim; }
 };
 
+// The shared creature sounds; the probe only needs the drink of the tavern
+enum class CreatureSound { Drink };
+
 //! \brief Supplies tavern creature state with the production fractional purse API.
 struct Creature
 {
@@ -556,6 +559,8 @@ struct Creature
     // The leisure visit limit of the real creature (PleasureVisitMax) is worked out in check_pleasure_rooms.py
     void addPleasureMood(PleasureRoomKind kind, double points) { applyMoodEvent(points, false); }
     void drinkTaken(DrinkKind kind);
+    // The sounds are not part of the rules
+    void fireCreatureSound(CreatureSound sound) {}
     bool isStaggering() const;
     double getHangoverWorkFactor() const;
     void sleepStarted();
@@ -1348,7 +1353,7 @@ constants = '\n'.join(find_line(room_cpp, r'^const (?:int32_t|uint32_t|double) '
     'TURN_EPSILON', 'DONE_WAIT_TURNS', 'PERCENT_SCALE', 'DIRECTION_EPSILON', 'NB_GAMES_WITHOUT_BEER', 'NB_GAMES_WITH_BEER',
     'KNOCK_OUT_TURN', 'GAME_OUTCOME_TURNS'))
 constants += '\n' + find_line(room_cpp, r'^const float TAVERN_SEAT_SPACING = [^;]+;$')
-constants += '\n' + '\n'.join(find_line(room_cpp, r'^const std::string ' + name + r' = "[^"]+";$') for name in ('SOUND_POUR', 'SOUND_SLAP', 'SOUND_CHEER'))
+constants += '\n' + '\n'.join(find_line(room_cpp, r'^const std::string ' + name + r' = "[^"]+";$') for name in ('SOUND_POUR', 'SOUND_SLAP', 'SOUND_CHEER', 'SOUND_INNKEEPER_LAUGH'))
 helpers = '\n'.join(extract(room_cpp, h) for h in ['double getTavernValue(', 'int32_t getUpTurns(', 'int32_t randomDuelTurns(', 'Ogre::Vector3 directionTo('])
 # The stool guests of decision 863: their body table (the struct and the table up to its closing brace) and the place
 # rules of the stools

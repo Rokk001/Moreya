@@ -31,9 +31,14 @@ uint64_t hashName(const std::string& name);
 //! \brief Returns the current name if name is an old name, name itself otherwise. Case-insensitive on the old name.
 std::string resolve(const std::string& name);
 
-//! \brief Returns the class of the successor if className names a removed creature class, className itself otherwise.
-//! Case-insensitive on the removed class. Only creature class names are looked up here.
+//! \brief Returns the class of the successor if className names a removed creature class, the current name if it
+//! names a renamed class, className itself otherwise. Case-insensitive on the old class. Only creature class names
+//! are looked up here.
 std::string resolveCreatureClass(const std::string& className);
+
+//! \brief Returns the current model file name if meshName names a renamed creature model, meshName itself otherwise.
+//! Case-insensitive on the old name.
+std::string resolveCreatureMesh(const std::string& meshName);
 
 //! \brief The class a creature of a savegame or level written before the current creature roster is loaded as, by
 //! the side of its seat: a keeper-side or rogue creature of the class that moved to the hero side is loaded as that

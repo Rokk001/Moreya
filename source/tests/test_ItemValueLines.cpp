@@ -46,7 +46,7 @@ std::string englishLabel(const std::string& key)
 }
 }
 
-//! Checks that a weapon without damage, defence or ratings (the kobold pick) gets no value line at all
+//! Checks that a weapon without damage, defence or ratings (the ziv pick) gets no value line at all
 BOOST_AUTO_TEST_CASE(test_weapon_without_values_has_no_line)
 {
     const ItemWeaponValues pick;

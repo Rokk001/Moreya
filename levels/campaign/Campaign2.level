@@ -3,8 +3,8 @@ OpenDungeons_Version:0.7.1  # The version of OpenDungeons which created this fil
 [Info]
 Name	@level.campaign2.name
 Description	@level.campaign2.description
-Music	Searching_yd.ogg
-FightMusic	TheDarkAmulet_MP.ogg
+Music	calm
+FightMusic	battle
 [/Info]
 
 [Seats]
@@ -3444,19 +3444,19 @@ ProtectDungeonTemple	NULL
 0	Dragon9	Dragon.mesh	37	32	0	Dragon	12	0	max	100	0	0	none	none	nullSkillType	none	0
 0	Dragon10	Dragon.mesh	54	37	0	Dragon	12	0	max	100	0	0	none	none	nullSkillType	none	0
 0	Dragon11	Dragon.mesh	44	53	0	Dragon	12	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime12	Banshee.mesh	67	4	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime13	Banshee.mesh	61	9	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime14	Banshee.mesh	58	13	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime15	Banshee.mesh	12	40	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime16	Banshee.mesh	17	34	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime17	Banshee.mesh	22	29	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime18	Banshee.mesh	88	44	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime19	Banshee.mesh	88	38	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime20	Banshee.mesh	90	33	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime21	Banshee.mesh	98	45	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime22	Banshee.mesh	98	40	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime23	Banshee.mesh	44	66	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Slime24	Banshee.mesh	39	64	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee12	Banshee.mesh	67	4	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee13	Banshee.mesh	61	9	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee14	Banshee.mesh	58	13	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee15	Banshee.mesh	12	40	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee16	Banshee.mesh	17	34	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee17	Banshee.mesh	22	29	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee18	Banshee.mesh	88	44	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee19	Banshee.mesh	88	38	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee20	Banshee.mesh	90	33	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee21	Banshee.mesh	98	45	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee22	Banshee.mesh	98	40	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee23	Banshee.mesh	44	66	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Banshee24	Banshee.mesh	39	64	0	Banshee	19	0	max	100	0	0	none	none	nullSkillType	none	0
 [/Creatures]
 
 [Spells]

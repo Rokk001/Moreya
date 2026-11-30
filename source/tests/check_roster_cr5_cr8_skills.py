@@ -87,7 +87,7 @@ check(sorted(creatures_with_tier4) == sorted(plan.TIER_FOUR),
 check(len(creatures_with_tier4) == len(set(creatures_with_tier4)), "CR8: one tier 4 skill per creature")
 for removed in plan.REMOVED:
     check(removed not in creatures_with_tier4, "CR8: the removed %s has no tier 4 skill" % removed)
-check("Champion" not in creatures_with_tier4, "CR8: the Shadow Lord has no tier 4 skill")
+check("ShadowLord" not in creatures_with_tier4, "CR8: the Shadow Lord has no tier 4 skill")
 for entry in TIER_FOURS:
     name = entry.get("Creature")
     if name not in plan.TIER_FOUR:

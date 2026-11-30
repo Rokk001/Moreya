@@ -23,6 +23,7 @@
 #include "entities/ItemEffects.h"
 #include "entities/Tile.h"
 #include "spells/Spell.h"
+#include "sound/SoundEvents.h"
 
 #include <vector>
 
@@ -62,6 +63,7 @@ double CreatureSkillDrainHealAllies::getRangeMax(const Creature* creature, GameE
 
 //! \brief Drains Value percent of the full health of the target and spreads it evenly over the hurt own creatures
 //! within the radius (the caster included); the caster keeps it when none is hurt.
+//! Plays the sound Combat/DrainLife at the drained target.
 bool CreatureSkillDrainHealAllies::tryUseFight(GameMap& gameMap, Creature* creature, float range,
     GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -96,6 +98,7 @@ bool CreatureSkillDrainHealAllies::tryUseFight(GameMap& gameMap, Creature* creat
     }
     if(notifyPlayerIfHit)
         target->notifyFightPlayer(attackedTile);
+    SoundEvents::fireAtCreature(*target, "Combat/DrainLife");
     return true;
 }
 

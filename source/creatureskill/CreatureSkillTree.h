@@ -114,7 +114,7 @@ struct TierFourDef
     std::string mCreature;
     //! \brief Display name (English; the player reads getDisplayText()).
     std::string mName;
-    //! \brief The key of the language files that holds the display name, e.g. "skill.t4_kobold.name".
+    //! \brief The key of the language files that holds the display name, e.g. "skill.t4_ziv.name".
     std::string getNameKey() const
     {
         return DisplayText::makeKey("skill", "T4_" + mCreature);

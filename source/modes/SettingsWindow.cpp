@@ -26,6 +26,9 @@
 #include "render/ODFrameListener.h"
 #include "render/RoomAmbience.h"
 #include "render/RenderManager.h"
+#include "sound/MusicPlayer.h"
+#include "sound/SoundEffectsManager.h"
+#include "sound/SoundVolumes.h"
 #include "utils/ConfigManager.h"
 #include "utils/LogManager.h"
 #include "utils/Helper.h"
@@ -85,12 +88,57 @@ static const float MENU_TITLE_HEIGHT = 60.0f;
 
 // Layout of the settings window when it is shown inside the game (pixels): the same centred window in the frame of
 // the chosen menu sheet as in the main menu, with the tab buttons of the pages under its title.
+// The volume sliders and their texts take the right half of the Audio page there, at the heights of the layout.
 static const float GAME_MUSIC_CONTROL_LEFT = 32.0f;
 static const float GAME_MUSIC_CONTROL_RIGHT_MARGIN = 48.0f;
-static const float GAME_MUSIC_TEXT_TOP = 40.0f;
-static const float GAME_MUSIC_TEXT_BOTTOM = 66.0f;
-static const float GAME_MUSIC_SLIDER_TOP = 78.0f;
-static const float GAME_MUSIC_SLIDER_BOTTOM = 104.0f;
+
+//! Number of volume sliders of the Audio tab: overall, music, keeper voice, room sounds, effects.
+static const uint32_t NB_VOLUME_SLIDERS = 5;
+//! Index of the overall volume slider (the volume of the listener, all audio).
+static const uint32_t MASTER_VOLUME_SLIDER = 0;
+//! Names of the volume sliders below "MainTabControl/Audio/AudioSP", in the order of the slider index.
+static const char* const VOLUME_SLIDERS[NB_VOLUME_SLIDERS] = {"MasterSlider", "MusicSlider", "KeeperLinesSlider",
+    "RoomSoundsSlider", "EffectsSlider"};
+//! Names of the texts above the volume sliders, in the order of the slider index.
+static const char* const VOLUME_TEXTS[NB_VOLUME_SLIDERS] = {"MasterText", "MusicText", "KeeperLinesText",
+    "RoomSoundsText", "EffectsText"};
+//! Language keys of the texts of the volume sliders ("<name>: {value}%"), in the order of the slider index.
+static const char* const VOLUME_TEXT_KEYS[NB_VOLUME_SLIDERS] = {"mode.settings.volume_overall",
+    "mode.settings.music", "mode.settings.volume_keeper", "mode.settings.volume_rooms", "mode.settings.volume_effects"};
+
+//! \brief The config key (audio section) of the volume slider with the given index.
+static const std::string& getVolumeConfigKey(uint32_t index)
+{
+    switch(index)
+    {
+        case 1:
+            return Config::MUSIC_VOLUME;
+        case 2:
+            return Config::KEEPER_LINES_VOLUME;
+        case 3:
+            return Config::ROOM_SOUNDS_VOLUME;
+        case 4:
+            return Config::EFFECTS_VOLUME;
+        default:
+            return Config::MASTER_VOLUME;
+    }
+}
+
+//! \brief The volume group of the volume slider with the given index (1 to 4; the overall slider 0 has none).
+static SoundVolumes::Group getVolumeGroup(uint32_t index)
+{
+    switch(index)
+    {
+        case 1:
+            return SoundVolumes::Group::music;
+        case 2:
+            return SoundVolumes::Group::keeperLines;
+        case 3:
+            return SoundVolumes::Group::roomSounds;
+        default:
+            return SoundVolumes::Group::effects;
+    }
+}
 
 //! Distance between the bottom of the tab control and the bottom of the settings window (pixels).
 static const float PAGE_TABS_BOTTOM_MARGIN = 108.0f;
@@ -270,12 +318,19 @@ SettingsWindow::SettingsWindow(CEGUI::Window* rootWindow, Gui& gui, bool menuPag
         addEventConnection(tabs->subscribeEvent(CEGUI::TabControl::EventSelectionChanged,
             CEGUI::Event::Subscriber(&SettingsWindow::onSelectedTabChanged, this)));
         onSelectedTabChanged(CEGUI::EventArgs());
-        tabs->getChild("Audio/AudioSP/MusicText")->setArea(CEGUI::URect(
-            CEGUI::UDim(0.5f, GAME_MUSIC_CONTROL_LEFT), CEGUI::UDim(0, GAME_MUSIC_TEXT_TOP),
-            CEGUI::UDim(1, -GAME_MUSIC_CONTROL_RIGHT_MARGIN), CEGUI::UDim(0, GAME_MUSIC_TEXT_BOTTOM)));
-        tabs->getChild("Audio/AudioSP/MusicSlider")->setArea(CEGUI::URect(
-            CEGUI::UDim(0.5f, GAME_MUSIC_CONTROL_LEFT), CEGUI::UDim(0, GAME_MUSIC_SLIDER_TOP),
-            CEGUI::UDim(1, -GAME_MUSIC_CONTROL_RIGHT_MARGIN), CEGUI::UDim(0, GAME_MUSIC_SLIDER_BOTTOM)));
+        // Every volume slider and its text move to the right half of the page and keep the heights of the layout
+        for(uint32_t i = 0; i < NB_VOLUME_SLIDERS; ++i)
+        {
+            const char* const controls[2] = {VOLUME_TEXTS[i], VOLUME_SLIDERS[i]};
+            for(const char* control : controls)
+            {
+                CEGUI::Window* window = tabs->getChild(std::string("Audio/AudioSP/") + control);
+                const CEGUI::URect area = window->getArea();
+                window->setArea(CEGUI::URect(
+                    CEGUI::UDim(0.5f, GAME_MUSIC_CONTROL_LEFT), area.d_min.d_y,
+                    CEGUI::UDim(1, -GAME_MUSIC_CONTROL_RIGHT_MARGIN), area.d_max.d_y));
+            }
+        }
     }
 
     mApplyWindow = wmgr->loadLayoutFromFile("WindowApplyChanges.layout");
@@ -308,15 +363,18 @@ SettingsWindow::SettingsWindow(CEGUI::Window* rootWindow, Gui& gui, bool menuPag
         )
     );
 
-    // Music volume slider
-    CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(
-        mSettingsWindow->getChild("MainTabControl/Audio/AudioSP/MusicSlider"));
-    addEventConnection(
-        volumeSlider->subscribeEvent(
-            CEGUI::Slider::EventValueChanged,
-            CEGUI::Event::Subscriber(&SettingsWindow::onMusicVolumeChanged, this)
-        )
-    );
+    // Volume sliders: overall, music, keeper voice, room sounds, effects
+    for(uint32_t i = 0; i < NB_VOLUME_SLIDERS; ++i)
+    {
+        CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(
+            mSettingsWindow->getChild(std::string("MainTabControl/Audio/AudioSP/") + VOLUME_SLIDERS[i]));
+        addEventConnection(
+            volumeSlider->subscribeEvent(
+                CEGUI::Slider::EventValueChanged,
+                CEGUI::Event::Subscriber(&SettingsWindow::onVolumeChanged, this)
+            )
+        );
+    }
 
     // Light factor slider
     CEGUI::Slider* lightFactorSlider = static_cast<CEGUI::Slider*>(
@@ -396,11 +454,14 @@ void SettingsWindow::onLanguageChanged()
         relabelStepCombo(static_cast<CEGUI::Combobox*>(mRootWindow->getChild(stepCombos[i])));
 
     std::map<std::string, std::string> values;
-    CEGUI::Slider* musicSlider = static_cast<CEGUI::Slider*>(
-        mRootWindow->getChild("SettingsWindow/MainTabControl/Audio/AudioSP/MusicSlider"));
-    values["value"] = Helper::toString(static_cast<int32_t>(musicSlider->getCurrentValue()));
-    mRootWindow->getChild("SettingsWindow/MainTabControl/Audio/AudioSP/MusicText")->setText(
-        Gui::toCeguiText(Translation::tr("mode.settings.music", values)));
+    for(uint32_t i = 0; i < NB_VOLUME_SLIDERS; ++i)
+    {
+        CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(
+            mRootWindow->getChild(std::string("SettingsWindow/MainTabControl/Audio/AudioSP/") + VOLUME_SLIDERS[i]));
+        values["value"] = Helper::toString(static_cast<int32_t>(volumeSlider->getCurrentValue()));
+        mRootWindow->getChild(std::string("SettingsWindow/MainTabControl/Audio/AudioSP/") + VOLUME_TEXTS[i])->setText(
+            Gui::toCeguiText(Translation::tr(VOLUME_TEXT_KEYS[i], values)));
+    }
     CEGUI::Slider* panSpeedSlider = static_cast<CEGUI::Slider*>(
         mRootWindow->getChild("SettingsWindow/MainTabControl/Input/InputSP/PanSpeedSlider"));
     values["value"] = Helper::toString(static_cast<int32_t>(10.0f + panSpeedSlider->getCurrentValue()));
@@ -568,10 +629,26 @@ void SettingsWindow::initConfig()
         mRootWindow->getChild("SettingsWindow/MainTabControl/Input/InputSP/AutoscrollCheckbox"));
     autoscrollCheckbox->setSelected(config.getInputValue(Config::AUTOSCROLL, "No", false) == "Yes");
     
-    // Audio
-    std::string volumeStr = config.getAudioValue(Config::MUSIC_VOLUME, std::string(), false);
-    float volume = volumeStr.empty() ? sf::Listener::getGlobalVolume() : Helper::toFloat(volumeStr);
-    setMusicVolumeValue(volume);
+    // Audio: the overall volume and the volumes of the four groups. A config from before the volume groups has no
+    // overall volume: its "Music Volume" was the volume of all audio, so it becomes the overall volume and the music
+    // keeps its full volume until the settings are saved
+    std::string volumeStrs[NB_VOLUME_SLIDERS];
+    for(uint32_t i = 0; i < NB_VOLUME_SLIDERS; ++i)
+        volumeStrs[i] = config.getAudioValue(getVolumeConfigKey(i), std::string(), false);
+    if(volumeStrs[MASTER_VOLUME_SLIDER].empty())
+    {
+        volumeStrs[MASTER_VOLUME_SLIDER] = volumeStrs[1];
+        volumeStrs[1] = std::string();
+    }
+    for(uint32_t i = 0; i < NB_VOLUME_SLIDERS; ++i)
+    {
+        float volume = SoundVolumes::MAX_PERCENT;
+        if(!volumeStrs[i].empty())
+            volume = Helper::toFloat(volumeStrs[i]);
+        else if(i == MASTER_VOLUME_SLIDER)
+            volume = sf::Listener::getGlobalVolume();
+        setVolumeValue(i, volume);
+    }
 
     // Video
     Ogre::Root* ogreRoot = Ogre::Root::getSingletonPtr();
@@ -843,10 +920,13 @@ bool SettingsWindow::saveConfig()
         mRootWindow->getChild("SettingsWindow/MainTabControl/Input/InputSP/AutoscrollCheckbox"));
     config.setInputValue(Config::AUTOSCROLL, autoscrollCheckbox->isSelected() ? "Yes" : "No");
     
-    // Audio
-    CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(
-            mRootWindow->getChild("SettingsWindow/MainTabControl/Audio/AudioSP/MusicSlider"));
-    config.setAudioValue(Config::MUSIC_VOLUME, Helper::toString(volumeSlider->getCurrentValue()));
+    // Audio: the overall volume and the volumes of the four groups
+    for(uint32_t i = 0; i < NB_VOLUME_SLIDERS; ++i)
+    {
+        CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(
+                mRootWindow->getChild(std::string("SettingsWindow/MainTabControl/Audio/AudioSP/") + VOLUME_SLIDERS[i]));
+        config.setAudioValue(getVolumeConfigKey(i), Helper::toString(volumeSlider->getCurrentValue()));
+    }
 
     CEGUI::Combobox* uiScaleCb = static_cast<CEGUI::Combobox*>(
         mRootWindow->getChild("SettingsWindow/MainTabControl/Video/VideoSP/UIScaleCombobox"));
@@ -1105,11 +1185,23 @@ bool SettingsWindow::onPopupApplySettings(const CEGUI::EventArgs&)
     return true;
 }
 
-bool SettingsWindow::onMusicVolumeChanged(const CEGUI::EventArgs&)
+//! \brief Finds the volume slider that changed by its name and applies its value.
+bool SettingsWindow::onVolumeChanged(const CEGUI::EventArgs& e)
 {
-    CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(
-        mRootWindow->getChild("SettingsWindow/MainTabControl/Audio/AudioSP/MusicSlider"));
-    setMusicVolumeValue(volumeSlider->getCurrentValue());
+    const CEGUI::WindowEventArgs& windowArgs = static_cast<const CEGUI::WindowEventArgs&>(e);
+    if(windowArgs.window == nullptr)
+        return true;
+
+    const std::string name = windowArgs.window->getName().c_str();
+    for(uint32_t i = 0; i < NB_VOLUME_SLIDERS; ++i)
+    {
+        if(name != VOLUME_SLIDERS[i])
+            continue;
+
+        CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(windowArgs.window);
+        setVolumeValue(i, volumeSlider->getCurrentValue());
+        break;
+    }
     return true;
 }
 
@@ -1123,20 +1215,38 @@ bool SettingsWindow::onUiScaleChanged(const CEGUI::EventArgs&)
     return true;
 }
 
-void SettingsWindow::setMusicVolumeValue(float volume)
+//! \brief Applies the volume (0 to 100) of one slider: the overall volume is the volume of the listener and sets all
+//! audio; every other slider sets its volume group (SoundVolumes), which the playing sounds and music take at once.
+void SettingsWindow::setVolumeValue(uint32_t index, float volume)
 {
-    sf::Listener::setGlobalVolume(volume);
+    if(index >= NB_VOLUME_SLIDERS)
+        return;
+
+    volume = SoundVolumes::clampPercent(volume);
+    if(index == MASTER_VOLUME_SLIDER)
+    {
+        sf::Listener::setGlobalVolume(volume);
+    }
+    else
+    {
+        SoundVolumes::setPercent(getVolumeGroup(index), volume);
+        if(SoundEffectsManager::getSingletonPtr() != nullptr)
+            SoundEffectsManager::getSingleton().applyVolumes();
+        if(MusicPlayer::getSingletonPtr() != nullptr)
+            MusicPlayer::getSingleton().applyVolume();
+    }
 
     // Set the slider position
     CEGUI::Slider* volumeSlider = static_cast<CEGUI::Slider*>(
-            mRootWindow->getChild("SettingsWindow/MainTabControl/Audio/AudioSP/MusicSlider"));
+            mRootWindow->getChild(std::string("SettingsWindow/MainTabControl/Audio/AudioSP/") + VOLUME_SLIDERS[index]));
     volumeSlider->setCurrentValue(volume);
 
-    // Set the music volume text
-    CEGUI::Window* volumeText = mRootWindow->getChild("SettingsWindow/MainTabControl/Audio/AudioSP/MusicText");
-    std::map<std::string, std::string> musicValues;
-    musicValues["value"] = Helper::toString(static_cast<int32_t>(volume));
-    volumeText->setText(Gui::toCeguiText(Translation::tr("mode.settings.music", musicValues)));
+    // Set the volume text
+    CEGUI::Window* volumeText = mRootWindow->getChild(std::string("SettingsWindow/MainTabControl/Audio/AudioSP/") +
+        VOLUME_TEXTS[index]);
+    std::map<std::string, std::string> volumeValues;
+    volumeValues["value"] = Helper::toString(static_cast<int32_t>(volume));
+    volumeText->setText(Gui::toCeguiText(Translation::tr(VOLUME_TEXT_KEYS[index], volumeValues)));
 }
 
 bool SettingsWindow::onPanSpeedChanged(const CEGUI::EventArgs&)

@@ -131,6 +131,7 @@ void SpellCreatureStrength::checkSpellCast(GameMap* gameMap, const InputManager&
 }
 
 //! \brief Casts the spell; the strength factor follows the strength research.
+//! The spell lands on the creature with the sound Spells/StrengthImpact.
 bool SpellCreatureStrength::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     std::string creatureName;
@@ -182,6 +183,8 @@ bool SpellCreatureStrength::castSpell(GameMap* gameMap, Player* player, ODPacket
     CreatureEffectStrengthChange* effect = new CreatureEffectStrengthChange(duration, value, "SpellCreatureStrength");
     creature->addCreatureEffect(effect);
     fireSpellEffect(*pos, "Strength", "StrengthCast", gameMap, player->getSeat());
+    // The spell lands on the creature with a sound of its own
+    fireSpellSound(*pos, "StrengthImpact");
 
     return true;
 }

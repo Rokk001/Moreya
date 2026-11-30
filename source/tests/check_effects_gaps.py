@@ -117,7 +117,11 @@ need("fireTrapEffect(TrapEffectKind::fired, callingTile, 1.0)" in banner and "fi
      and "fireTrapEffect(TrapEffectKind::ready, postTile, 1.0)" in banner, "the banner must tell the clients fired, reloading and ready")
 need(banner.index("fireTrapEffect(TrapEffectKind::fired") > banner.index("mNextDistressTurn = turn +") and "mReloading" in banner_h,
      "the call starts the reload")
-need("banner_droop_clip.py" in credits, "CREDITS has no entry for the Droop clip")
+# The Droop clip is content: its row stands in the CREDITS of the content repository (the clip tool is code, covered by
+# the CREDITS header); without the content the row is not checked
+need(bool(missing_content) or "WarBanner.skeleton (clip Droop)" in credits, "CREDITS has no entry for the Droop clip")
+need(os.path.isfile(os.path.join(ROOT, "tools", "blender-assets", "banner_droop_clip.py")),
+     "tools/blender-assets/banner_droop_clip.py is missing")
 if not missing_content:
     skeleton = content_packages.resolve(ROOT, "models/WarBanner.skeleton").read_bytes()
     need(b"Loop" in skeleton, "WarBanner.skeleton has no clip Loop")

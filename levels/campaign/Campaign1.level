@@ -3,8 +3,8 @@ OpenDungeons_Version:0.7.1  # The version of OpenDungeons which created this fil
 [Info]
 Name	@level.campaign1.name
 Description	@level.campaign1.description
-Music	Searching_yd.ogg
-FightMusic	TheDarkAmulet_MP.ogg
+Music	calm
+FightMusic	battle
 [/Info]
 
 [Seats]
@@ -2245,7 +2245,7 @@ Paladin	12
 
 [Creatures]
 # SeatId	Name	MeshName	PosX	PosY	PosZ	ClassName	Level	CurrentXP	CurrentHP	CurrentWakefulness	CurrentHunger	GoldToDeposit	LeftWeapon	RightWeapon	CarriedSkill	CarriedWeapon	NbCreatureEffects	N*CreatureEffects
-1	DefaultWorker1	Kobold.mesh	26	4	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	DefaultWorker1	Ziv.mesh	26	4	0	DefaultWorker	1	0	max	100	0	0	none	none	nullSkillType	none	0
 [/Creatures]
 
 [Spells]

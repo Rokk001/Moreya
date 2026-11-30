@@ -27,6 +27,7 @@
 #include "rooms/RoomType.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 
@@ -84,6 +85,8 @@ bool CreatureSkillTeleport::canBeUsedBy(const Creature* creature) const
     return true;
 }
 
+//! \brief Teleports the creature to its dungeon heart (possessed or in danger) or to the end of its walk; the sound
+//! Combat/Teleport plays where it leaves and where it arrives.
 bool CreatureSkillTeleport::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || creature->isFrozen())
@@ -102,7 +105,9 @@ bool CreatureSkillTeleport::tryUseSupport(GameMap& gameMap, Creature* creature) 
         if((heartTile == nullptr) || (squaredDistance(myTile, heartTile) <= minDistanceSquared))
             return false;
 
+        SoundEvents::fireAtTile(*myTile, "Combat/Teleport");
         creature->teleportTo(heartTile);
+        SoundEvents::fireAtCreature(*creature, "Combat/Teleport");
         return true;
     }
 
@@ -118,7 +123,9 @@ bool CreatureSkillTeleport::tryUseSupport(GameMap& gameMap, Creature* creature) 
             return false;
 
         creature->clearActionQueue();
+        SoundEvents::fireAtTile(*myTile, "Combat/Teleport");
         creature->teleportTo(heartTile);
+        SoundEvents::fireAtCreature(*creature, "Combat/Teleport");
         return true;
     }
 
@@ -137,7 +144,9 @@ bool CreatureSkillTeleport::tryUseSupport(GameMap& gameMap, Creature* creature) 
         return false;
 
     // The walk is over once the creature is there
+    SoundEvents::fireAtTile(*myTile, "Combat/Teleport");
     creature->teleportTo(destination);
+    SoundEvents::fireAtCreature(*creature, "Combat/Teleport");
     creature->popAction();
     return true;
 }

@@ -361,6 +361,8 @@ void WallTorchView::destroyLight(Torch& torch)
     torch.mLightNode = nullptr;
 }
 
+//! \brief Rebuilds everything when the mode changes and checks the torches at the refresh interval. The mode off
+//! shows no torch part and no light (refresh), but the crackling loops keep running.
 void WallTorchView::update(double timeSinceLastFrame, Mode mode, Ogre::Camera* camera)
 {
     if(!mSettingsLoaded)
@@ -371,12 +373,6 @@ void WallTorchView::update(double timeSinceLastFrame, Mode mode, Ogre::Camera* c
         // Everything is rebuilt by the next check with the limits of the new mode
         mLastMode = mode;
         stopAll();
-    }
-
-    if(mode == Mode::off)
-    {
-        stopAll();
-        return;
     }
 
     if((camera == nullptr) || mTorches.empty())
@@ -413,22 +409,31 @@ void WallTorchView::refresh(Mode mode, Ogre::Camera* camera)
         nbLights = mSettings.mActiveLightsReduced;
     }
 
-    // Keep flame and glow near the floor look point; zoom height must not hide them
+    // Keep flame and glow near the floor look point; zoom height must not hide them. The torches that can be heard
+    // are the torches in view at the distance of the mode "full", in every mode (the setting changes no sound)
     std::vector<std::map<uint64_t, Torch>::iterator> shown;
+    std::vector<std::map<uint64_t, Torch>::iterator> audible;
     std::vector<double> lookDistances;
     for(std::map<uint64_t, Torch>::iterator it = mTorches.begin(); it != mTorches.end(); ++it)
     {
         Torch& torch = it->second;
         torch.mDistance = (torch.mPosition - lookPoint).length();
         torch.mShown = false;
-        if(torch.mDistance <= SHOW_DISTANCE * distanceFactor)
+        bool inView = false;
+        if(torch.mDistance <= SHOW_DISTANCE)
         {
             Ogre::Vector3 extent(VISIBILITY_BOX_EXTENT, VISIBILITY_BOX_EXTENT, VISIBILITY_BOX_EXTENT);
             Ogre::Vector3 center = torch.mPosition;
             center.z = VISIBILITY_BOX_HEIGHT;
-            torch.mShown = (torch.mDistance <= ALWAYS_SHOWN_DISTANCE) ||
+            inView = (torch.mDistance <= ALWAYS_SHOWN_DISTANCE) ||
                 camera->isVisible(Ogre::AxisAlignedBox(center - extent, center + extent));
         }
+        torch.mShown = inView && (mode != Mode::off) && (torch.mDistance <= SHOW_DISTANCE * distanceFactor);
+
+        if(inView)
+            audible.push_back(it);
+        else
+            stopSound(torch);
 
         if(torch.mShown)
         {
@@ -440,7 +445,6 @@ void WallTorchView::refresh(Mode mode, Ogre::Camera* camera)
             for(uint32_t i = 0; i < NB_PARTS; ++i)
                 destroyPart(torch.mParts[i]);
             destroyLight(torch);
-            stopSound(torch);
         }
     }
 
@@ -482,22 +486,23 @@ void WallTorchView::refresh(Mode mode, Ogre::Camera* camera)
         }
     }
 
-    // The crackling loop for the nearest few to the camera (refresh is not called with the setting off)
+    // The crackling loop for the nearest few to the camera, among the torches in view at the distance of the mode
+    // "full" (refresh is also called with the setting off: the setting changes no sound)
     std::vector<double> cameraDistances;
     std::vector<uint32_t> loudOrder;
-    for(uint32_t i = 0; i < shown.size(); ++i)
+    for(uint32_t i = 0; i < audible.size(); ++i)
     {
-        cameraDistances.push_back((shown[i]->second.mPosition - cameraPosition).length());
+        cameraDistances.push_back((audible[i]->second.mPosition - cameraPosition).length());
         loudOrder.push_back(i);
     }
     std::sort(loudOrder.begin(), loudOrder.end(), NearerTorch(cameraDistances));
-    std::vector<bool> loud(shown.size(), false);
+    std::vector<bool> loud(audible.size(), false);
     for(uint32_t i = 0; (i < loudOrder.size()) && (i < mSettings.mSoundLoops); ++i)
         loud[loudOrder[i]] = true;
 
-    for(uint32_t i = 0; i < shown.size(); ++i)
+    for(uint32_t i = 0; i < audible.size(); ++i)
     {
-        Torch& torch = shown[i]->second;
+        Torch& torch = audible[i]->second;
         if(loud[i] && (torch.mSoundHandle == 0))
             startSound(torch);
         else if(!loud[i])

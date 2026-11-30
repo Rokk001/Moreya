@@ -378,11 +378,7 @@ struct TavernMugLimbMount
 const TavernMugLimbMount TAVERN_MUG_LIMB_MOUNTS[] =
 {
     { "CaveHornet.skeleton", "Leg1low_R", 0.5706f, 0.0f, 0.081f, 0.8172f, -0.00927217250429f, 0.02282818196546f, -0.02555186825649f, 0.67f },
-    { "Defender.skeleton", "RightHand", 0.0343f, 0.0000f, -0.9994f, -0.0001f, -0.0998f, 0.0000f, 0.0069f, 1.00f },
-    { "Rat.skeleton", "FrontLeg_R.003", 0.7071f, 0.0000f, -0.7071f, 0.0000f, 0.0011f, 0.0260f, 0.0028f, 0.67f },
-    { "Roach.skeleton", "ClawFrontR", 0.8786f, 0.0f, -0.0561f, 0.4743f, 0.05803043732464f, 0.16537449933524f, -0.04501090019113f, 0.9f },
-    { "Spider.skeleton", "sip_tip", 0.707106781187f, 0.0f, 0.707106781187f, 0.0f, -0.02412f, 0.0f, -0.0603f, 0.67f },
-    { "Tentacle.skeleton", "ForeTentacle3_R", 0.5427f, 0.0f, -0.7964f, 0.267f, 0.00721508267503f, 0.202350441975f, -0.05217924144684f, 1.0f }
+    { "Defender.skeleton", "RightHand", 0.0343f, 0.0000f, -0.9994f, -0.0001f, -0.0998f, 0.0000f, 0.0069f, 1.00f }
 };
 
 //! \brief Finds the limb mount of the mug for a skeleton without a Weapon_R bone: the entry of the skeleton, or else the
@@ -1056,13 +1052,9 @@ const Ogre::Real COMBAT_REACTION_FLUID_FLATTEN = 0.08f;
 //! \brief Returns the body type of the creature mesh with the given name.
 CombatMotion getCombatMotion(const std::string& mesh)
 {
-    if(mesh == "Rat.mesh" || mesh == "Lizardman.mesh") return CombatMotion::bite;
-    if(mesh == "Spider.mesh" || mesh == "Roach.mesh" || mesh == "Scarab.mesh") return CombatMotion::crawler;
-    if(mesh == "Dragon.mesh" || mesh == "Troll.mesh" || mesh == "PitDemon.mesh" ||
-       mesh == "NatureMonster.mesh" || mesh == "Kreatur.mesh") return CombatMotion::heavy;
-    if(mesh == "CaveHornet.mesh" || mesh == "Wyvern.mesh") return CombatMotion::flying;
-    if(mesh == "Slime.mesh" || mesh == "LavaSpawn.mesh") return CombatMotion::fluid;
-    if(mesh == "TentacleAlbine.mesh" || mesh == "TentacleGreen.mesh") return CombatMotion::tentacle;
+    if(mesh == "Lizardman.mesh") return CombatMotion::bite;
+    if(mesh == "Dragon.mesh" || mesh == "Troll.mesh" || mesh == "PitDemon.mesh") return CombatMotion::heavy;
+    if(mesh == "CaveHornet.mesh") return CombatMotion::flying;
     return CombatMotion::humanoid;
 }
 
@@ -2270,7 +2262,7 @@ void RenderManager::initGameRenderer(GameMap* gameMap)
     // That's an ugly workaround to avoid a crash that occurs when CEGUI refreshes
     // ogre open gl renderer after removing some creatures
     // Note that from what I've seen, loading only one creature like "Troll.mesh" should be
-    // enough. However, it doesn't work with other creatures (like "Kobold.mesh"). Since we
+    // enough. However, it doesn't work with other creatures (like "Ziv.mesh"). Since we
     // don't really know why, it is safer to load every creature
     for(uint32_t i = 0; i < gameMap->numClassDescriptions(); ++i)
     {
@@ -5008,8 +5000,8 @@ void RenderManager::rrUpdateDragContacts()
 }
 
 //! \brief Gives the plain ReflMetal sub entities of an animated creature the hardware skinned ReflMetalSkinned.
-//! An entity is only skinned on the GPU when the materials of all its sub entities are, and the Wyvern
-//! mesh has a ReflMetal part next to its creature material. ReflMetal itself stays unskinned for weapons.
+//! An entity is only skinned on the GPU when the materials of all its sub entities are, and a creature
+//! mesh may have a ReflMetal part next to its creature material. ReflMetal itself stays unskinned for weapons.
 static void useSkinnedMetalMaterial(Ogre::Entity* entity)
 {
     if(!entity->hasSkeleton())
@@ -5051,7 +5043,7 @@ void RenderManager::prepareGameCreatureResources(GameMap& gameMap)
         if(!mesh->suggestTangentVectorBuildParams(src))
             mesh->buildTangentVectors(src);
         Ogre::Entity* entity = mSceneManager->createEntity(mesh);
-        // Match rrCreateCreature: the Wyvern's metal part uses its skinned material.
+        // Match rrCreateCreature: a creature's metal part uses its skinned material.
         useSkinnedMetalMaterial(entity);
         try
         {
@@ -5686,7 +5678,7 @@ void RenderManager::rrCreateWorkerTool(Creature* curCreature)
 
     Ogre::Entity* ent = mSceneManager->getEntity(curCreature->getOgreNamePrefix() + curCreature->getName());
     Ogre::Skeleton* skeleton = ent->getSkeleton();
-    // The kobold has a pick in its own model; the dwarf worker has the bone for a weapon only
+    // The ziv has a pick in its own model; the dwarf worker has the bone for a weapon only
     if((skeleton == nullptr) || skeleton->hasBone("Pick") || !skeleton->hasBone("Weapon_R"))
         return;
 
@@ -6801,19 +6793,14 @@ void RenderManager::startCreatureFeedingAnimation(Creature* creature, Ogre::Enti
     clearCreatureCombatEffects(creature);
     const std::string& mesh = entity->getMesh()->getName();
     CreatureFeedingStyle style = CreatureFeedingStyle::humanoid;
-    if(mesh == "Rat.mesh" || mesh == "Spider.mesh" || mesh == "Roach.mesh" ||
-       mesh == "Scarab.mesh" || mesh == "CaveHornet.mesh")
+    if(mesh == "CaveHornet.mesh")
         style = CreatureFeedingStyle::peck;
-    else if(mesh == "Dragon.mesh" || mesh == "Troll.mesh" ||
-            mesh == "PitDemon.mesh" || mesh == "NatureMonster.mesh")
+    else if(mesh == "Dragon.mesh" || mesh == "Troll.mesh" || mesh == "PitDemon.mesh")
         style = CreatureFeedingStyle::heavy;
-    else if(mesh == "Lizardman.mesh" || mesh == "Wyvern.mesh" || mesh == "Kreatur.mesh")
+    else if(mesh == "Lizardman.mesh")
         style = CreatureFeedingStyle::lunge;
-    else if(mesh == "Slime.mesh" || mesh == "LavaSpawn.mesh" ||
-            mesh == "lich.mesh" || mesh == "Wizard.mesh" || mesh == "Cultist.mesh")
+    else if(mesh == "lich.mesh" || mesh == "Wizard.mesh" || mesh == "Cultist.mesh")
         style = CreatureFeedingStyle::magical;
-    else if(mesh == "TentacleAlbine.mesh" || mesh == "TentacleGreen.mesh")
-        style = CreatureFeedingStyle::coil;
 
     Ogre::Skeleton* skeleton = entity->getMesh()->getSkeleton().get();
     // Two clear bites for every creature, the times and angles are in the room configuration
@@ -6828,8 +6815,7 @@ void RenderManager::startCreatureFeedingAnimation(Creature* creature, Ogre::Enti
             Ogre::Bone* bone = skeleton->getBone(boneIndex);
             const std::string& name = bone->getName();
             const bool head = name == "Head" || name == "head" || name == "crown" ||
-                name == "slime_head" || (mesh == "Spider.mesh" && name == "Body2") ||
-                (mesh == "Scarab.mesh" && name == "Bone.001");
+                name == "slime_head";
             const bool jaw = name == "Jaw" || name == "jaws" || name == "Mouth" ||
                 name == "JawL" || name == "JawR" || name == "Zahn_L" || name == "Zahn_R";
             const bool arm = style == CreatureFeedingStyle::humanoid &&
@@ -6981,7 +6967,7 @@ void RenderManager::prepareCreatureFeedingReach(CreatureFeedingAnimation& feedin
                     arm.mTip->_getDerivedScale();
         }
     }
-    if(feeding.mEntity->getMesh()->getName() == "Kobold.mesh" && skeleton->hasBone("Pick"))
+    if(feeding.mEntity->getMesh()->getName() == "Ziv.mesh" && skeleton->hasBone("Pick"))
         retain(skeleton->getBone("Pick"));
     for(CreatureFeedingLimb* limb : {&left, &right, &leftLeg, &rightLeg})
     {
@@ -7038,7 +7024,7 @@ Ogre::Vector3 RenderManager::updateCreatureFeedingReach(CreatureFeedingAnimation
         pose.mBone->setPosition(pose.mPosition);
         pose.mBone->setOrientation(pose.mOrientation);
         pose.mBone->setScale(pose.mScale);
-        if(feeding.mEntity->getMesh()->getName() == "Kobold.mesh" && pose.mBone->getName() == "Pick")
+        if(feeding.mEntity->getMesh()->getName() == "Ziv.mesh" && pose.mBone->getName() == "Pick")
             pose.mBone->setScale(pose.mScale * (1.0f - chickenMealSmooth(progress / FEEDING_PICK_FADE_LENGTH) *
                 (1.0f - chickenMealSmooth((progress - (1.0f - FEEDING_PICK_FADE_LENGTH)) / FEEDING_PICK_FADE_LENGTH))));
     }
@@ -9299,7 +9285,7 @@ void RenderManager::removeCreatureCleaningBroom(Creature* creature)
 //! \brief Puts the cleaning broom into the hands of a worker while it plays the sweeping clip
 //! (EntityAnimation::holdsBroom) or the idle sweep of a reaction, and its own tool away: the pickaxe a worker without a
 //! weapon carries (rrCreateWorkerTool) is hidden here, the weapon models by CreatureCombatReactions::showWeaponsForClip,
-//! and the kobold's pick, part of its model, by its Clean clip (Pick bone scaled to nothing). Any other clip takes the
+//! and the ziv's pick, part of its model, by its Clean clip (Pick bone scaled to nothing). Any other clip takes the
 //! broom away and shows the pickaxe again. The broom hangs on a node of the creature that updateCleaningBrooms moves
 //! with both hands; the creature's level growth scales it (INGAME-QS-10 K26).
 void RenderManager::updateCreatureCleaningBroom(Creature* creature)

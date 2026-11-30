@@ -132,6 +132,7 @@ void SpellCreatureDefense::checkSpellCast(GameMap* gameMap, const InputManager& 
 }
 
 //! \brief Casts the spell; the defense bonus follows the creature defense research.
+//! The spell lands on the creature with the sound Spells/Defense.
 bool SpellCreatureDefense::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     std::string creatureName;
@@ -184,6 +185,8 @@ bool SpellCreatureDefense::castSpell(GameMap* gameMap, Player* player, ODPacket&
     creature->addCreatureEffect(effect);
 
     fireSpellEffect(*pos, "Defense", "DefenseCast", gameMap, player->getSeat());
+    // The spell lands on the creature with a sound of its own
+    fireSpellSound(*pos, "Defense");
 
     return true;
 }

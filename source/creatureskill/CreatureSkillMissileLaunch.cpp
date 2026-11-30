@@ -32,6 +32,7 @@
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <vector>
@@ -137,6 +138,7 @@ void CreatureSkillMissileLaunch::launchExtraTargets(GameMap& gameMap, Creature* 
 
 //! \brief Launches a projectile retaining shooter identity for its damage and equipment effects; the target bonuses of
 //! the shooter scale its creature damage, and a skill of the skill tree may hit extra targets (launchExtraTargets).
+//! The launch plays the sound of the shot (bow, magic bolt, grenade or chain lightning).
 bool CreatureSkillMissileLaunch::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -233,6 +235,16 @@ bool CreatureSkillMissileLaunch::tryUseFight(GameMap& gameMap, Creature* creatur
     launchEvent.mValue2 = attackedTile->getY();
     launchEvent.mPosition = position;
     creature->fireCosmeticEvent(launchEvent, false);
+    // The launch sound: the grenade flies and bursts at the target, the chain lightning cracks there, a magic bolt
+    // (no mesh) or a guided bolt leaves the caster, every other shot is a bow shot
+    if(getSkillName() == "Grenade")
+        SoundEvents::fireAtTile(*attackedTile, "Combat/GrenadeBlast");
+    else if(getSkillName() == "ChainLightning")
+        SoundEvents::fireAtTile(*attackedTile, "Combat/ChainLightning");
+    else if(mMissileMesh.empty() || (getSkillName() == "GuidedBolt"))
+        SoundEvents::fireAtTile(*creatureTile, "Combat/MagicBoltLaunch");
+    else
+        SoundEvents::fireAtTile(*creatureTile, "Combat/BowShot");
     // We don't want the missile to stay idle for 1 turn. Because we are in a doUpkeep context,
     // we can safely call the missile doUpkeep as we know the engine will not call it the turn
     // it has been added

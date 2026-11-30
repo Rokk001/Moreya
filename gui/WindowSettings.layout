@@ -74,6 +74,23 @@
                 <Property name="RiseOnClickEnabled" value="False" />
 <!--#@own 17-->
                     <Property name="Area" value="{{0,0},{0,15},{1,0},{1,-5}}" />
+                    <!-- Five volume sliders (SoundVolumes): overall (the listener, all audio), then music, keeper voice,
+                         room sounds and effects, each 0 to 100; the music row lies in the own rows. -->
+                    <Window type="OD/StaticText" name="MasterText" >
+                        <Property name="Area" value="{{0,32},{0,20},{1,-48},{0,46}}" />
+                        <Property name="MaxSize" value="{{1,0},{1,0}}" />
+                        <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.audio.audio_sp.master_text.text" />
+                        <Property name="BackgroundEnabled" value="False" />
+                        <Property name="FrameEnabled" value="False" />
+                    </Window>
+                    <Window type="OD/SettingsSlider" name="MasterSlider" >
+                        <Property name="Area" value="{{0,32},{0,48},{1,-48},{0,74}}" />
+                        <Property name="Text" value="" />
+                        <Property name="VerticalSlider" value="False" />
+                        <Property name="AutoRenderingSurface" value="True" />
+                        <Property name="MaximumValue" value="100" />
+                        <Property name="ClickStepSize" value="5" />
+                    </Window>
                     <Window type="OD/StaticText" name="MusicText" >
 <!--#@own 18-->
                         <Property name="MaxSize" value="{{1,0},{1,0}}" />
@@ -82,6 +99,51 @@
                         <Property name="FrameEnabled" value="False" />
                     </Window>
 <!--#@own 19-->
+                        <Property name="Text" value="" />
+                        <Property name="VerticalSlider" value="False" />
+                        <Property name="AutoRenderingSurface" value="True" />
+                        <Property name="MaximumValue" value="100" />
+                        <Property name="ClickStepSize" value="5" />
+                    </Window>
+                    <Window type="OD/StaticText" name="KeeperLinesText" >
+                        <Property name="Area" value="{{0,32},{0,136},{1,-48},{0,162}}" />
+                        <Property name="MaxSize" value="{{1,0},{1,0}}" />
+                        <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.audio.audio_sp.keeper_lines_text.text" />
+                        <Property name="BackgroundEnabled" value="False" />
+                        <Property name="FrameEnabled" value="False" />
+                    </Window>
+                    <Window type="OD/SettingsSlider" name="KeeperLinesSlider" >
+                        <Property name="Area" value="{{0,32},{0,164},{1,-48},{0,190}}" />
+                        <Property name="Text" value="" />
+                        <Property name="VerticalSlider" value="False" />
+                        <Property name="AutoRenderingSurface" value="True" />
+                        <Property name="MaximumValue" value="100" />
+                        <Property name="ClickStepSize" value="5" />
+                    </Window>
+                    <Window type="OD/StaticText" name="RoomSoundsText" >
+                        <Property name="Area" value="{{0,32},{0,194},{1,-48},{0,220}}" />
+                        <Property name="MaxSize" value="{{1,0},{1,0}}" />
+                        <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.audio.audio_sp.room_sounds_text.text" />
+                        <Property name="BackgroundEnabled" value="False" />
+                        <Property name="FrameEnabled" value="False" />
+                    </Window>
+                    <Window type="OD/SettingsSlider" name="RoomSoundsSlider" >
+                        <Property name="Area" value="{{0,32},{0,222},{1,-48},{0,248}}" />
+                        <Property name="Text" value="" />
+                        <Property name="VerticalSlider" value="False" />
+                        <Property name="AutoRenderingSurface" value="True" />
+                        <Property name="MaximumValue" value="100" />
+                        <Property name="ClickStepSize" value="5" />
+                    </Window>
+                    <Window type="OD/StaticText" name="EffectsText" >
+                        <Property name="Area" value="{{0,32},{0,252},{1,-48},{0,278}}" />
+                        <Property name="MaxSize" value="{{1,0},{1,0}}" />
+                        <Property name="Text" value="@layout.window_settings.settings_window.main_tab_control.audio.audio_sp.effects_text.text" />
+                        <Property name="BackgroundEnabled" value="False" />
+                        <Property name="FrameEnabled" value="False" />
+                    </Window>
+                    <Window type="OD/SettingsSlider" name="EffectsSlider" >
+                        <Property name="Area" value="{{0,32},{0,280},{1,-48},{0,306}}" />
                         <Property name="Text" value="" />
                         <Property name="VerticalSlider" value="False" />
                         <Property name="AutoRenderingSurface" value="True" />

@@ -95,17 +95,7 @@ struct TavernStoolBody
 
 const TavernStoolBody TAVERN_STOOL_BODIES[] =
 {
-    { "CaveHornet.mesh", 2, 0.34f, 0.21f, 0.14f },
-    { "Kreatur.mesh", 4, 0.66f, 1.23f, 0.70f },
-    { "LavaSpawn.mesh", 4, 0.72f, 0.55f, 0.99f },
-    { "Rat.mesh", 2, 0.34f, 0.47f, 0.37f },
-    { "Roach.mesh", 2, 0.33f, 0.57f, 0.39f },
-    { "Scarab.mesh", 2, 0.36f, 0.86f, 0.43f },
-    { "Slime.mesh", 3, 0.35f, 0.32f, 0.25f },
-    { "Spider.mesh", 2, 0.32f, 0.37f, 0.32f },
-    { "TentacleAlbine.mesh", 2, 0.36f, 0.24f, 0.28f },
-    { "TentacleGreen.mesh", 2, 0.36f, 0.24f, 0.28f },
-    { "Wyvern.mesh", 3, 0.57f, 0.69f, 0.49f }
+    { "CaveHornet.mesh", 2, 0.34f, 0.21f, 0.14f }
 };
 //! \brief Scale of the table mesh: across, the table with its two benches is 1.19 tiles wide unscaled and so ends at the
 //! edges of its tiles; along, the two tiles long table is 1.56 tiles unscaled.
@@ -158,6 +148,12 @@ const std::string SOUND_POUR = "Rooms/Tavern/Pour";
 const std::string SOUND_SLAP = "Creatures/Default/Slap";
 //! \brief Sound family of the cheer when a game ends.
 const std::string SOUND_CHEER = "Creatures/Default/Cheer";
+//! \brief Sound family of the innkeeper who greets a guest that comes in.
+const std::string SOUND_INNKEEPER_GREETING = "Rooms/Tavern/InnkeeperGreeting";
+//! \brief Sound family of the innkeeper who laughs when a game ends.
+const std::string SOUND_INNKEEPER_LAUGH = "Rooms/Tavern/InnkeeperLaugh";
+//! \brief Shortest time in seconds between two greetings of the innkeeper.
+const double INNKEEPER_GREETING_GAP_SECONDS = 10.0;
 //! \brief Turns the loser of a slap duel needs to get up from the floor: CreatureGetUpSeconds (6 s) rounded up.
 int32_t getUpTurns()
 {
@@ -205,26 +201,17 @@ const TavernLyingBody TAVERN_LYING_BODIES[] =
     { "Cultist.mesh", -0.03f, 1.08f, 0.30f },
     { "DarkElf.mesh", -0.07f, 0.88f, 0.25f },
     { "Defender.mesh", -0.12f, 0.98f, 0.68f },
-    { "Dwarf1.mesh", -0.02f, 0.73f, 0.25f },
-    { "Dwarf2.mesh", -0.02f, 0.73f, 0.25f },
+    { "DwarfWorker.mesh", -0.02f, 0.73f, 0.25f },
+    { "DwarfWarrior.mesh", -0.02f, 0.73f, 0.25f },
     { "Elf.mesh", -0.07f, 0.88f, 0.25f },
     { "Gnome.mesh", -0.03f, 0.64f, 0.17f },
     { "Goblin.mesh", -0.04f, 0.75f, 0.32f },
     { "Knight.mesh", -0.03f, 0.99f, 0.26f },
-    { "LavaSpawn.mesh", -0.05f, 1.00f, 0.64f },
     { "Lizardman.mesh", -0.02f, 0.90f, 0.31f },
     { "Monk.mesh", -0.04f, 0.90f, 0.23f },
-    { "NatureMonster.mesh", -0.06f, 1.21f, 0.52f },
     { "Orc.mesh", -0.03f, 0.93f, 0.37f },
-    { "Rat.mesh", -0.49f, 0.60f, 0.14f },
-    { "Roach.mesh", -0.43f, 0.46f, 0.30f },
     { "RunelordDwarf.mesh", -0.02f, 0.78f, 0.29f },
-    { "Slime.mesh", -0.25f, 0.21f, 0.15f },
-    { "Spider.mesh", -0.45f, 0.43f, 0.42f },
-    { "TentacleAlbine.mesh", -0.28f, 0.26f, 0.24f },
-    { "TentacleGreen.mesh", -0.28f, 0.26f, 0.24f },
     { "Wizard.mesh", -0.03f, 1.05f, 0.26f },
-    { "Wyvern.mesh", -0.02f, 0.83f, 0.49f },
     { "lich.mesh", -0.04f, 1.54f, 0.52f }
 };
 //! \brief The lying body of a model that is not in TAVERN_LYING_BODIES: the largest values of the table.
@@ -665,6 +652,7 @@ RoomTavern::RoomTavern(GameMap* gameMap) :
     Room(gameMap),
     mCounterTile(nullptr),
     mInnkeeper(nullptr),
+    mLastGreetingTurn(-1),
     mLayoutCounter(nullptr)
 {
     setMeshName("Room");
@@ -1106,7 +1094,7 @@ uint32_t RoomTavern::getPlacesOf(const Creature& creature)
     };
     static const SeatedWidth widths[] =
     {
-        { "Kreatur.mesh", 1.03f }, { "PitDemon.mesh", 1.11f }, { "Scarab.mesh", 1.18f }, { "Troll.mesh", 1.22f },
+        { "PitDemon.mesh", 1.11f }, { "Troll.mesh", 1.22f },
         { "Dragon.mesh", 0.78f }
     };
     float width = static_cast<float>(TAVERN_SEATS_PER_BENCH) * TAVERN_SEAT_SPACING;
@@ -1470,8 +1458,28 @@ bool RoomTavern::addCreatureUsingRoom(Creature* creature)
         mPendingSpots.erase(pending);
         showSpotState(seat.mTable, it->second);
     }
+    else
+    {
+        // A guest that comes in (not one bound again to its saved seat) is greeted by the innkeeper
+        greetGuest();
+    }
 
     return true;
+}
+
+//! \brief Server side. Plays the greeting of the innkeeper at the counter, at most once per gap.
+void RoomTavern::greetGuest()
+{
+    if((mInnkeeper == nullptr) || (mCounterTile == nullptr))
+        return;
+
+    const int64_t turn = getGameMap()->getTurnNumber();
+    const int64_t gapTurns = static_cast<int64_t>(std::ceil(INNKEEPER_GREETING_GAP_SECONDS * ODApplication::turnsPerSecond));
+    if((mLastGreetingTurn >= 0) && ((turn - mLastGreetingTurn) < gapTurns))
+        return;
+
+    mLastGreetingTurn = turn;
+    playSoundAt(mCounterTile, SOUND_INNKEEPER_GREETING);
 }
 
 void RoomTavern::removeCreatureUsingRoom(Creature* creature)
@@ -2252,6 +2260,7 @@ void RoomTavern::cheerSpectators(const RoomTavernGame& game)
     }
 }
 
+//! \brief Ends a game: mood and experience of the winner, the cheer of the spectators and the laugh of the innkeeper.
 void RoomTavern::concludeGame(std::map<RoomTavernSeat, RoomTavernGame>::iterator it, Creature* winner, uint32_t underdogLevels)
 {
     RoomTavernGame game = it->second;
@@ -2279,7 +2288,11 @@ void RoomTavern::concludeGame(std::map<RoomTavernSeat, RoomTavernGame>::iterator
     }
 
     if(mInnkeeper != nullptr)
+    {
         mInnkeeper->onCheer();
+        // The innkeeper laughs with the cheering guests
+        playSoundAt(mCounterTile, SOUND_INNKEEPER_LAUGH);
+    }
     playSoundAt(mCounterTile, SOUND_CHEER);
 
     // Both players are done; the loser of a slap duel goes down

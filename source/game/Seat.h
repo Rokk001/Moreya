@@ -290,6 +290,19 @@ public:
     inline bool getHeartDefenceHeartDamaged() const
     { return mHeartDefenceHeartDamaged; }
 
+    //! \brief True while a creature of a hero seat is within range of the seat's living heart: heroes attack the
+    //! heart and the keeper hears the boss music. Server side only, not saved with the level.
+    inline bool getHeartAttackedByHeroes() const
+    { return mHeartAttackedByHeroes; }
+
+    //! \brief The music threat (MusicRules::Threat as a number) last sent to the player of the seat.
+    inline int32_t getMusicThreatSent() const
+    { return mMusicThreatSent; }
+
+    //! \brief Remembers the music threat sent to the player of the seat.
+    inline void setMusicThreatSent(int32_t threat)
+    { mMusicThreatSent = threat; }
+
     //! \brief Returns true if the given seat is allied. False otherwise
     bool isAlliedSeat(const Seat *seat) const;
 
@@ -578,6 +591,14 @@ private:
     //! defence, so the runners head to the heart instead of rallying the fighters.
     //! Server side only, not saved with the level.
     bool mHeartDefenceHeartDamaged;
+
+    //! \brief True while a creature of a hero seat is within range of the seat's living heart (the boss music).
+    //! Server side only, not saved with the level.
+    bool mHeartAttackedByHeroes;
+
+    //! \brief The music threat (MusicRules::Threat) last sent to the player of the seat with the time limit.
+    //! Server side only, not saved with the level: the first turn after a load sends it again.
+    int32_t mMusicThreatSent;
 
     //! \brief The actual color that this color index translates into.
     Ogre::ColourValue mColorValue;

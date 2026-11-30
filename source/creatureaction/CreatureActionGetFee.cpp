@@ -33,6 +33,7 @@
 #include "utils/LogManager.h"
 #include "utils/MakeUnique.h"
 #include "utils/Random.h"
+#include "sound/SoundEvents.h"
 
 std::function<bool()> CreatureActionGetFee::action()
 {
@@ -40,7 +41,8 @@ std::function<bool()> CreatureActionGetFee::action()
         std::ref(mCreature));
 }
 
-//! \brief Collects owed wages without emitting a routine notification for each creature.
+//! \brief Collects owed wages without emitting a routine notification for each creature; the gold taken out of the
+//! treasury is heard.
 bool CreatureActionGetFee::handleGetFee(Creature& creature)
 {
     Tile* myTile = creature.getPositionTile();
@@ -66,6 +68,8 @@ bool CreatureActionGetFee::handleGetFee(Creature& creature)
         double goldTaken = myTile->getCoveringRoom()->withdrawGold(creature.getGoldFee());
         if(goldTaken > 0)
         {
+            // The coins of the wage are taken out of the treasury
+            SoundEvents::fireAtTile(*myTile, "Rooms/Treasury/PayOut");
             creature.decreaseGoldFee(goldTaken);
             creature.addGoldCarried(goldTaken);
 

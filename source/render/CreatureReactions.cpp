@@ -42,6 +42,7 @@
 #include "rooms/Room.h"
 #include "rooms/RoomManager.h"
 #include "rooms/RoomType.h"
+#include "sound/SoundEvents.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -803,10 +804,27 @@ void CreatureReactions::eraseRunning(const std::string& creatureName)
     }
 }
 
+//! \brief Plays the sound of the event at the creature at most once per cooldown of the event.
+void CreatureReactions::playEventSound(Creature* creature, const ReactionEvent& event, bool forced)
+{
+    if(event.mSound.empty())
+        return;
+
+    const std::string key = "sound|" + creature->getName() + "|" + event.mName;
+    std::map<std::string, double>::const_iterator itCooldown = mCooldownEnd.find(key);
+    if(!forced && (itCooldown != mCooldownEnd.end()) && (itCooldown->second > mTime))
+        return;
+
+    mCooldownEnd[key] = mTime + event.mCooldown;
+    SoundEvents::playAtCreature(event.mSound, *creature);
+}
+
+//! \brief Plays the sound of the event and starts its visual reaction. With the setting off the sound of the event
+//! plays as in every other mode and nothing is shown: the setting of the creature reactions changes no sound.
 bool CreatureReactions::trigger(Creature* creature, const std::string& eventName, bool forced,
         const std::string& variantName)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (creature == nullptr))
+    if(!mConfigLoaded || (creature == nullptr))
         return false;
 
     const ReactionEvent* event = mConfig.getEvent(eventName);
@@ -831,6 +849,13 @@ bool CreatureReactions::trigger(Creature* creature, const std::string& eventName
     {
         return false;
     }
+
+    // The sound of the event is heard even when the creature shows no reaction (too many at once, the dice)
+    playEventSound(creature, *event, forced);
+
+    // With the setting off the creature shows nothing; only the sound of the event was played
+    if(mMode == Mode::off)
+        return false;
 
     if(!forced)
     {
@@ -864,10 +889,12 @@ bool CreatureReactions::trigger(Creature* creature, const std::string& eventName
     return startReaction(creature, *event, *variant, forced);
 }
 
+//! \brief Queues the event for some of the creatures. With the setting off they are queued too: trigger plays only
+//! their sounds then.
 void CreatureReactions::triggerGroup(const std::string& eventName, const std::vector<Creature*>& creatures,
         bool forced, double initialDelay)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     const ReactionEvent* event = mConfig.getEvent(eventName);
@@ -1750,13 +1777,15 @@ void CreatureReactions::pruneCooldowns()
     }
 }
 
+//! \brief Notes the clip of a creature. With the setting off the events are followed as well, for their sounds
+//! (trigger shows nothing then).
 void CreatureReactions::noteAnimation(MovableGameEntity* entity, const std::string& clip)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
+    if(!mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
         return;
 
     Creature* creature = static_cast<Creature*>(entity);
-
+    // The sounds of the workers and of the events do not depend on the setting of the creature reactions
     WorkerReactions::noteAnimation(*this, creature, clip);
 
     // A creature that does anything but stand is no longer idle
@@ -1930,9 +1959,10 @@ void CreatureReactions::queueReaction(Creature* creature, const std::string& eve
     mPending.push_back(pending);
 }
 
+//! \brief Notes a new entity. With the setting off too, for the sounds of the events (trigger shows nothing then).
 void CreatureReactions::noteEntityAdded(GameEntity* entity)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     if(entity->getObjectType() == GameEntityType::creature)
@@ -2119,7 +2149,8 @@ void CreatureReactions::updateOngoing()
 void CreatureReactions::scanArenaSpectators()
 {
     mNextSpectatorScan = mTime + mConfig.getArenaSpectatorInterval();
-    if((mMode == Mode::off) || !mConfigLoaded)
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(!mConfigLoaded)
         return;
 
     std::vector<Room*> arenas = mGameMap->getRoomsByType(RoomType::arena);
@@ -2342,7 +2373,8 @@ void CreatureReactions::celebrateVictory(Creature* loser, bool fled)
 void CreatureReactions::noteCreatureUpdate(Creature* creature, uint32_t oldLevel, uint32_t oldMood,
         uint32_t oldHealth, Seat* oldSeat, Seat* oldSeatPrison)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || !creature->getIsOnMap())
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(!mConfigLoaded || !creature->getIsOnMap())
         return;
 
     CreatureCombatReactions::noteHealth(*this, creature, oldHealth);
@@ -2446,7 +2478,8 @@ void CreatureReactions::noteCarry(Creature* carrier, GameEntity* carried)
 {
     WorkerReactions::noteCarry(*this, carrier, carried);
 
-    if((mMode == Mode::off) || !mConfigLoaded || (carried->getObjectType() != GameEntityType::treasuryObject))
+    // With the setting off too, for the sound of the event (trigger shows nothing then)
+    if(!mConfigLoaded || (carried->getObjectType() != GameEntityType::treasuryObject))
         return;
 
     trigger(carrier, "CarryGold");
@@ -2456,7 +2489,8 @@ void CreatureReactions::noteRelease(Creature* carrier, GameEntity* carried)
 {
     WorkerReactions::noteRelease(*this, carrier, carried);
 
-    if((mMode == Mode::off) || !mConfigLoaded || (carried->getObjectType() != GameEntityType::treasuryObject))
+    // With the setting off too, for the sound of the event (trigger shows nothing then)
+    if(!mConfigLoaded || (carried->getObjectType() != GameEntityType::treasuryObject))
         return;
 
     if(getRoomName(carrier) != "Treasury")
@@ -2489,7 +2523,8 @@ void CreatureReactions::noteRelease(Creature* carrier, GameEntity* carried)
 
 void CreatureReactions::noteHandDrop(GameEntity* entity, Tile* tile)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (tile == nullptr))
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(!mConfigLoaded || (tile == nullptr))
         return;
 
     GameEntityType type = entity->getObjectType();
@@ -2542,8 +2577,9 @@ void CreatureReactions::noteHandDrop(GameEntity* entity, Tile* tile)
 
 void CreatureReactions::noteChickenFeeding(Creature* creature, const std::string& chickenName)
 {
-    // The meal is over after a while even if the creature has no meal clip (the clip, if played, shows it itself)
-    if((mMode != Mode::off) && mConfigLoaded)
+    // The meal is over after a while even if the creature has no meal clip (the clip, if played, shows it itself);
+    // with the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(mConfigLoaded)
     {
         std::map<std::string, double>::const_iterator itClip = mMealClipSeen.find(creature->getName());
         if((itClip == mMealClipSeen.end()) || ((mTime - itClip->second) > MEAL_FALLBACK_DELAY))
@@ -2556,7 +2592,8 @@ void CreatureReactions::noteChickenFeeding(Creature* creature, const std::string
 
     HandDrop drop = it->second;
     mHandDrops.erase(it);
-    if((mMode == Mode::off) || !mConfigLoaded || ((mTime - drop.mTime) > HAND_DROP_MEMORY))
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(!mConfigLoaded || ((mTime - drop.mTime) > HAND_DROP_MEMORY))
         return;
 
     // The meal itself is running, so the reaction waits until the creature is done with it
@@ -2576,8 +2613,8 @@ void CreatureReactions::noteEntityRemoved(GameEntity* entity)
 
     HandDrop drop = it->second;
     mHandDrops.erase(it);
-    if((mMode == Mode::off) || (drop.mType != GameEntityType::treasuryObject) ||
-       ((mTime - drop.mTime) > HAND_DROP_MEMORY))
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if((drop.mType != GameEntityType::treasuryObject) || ((mTime - drop.mTime) > HAND_DROP_MEMORY))
     {
         return;
     }
@@ -2625,11 +2662,14 @@ void CreatureReactions::noteCreatureAdded(Creature* creature)
     }
 }
 
+//! \brief Notes the particle effect of a spell on a creature. With the setting off the events are followed as well,
+//! for their sounds (trigger shows nothing then).
 void CreatureReactions::noteParticleEffect(GameEntity* entity, const std::string& script)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
+    if(!mConfigLoaded || (entity->getObjectType() != GameEntityType::creature))
         return;
 
+    // The sounds of the workers and of the events do not depend on the setting of the creature reactions
     WorkerReactions::noteParticleEffect(*this, static_cast<Creature*>(entity), script);
 
     std::string eventName;
@@ -2688,9 +2728,11 @@ void CreatureReactions::noteSlapRequest(GameEntity* entity)
     mSlapTime = mTime;
 }
 
+//! \brief Finds the creature the hand slapped and shows the reactions. With the setting off the events are followed
+//! as well, for their sounds (trigger shows nothing then).
 void CreatureReactions::noteSlapped(const Ogre::Vector3& handPosition)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     Creature* target = nullptr;
@@ -2722,6 +2764,7 @@ void CreatureReactions::noteSlapped(const Ogre::Vector3& handPosition)
     if(target == nullptr)
         return;
 
+    // The sounds of the workers and of the events do not depend on the setting of the creature reactions
     mSlappedAt[target->getName()] = mTime;
     trigger(target, "Slapped");
     WorkerReactions::noteHandled(*this, target);
@@ -2730,19 +2773,24 @@ void CreatureReactions::noteSlapped(const Ogre::Vector3& handPosition)
     noteNearbyEvent("LaughAtSlapped", target->getPosition(), target, SLAP_LAUGH_INTERVAL);
 }
 
+//! \brief The hand picked the creature up. With the setting off the events are followed as well, for their sounds
+//! (trigger shows nothing then).
 void CreatureReactions::noteHandPicked(Creature* creature)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
+    // The sounds of the workers and of the events do not depend on the setting of the creature reactions
     // The creature is in the hand after a moment, the reaction waits for the hand to be ready
     queueReaction(creature, "PickedUp", DONE_WAIT_MAX, PICKED_UP_DELAY);
     WorkerReactions::noteHandled(*this, creature);
 }
 
+//! \brief The hand dropped the creature. With the setting off too, for the sound of the event (trigger shows nothing
+//! then).
 void CreatureReactions::noteHandDropped(Creature* creature)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     queueReaction(creature, "Dropped", DONE_WAIT_MAX, DROPPED_DELAY);
@@ -2751,7 +2799,8 @@ void CreatureReactions::noteHandDropped(Creature* creature)
 void CreatureReactions::noteRelationshipTier(Creature* first, Creature* second, RelationshipTier oldTier,
         RelationshipTier newTier)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (first == nullptr) || (second == nullptr))
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(!mConfigLoaded || (first == nullptr) || (second == nullptr))
         return;
 
     const char* eventName = nullptr;
@@ -2784,7 +2833,8 @@ void CreatureReactions::noteRelationshipTier(Creature* first, Creature* second, 
 
 void CreatureReactions::noteHandHover(Creature* creature)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (creature == nullptr))
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(!mConfigLoaded || (creature == nullptr))
         return;
 
     // Only the creatures of the keeper look up to the hand
@@ -2798,16 +2848,21 @@ void CreatureReactions::noteHandHover(Creature* creature)
     trigger(creature, ducks ? "HandHoverDuck" : "HandHover");
 }
 
+//! \brief Notes a cosmetic event of the server. With the setting off the events are followed as well, for their
+//! sounds (trigger shows nothing then; CreatureWeaponVisuals::noteCosmeticEvent plays only the sounds).
 void CreatureReactions::noteCosmeticEvent(const CosmeticEvent& event)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     Player* localPlayer = mGameMap->getLocalPlayer();
     if(localPlayer == nullptr)
         return;
 
+    // The sounds of the workers, of the hits and of the events do not depend on the setting of the creature reactions
+    // (CreatureWeaponVisuals::noteCosmeticEvent plays only the sounds unless the setting is full)
     WorkerReactions::noteCosmeticEvent(*this, event);
+
     if(event.is(CosmeticEventType::cauldronBang))
     {
         Creature* brewer = mGameMap->getCreature(event.mSubject);
@@ -2963,10 +3018,12 @@ bool CreatureReactions::triggerLook(Creature* creature, const std::string& event
     return started;
 }
 
+//! \brief Lets creatures near the place react to the event. With the setting off too, for the sounds of the events
+//! (trigger shows nothing then).
 void CreatureReactions::noteNearbyEvent(const std::string& eventName, const Ogre::Vector3& position,
         const Creature* exclude, double minInterval, Seat* onlyAlliedTo)
 {
-    if((mMode == Mode::off) || !mConfigLoaded)
+    if(!mConfigLoaded)
         return;
 
     // Looking is not needed for every blow of a fight: one look in a while is enough
@@ -3056,7 +3113,8 @@ bool CreatureReactions::isHurtAndThreatened(const Creature* creature) const
 
 void CreatureReactions::updateMoods(Ogre::Real timeSinceLastFrame)
 {
-    if((mMode == Mode::off) || !mConfigLoaded || (mConfig.getMoodPerTick() == 0))
+    // With the setting off too, for the sounds of the events (trigger shows nothing then)
+    if(!mConfigLoaded || (mConfig.getMoodPerTick() == 0))
         return;
 
     mMoodTimer -= timeSinceLastFrame;

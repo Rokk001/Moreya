@@ -24,6 +24,7 @@
 #include "entities/Tile.h"
 #include "gamemap/GameMap.h"
 #include "spells/Spell.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 
@@ -58,6 +59,7 @@ bool CreatureSkillStrengthSelf::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Strengthens the creature while it fights (a skill of the skill tree only when its effect is not running).
+//! Plays its own sound Combat/StrengthSelf (no longer the heal chime).
 bool CreatureSkillStrengthSelf::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -77,7 +79,7 @@ bool CreatureSkillStrengthSelf::tryUseSupport(GameMap& gameMap, Creature* creatu
 
     for(Tile* tile : creature->getCoveredTiles())
     {
-        Spell::fireSpellSound(*tile, "Heal");
+        SoundEvents::fireAtTile(*tile, "Combat/StrengthSelf");
     }
 
     return true;

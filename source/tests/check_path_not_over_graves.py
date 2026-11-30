@@ -65,7 +65,7 @@ def has_band(mesh, height):
     return height > 0.0 and any(m == mesh and abs(h - height) < 0.0001 for m, h in bands)
 
 
-for mesh in ('Troll.mesh', 'Dragon.mesh', 'Kobold.mesh', 'skeleton.mesh', 'lich.mesh', 'PitDemon.mesh'):
+for mesh in ('Troll.mesh', 'Dragon.mesh', 'Ziv.mesh', 'skeleton.mesh', 'lich.mesh', 'PitDemon.mesh'):
     assert not has_band(mesh, math.inf), mesh
 # contrast, the old behaviour: with the finite lid heights of the coffins the big bodies had a band
 for height in (0.841464, 0.767922):

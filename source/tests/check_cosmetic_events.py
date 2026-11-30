@@ -122,7 +122,7 @@ int main()
         CosmeticEvent event;
         event.mType = type;
         event.mSubject = "Orc_3";
-        event.mObject = "Kobold_9";
+        event.mObject = "Ziv_9";
         event.mText = "ArrowProjectile";
         event.mValue = -7 + type;
         event.mValue2 = 1000 - type;

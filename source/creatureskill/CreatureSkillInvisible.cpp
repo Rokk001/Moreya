@@ -23,6 +23,7 @@
 #include "entities/Tile.h"
 #include "gamemap/GameMap.h"
 #include "spells/Spell.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 
@@ -59,6 +60,7 @@ bool CreatureSkillInvisible::canBeUsedBy(const Creature* creature) const
     return true;
 }
 
+//! \brief Makes the creature invisible and plays the sound Combat/Invisible where it vanishes.
 bool CreatureSkillInvisible::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -67,6 +69,7 @@ bool CreatureSkillInvisible::tryUseSupport(GameMap& gameMap, Creature* creature)
     CreatureEffectInvisible* effect = new CreatureEffectInvisible(mEffectDuration);
     creature->addCreatureEffect(effect);
 
+    SoundEvents::fireAtCreature(*creature, "Combat/Invisible");
     return true;
 }
 

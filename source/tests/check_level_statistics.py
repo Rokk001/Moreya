@@ -190,9 +190,13 @@ struct ConfigManager
     // The creature dirt of a knock-out is outside the statistics contract (the fixture runs the non-server path)
     double getDirtConfigDouble(const std::string&) { return 0.0; }
 };
+// The own sound categories of a class; the sounds are outside the statistics contract
+enum class CreatureVoice { Pain, Laugh };
 //! \brief Holds the exact knockout and neutral item-hook storage used by production kill statistics.
 struct Creature : public GameEntity
 {
+    //! \brief Leaves the own sounds of the class outside the kill-counting fixture.
+    void fireCreatureVoice(CreatureVoice) {}
     Creature(Seat* seat, double hp) : GameEntity(seat), mHp(hp), mNbTurnsWithoutBattle(3), mKoTurnCounter(0), mDeaths(0) {}
     bool isAlive() const { return mHp > 0; }
     double getPhysicalDefense() { return 0.0; }

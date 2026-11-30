@@ -629,7 +629,7 @@ ConfigManager::ConfigManager(const std::string& configPath, const std::string& u
     mRampageConfig["RampagePileTurns"] = 168.0;
     // TODO: it might be better to go through the creature definitions and try to pickup the first worker we can find
     mCreatureDefinitionDefaultWorker = new CreatureDefinition(DefaultWorkerCreatureDefinition,
-        CreatureDefinition::CreatureJob::Worker, "Kobold.mesh");
+        CreatureDefinition::CreatureJob::Worker, "Ziv.mesh");
     if(!loadGlobalConfig(configPath))
     {
         OD_LOG_ERR("Couldn't read loadCreatureDefinitions");
@@ -3031,7 +3031,7 @@ bool ConfigManager::loadItemSettings(std::stringstream& stream, const std::strin
     return false;
 }
 
-//! \brief Looks up an immutable item line by id.
+//! \brief Looks up an immutable item line by id; an item of an older file is found under its current id.
 const ItemDefinition* ConfigManager::getItem(const std::string& id) const
 {
     for(const ItemDefinition* definition : mItems)
@@ -3039,6 +3039,9 @@ const ItemDefinition* ConfigManager::getItem(const std::string& id) const
         if(definition->getId() == id)
             return definition;
     }
+    const std::string current = NameAliases::resolve(id);
+    if(current != id)
+        return getItem(current);
     return nullptr;
 }
 

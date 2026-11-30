@@ -75,7 +75,7 @@ bool CreatureActionStealFreeGold::handleStealFreeGold(Creature& creature)
         for(GameEntity* entity : treasuryObjects)
         {
             TreasuryObject* treasuryObject = static_cast<TreasuryObject*>(entity);
-            // We do not consider treasuries locked by a kobolds
+            // We do not consider treasuries locked by a zivs
             if(treasuryObject->getCarryLock(creature))
                 continue;
 

@@ -5,8 +5,8 @@ a slap duel runs.
 
 What is checked (python only, no compiler, no game; fixed values of this branch, counted once)
   stool group  the creatures on stools are exactly the models whose seated clips rest the body on the seat instead of
-               sitting on legs (RESTING_MODELS of tools/author_tavern_seats.py: 11 meshes, the two tentacles share one
-               skeleton); Troll, Dragon and PitDemon sit on their legs and keep their benches
+               sitting on legs (RESTING_MODELS of tools/author_tavern_seats.py: 1 mesh, the Cave Hornet);
+               Troll, Dragon and PitDemon sit on their legs and keep their benches
   stool rules  two stools per table at 0.8 tiles from its middle along the table (places 8 and 9), looking to its middle;
                a stool guest takes only a stool, every other guest only bench places; the bench places at the end of an
                occupied stool that its body reaches stay free (and a stool stays free while one of them is taken); the
@@ -72,10 +72,7 @@ from asset_check_timing import profile_check
 TURNS_PER_SECOND = 1.4
 # Decision 863: the creatures on stools and their measured bodies (blocked bench places, front, back, half width)
 EXPECTED_BODIES = {
-    'CaveHornet.mesh': (2, 0.34, 0.21, 0.14), 'Kreatur.mesh': (4, 0.66, 1.23, 0.70), 'LavaSpawn.mesh': (4, 0.72, 0.55, 0.99),
-    'Rat.mesh': (2, 0.34, 0.47, 0.37), 'Roach.mesh': (2, 0.33, 0.57, 0.39), 'Scarab.mesh': (2, 0.36, 0.86, 0.43),
-    'Slime.mesh': (3, 0.35, 0.32, 0.25), 'Spider.mesh': (2, 0.32, 0.37, 0.32), 'TentacleAlbine.mesh': (2, 0.36, 0.24, 0.28),
-    'TentacleGreen.mesh': (2, 0.36, 0.24, 0.28), 'Wyvern.mesh': (3, 0.57, 0.69, 0.49)}
+    'CaveHornet.mesh': (2, 0.34, 0.21, 0.14)}
 BENCH_MODELS_ON_LEGS = ('Troll.mesh', 'Dragon.mesh', 'PitDemon.mesh')
 STOOL_DISTANCE = 0.8
 REACH_ALONG = 1.48
@@ -162,7 +159,7 @@ def check_stool_code():
     author = read('tools/author_tavern_seats.py')
     resting = re.search(r"^RESTING_MODELS = \(([^)]*)\)", author, re.M).group(1)
     names = sorted(re.findall(r"'(\w+)'", resting))
-    expected = sorted(n + '.mesh' for n in names if n != 'Tentacle') + ['TentacleAlbine.mesh', 'TentacleGreen.mesh']
+    expected = sorted(n + '.mesh' for n in names)
     assert sorted(bodies) == sorted(expected), ('the stool group is not the resting models', sorted(bodies), expected)
     for mesh in BENCH_MODELS_ON_LEGS:
         assert mesh not in bodies, mesh

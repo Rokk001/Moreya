@@ -201,7 +201,7 @@ assert 'mCreatureLastBlowLeft[dropCreature] = leftHand;' in variants
 assert render.count('mCreatureLastBlowLeft.erase(curCreature);') == 1 and render.count('mCreatureLastBlowLeft.clear();') == 1
 
 # The mirrored clips exist in the skeletons of the humanoid sword/axe bearers (new clip only, Attack1 stays)
-MIRRORED = ('Adventurer', 'Cultist', 'Dwarf1', 'Dwarf2', 'Gnome', 'Goblin', 'Knight', 'Monk', 'Orc', 'RunelordDwarf')
+MIRRORED = ('Adventurer', 'Cultist', 'DwarfWorker', 'DwarfWarrior', 'Gnome', 'Goblin', 'Knight', 'Monk', 'Orc', 'RunelordDwarf')
 for skeleton in MIRRORED:
     skeleton_file = content('models/' + skeleton + '.skeleton')
     if skeleton_file is None:

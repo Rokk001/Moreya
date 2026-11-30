@@ -34,6 +34,11 @@
 
 static CreatureRoomAffinity EMPTY_AFFINITY(RoomType::nullRoomType, 0, 0);
 
+//! \brief Value of an own sound family of a class that plays nothing (the default of every category).
+static const std::string NO_VOICE_SOUND = "none";
+//! \brief Start of the config key of an own sound family of a class: "SoundFamily<category>".
+static const std::string VOICE_KEY_PREFIX = "SoundFamily";
+
 //! \brief The key of the language files with the name of a creature class: "creature." and the lower case class id.
 std::string CreatureDefinition::getDisplayNameKey(const std::string& className)
 {
@@ -182,7 +187,8 @@ CreatureDefinition::CreatureDefinition(
         mSoundFamilyDie     ("Default/Die"),
         mDeathVanishPile    (false),
         mDeathVanishEffect  (""),
-        mSoundFamilySlap    ("Default/Slap")
+        mSoundFamilySlap    ("Default/Slap"),
+        mVoiceSoundFamilies (static_cast<size_t>(CreatureVoice::nbVoices), NO_VOICE_SOUND)
 {
     mXPTable.assign(MAX_LEVEL - 1, 100.0);
 }
@@ -276,7 +282,8 @@ CreatureDefinition::CreatureDefinition(const CreatureDefinition& def) :
         mSoundFamilyDie(def.mSoundFamilyDie),
         mDeathVanishPile(def.mDeathVanishPile),
         mDeathVanishEffect(def.mDeathVanishEffect),
-        mSoundFamilySlap(def.mSoundFamilySlap)
+        mSoundFamilySlap(def.mSoundFamilySlap),
+        mVoiceSoundFamilies(def.mVoiceSoundFamilies)
 {
     for(const double& xp : def.mXPTable)
     {
@@ -369,6 +376,40 @@ CreatureDefinition::Avoidance CreatureDefinition::avoidanceFromString(const std:
     if(s == "block")
         return Avoidance::block;
     return Avoidance::none;
+}
+
+//! \brief The folder and config key name of a sound category of a creature class.
+std::string CreatureDefinition::creatureVoiceToString(CreatureVoice voice)
+{
+    switch(voice)
+    {
+        case CreatureVoice::BattleCry: return "BattleCry";
+        case CreatureVoice::AttackGrunt: return "AttackGrunt";
+        case CreatureVoice::Pain: return "Pain";
+        case CreatureVoice::Death: return "Death";
+        case CreatureVoice::Slapped: return "Slapped";
+        case CreatureVoice::PickedUp: return "PickedUp";
+        case CreatureVoice::Dropped: return "Dropped";
+        case CreatureVoice::Happy: return "Happy";
+        case CreatureVoice::Angry: return "Angry";
+        case CreatureVoice::Laugh: return "Laugh";
+        case CreatureVoice::Idle: return "Idle";
+        case CreatureVoice::Sleep: return "Sleep";
+        case CreatureVoice::Eat: return "Eat";
+        case CreatureVoice::Drink: return "Drink";
+        case CreatureVoice::LevelUp: return "LevelUp";
+        case CreatureVoice::Flee: return "Flee";
+        default: return "";
+    }
+}
+
+//! \brief The own sound family of the class for a category, "none" for an invalid category.
+const std::string& CreatureDefinition::getVoiceSoundFamily(CreatureVoice voice) const
+{
+    const size_t index = static_cast<size_t>(voice);
+    if(index >= mVoiceSoundFamilies.size())
+        return NO_VOICE_SOUND;
+    return mVoiceSoundFamilies[index];
 }
 
 //! \brief Writes the configuration name of the configured avoidance mechanism.
@@ -481,6 +522,9 @@ ODPacket& operator<<(ODPacket& os, const CreatureDefinition* c)
     os << c->mDeathVanishPile;
     os << c->mDeathVanishEffect;
     os << c->mSoundFamilySlap;
+    // The own sound families of the class: the clients need them for the sleep loop
+    for(const std::string& family : c->mVoiceSoundFamilies)
+        os << family;
     os << CreatureDefinition::combatClassToString(c->mCombatClass);
     os << c->mStealGold;
     os << c->mFearless;
@@ -561,6 +605,8 @@ ODPacket& operator>>(ODPacket& is, CreatureDefinition* c)
     is >> c->mDeathVanishPile;
     is >> c->mDeathVanishEffect;
     is >> c->mSoundFamilySlap;
+    for(std::string& family : c->mVoiceSoundFamilies)
+        is >> family;
     is >> tempString;
     c->mCombatClass = CreatureDefinition::combatClassFromString(tempString);
     is >> c->mStealGold;
@@ -1190,7 +1236,7 @@ bool CreatureDefinition::update(CreatureDefinition* creatureDef, std::stringstre
                 defFile >> creatureDef->mSoundFamilyPickup;
                 continue;
             }
-            else if (nextParam == "moundFamilyDrop")
+            else if (nextParam == "SoundFamilyDrop")
             {
                 defFile >> creatureDef->mSoundFamilyDrop;
                 continue;
@@ -1209,6 +1255,21 @@ bool CreatureDefinition::update(CreatureDefinition* creatureDef, std::stringstre
             {
                 defFile >> creatureDef->mSoundFamilySlap;
                 continue;
+            }
+            else if (nextParam.compare(0, VOICE_KEY_PREFIX.size(), VOICE_KEY_PREFIX) == 0)
+            {
+                // The own sound families of the class: one key "SoundFamily<category>" per category
+                bool knownVoice = false;
+                for(uint32_t voice = 0; voice < static_cast<uint32_t>(CreatureVoice::nbVoices); ++voice)
+                {
+                    if(nextParam != VOICE_KEY_PREFIX + creatureVoiceToString(static_cast<CreatureVoice>(voice)))
+                        continue;
+                    defFile >> creatureDef->mVoiceSoundFamilies[voice];
+                    knownVoice = true;
+                    break;
+                }
+                if(knownVoice)
+                    continue;
             }
         }
     }
@@ -1475,6 +1536,14 @@ void CreatureDefinition::writeCreatureDefinitionDiff(
 
     if(def1 == nullptr || (def1->mSoundFamilySlap.compare(def2->mSoundFamilySlap) != 0))
         file << "    SoundFamilySlap\t" << def2->mSoundFamilySlap << std::endl;
+
+    for(uint32_t voice = 0; voice < static_cast<uint32_t>(CreatureVoice::nbVoices); ++voice)
+    {
+        const CreatureVoice category = static_cast<CreatureVoice>(voice);
+        if(def1 == nullptr || (def1->getVoiceSoundFamily(category).compare(def2->getVoiceSoundFamily(category)) != 0))
+            file << "    " << VOICE_KEY_PREFIX << creatureVoiceToString(category) << "\t"
+                 << def2->getVoiceSoundFamily(category) << std::endl;
+    }
 
     file << "    [/Stats]" << std::endl;
 

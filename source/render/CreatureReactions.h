@@ -528,6 +528,9 @@ private:
     Ogre::Entity* getCreatureEntity(const Creature* creature) const;
     //! \brief Logs a missing clip, icon or effect once per kind and name.
     void logMissingOnce(const std::string& kind, const std::string& name);
+    //! \brief Plays the sound of the event (Sound in the config) at the creature, unless the sound of this event
+    //! was played at this creature within the cooldown of the event. A forced trigger always plays it.
+    void playEventSound(Creature* creature, const ReactionEvent& event, bool forced);
     //! \brief Deletes the cooldown entries that are over.
     void pruneCooldowns();
 

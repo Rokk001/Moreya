@@ -136,7 +136,7 @@ else:
 if content_packages.has_content(repo):
     # Types that have an ability from level 1 carry it as their pre-skill (Roster change (CREATURE-ROSTER W4a): the Elf keeps the blast
     # shot, now tier 1 of the Barrager path, the Dark Elf gets the critical hits of the skirmisher path Assassin)
-    pre_skills = {"CaveHornet": "VRM_1", "Kobold": "WRK_C1", "DwarfWorker": "WRK_C1", "Dragon": "DRK_1",
+    pre_skills = {"CaveHornet": "VRM_1", "Ziv": "WRK_C1", "DwarfWorker": "WRK_C1", "Dragon": "DRK_1",
                   "DarkElf": "SKR_A1", "Elf": "MRK_C1", "Lich": "UND_1"}
     for creature, skill_id in pre_skills.items():
         assert re.search(rf"^\s+PreSkill\s+{skill_id}$", blocks[creature], re.M), f"{creature} has pre-skill {skill_id}"

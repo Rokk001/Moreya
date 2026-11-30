@@ -39,7 +39,7 @@ Hunter 100 16 61.5 Melee 9.29 13.27 0 0 0 0 0.9902
 Werewolf 100 16 61.5 Melee 0 0 6.85 9.42 0 0 0.8267
 Witch 100 16 61.5 MissileLaunch 0 0 11.75 16.02 0 0 1.067
 Banshee 200 32 106.5 MissileLaunch 0 0 16.97 22.63 0 0 1.0155
-Dwarf2 200 32 106.5 Melee 12.44 16.59 0 0 0 0 0.6716
+DwarfWarrior 200 32 106.5 Melee 12.44 16.59 0 0 0 0 0.6716
 Lich 200 32 106.5 MissileLaunch 0 0 20.88 24.02 0 0 0.9872
 LizardMan 200 32 106.5 MissileLaunch 0 0 15.48 20.7 0 0 0.814
 Minotaur 200 32 106.5 Melee 15.8 21.07 0 0 0 0 0.8515
@@ -131,9 +131,9 @@ def check_creature_table(roster):
         assert len(words) >= start + 6, (name, "damage columns")
         for index in range(6):
             assert same(words[start + index], row["damage"][index]), (name, "damage column", index)
-    for worker in ("Kobold", "DwarfWorker"):
+    for worker in ("Ziv", "DwarfWorker"):
         assert same(roster.creatures[worker][0]["MinHP"][0], "70"), worker
-    champion = roster.creatures["Champion"][0]
+    champion = roster.creatures["ShadowLord"][0]
     assert "SkillDamageFactor" not in champion
 
 

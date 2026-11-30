@@ -38,6 +38,47 @@ class ODPacket;
 
 enum class RoomType;
 
+//! \brief The categories of the own sounds of a creature class (its voice, or its body for the classes without a voice).
+//! Each category has the config key "SoundFamily<category>" (see CreatureDefinition::creatureVoiceToString); its value
+//! is a family below sounds/Spatial/Creatures/, "none" (the default) plays nothing.
+enum class CreatureVoice
+{
+    //! The creature starts a fight.
+    BattleCry,
+    //! The creature attacks (together with the shared attack sound).
+    AttackGrunt,
+    //! The creature is hurt and stays up.
+    Pain,
+    //! The creature dies or is knocked out (together with the shared death sound).
+    Death,
+    //! The keeper slaps the creature (together with the shared slap sound).
+    Slapped,
+    //! The keeper picks the creature up (together with the shared pickup sound).
+    PickedUp,
+    //! The keeper drops the creature (together with the shared drop sound).
+    Dropped,
+    //! The mood of the creature rises to happy.
+    Happy,
+    //! The mood of the creature falls to angry.
+    Angry,
+    //! The creature defeats an enemy.
+    Laugh,
+    //! The creature has nothing to do, now and then.
+    Idle,
+    //! The creature sleeps: a seamless loop that plays as long as the sleep clip is shown.
+    Sleep,
+    //! The creature eats.
+    Eat,
+    //! The creature drinks (together with the shared drink sound).
+    Drink,
+    //! The creature reaches the next level.
+    LevelUp,
+    //! The creature flees.
+    Flee,
+    //! Number of categories, not a category.
+    nbVoices
+};
+
 //! \brief The maximum level of a creature
 static const uint32_t MAX_LEVEL = 30;
 
@@ -169,6 +210,9 @@ public:
     static Avoidance avoidanceFromString(const std::string& s);
     //! \brief Returns the configuration name of an avoidance mechanism.
     static std::string avoidanceToString(Avoidance avoidance);
+    //! \brief Returns the name of a sound category of a creature class: the folder name of its sounds and the end of its
+    //! config key "SoundFamily<name>". An invalid value gives an empty name.
+    static std::string creatureVoiceToString(CreatureVoice voice);
     //! \brief Writes the differences between def1 and def2 in the given file. Note that def1 can be null. In
     //! this case, every parameters in def2 will be written. def2 cannot be null.
     static void writeCreatureDefinitionDiff(
@@ -392,6 +436,9 @@ public:
     { return mDeathVanishEffect; }
     inline const std::string& getSoundFamilySlap() const
     { return mSoundFamilySlap; }
+    //! \brief Returns the own sound family of the class for the given category (below sounds/Spatial/Creatures/), "none"
+    //! when the class has no sound of that category.
+    const std::string& getVoiceSoundFamily(CreatureVoice voice) const;
 
 private:
     //! \brief The job of the creature (e.g. worker, fighter, ...)
@@ -632,6 +679,8 @@ private:
     //! \brief Optional (DeathVanishEffect): effect family fired at the death of the creature, empty for none
     std::string mDeathVanishEffect;
     std::string mSoundFamilySlap;
+    //! \brief Own sound families of the class, one per CreatureVoice category ("none" = no sound of that category).
+    std::vector<std::string> mVoiceSoundFamilies;
 
     //! \brief Loads the creature XP values for the given definition.
     static void loadXPTable(std::stringstream& defFile, CreatureDefinition* creatureDef);

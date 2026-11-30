@@ -38,6 +38,7 @@
 #include "utils/Random.h"
 #include "utils/MakeUnique.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 #include <cmath>
 
@@ -396,7 +397,8 @@ Tile* RoomCrypt::getReservedGrave(const Creature& body, const Tile* delivery)
     return nullptr;
 }
 
-//! \brief Confirms delivery without an independent rot timer, or releases an interrupted delivery.
+//! \brief Confirms delivery without an independent rot timer (the body is heard being laid down), or releases an
+//! interrupted delivery.
 void RoomCrypt::notifyCarryingStateChanged(Creature* carrier, GameEntity* carriedEntity)
 {
     // The carried body was removed or picked up on the way: the carry has already let it go
@@ -444,6 +446,7 @@ void RoomCrypt::notifyCarryingStateChanged(Creature* carrier, GameEntity* carrie
                 return;
             }
             // The delivered body keeps its remaining lie time; its own upkeep starts decay later.
+            SoundEvents::fireAtTile(*spot, "Rooms/Crypt/BodyLaid");
             deadCreature->removeEntityFromPositionTile();
             return;
         }

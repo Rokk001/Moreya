@@ -296,6 +296,21 @@ struct FallenWeapon
     Ogre::Quaternion mEndOrientation;
 };
 
+//! Per creature memory of the drawing and sheathing sounds while the combat reactions are reduced or off: when it last
+//! fought and whether its weapons count as put away. Only the sounds follow it; the weapon models stay shown.
+struct WeaponSoundState
+{
+    WeaponSoundState() :
+        mLastFight(0.0),
+        mSheathed(false)
+    {}
+
+    //! Time of the last blow of the creature, of its alarm or of a hit on it
+    double mLastFight;
+    //! The weapons count as put away (the sheathing sound has played)
+    bool mSheathed;
+};
+
 std::map<std::string, CombatState> sStates;
 std::vector<PendingAttack> sAttacks;
 std::vector<PendingHit> sHits;
@@ -303,6 +318,8 @@ std::vector<PendingDrop> sDrops;
 std::vector<FallenWeapon> sFallen;
 double sTickTimer = 0.0;
 uint32_t sNextFallenId = 0;
+std::map<std::string, WeaponSoundState> sSoundStates;
+double sSoundTickTimer = 0.0;
 
 //! \brief Returns the combat state of the creature with that name and creates it (calm, as of now) if it is new
 //! \brief True while the creature plays a seated tavern clip: a weapon in its hand would reach through the table. The
@@ -342,6 +359,22 @@ CombatState& getState(const std::string& name, double now)
         state.mLastAttack = now;
         state.mLastAttacked = now;
         it = sStates.insert(std::make_pair(name, state)).first;
+    }
+    return it->second;
+}
+
+//! \brief Returns the drawing and sheathing sound state of the creature with that name and creates it (calm, as of
+//! now, like getState) if it is new.
+//! \param name The name of the creature.
+//! \param now The time of the creature reactions.
+WeaponSoundState& getSoundState(const std::string& name, double now)
+{
+    std::map<std::string, WeaponSoundState>::iterator it = sSoundStates.find(name);
+    if(it == sSoundStates.end())
+    {
+        WeaponSoundState state;
+        state.mLastFight = now;
+        it = sSoundStates.insert(std::make_pair(name, state)).first;
     }
     return it->second;
 }
@@ -520,7 +553,11 @@ bool CreatureCombatReactions::carriesTwoAttackWeapons(const Creature* creature)
 void CreatureCombatReactions::noteAttack(CreatureReactions& reactions, Creature* attacker, const std::string& clip)
 {
     if(!isActive(reactions))
+    {
+        // Reduced or off: whoever strikes has its weapon out, only the drawing sound is heard
+        noteFightSound(reactions, attacker, true);
         return;
+    }
 
     CombatState& state = getState(attacker->getName(), reactions.mTime);
     state.mLastAttack = reactions.mTime;
@@ -541,7 +578,11 @@ void CreatureCombatReactions::noteAttack(CreatureReactions& reactions, Creature*
 void CreatureCombatReactions::noteAlarm(CreatureReactions& reactions, Creature* creature)
 {
     if(!isActive(reactions))
+    {
+        // Reduced or off: the creature draws its weapon, only the drawing sound is heard
+        noteFightSound(reactions, creature, true);
         return;
+    }
 
     CombatState& state = getState(creature->getName(), reactions.mTime);
     state.mLastAttacked = reactions.mTime;
@@ -564,12 +605,26 @@ void CreatureCombatReactions::noteDeath(CreatureReactions& reactions, Creature* 
 
 void CreatureCombatReactions::noteHealth(CreatureReactions& reactions, Creature* creature, uint32_t oldHealth)
 {
-    if(!isActive(reactions) || !creature->isAlive())
+    if(!creature->isAlive())
         return;
 
     uint32_t health = creature->getOverlayHealthValue();
     if(health <= oldHealth)
         return;
+
+    if(!isActive(reactions))
+    {
+        // Reduced or off: a creature hurt in a fight is remembered for the drawing and sheathing sounds, nothing is
+        // shown
+        if(!reactions.mConfigLoaded)
+            return;
+
+        const WeaponSoundState& soundState = getSoundState(creature->getName(), reactions.mTime);
+        bool recentFight = (reactions.mTime - soundState.mLastFight) < HIT_MEMORY;
+        if(recentFight || isEnemyNear(reactions, creature, HIT_ENEMY_RADIUS))
+            noteFightSound(reactions, creature, false);
+        return;
+    }
 
     // Only a hurt creature in a fight shows it (not a creature that is just loaded, or hurt by something far away)
     CombatState& state = getState(creature->getName(), reactions.mTime);
@@ -1083,8 +1138,19 @@ void CreatureCombatReactions::update(CreatureReactions& reactions, double timeSi
         if(!sStates.empty() || !sFallen.empty() || !sAttacks.empty() || !sHits.empty() || !sDrops.empty())
             stopAll(reactions);
 
+        // The setting changes no sound: the drawing and sheathing sounds are still heard at their moment
+        sSoundTickTimer += timeSinceLastFrame;
+        if(sSoundTickTimer >= TICK_INTERVAL)
+        {
+            sSoundTickTimer = 0.0;
+            tickSounds(reactions);
+        }
         return;
     }
+
+    // In the mode full the sheathing reactions play the sounds themselves
+    sSoundStates.clear();
+    sSoundTickTimer = 0.0;
 
     processAttacks(reactions);
     processHits(reactions);
@@ -1123,4 +1189,105 @@ void CreatureCombatReactions::stopAll(CreatureReactions& reactions)
     sHits.clear();
     sDrops.clear();
     sTickTimer = 0.0;
+    sSoundStates.clear();
+    sSoundTickTimer = 0.0;
+}
+
+//! \brief Plays only the sound of the drawing or sheathing event at a creature near the camera, the sound the event
+//! plays in the mode full, without any visual reaction (the reactions are reduced or off).
+void CreatureCombatReactions::playWeaponSound(CreatureReactions& reactions, Creature* creature,
+        const std::string& eventName, bool forced)
+{
+    if(!reactions.mConfigLoaded || !reactions.isCreatureNearCamera(creature))
+        return;
+
+    const ReactionEvent* event = reactions.mConfig.getEvent(eventName);
+    if(event == nullptr)
+    {
+        reactions.logMissingOnce("reaction event", eventName);
+        return;
+    }
+
+    reactions.playEventSound(creature, *event, forced);
+}
+
+//! \brief Remembers a fight of the creature while the reactions are reduced or off; with drawNow a creature whose
+//! weapons count as put away draws them at once and the drawing sound plays. The weapon models are not touched.
+void CreatureCombatReactions::noteFightSound(CreatureReactions& reactions, Creature* creature, bool drawNow)
+{
+    if(!reactions.mConfigLoaded || (creature == nullptr))
+        return;
+
+    WeaponSoundState& state = getSoundState(creature->getName(), reactions.mTime);
+    state.mLastFight = reactions.mTime;
+    if(!drawNow || !state.mSheathed)
+        return;
+
+    state.mSheathed = false;
+    playWeaponSound(reactions, creature, "WeaponDraw", true);
+}
+
+//! \brief Follows the drawing and sheathing of the weapons while the reactions are reduced or off, with the rules of
+//! tick, and plays the drawing or sheathing sound at the moment a weapon is drawn or put away. The weapon models stay
+//! shown: the setting of the creature reactions changes only what is seen.
+void CreatureCombatReactions::tickSounds(CreatureReactions& reactions)
+{
+    if(!reactions.mConfigLoaded || (reactions.mGameMap == nullptr))
+        return;
+
+    double now = reactions.mTime;
+
+    // Creatures that are gone are forgotten
+    for(std::map<std::string, WeaponSoundState>::iterator it = sSoundStates.begin(); it != sSoundStates.end();)
+    {
+        if(reactions.mGameMap->getCreature(it->first) == nullptr)
+            sSoundStates.erase(it++);
+        else
+            ++it;
+    }
+
+    for(Creature* creature : reactions.mGameMap->getCreatures())
+    {
+        if(!creature->getIsOnMap() || !creature->isAlive())
+            continue;
+
+        bool carriesWeapon = (creature->getWeaponL() != nullptr) || (creature->getWeaponR() != nullptr);
+        std::map<std::string, WeaponSoundState>::iterator itState = sSoundStates.find(creature->getName());
+        if(!carriesWeapon && (itState == sSoundStates.end()))
+            continue;
+
+        WeaponSoundState& state = getSoundState(creature->getName(), now);
+
+        // A seated guest, or a creature in another clip that hides its weapons, has them put away without a sound,
+        // as in the mode full
+        if(playsSeatClip(creature))
+        {
+            if(carriesWeapon && hasWeaponModel(reactions, creature))
+                state.mSheathed = true;
+            continue;
+        }
+
+        if(carriesWeapon && hasWeaponModel(reactions, creature))
+        {
+            bool threatened = ((now - state.mLastFight) < SHEATHE_AFTER) ||
+                isEnemyNear(reactions, creature, THREAT_RADIUS);
+            if(state.mSheathed)
+            {
+                if(threatened)
+                {
+                    state.mSheathed = false;
+                    playWeaponSound(reactions, creature, "WeaponDraw", true);
+                }
+            }
+            else if(!threatened && !creature->isMoving() && !reactions.isInHand(creature))
+            {
+                state.mSheathed = true;
+                playWeaponSound(reactions, creature, "WeaponSheathe", false);
+            }
+        }
+        else if(state.mSheathed)
+        {
+            state.mSheathed = false;
+        }
+    }
 }

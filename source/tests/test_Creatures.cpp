@@ -114,36 +114,36 @@ BOOST_AUTO_TEST_CASE(test_Creatures)
     client.runFor(5000);
 
     std::string cmd;
-    cmd = "addcreature 1 Wyvern1 Wyvern 3 12 0 Wyvern 1 0 max 100 0 0 none none 4 none 0";
+    cmd = "addcreature 1 Werewolf1 Werewolf.mesh 3 12 0 Werewolf 1 0 max 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     // We expect to receive moves
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern1";
+    client.mAwaitedEntityName = "Werewolf1";
     client.mAwaitedEntityAnimation = "Walk";
     client.runFor(5000);
 
     BOOST_CHECK(client.mResultTest);
 
     // We add another creature of the same seat
-    cmd = "addcreature 1 Wyvern2 Wyvern 3 12 0 Wyvern 1 0 max 100 0 0 none none 4 none 0";
+    cmd = "addcreature 1 Werewolf2 Werewolf.mesh 3 12 0 Werewolf 1 0 max 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     // We expect them not to fight
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern2";
+    client.mAwaitedEntityName = "Werewolf2";
     client.mAwaitedEntityAnimation = "Attack1";
     client.runFor(5000);
 
     BOOST_CHECK(!client.mResultTest);
 
     // We add another creature of another seat. We expect to fight
-    cmd = "addcreature 0 Wyvern3 Wyvern 3 12 0 Wyvern 15 0 max 100 0 0 none none 4 none 0";
+    cmd = "addcreature 0 Werewolf3 Werewolf.mesh 3 12 0 Werewolf 15 0 max 100 0 0 none none 4 none 0";
     client.sendConsoleCmd(cmd);
 
     // We expect them not to fight
     client.mResultTest = false;
-    client.mAwaitedEntityName = "Wyvern3";
+    client.mAwaitedEntityName = "Werewolf3";
     client.mAwaitedEntityAnimation = "Attack1";
     client.runFor(5000);
 

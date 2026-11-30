@@ -974,7 +974,7 @@ def world_verify(world, fights=100, copies=2):
 # level-1 fighter of wage 50 to 200 with its pre-skill against that worker; returns (worker hit points, damage, type).
 def world_rule_one(world):
     crit_multiplier = world.glob["CritDamageMultiplier"]
-    worker = world.unit("Kobold", 1, -1)[0]
+    worker = world.unit("Ziv", 1, -1)[0]
     worst = max((sum(max(crit_multiplier * value - defense, 0) for value, defense in zip(world.unit(name, 1, 0)[0].maximum, worker.defense)), name)
                 for name in world.names if world.wage[name] <= 200)
     return worker.hp, worst[0], worst[1]

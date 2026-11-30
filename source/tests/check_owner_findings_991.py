@@ -8,7 +8,7 @@
 3. An own merchant room (and every other room) keeps its owner on a human client: no room flashes in the changing
    colours of an unowned room on the minimap (replay of the production owner switches over every room visual).
 
-Fixed values of this branch: 24 room visuals; Kobold and DwarfWorker GroundMoveSpeed 1.35 and GroundSpeed/Level
+Fixed values of this branch: 24 room visuals; Ziv and DwarfWorker GroundMoveSpeed 1.35 and GroundSpeed/Level
 0.01815; placeholder worker GroundMoveSpeed 1.0; DormitoryWoundedDragWorkerSpeedFactor 0.6,
 DormitoryWoundedDragFollowSpeedFactor 1.3, DormitoryWoundedDragGap 0.9; CreatureGetUpSeconds 6; 1.4 turns per second.
 
@@ -91,7 +91,7 @@ if WITH_CONTENT:
     gap = config_value(rooms_cfg, 'DormitoryWoundedDragGap')
     assert (drag_factor, follow_factor, gap) == (0.6, 1.3, 0.9), (drag_factor, follow_factor, gap)
     workers = {}
-    for name in ('Kobold', 'DwarfWorker'):
+    for name in ('Ziv', 'DwarfWorker'):
         block = creature_block(creatures_cfg, name)
         workers[name] = (config_value(block, 'GroundMoveSpeed'), config_value(block, 'GroundSpeed/Level'))
         assert workers[name] == (1.35, 0.01815), (name, workers[name])
@@ -120,9 +120,9 @@ if WITH_CONTENT:
             worker_ground = ground + per_level * (level - 1)
             fixed = trailing_distance(worker_ground, max(1.0, worker_ground))
             assert fixed <= gap + 0.06, (name, level, fixed)
-    # Before the fix the body slid at the placeholder speed (1.0): a level 10 Kobold left it 3.7 tiles behind after a
+    # Before the fix the body slid at the placeholder speed (1.0): a level 10 Ziv left it 3.7 tiles behind after a
     # way of 20 tiles, the three tiles the owner saw; the fixed follow keeps it at the gap
-    old = trailing_distance(workers['Kobold'][0] + workers['Kobold'][1] * 9, 1.0)
+    old = trailing_distance(workers['Ziv'][0] + workers['Ziv'][1] * 9, 1.0)
     assert old > 3.0, old
 
 # The animated hand contact of the pulled body stays (decision 892 follow-up): leg in the worker's hand

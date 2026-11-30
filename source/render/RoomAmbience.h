@@ -417,6 +417,9 @@ private:
     void syncWallTorches();
     //! \brief Finds the objects near the camera that have effects and collects the candidates for them
     void scanObjects(Ogre::Camera* camera, const Ogre::Vector3& cameraPosition);
+    //! \brief Finds the tiles near the camera that have effects and collects the candidates for them. A sound of a tile
+    //! (Kind Sound on Target Tile: the hum of a mana well, the loop of a lava lake) is heard from the nearest matching
+    //! tile only, so a large lake or rock face gives one sound and not one per tile.
     void scanTiles(Ogre::Camera* camera, const Ogre::Vector3& cameraPosition, const Ogre::Vector3& lookPoint);
     void scanEntityEvents(Ogre::Camera* camera, const Ogre::Vector3& cameraPosition);
     //! \brief Detects creature events using logical sleep states rather than rendered clip names.
@@ -509,7 +512,12 @@ private:
     //! \return For When Empty true once no creature was close for mAfter seconds; for When Vacated the same, but only
     //! for a target that was used at some time while it was watched.
     bool isIdleState(const AmbienceEffect& effect, const std::string& key, bool busy);
+    //! \brief The distance up to which the effect is shown: shorter in the mode "reduced", except for a sound, which
+    //! is heard as in the mode "full" in every mode.
     double getDistanceLimit(const AmbienceEffect& effect) const;
+    //! \brief Whether the mode lets the effect run. A sound (kind sound) runs in every mode: the setting of the room
+    //! ambience changes only the visual effects, the sounds go by their volume sliders (SoundVolumes). A visual
+    //! effect runs in the mode "full", only the reduced ones in "reduced" and none in "off".
     bool isEffectUsable(const AmbienceEffect& effect) const;
     //! \brief Creates a particle system from the named template at the position and attaches it to a new scene node.
     //! Returns false if the template is unknown; on success node and particleSystem are set

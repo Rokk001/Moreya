@@ -432,7 +432,7 @@ def main():
         return
     found = visitors()
     assert len(found) == VISITING_SKELETONS, len(found)
-    assert 'Kobold' not in found and 'skeleton' not in found, 'workers and the Skeleton do not visit the tavern'
+    assert 'Ziv' not in found and 'skeleton' not in found, 'workers and the Skeleton do not visit the tavern'
     configuration = content_packages.read_text(ROOT, 'config/creatures.cfg')
     large = set()
     for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', configuration, re.S):

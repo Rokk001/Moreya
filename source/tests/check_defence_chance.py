@@ -257,7 +257,7 @@ else:
 # The skeletons of the creature figures lie in the content package creatures: without the content they are named as not
 # checked
 absent_skeletons = []
-for skeleton in ('Adventurer', 'Cultist', 'Dwarf2', 'Gnome', 'Goblin', 'Knight', 'LavaSpawn', 'Monk', 'NatureMonster', 'Orc', 'RunelordDwarf'):
+for skeleton in ('Adventurer', 'Cultist', 'DwarfWarrior', 'Gnome', 'Goblin', 'Knight', 'Monk', 'Orc', 'RunelordDwarf'):
     skeleton_file = content_packages.data_file(root, 'models/' + skeleton + '.skeleton')
     if skeleton_file is None and not content_packages.has_content(root):
         absent_skeletons.append('models/' + skeleton + '.skeleton')

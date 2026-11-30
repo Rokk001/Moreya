@@ -19,6 +19,7 @@
 #define SOUNDEFFECTSMANAGER_H_
 
 #include "sound/KeeperLines.h"
+#include "sound/SoundVolumes.h"
 
 #include <OgreSingleton.h>
 #include <Ogre.h>
@@ -74,6 +75,10 @@ public:
     void stop()
     { mSound->stop(); }
 
+    //! \brief Sets the volume of the sound to its own volume times the factor of its volume group (0 to 1, see
+    //! SoundVolumes). A sound that plays changes its volume at once.
+    void setVolumeFactor(float factor);
+
     const std::string& getFilename() const
     { return mFilename; }
 
@@ -92,6 +97,9 @@ private:
 
     //! \brief The sound filename
     std::string mFilename;
+
+    //! \brief The own volume of the sound (spatial or relative) before the factor of its volume group
+    float mBaseVolume;
 };
 
 //! \brief Helper class to manage sound effects.
@@ -132,6 +140,10 @@ public:
     //! random among the lines of those moments.
     void playRelativeSound(const std::string& familyOrMoments);
 
+    //! \brief Gives every loaded sound and every running loop the volume of its group (SoundVolumes), so a slider of
+    //! the settings changes the sounds that play at once. Called after a volume group changed.
+    void applyVolumes();
+
 private:
     //! \brief Every spatial game sounds (spells, traps, creatures...). The sounds are read when launching the
     //! game by browsing the sound directory
@@ -145,6 +157,9 @@ private:
 
     //! \brief The running loops (see startSpatialLoop). They only borrow the buffers of the sound cache.
     std::map<uint32_t, sf::Sound*> mSpatialLoops;
+
+    //! \brief The volume group of every running loop (see startSpatialLoop), by its handle
+    std::map<uint32_t, SoundVolumes::Group> mSpatialLoopGroups;
 
     uint32_t mNextLoopHandle;
 

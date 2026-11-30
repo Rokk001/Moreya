@@ -12,7 +12,10 @@ voice of the language packages, see check_keeper_lines.py, and the interface sou
 the own interface sounds of the content package core-sounds); EXPECTED_FIRE_SITES calls of fireRelativeSound and
 EXPECTED_PLAY_SITES calls of playRelativeSound outside their definitions (L0 inventory R9, plus the keeper lines of the
 own keeper voice: fireKeeperLine and fireKeeperLines send through fireRelativeSound, the spells and the level
-start play the not enough mana and the level start line on the client).
+start play the not enough mana and the level start line on the client; the own missing sounds, package P6: the
+server sends the alarm sting under attack (fight and heart), the error of the gold, the refused hand and the mana
+warning of a possession, the client plays the fizzle of the missing mana and every interface sound through
+SoundEvents::playInterface).
 
 Calls (from the repository root):
   python source/tests/check_voice_language.py
@@ -29,8 +32,8 @@ repo = Path(__file__).resolve().parents[2]
 
 EXPECTED_CASES = 5
 EXPECTED_RECORDINGS = 0
-EXPECTED_FIRE_SITES = 14
-EXPECTED_PLAY_SITES = 6
+EXPECTED_FIRE_SITES = 19
+EXPECTED_PLAY_SITES = 8
 
 boost_shim = r'''
 #include <functional>

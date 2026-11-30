@@ -37,7 +37,8 @@ class CreatureCombatReactions
 {
 public:
     //! \brief The creature plays an attack animation (not the work in a room). Its blow gets a look of its own,
-    //! the creature that is in front of it flinches, and weapons are drawn.
+    //! the creature that is in front of it flinches, and weapons are drawn. With the reactions reduced or off only the
+    //! drawing sound is heard.
     static void noteAttack(CreatureReactions& reactions, Creature* attacker, const std::string& clip);
 
     //! \brief True if the weapon the creature strikes with is a sword (the sword blows of the attack clips)
@@ -51,19 +52,22 @@ public:
     //! bow, a staff or a missing weapon in either hand make it false.
     static bool carriesTwoAttackWeapons(const Creature* creature);
 
-    //! \brief The creature runs from a fight: it draws its weapon
+    //! \brief The creature runs from a fight: it draws its weapon (with the reactions reduced or off only its sound)
     static void noteAlarm(CreatureReactions& reactions, Creature* creature);
 
     //! \brief The creature plays its death animation: its weapons fall to the floor a moment later
     static void noteDeath(CreatureReactions& reactions, Creature* creature);
 
-    //! \brief The server updated the creature. If its health stage got worse in a fight, it shows the hit.
+    //! \brief The server updated the creature. If its health stage got worse in a fight, it shows the hit. With the
+    //! reactions reduced or off the fight is only remembered for the drawing and sheathing sounds.
     static void noteHealth(CreatureReactions& reactions, Creature* creature, uint32_t oldHealth);
 
-    //! \brief Advances the delayed reactions, the fallen weapons and the drawing and sheathing of weapons
+    //! \brief Advances the delayed reactions, the fallen weapons and the drawing and sheathing of weapons. With the
+    //! reactions reduced or off only the drawing and sheathing sounds are followed (the setting changes no sound).
     static void update(CreatureReactions& reactions, double timeSinceLastFrame);
 
-    //! \brief Forgets everything, shows the weapons again and removes the fallen ones
+    //! \brief Forgets everything (also the drawing and sheathing sound states), shows the weapons again and removes
+    //! the fallen ones
     static void stopAll(CreatureReactions& reactions);
 
     //! \brief Hides the weapon models of a creature that plays a seated tavern clip and brings them back afterwards, unless
@@ -107,6 +111,16 @@ private:
     static void applyVisibility(CreatureReactions& reactions, const Creature* creature, bool visible);
     //! \brief Returns true if a weapon model of the creature exists in the scene
     static bool hasWeaponModel(CreatureReactions& reactions, const Creature* creature);
+    //! \brief Plays only the sound of the drawing or sheathing event at a creature near the camera, without a visual
+    //! reaction (the reactions are reduced or off)
+    static void playWeaponSound(CreatureReactions& reactions, Creature* creature, const std::string& eventName,
+        bool forced);
+    //! \brief Remembers a fight of the creature while the reactions are reduced or off; with drawNow its weapons are
+    //! drawn at once and the drawing sound plays if they counted as put away
+    static void noteFightSound(CreatureReactions& reactions, Creature* creature, bool drawNow);
+    //! \brief Follows drawing and sheathing with the rules of tick while the reactions are reduced or off and plays
+    //! their sounds at that moment; the weapon models stay shown
+    static void tickSounds(CreatureReactions& reactions);
 };
 
 #endif // CREATURECOMBATREACTIONS_H

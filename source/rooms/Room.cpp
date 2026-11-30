@@ -65,6 +65,8 @@ static const double DEFAULT_ROOM_CONVERT_SECONDS_PER_TILE = 3.4014;
 static const double DEFAULT_ROOM_CONVERT_CLAIM_RATE = 0.42;
 //! \brief How much faster a room is repaired than taken over when the room config has no RoomRepairFactor
 static const double DEFAULT_ROOM_REPAIR_FACTOR = 5.0;
+//! Family of the build sound below "sounds/Spatial/Game": played once per build action (GameMap::fireBuildSound)
+static const std::string ROOM_BUILD_SOUND = "BuildRoom";
 
 Room::Room(GameMap* gameMap):
     Building(gameMap),
@@ -562,6 +564,8 @@ Room* Room::handTilesOverToSeat(Seat* seat, const std::vector<Tile*>& tiles)
         newRoom->mCoveredTiles.push_back(tile);
         tile->setCoveringBuilding(newRoom);
     }
+    // The tiles that change hands are built for the new owner: one build sound for all of them
+    gameMap->fireBuildSound(tiles, ROOM_BUILD_SOUND);
     reorderRoomTiles(newRoom->mCoveredTiles);
 
     // Anything this room keeps for the room as a whole rather than per tile,
@@ -774,6 +778,7 @@ std::string Room::getRoomStreamFormat()
     return "typeRoom\tname\tseatId\tnumTiles\t\tSubsequent Lines: tileX\ttileY";
 }
 
+//! \brief Sets the room up on the tiles of one build action and plays the build sound once for all of them.
 void Room::setupRoom(const std::string& name, Seat* seat, const std::vector<Tile*>& tiles)
 {
     setIsOnMap(true);
@@ -788,6 +793,7 @@ void Room::setupRoom(const std::string& name, Seat* seat, const std::vector<Tile
 
         tile->setCoveringBuilding(this);
     }
+    getGameMap()->fireBuildSound(tiles, ROOM_BUILD_SOUND);
 }
 
 void Room::checkForRoomAbsorbtion()
@@ -1377,11 +1383,13 @@ int Room::getCostRepair()
     return nbTiles * RoomManager::costPerTile(getType());
 }
 
+//! \brief Builds the destroyed tiles of the room again where that is possible; one build sound for all of them.
 void Room::repairRoom()
 {
     if(!canBeRepaired())
         return;
 
+    std::vector<Tile*> repairedTiles;
     while(!mCoveredTilesDestroyed.empty())
     {
         Tile* tile = mCoveredTilesDestroyed.back();
@@ -1406,7 +1414,9 @@ void Room::repairRoom()
         tileData->mHP = getTileHP();
 
         tile->setCoveringBuilding(this);
+        repairedTiles.push_back(tile);
     }
+    getGameMap()->fireBuildSound(repairedTiles, ROOM_BUILD_SOUND);
 
     updateActiveSpots(getGameMap());
 }

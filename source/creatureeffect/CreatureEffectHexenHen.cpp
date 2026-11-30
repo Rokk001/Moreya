@@ -21,6 +21,7 @@
 #include "entities/Creature.h"
 #include "entities/Tile.h"
 #include "spells/Spell.h"
+#include "utils/Random.h"
 
 static const std::string CreatureEffectHexenHenName = "HexenHen";
 
@@ -39,6 +40,8 @@ class CreatureEffectHexenHenFactory : public CreatureEffectFactory
 
 // Register the factory
 static CreatureEffectRegister reg(new CreatureEffectHexenHenFactory);
+//! \brief A hexed creature clucks about once in this many turns
+const uint32_t HEN_CLUCK_ONE_IN = 5;
 }
 
 const std::string& CreatureEffectHexenHen::getEffectName() const
@@ -46,12 +49,20 @@ const std::string& CreatureEffectHexenHen::getEffectName() const
     return CreatureEffectHexenHenName;
 }
 
+//! \brief Lets the hen cluck now and then while the creature is hexed; when the effect ends, the creature gets its normal
+//! form back.
 void CreatureEffectHexenHen::applyEffect(Creature& creature)
 {
     // The creature gets its normal form back when the effect ends. The state is
     // deduced from the effect, we only have to tell the clients that it changed.
     if(mNbTurnsEffect > 0)
+    {
+        // The hen clucks about once in HEN_CLUCK_ONE_IN turns
+        Tile* henTile = creature.getPositionTile();
+        if((henTile != nullptr) && (Random::Uint(0, HEN_CLUCK_ONE_IN - 1) == 0))
+            Spell::fireSpellSound(*henTile, "Hen");
         return;
+    }
 
     creature.requestRefresh();
 

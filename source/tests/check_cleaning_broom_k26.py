@@ -5,7 +5,7 @@ Three parts:
   assets (no compiler; OgreXMLConverter converts the shipped binaries)
       The broom the game keeps in both hands of a worker that plays Clean (RenderManager::placeCleaningBroom, width
       BROOM_SHARE x the height of the worker mesh, length stretched to the floor) is posed with the real keyframes of the
-      Clean clip of both worker skeletons (Kobold, Dwarf1 for the dwarf worker), evaluated like the engine does (bind
+      Clean clip of both worker skeletons (Ziv, DwarfWorker for the dwarf worker), evaluated like the engine does (bind
       pose plus translate, times rotate, times scale, down the bone hierarchy) at every key:
       - the twig tips sweep the floor: lowest broom point between -0.02 and +0.12 x height, on the floor (<= 0.01 x
         height) in at least 40 % of the keys, and while on the floor the tips travel sideways over at least 0.30 x height;
@@ -31,7 +31,7 @@ Three parts:
       a room with only invisible dirt does not, a prison never.
 Fixed expected values of this branch (counted once): BROOM_SHARE 0.75; the broom follows both hands (0.01 in front of
 the palms, end 0.022 below the upper palm, twig end 0.037 over the floor and at least 0.35 in front, all x height), broom 2404 triangles
-(limit 2500, 600 for the former primitive broom, raised for the approved Meshy broom), Clean 3.967 s, 45 clips in Kobold.skeleton and 53 in Dwarf1.skeleton, DirtVisibleFrom 10 / DirtStage2At 33.3333 / DirtStage3At 66.6667.
+(limit 2500, 600 for the former primitive broom, raised for the approved Meshy broom), Clean 3.967 s, 45 clips in Ziv.skeleton and 53 in DwarfWorker.skeleton, DirtVisibleFrom 10 / DirtStage2At 33.3333 / DirtStage3At 66.6667.
 The probe compiles with cl, so it runs in the compile phase of the integration; `--no-compile` runs the other parts.
 Without --assets the models, materials and textures are read from the public tree or the content packages
 (scripts/content_packages.py); without the content the broom (core-models) and the worker rigs (creatures) are named
@@ -62,7 +62,7 @@ ASSETS =Path(sys.argv[sys.argv.index('--assets') + 1]) if '--assets' in sys.argv
 BROOM_SHARE = 0.75
 # RenderManager::placeCleaningBroom, all as shares of the worker height
 BROOM_FORWARD, BROOM_END_DROP, BROOM_MIN_REACH, BROOM_TIP_HEIGHT, BROOM_MIN_HAND_STEP = 0.01, 0.022, 0.35, 0.037, 0.08
-CLIP_COUNTS = {'Kobold': 45, 'Dwarf1': 53}
+CLIP_COUNTS = {'Ziv': 45, 'DwarfWorker': 53}
 CLEAN_SECONDS = 119 / 30.0
 fails = []
 converter = os.environ.get('OGRE_XML_CONVERTER', 'OgreXMLConverter')
@@ -297,7 +297,7 @@ else:
             fail('assets: broom texture p99.5 channel %d > 170 (too bright)' % channel)
 
 rig_info = {}
-for rig in ('Kobold', 'Dwarf1'):
+for rig in ('Ziv', 'DwarfWorker'):
     skeleton_root = convert(rig + '.skeleton')
     mesh_root = convert(rig + '.mesh')
     if (skeleton_root is None or mesh_root is None) and ASSETS == ROOT and not content_packages.has_content(ROOT):
@@ -399,11 +399,11 @@ for rig in ('Kobold', 'Dwarf1'):
     if has_pick:
         info['pick_scale_max'] = max(pick_scale)
         if max(pick_scale) > 0.01:
-            fail('Kobold: its own pick shows while it sweeps (Pick scale %.3f)' % max(pick_scale))
+            fail('Ziv: its own pick shows while it sweeps (Pick scale %.3f)' % max(pick_scale))
         for clip in ('Idle', 'Walk', 'Dig', 'Claim'):
             for t in skeleton.key_times(clip)[::5]:
                 if abs(max(skeleton.pose(clip, t)['Pick'][2]) - 1.0) > 1e-3:
-                    fail('Kobold: the pick is not shown in %s at %.2f s' % (clip, t))
+                    fail('Ziv: the pick is not shown in %s at %.2f s' % (clip, t))
                     break
     rig_info[rig] = info
 assets_seconds = time.monotonic() - started

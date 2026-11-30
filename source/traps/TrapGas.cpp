@@ -135,7 +135,7 @@ TrapGas::TrapGas(GameMap* gameMap) :
     setMeshName("");
 }
 
-//! \brief Poisons every creature in the radius; the damage follows the gas trap research.
+//! \brief Poisons every creature in the radius; the damage follows the gas trap research. The creatures in the cloud are heard coughing.
 bool TrapGas::shoot(Tile* tile)
 {
     // Pressure trigger: the trap only fires when an enemy creature stands on its tile
@@ -168,6 +168,10 @@ bool TrapGas::shoot(Tile* tile)
             SkillManager::getResearchValue(getSeat(), SkillType::trapGas, mMaxDamage, ResearchEffect::Damage)), targetTile, false);
         target->notifyFightPlayer(targetTile);
     }
+
+    // The creatures in the cloud cough
+    if(!victims.empty() && (victims.front()->getCoveredTile(0) != nullptr))
+        fireTrapSound(*victims.front()->getCoveredTile(0), "Gas/Cough");
 
     return true;
 }

@@ -57,10 +57,11 @@ casts = ("SummonWorkerCast", "CallToWarCast", "HealCast", "ExplosionCast", "Hast
          "HexenHenCast", "InfernoCast", "PossessCast", "ChampionCast")
 if len(casts) != 18:
     problems.append("expected 18 spells with an own cast sound")
-# The six spells of the spells review reuse existing recordings (no new sound file): spell source, effect name, family
+# The six spells of the spells review: Curse, Blessing and Invisibility reuse existing recordings, Plague, Break Wall
+# and Reveal Enemy have their own sounds (the own missing sounds, P6): spell source, effect name, family
 REVIEW_SOUNDS = (("SpellCurse.cpp", "Weak", "Curse"), ("SpellBlessing.cpp", "Strength", "Boost"),
-                 ("SpellInvisibility.cpp", "", "Dark"), ("SpellPlague.cpp", "", "Curse"),
-                 ("SpellBreakWall.cpp", "Tremor", "TremorImpact"), ("SpellRevealEnemy.cpp", "", "EyeEvilCast"))
+                 ("SpellInvisibility.cpp", "", "Dark"), ("SpellPlague.cpp", "", "Plague"),
+                 ("SpellBreakWall.cpp", "Tremor", "BreakWall"), ("SpellRevealEnemy.cpp", "", "RevealEnemy"))
 if len(casts) + len(REVIEW_SOUNDS) != 24:
     problems.append("expected 24 spells")
 for source, effect, family in REVIEW_SOUNDS:

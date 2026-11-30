@@ -3,8 +3,8 @@ OpenDungeons_Version:0.7.1  # The version of OpenDungeons which created this fil
 [Info]
 Name	@level.thebridge.name
 Description	@level.thebridge.description
-Music	Searching_yd.ogg
-FightMusic	TheDarkAmulet_MP.ogg
+Music	calm
+FightMusic	battle
 [/Info]
 
 [Seats]
@@ -4604,34 +4604,34 @@ ProtectDungeonTemple	NULL
 
 [Creatures]
 # SeatId	Name	MeshName	PosX	PosY	PosZ	ClassName	Level	CurrentXP	CurrentHP	CurrentWakefulness	CurrentHunger	GoldToDeposit	LeftWeapon	RightWeapon	CarriedSkill	CarriedWeapon	NbCreatureEffects	N*CreatureEffects
-0	Spider1	Ghoul	17	67	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider2	Ghoul	16	67	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider3	Ghoul	15	67	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider4	Ghoul	16	68	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider5	Ghoul	16	66	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider6	Ghoul	83	33	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider7	Ghoul	84	33	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider8	Ghoul	82	33	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider9	Ghoul	83	34	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider10	Ghoul	83	32	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider11	Ghoul	50	41	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider12	Ghoul	51	43	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider13	Ghoul	50	45	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider14	Ghoul	51	47	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider15	Ghoul	50	53	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider16	Ghoul	51	55	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider17	Ghoul	50	57	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider18	Ghoul	51	59	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider20	Ghoul	15	33	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider21	Ghoul	16	33	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider22	Ghoul	16	34	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider23	Ghoul	17	33	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider24	Ghoul	16	32	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider25	Ghoul	83	66	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider26	Ghoul	82	67	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider27	Ghoul	83	67	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider28	Ghoul	84	67	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
-0	Spider29	Ghoul	83	68	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul1	Ghoul	17	67	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul2	Ghoul	16	67	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul3	Ghoul	15	67	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul4	Ghoul	16	68	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul5	Ghoul	16	66	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul6	Ghoul	83	33	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul7	Ghoul	84	33	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul8	Ghoul	82	33	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul9	Ghoul	83	34	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul10	Ghoul	83	32	0	Ghoul	2	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul11	Ghoul	50	41	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul12	Ghoul	51	43	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul13	Ghoul	50	45	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul14	Ghoul	51	47	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul15	Ghoul	50	53	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul16	Ghoul	51	55	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul17	Ghoul	50	57	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul18	Ghoul	51	59	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul20	Ghoul	15	33	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul21	Ghoul	16	33	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul22	Ghoul	16	34	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul23	Ghoul	17	33	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul24	Ghoul	16	32	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul25	Ghoul	83	66	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul26	Ghoul	82	67	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul27	Ghoul	83	67	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul28	Ghoul	84	67	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
+0	Ghoul29	Ghoul	83	68	0	Ghoul	3	0	max	100	0	0	none	none	nullSkillType	none	0
 [/Creatures]
 
 [Spells]

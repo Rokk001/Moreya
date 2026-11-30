@@ -136,7 +136,7 @@ int main(int argc, char** argv)
                     pixels[p + 2] > VISIBLE_PIXEL_THRESHOLD) ++coloured;
             if(coloured < width * height / EMPTY_PORTRAIT_PIXEL_DIVISOR) throw std::runtime_error("Empty portrait: " + meshName);
             if(target->getNumViewports() != 0) throw std::runtime_error("Retained portrait viewport");
-            if(meshName == "Kobold.mesh" || meshName == "Orc.mesh")
+            if(meshName == "Ziv.mesh" || meshName == "Orc.mesh")
             {
                 window->update(false);
                 const CEGUI::Rectf portraitArea(0.0f, 0.0f,

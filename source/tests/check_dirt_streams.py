@@ -72,6 +72,7 @@ static void expectNear(double a, double b, double eps, const std::string& what)
 { if(std::fabs(a - b) > eps) { ++failures; std::cout << "FAIL: " << what << " got " << a << " expected " << b << std::endl; } }
 
 namespace Helper { int toInt(const std::string& s) { return std::atoi(s.c_str()); } std::string toString(int v) { return std::to_string(v); } }
+namespace NameAliases { std::string resolveCreatureClass(const std::string& className) { return className; } }
 
 enum class DirtPileKind { pile, blood, vomit, bones };
 struct GameMap; struct DirtPileEntity;

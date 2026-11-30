@@ -3,8 +3,8 @@ OpenDungeons_Version:0.7.1  # The version of OpenDungeons which created this fil
 [Info]
 Name	@level.testraid.name
 Description	@level.testraid.description
-Music	Searching_yd.ogg
-FightMusic	TheDarkAmulet_MP.ogg
+Music	calm
+FightMusic	battle
 [/Info]
 
 [Seats]
@@ -1737,7 +1737,7 @@ ProtectDungeonTemple	NULL
 1	RaidTestTroll1	Troll	12	12	0	Troll	4	0	max	100	0	0	none	none	nullSkillType	none	0
 1	RaidTestOrc1	Orc	13	12	0	Orc	4	0	max	100	0	0	none	none	nullSkillType	none	0
 1	RaidTestOrc2	Orc	12	13	0	Orc	3	0	max	100	0	0	none	none	nullSkillType	none	0
-1	RaidTestKobold1	Kobold	11	11	0	Kobold	1	0	max	100	0	0	none	none	nullSkillType	none	0
+1	RaidTestZiv1	Ziv	11	11	0	Ziv	1	0	max	100	0	0	none	none	nullSkillType	none	0
 [/Creatures]
 
 [Spells]

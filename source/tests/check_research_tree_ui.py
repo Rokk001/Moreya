@@ -108,7 +108,7 @@ namespace Gui {inline CEGUI::String toCeguiText(const std::string& text) {return
 TRANSLATIONS
 const std::string SKILL_BADGE_FONT_NORMAL="MedievalSharp-10";const std::string SKILL_BADGE_FONT_SMALL="MedievalSharp-8";const float SKILL_BADGE_NODE_GAP=16.0f;const float SKILL_BADGE_WIDTH_PADDING=8.0f;
 namespace Helper {template<class T>std::string toString(T v){return std::to_string(v);}}
-struct CreatureDefinition {std::string getMeshName()const{return "Kobold.mesh";}};
+struct CreatureDefinition {std::string getMeshName()const{return "Ziv.mesh";}};
 const CEGUI::Image& getCreatureHandIconImage(const std::string&){return CEGUI::ImageManager::getSingleton().get("OpenDungeonsIcons/WorkerButton");}
 struct Seat {bool gate=true;uint32_t level=0,queue=0;bool current=false;std::vector<SkillType> denied;std::map<SkillType,uint32_t> levels;SkillType currentType=SkillType::roomTrainingHall;
  uint32_t getSkillLevel(SkillType t)const{auto i=levels.find(t);return i==levels.end()?level:i->second;}

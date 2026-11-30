@@ -355,6 +355,7 @@ def cpp_references(root, assets):
         'playRelativeSound': ('relative_sound', 0, ''),
         'fireRelativeSound': ('relative_sound', 1, ''),
         'fireGameSound': ('sound', 1, 'Game/'),
+        'fireBuildSound': ('sound', 1, 'Game/'),
         'fireTrapSound': ('sound', 1, 'Traps/'),
         'fireSpellSound': ('sound', 1, 'Spells/'),
         'fireRoomSound': ('sound', 1, 'Rooms/'),
@@ -536,7 +537,9 @@ def missing_references(root, refs, assets):
     missing = []
     sound_files = {p.relative_to(base / 'sounds').as_posix() for base in [root] + content_packages.package_roots(root)
                    for p in (base / 'sounds').rglob('*') if p.is_file()}
-    music_files = {p.relative_to(root / 'music').as_posix() for p in (root / 'music').rglob('*') if p.is_file()}
+    # The music lies in the content packages (core-sounds/music) like the sounds; the game data folder is looked at too
+    music_files = {p.relative_to(base / 'music').as_posix() for base in [root] + content_packages.package_roots(root)
+                   for p in (base / 'music').rglob('*') if p.is_file()}
     for ref in sorted(refs, key=lambda r: (r.path, r.line, r.kind, r.name)):
         if ref.kind == 'music_file':
             found = ref.name.removeprefix('music/') in music_files

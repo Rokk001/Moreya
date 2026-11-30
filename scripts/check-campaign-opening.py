@@ -1762,13 +1762,13 @@ def self_test():
 
 
 # Fixed faction and spawn condition tables of the portal start self-test: Goblin needs only a
-# dormitory, Troll needs a LavaSpawn, which no Keeper pool of the test brings.
+# dormitory, Troll needs a Butcher, which no Keeper pool of the test brings.
 SELF_TEST_PORTAL_MOVEMENT = {"classes": {"Knight": (True, False), "Goblin": (True, False),
                                          "Troll": (True, False), "Digger": (False, False)},
-                             "factions": {"Keeper": ("Kobold", ["Goblin", "Troll"])},
+                             "factions": {"Keeper": ("Ziv", ["Goblin", "Troll"])},
                              "diggers": set(["Digger"])}
 SELF_TEST_SPAWN_CONDITIONS = {"Goblin": [("Room", ["Dormitory", "2", "5"])],
-                              "Troll": [("Creature", ["LavaSpawn", "1", "10"])]}
+                              "Troll": [("Creature", ["Butcher", "1", "10"])]}
 
 
 def portal_start_self_test(directory):

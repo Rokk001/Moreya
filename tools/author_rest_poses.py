@@ -534,7 +534,7 @@ def insect_config(skeleton, base, vertices, weights, name):
 def breathe(skeleton, local, author_rig, motion, name):
     special = {'Adventurer': 'C3', 'CaveHornet': 'Body2', 'Spider': 'Body2', 'Kreatur': 'body2',
                'Tentacle': 'Body2', 'Slime': 'slime_mid', 'LavaSpawn': 'chest', 'Wyvern': 'Spine_1',
-               'Kobold': 'TorsoUpper', 'Rat': 'Backbone', 'Scarab': 'Bone.001'}
+               'Ziv': 'TorsoUpper', 'Rat': 'Backbone', 'Scarab': 'Bone.001'}
     if name in special:
         bone = special[name]
     else:

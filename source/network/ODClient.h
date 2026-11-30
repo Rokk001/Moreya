@@ -34,6 +34,7 @@ class GameMap;
 class ODPacket;
 class ChatMessage;
 class EventMessage;
+enum class EventShortNoticeType : int32_t;
 struct WorkerJobSettings;
 
 class ODClient: public Ogre::Singleton<ODClient>,
@@ -227,6 +228,10 @@ class ODClient: public Ogre::Singleton<ODClient>,
     void playerDisconnected() override;
 
  private:
+    //! \brief Plays the interface sound of a notice of the server (see the implementation for which notices sound).
+    //! \param reference The text of the notice as it came from the server (a text reference or a plain text).
+    //! \param type The kind of the notice.
+    void playNoticeSound(const std::string& reference, EventShortNoticeType type);
     //! \brief Convenience function to send a game event.
     void addEventMessage(EventMessage* event);
 

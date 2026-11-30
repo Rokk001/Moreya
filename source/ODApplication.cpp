@@ -408,6 +408,8 @@ void ODApplication::startClient()
         LoadingScreen::presentStartup(LoadingScreen::startupFraction(3.0f));
 
         MusicPlayer musicPlayer(resMgr.getMusicPath(), resMgr.listAllMusicFiles());
+        // The menu track already plays on the start-up screen and goes on into the main menu without restarting
+        musicPlayer.play(configManager.getMainMenuMusic());
         SoundEffectsManager soundEffectsManager;
         LoadingScreen::presentStartup(LoadingScreen::startupFraction(4.0f));
 

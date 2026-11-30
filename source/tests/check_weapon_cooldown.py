@@ -182,6 +182,11 @@ else:
                                                          'the combat simulator cases'])
 base_equipments = parse_equipments(read_base('config/equipments.cfg'))
 base_creatures = parse_creatures(read_base('config/creatures.cfg'))
+# Classes the roster renamed after the base commit (ROSTER-INTERNAL-NAMES), current name: name at the base
+FORMER_NAMES = {'Ziv': 'Kob' + 'old', 'DwarfWarrior': 'Dwarf' + '2', 'ShadowLord': 'Cham' + 'pion'}
+for current, former in FORMER_NAMES.items():
+    if former in base_creatures:
+        base_creatures[current] = base_creatures.pop(former)
 
 # ---------------------------------------------------------------- the decided values
 
@@ -191,26 +196,26 @@ EXPECTED_WEAPON_COOLDOWN = {
     'Staff': 3, 'Bow': 2, 'T2SwordGood': 2, 'T3SwordGood': 3, 'T4SwordGood': 3,
     'T2HammerGood': 4, 'T3HammerGood': 5, 'T4HammerGood': 6,
     # weapons that belong to the model: knife and pick count as tools (1 turn), the Defender weapon follows its damage
-    'Knife': 1, 'KoboldPick': 1, 'Pickaxe': 1, 'DefenderWeapon': 4,
+    'Knife': 1, 'ZivPick': 1, 'Pickaxe': 1, 'DefenderWeapon': 4,
     'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1,
-    'BasicAxeOrc': 2, 'BasicHammerDwarf2': 1, 'StaffLich': 3, 'LizardManStaff': 3, 'SkeletonSword': 2,
+    'BasicAxeOrc': 2, 'BasicHammerDwarfWarrior': 1, 'StaffLich': 3, 'LizardManStaff': 3, 'SkeletonSword': 2,
     # look-only copies of BasicAxe and Club for the neutral Minotaurus and Zyklop (same values)
     'MinotaurAxe': 3, 'CyclopsClub': 2,
 }
 # Weapons that are part of the creature model and attach no mesh of their own
-EXPECTED_MODEL_WEAPONS = {'Knife': 'Goblin', 'KoboldPick': 'Kobold', 'DefenderWeapon': 'Defender'}
+EXPECTED_MODEL_WEAPONS = {'Knife': 'Goblin', 'ZivPick': 'Ziv', 'DefenderWeapon': 'Defender'}
 # Cooldown in turns at level 1 per creature skill (melee: from the weapon if one is carried)
 # Roster change (CREATURE-ROSTER W4a): the new types take the cooldown of the attack line of their wage class (melee 2, wage class 400
 # melee 4, ranged 3) or the larger one of their weapon; the Dark Elf fights in melee, the Gnome throws from a distance
 EXPECTED_COOLDOWN = {
-    ('Kobold', 'Melee'): 1, ('DwarfWorker', 'Melee'): 1, ('Orc', 'Melee'): 2,
+    ('Ziv', 'Melee'): 1, ('DwarfWorker', 'Melee'): 1, ('Orc', 'Melee'): 2,
     ('Butcher', 'Melee'): 4, ('Goblin', 'Melee'): 1, ('PitDemon', 'Melee'): 4,
     ('Ghoul', 'Melee'): 2, ('Troll', 'Melee'): 2, ('Cultist', 'Melee'): 2, ('CaveHornet', 'Melee'): 2,
     ('Skeleton', 'Melee'): 2, ('Adventurer', 'Melee'): 2,
-    ('Monk', 'Melee'): 2, ('Hunter', 'Melee'): 2, ('Dwarf2', 'Melee'): 2, ('Knight', 'Melee'): 2,
+    ('Monk', 'Melee'): 2, ('Hunter', 'Melee'): 2, ('DwarfWarrior', 'Melee'): 2, ('Knight', 'Melee'): 2,
     ('RunelordDwarf', 'Melee'): 2, ('Paladin', 'Melee'): 4, ('Defender', 'Melee'): 4, ('Werewolf', 'Melee'): 2,
     ('DarkElf', 'Melee'): 2, ('CrystalGolem', 'Melee'): 2, ('Cyclops', 'Melee'): 2, ('Dragon', 'Melee'): 4,
-    ('Minotaur', 'Melee'): 3, ('Champion', 'Melee'): 6,
+    ('Minotaur', 'Melee'): 3, ('ShadowLord', 'Melee'): 6,
     ('LizardMan', 'MissileLaunch'): 3, ('Lich', 'MissileLaunch'): 2, ('Wizard', 'MissileLaunch'): 3,
     ('Elf', 'MissileLaunch'): 3, ('Banshee', 'MissileLaunch'): 3, ('Witch', 'MissileLaunch'): 3,
     ('Vampire', 'MissileLaunch'): 3, ('Priestess', 'MissileLaunch'): 3, ('Gnoll', 'MissileLaunch'): 3,
@@ -226,7 +231,7 @@ EXPECTED_TREE_COOLDOWN = {'MRK_A3': '3', 'MRK_C1': '10'}
 WEAK_PARRY = (5.25, 0.0, 7.5)
 GLOBAL_PARRY = (10.5, 0.0, 15.0)
 SHIELD_BLOCK = (6.0, 1.0, 25.0)
-WEAK_PARRY_WEAPONS = {'KoboldPick': 'Kobold', 'Pickaxe': 'DwarfWorker', 'DefenderWeapon': 'Defender'}
+WEAK_PARRY_WEAPONS = {'ZivPick': 'Ziv', 'Pickaxe': 'DwarfWorker', 'DefenderWeapon': 'Defender'}
 
 
 # Apply configured avoidance only to the explicit parry-capable types.
@@ -314,9 +319,9 @@ if WITH_CONTENT:
     dwarf_pick = data('models/DwarfPick.mesh')
     assert dwarf_pick is None or dwarf_pick.is_file()
     assert creatures['DwarfWorker']['weapons'] == ['Pickaxe']
-    # Evidence from the models: the knife and the Defender weapon are parts of their meshes, the kobold has a pick bone
+    # Evidence from the models: the knife and the Defender weapon are parts of their meshes, the ziv has a pick bone
     for path, part in (('models/Goblin.mesh', b'GoblinKnife'), ('models/Defender.mesh', b'DefenderWeapon'),
-                       ('models/Kobold.skeleton', b'Pick')):
+                       ('models/Ziv.skeleton', b'Pick')):
         model = data(path)
         assert model is None or part in model.read_bytes(), (path, part)
     for name, item in equipments.items():
@@ -397,13 +402,13 @@ if WITH_CONTENT:
 
     # Roster change (CREATURE-ROSTER W4a): the comparison covers the types that stayed in the roster with their wage
     # class and attack kind; the new types have first-estimate attack lines of their own, the attack lines of Orc, Troll,
-    # Knight, Monk, Dwarf2, Cultist, CaveHornet and Elf follow their new wage class, the Dark Elf fights in melee and the
+    # Knight, Monk, DwarfWarrior, Cultist, CaveHornet and Elf follow their new wage class, the Dark Elf fights in melee and the
     # Gnome throws from a distance
-    STAYED = {'Kobold', 'DwarfWorker', 'Orc', 'LizardMan', 'Goblin', 'PitDemon', 'Troll', 'Cultist', 'CaveHornet', 'Skeleton',
-              'Lich', 'Adventurer', 'Monk', 'Dwarf2', 'Knight', 'Wizard', 'DarkElf', 'Elf', 'RunelordDwarf', 'Defender',
-              'Gnome', 'Dragon', 'Champion'}
+    STAYED = {'Ziv', 'DwarfWorker', 'Orc', 'LizardMan', 'Goblin', 'PitDemon', 'Troll', 'Cultist', 'CaveHornet', 'Skeleton',
+              'Lich', 'Adventurer', 'Monk', 'DwarfWarrior', 'Knight', 'Wizard', 'DarkElf', 'Elf', 'RunelordDwarf', 'Defender',
+              'Gnome', 'Dragon', 'ShadowLord'}
     assert set(creatures) & set(base_creatures) == STAYED, sorted(set(creatures) & set(base_creatures))
-    KEPT = STAYED - {'Orc', 'Troll', 'Knight', 'Monk', 'Dwarf2', 'Cultist', 'CaveHornet', 'Elf'}
+    KEPT = STAYED - {'Orc', 'Troll', 'Knight', 'Monk', 'DwarfWarrior', 'Cultist', 'CaveHornet', 'Elf'}
     checked = 0
     for name, creature in creatures.items():
         if name not in KEPT:

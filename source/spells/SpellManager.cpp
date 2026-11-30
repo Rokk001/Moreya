@@ -24,6 +24,7 @@
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
 #include "modes/InputCommand.h"
+#include "modes/InputManager.h"
 #include "network/ClientNotification.h"
 #include "network/ODPacket.h"
 #include "spells/SpellType.h"
@@ -31,6 +32,7 @@
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
+#include "sound/SoundEvents.h"
 
 const std::string EMPTY_STRING;
 
@@ -131,10 +133,16 @@ bool SpellManager::checkSpellCooldown(GameMap* gameMap, SpellType type, InputCom
     return true;
 }
 
+//! \brief Shows what a cast of the spell at the pointer would do; a confirmed cast of a spell whose cooldown still runs
+//! plays the refusal sound of the cooldown.
 void SpellManager::checkSpellCast(GameMap* gameMap, SpellType type, const InputManager& inputManager, InputCommand& inputCommand)
 {
     if(checkSpellCooldown(gameMap, type, inputCommand))
+    {
+        if(inputManager.mCommandState == InputCommandState::validated)
+            SoundEvents::playInterface(SoundInterface::Cooldown);
         return;
+    }
 
     std::vector<const SpellFactory*>& factories = getFactories();
     uint32_t index = static_cast<uint32_t>(type);

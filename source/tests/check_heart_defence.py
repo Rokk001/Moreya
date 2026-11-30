@@ -5,6 +5,7 @@ attack), and everyone returns to work when the enemy leaves or the heart is dest
 from pathlib import Path
 import subprocess
 import tempfile
+import sound_events_stub  # noqa: E402
 
 repo = Path(__file__).resolve().parents[2]
 
@@ -65,6 +66,9 @@ struct Seat {
  Player* player=nullptr;
  bool mHeartDefenceActive=false;
  bool mHeartDefenceHeartDamaged=false;
+ // The boss music: a creature of a hero seat at the heart (the probe marks such seats with hero)
+ bool mHeartAttackedByHeroes=false;
+ bool hero=false;
  Seat(int t):team(t){}
  Player* getPlayer()const{return player;}
  bool getHeartDefenceActive()const{return mHeartDefenceActive;}
@@ -72,6 +76,8 @@ struct Seat {
  bool isAlliedSeat(const Seat* other)const
  {return other!=nullptr&&(other==this||other->team==team);}
 };
+// Stands in for the hero faction test of the sandbox mode
+struct SandboxMode {static bool isHeroSeat(const Seat* seat){return seat!=nullptr&&seat->hero;}};
 struct Creature {
  Seat* seat;bool alive=true;bool onMap=true;Tile* tile;
  int koCounter=0;bool contained=false;
@@ -102,11 +108,13 @@ struct GameMap {
  std::vector<Room*> mRooms;
  std::vector<Creature*> mCreatures;
  int alarms=0;
+ // The alarm sting of the own missing sounds (P6) that comes with the keeper line
+ int stings=0;
  std::string lastSound="";
  std::vector<Room*>& getRooms(){return mRooms;}
  std::vector<Creature*>& getCreatures(){return mCreatures;}
  void fireRelativeSound(const std::vector<Seat*>& seats, const std::string& soundFamily)
- {(void)seats;++alarms;lastSound=soundFamily;}
+ {(void)seats;if(soundFamily.compare(0,7,"Keeper/")==0){++alarms;lastSound=soundFamily;}else if(soundFamily==SoundInterface::UnderAttack){++stings;}}
  void updateSeatHeartDefense(Seat* seat);
  Tile* getHeartDefenceTargetTile(Creature& runner, Seat* seat);
 };
@@ -139,6 +147,7 @@ int main(){
  map.updateSeatHeartDefense(&owner);
  check(owner.mHeartDefenceActive,"an enemy six tiles from the heart triggers the defence");
  check(map.alarms==1&&map.lastSound=="Keeper/HeartUnderAttack","the defence start sounds the alarm call");
+ check(map.stings==1,"the defence start sounds the alarm sting under the call");
  map.updateSeatHeartDefense(&owner);
  check(map.alarms==1,"the alarm call does not sound again while the defence is on");
 
@@ -235,6 +244,14 @@ int main(){
   "a damaged heart is in defence with the heart damaged");
  t=map.getHeartDefenceTargetTile(runner,&owner);
  check(t==&heart,"with a damaged heart the runner goes to the heart");
+ check(!owner.mHeartAttackedByHeroes,"an enemy of a keeper seat is no hero attack");
+ // A creature of a hero seat at the heart: heroes attack the heart (boss music)
+ enemySeat.hero=true;
+ map.updateSeatHeartDefense(&owner);
+ check(owner.mHeartAttackedByHeroes,"a hero within reach of the heart is a hero attack");
+ enemySeat.hero=false;
+ map.updateSeatHeartDefense(&owner);
+ check(!owner.mHeartAttackedByHeroes,"the hero attack ends with the hero");
  std::cout<<"CHECKS="<<checks<<" FAILURES="<<failures<<"\n";return failures?1:0;
 }
 """
@@ -320,6 +337,6 @@ assert sorted(offenders) == ["source/game/Seat.cpp", "source/game/Seat.h", "sour
 
 with tempfile.TemporaryDirectory(prefix="odp-heart-defence-") as directory:
     work = Path(directory)
-    (work / "check.cpp").write_text(probe)
+    (work / "check.cpp").write_text(sound_events_stub.stub() + probe)
     subprocess.run(["cl", "/nologo", "/EHsc", "/MD", "/std:c++17", "check.cpp", "/Fecheck.exe"], cwd=work, check=True)
     subprocess.run([str(work / "check.exe")], cwd=work, check=True)

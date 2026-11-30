@@ -56,7 +56,7 @@ classes = re.findall(r'\[Creature\]\s*Name\s+(\S+)', creatures)
 jobs = re.findall(r'\[Creature\]\s*Name\s+\S+\s*\[Stats\]\s*CreatureJob\s+(\S+)', creatures)
 check(len(classes) >= 30, 'too few creature classes found in creatures.cfg')
 workers = set(name for name, job in zip(classes, jobs) if job == 'Worker')
-check(set(['Kobold', 'DwarfWorker']) <= workers, 'the worker classes Kobold and DwarfWorker were not found')
+check(set(['Ziv', 'DwarfWorker']) <= workers, 'the worker classes Ziv and DwarfWorker were not found')
 
 # ---- constants of the texts file (used by the mood post checks too) ----
 SLOTS = set(['name', 'hometown', 'job', 'like', 'dislike', 'quirk', 'level', 'room', 'friend', 'item'])

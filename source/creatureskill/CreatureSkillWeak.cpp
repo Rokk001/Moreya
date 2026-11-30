@@ -26,6 +26,7 @@
 #include "gamemap/GameMap.h"
 #include "spells/Spell.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <vector>
@@ -77,6 +78,7 @@ bool CreatureSkillWeak::canBeUsedBy(const Creature* creature) const
 
 //! \brief Puts the effect on the attacked creature; a skill of the skill tree tags it with its id. The rank
 //! properties SPREAD, SLOW and SPREAD_DOT widen it.
+//! Plays the sound Combat/WeakHit at the weakened target.
 bool CreatureSkillWeak::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -120,6 +122,7 @@ bool CreatureSkillWeak::tryUseFight(GameMap& gameMap, Creature* creature, float 
     if(hasProperty("SPREAD_DOT"))
         attackedCreature->spreadDamageOverTimeOf(creature->getName(), getPropertyValue("SPREAD_DOT", 0, 0.0));
 
+    SoundEvents::fireAtCreature(*attackedCreature, "Combat/WeakHit");
     return true;
 }
 

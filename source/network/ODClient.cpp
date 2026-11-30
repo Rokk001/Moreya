@@ -69,6 +69,7 @@
 #include "social/SocialProfileCache.h"
 #include "sound/MusicPlayer.h"
 #include "sound/SoundEffectsManager.h"
+#include "sound/SoundEvents.h"
 #include "spells/Spell.h"
 #include "spells/SpellType.h"
 #include "traps/Trap.h"
@@ -299,6 +300,7 @@ static bool areSavedGameSeatsFixed(const GameMap& gameMap)
 //! \brief Applies a server notification to the current client state.
 //! \brief Records frame-stall operation timing without changing the operation.
 //! \brief The time limit message also carries the raid countdown and the state of the Moreya gate.
+//! \brief The fight, the music threat and the end of the level are passed on to the music player.
 bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceived)
 {
     const std::string notificationName = ServerNotification::typeString(cmd);
@@ -691,6 +693,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             mHeartStageHitRemaining.clear();
             mSandboxStatus = SandboxStatus();
             mHasSandboxRealmComplete = false;
+            // The music of the new game starts without the fight, the threat and the end of the last one
+            MusicPlayer::getSingleton().resetLevelMusic();
 
             OD_ASSERT_TRUE(packetReceived >> nbPlayers);
             for(int i = 0; i < nbPlayers; ++i)
@@ -861,6 +865,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             Seat* seat = gameMap->getSeatById(seatId);
             ChatMessage chat(playerNick, chatMsg, seat);
             frameListener->getModeManager()->getCurrentMode()->receiveChat(chat);
+            // A message of another player is announced with a blip (the own one has the sound of the sending)
+            if((gameMap->getLocalPlayer() == nullptr) || (seat != gameMap->getLocalPlayer()->getSeat()))
+                SoundEvents::playInterface(SoundInterface::ChatReceived);
             break;
         }
 
@@ -869,6 +876,7 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             std::string evtMsg;
             EventShortNoticeType type;
             OD_ASSERT_TRUE(packetReceived >> evtMsg >> type);
+            playNoticeSound(evtMsg, type);
             // The server sends a text reference (a plain text of an older game stays as it is): each client shows it
             // in its own language
             const bool isReferenceText = Translation::isReference(evtMsg);
@@ -1234,6 +1242,12 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             {
                 mLevelStatistics = statistics;
                 mHasLevelStatistics = true;
+                // The jingle of the end of the level: the victory jingle (the level music follows it while the keeper
+                // stays) or the defeat jingle (no music follows)
+                if(statistics.mLevelWon)
+                    MusicPlayer::getSingleton().playLevelJingle(MusicRules::VICTORY_JINGLE);
+                else
+                    MusicPlayer::getSingleton().playLevelEndJingle(MusicRules::DEFEAT_JINGLE);
                 // A won campaign level shows its numbers in the campaign menu
                 if(statistics.mLevelWon && (gameMap->getLocalPlayer() != nullptr)
                    && (gameMap->getLocalPlayer()->getSeat() != nullptr))
@@ -1277,6 +1291,14 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                     mRaidWaitsForKeeper = (waits != 0);
                 }
             }
+            // The threat of the music of this keeper follows since the own music (older recorded packets end before
+            // it: no threat)
+            int32_t musicThreat = static_cast<int32_t>(MusicRules::Threat::none);
+            if(!packetReceived.endOfPacket())
+            {
+                OD_ASSERT_TRUE(packetReceived >> musicThreat);
+            }
+            MusicPlayer::getSingleton().setLevelThreat(MusicRules::toThreat(musicThreat));
             break;
         }
 
@@ -1450,6 +1472,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
         {
             OD_ASSERT_TRUE(packetReceived >> mSandboxRealmId >> mSandboxNextLevel >> mSandboxRealmText);
             mHasSandboxRealmComplete = true;
+            // The realm is mastered: the victory jingle, then the level music goes on (the keeper may stay)
+            MusicPlayer::getSingleton().playLevelJingle(MusicRules::VICTORY_JINGLE);
             break;
         }
 
@@ -1526,16 +1550,14 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
                 addEventMessage(new EventMessage(Translation::tr("ui.attack.ally"), EventShortNoticeType::majorGameEvent));
             }
 
-            std::string fightMusic = gameMap->getLevelFightMusicFile();
-            if (fightMusic.empty())
-                break;
-            MusicPlayer::getSingleton().play(fightMusic);
+            // The battle pool of the level (FightMusic) plays; an empty entry plays the battle pool too
+            MusicPlayer::getSingleton().setLevelFighting(true);
             break;
         }
 
         case ServerNotificationType::playerNoMoreFighting:
         {
-            MusicPlayer::getSingleton().play(gameMap->getLevelMusicFile());
+            MusicPlayer::getSingleton().setLevelFighting(false);
             break;
         }
 
@@ -1861,6 +1883,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             {
                 RenderManager::getSingleton().rrSetFeedingChicken(creature,
                     gameMap->getAnimatedObject(chickenName), chickenPosition);
+                // The crunch and the gulp of the meal
+                SoundEvents::playAtCreature("Game/EatChicken", *creature);
                 if(CreatureReactions::getSingletonPtr() != nullptr)
                     CreatureReactions::getSingleton().noteChickenFeeding(creature, chickenName);
             }
@@ -2002,6 +2026,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             {
                 RenderManager::getSingleton().rrCreateCreatureCombatImpact(
                     creature, weaponClash, bodyDamage, attackerPosition);
+                // Two weapons meet: the steel rings (the flesh of a hit has its sound with the hit result)
+                if(weaponClash)
+                    SoundEvents::playAtCreature("Combat/WeaponClash", *creature);
             }
             break;
         }
@@ -2227,7 +2254,9 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             uint32_t nbTiles;
             OD_ASSERT_TRUE(packetReceived >> digSet >> nbTiles);
 
-            SoundEffectsManager::getSingleton().playRelativeSound(SoundRelativeInterface::PickSelector);
+            // Marking and unmarking for digging sound different
+            SoundEffectsManager::getSingleton().playRelativeSound(digSet ? SoundRelativeInterface::PickSelector :
+                SoundInterface::DigUnmark);
 
             Player* player = getPlayer();
             while(nbTiles > 0)
@@ -2249,7 +2278,8 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             uint32_t nbPlaces;
             OD_ASSERT_TRUE(packetReceived >> digSet >> nbPlaces);
 
-            SoundEffectsManager::getSingleton().playRelativeSound(SoundRelativeInterface::PickSelector);
+            SoundEffectsManager::getSingleton().playRelativeSound(digSet ? SoundRelativeInterface::PickSelector :
+                SoundInterface::DigUnmark);
 
             Seat* seat = getPlayer()->getSeat();
             while(nbPlaces > 0)
@@ -2789,6 +2819,25 @@ void ODClient::processClientNotifications()
         }
         delete event;
     }
+}
+
+//! \brief Plays the interface sound of a notice of the server (the text reference before it is resolved): a finished
+//! save, the hidden stone that opens a bonus chamber, a found heartstone shard, a critical notice (the heart in danger, a
+//! raid) or the chime of an important event; other notices are silent.
+void ODClient::playNoticeSound(const std::string& reference, EventShortNoticeType type)
+{
+    if((reference.compare(0, 15, "@msg.map.saved|") == 0) || (reference.compare(0, 14, "@msg.map.copy|") == 0))
+        SoundEvents::playInterface(SoundInterface::SaveDone);
+    else if(reference == "@msg.script.hiddenland")
+        SoundEvents::playInterface(SoundInterface::HiddenStoneOpens);
+    else if(reference == "@msg.script.shard")
+        SoundEvents::playInterface(SoundInterface::HeartstoneShard);
+    else if((reference.compare(0, 20, "@msg.skill.available") == 0) || (reference.compare(0, 16, "@msg.skill.level") == 0))
+        SoundEvents::playInterface(SoundInterface::ResearchFinished);
+    else if((reference.compare(0, 19, "@msg.heart.critical") == 0) || (reference.compare(0, 10, "@msg.raid.") == 0))
+        SoundEvents::playInterface(SoundInterface::CriticalPopup);
+    else if((type == EventShortNoticeType::majorGameEvent) || (type == EventShortNoticeType::aboutObjectives))
+        SoundEvents::playInterface(SoundInterface::EventPopup);
 }
 
 void ODClient::addEventMessage(EventMessage* event)

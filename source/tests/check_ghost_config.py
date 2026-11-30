@@ -127,7 +127,7 @@ def main():
     afraid = {name for name, block in creatures.items() if re.search(r'^\s*AfraidOfGhosts\s+1\s*$',block,re.M)}
     # Roster change (CREATURE-ROSTER W4a): Ghoul, Witch and Hunter take the fear of their predecessors Spider, Roach and
     # Dwarf1; the Banshee takes the fear of its predecessor the Rat (D23) and still hunts ghosts in her favourite room
-    assert afraid == {'Ghoul','Witch','CaveHornet','Goblin','Adventurer','Elf','Gnome','Hunter','Dwarf2','Banshee'}, afraid
+    assert afraid == {'Ghoul','Witch','CaveHornet','Goblin','Adventurer','Elf','Gnome','Hunter','DwarfWarrior','Banshee'}, afraid
     jobs = {'CaveHornet':('HerbGarden',100,1.5),'Witch':('HerbGarden',150,1),'Ghoul':('Hatchery',150,.5),
         'DarkElf':('AlchemyLab',90,1),'Butcher':('AlchemyLab',80,.5),'Elf':('AlchemyLab',100,1.5),
         'Paladin':('AlchemyLab',90,1),'Adventurer':('AlchemyLab',80,.5),
@@ -158,7 +158,7 @@ def main():
         assert not set(removed)&affinities.keys(), name
     assert hunters == {'PitDemon','Troll','Skeleton','RunelordDwarf','Knight','Defender','Banshee'}, hunters
     expected_jobs = {'Library':{'Orc':3,'Cultist':1.5,'Banshee':.5,'Wizard':3,'Monk':1},
-        'Workshop':{'Goblin':2,'Butcher':1.2,'LizardMan':.8,'Banshee':.4,'Dwarf2':1.5,'Gnome':1.2,'CrystalGolem':1},
+        'Workshop':{'Goblin':2,'Butcher':1.2,'LizardMan':.8,'Banshee':.4,'DwarfWarrior':1.5,'Gnome':1.2,'CrystalGolem':1},
         'HerbGarden':{'CaveHornet':1.5,'Witch':1,'Paladin':1.5,'Elf':1.2,'Monk':1},
         'AlchemyLab':{'LizardMan':1.5,'DarkElf':1,'Butcher':.5,'Elf':1.5,'Paladin':1,'Adventurer':.5},
         'GhostRoom':{'PitDemon':3,'Troll':1.5,'Skeleton':.5,'RunelordDwarf':3,'Knight':1.5,'Defender':.5,'Banshee':.4}}

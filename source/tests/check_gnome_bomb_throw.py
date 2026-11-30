@@ -18,8 +18,10 @@ repo = Path(__file__).resolve().parents[2]
 
 # Fixed expected values, counted once on this branch
 # SHA-256 of the body of CreatureSkillExplosion::tryUseFight on origin/main (before the throw was added): with the
-# bomb launch taken out, the body must be exactly this, so damage, crit, area, effects and turn stay as they are
-TRY_USE_FIGHT_MAIN_SHA256 = '783b9c44573a41eb6689ba76fdbc5fd8ad81f1597ccc471e1ab79444d038e192'
+# bomb launch taken out, the body must be exactly this, so damage, crit, area, effects and turn stay as they are.
+# Since the own missing sounds (package P6) the body also plays the sound Combat/Explosion before the launch; the
+# value is counted once with that line (before it: 783b9c44573a41eb6689ba76fdbc5fd8ad81f1597ccc471e1ab79444d038e192)
+TRY_USE_FIGHT_MAIN_SHA256 = '9b0f761c408dfb1dd5003bb2deaa620af1a2da8020b6ce78e0563fae981095ef'
 # The lines the branch adds at the end of the successful path of tryUseFight
 BOMB_LAUNCH_BLOCK = ('\n'
                      '    // Look only: a creature type with the key ThrownBomb throws its bomb at the target; the hit above'

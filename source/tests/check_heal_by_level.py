@@ -47,7 +47,7 @@ for block in blocks:
     heal = float(re.search(r'^\s*Heal/Turn\s+(\S+)', block, re.M).group(1))
     undead = re.search(r'^\s*Undead\s+1\s*$', block, re.M) is not None
     factor = undead_factor if undead else 1.0
-    if name == 'Champion':
+    if name == 'ShadowLord':
         assert heal == 0  # The unchanged legacy reference is not used by the healing formula.
     else:
         assert abs(heal - base * factor / (seconds * 1.4)) <= 0.00000051, name
@@ -55,7 +55,7 @@ for block in blocks:
         steps = level - 1
         max_hp = max(base + steps * per_level, base * (1 + growth * steps ** exponent) * (1 + hp_growth * steps))
         assert max_hp > 0
-        if name != 'Champion':
+        if name != 'ShadowLord':
             scaled_heal = heal * max_hp / base
             assert abs(scaled_heal * seconds * 1.4 - max_hp * factor) <= 0.00000051 * max_hp / base * seconds * 1.4, (name, level)
 print('level-scaled healing ok')

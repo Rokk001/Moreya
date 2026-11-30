@@ -71,7 +71,17 @@ const std::string VSYNC = "VSync";
 const std::string FULL_SCREEN = "Full Screen";
 const std::string SHADOWS = "Dynamic Shadows";    
 // Audio
+//! Volume of all audio in percent (slider "Overall"). Before the volume groups existed, MUSIC_VOLUME held
+//! this value; a config without this key takes that old value as the overall volume (SettingsWindow::initConfig).
+const std::string MASTER_VOLUME = "MasterVolume";
+//! Volume of the music only in percent (slider "Music", SoundVolumes::Group::music)
 const std::string MUSIC_VOLUME = "Music Volume";
+//! Volume of the keeper lines in percent (slider "Keeper voice", SoundVolumes::Group::keeperLines)
+const std::string KEEPER_LINES_VOLUME = "KeeperLinesVolume";
+//! Volume of every sound of the rooms in percent (slider "Room sounds", SoundVolumes::Group::roomSounds)
+const std::string ROOM_SOUNDS_VOLUME = "RoomSoundsVolume";
+//! Volume of every other sound in percent (slider "Effects", SoundVolumes::Group::effects)
+const std::string EFFECTS_VOLUME = "EffectsVolume";
 // Input
 const std::string KEYBOARD_GRAB = "Keyboard Grab";
 const std::string MOUSE_GRAB = "Mouse Grab";

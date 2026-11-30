@@ -24,6 +24,7 @@
 #include "entities/Tile.h"
 #include "gamemap/GameMap.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 #include <istream>
 #include <vector>
@@ -61,6 +62,8 @@ bool CreatureSkillRaiseDead::canBeUsedBy(const Creature* creature) const
     return true;
 }
 
+//! \brief Raises the bodies near the caster as creatures for a while; when a body rose, the sound Combat/RaiseDead
+//! plays at the caster.
 bool CreatureSkillRaiseDead::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || creature->isFrozen())
@@ -108,6 +111,8 @@ bool CreatureSkillRaiseDead::tryUseSupport(GameMap& gameMap, Creature* creature)
         ++nbRaised;
     }
 
+    if(nbRaised > 0)
+        SoundEvents::fireAtCreature(*creature, "Combat/RaiseDead");
     return (nbRaised > 0);
 }
 

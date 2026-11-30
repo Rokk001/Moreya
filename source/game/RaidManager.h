@@ -118,6 +118,10 @@ public:
     inline bool hasRaid() const
     { return mHasGate; }
 
+    //! \brief True while a raid group is in the level: a group came through the gate and one of its members still
+    //! stands (the raid music). False without a raid.
+    bool isRaidGroupInLevel() const;
+
     //! \brief Once per turn on the server, before the combat groups: sets the gate up, lets the countdown run, lets
     //! the raid groups come, plunders, starts and ends the flight of the leaders and loses the level when a leader
     //! escaped. Does nothing without a raid and in a campaign bonus level.

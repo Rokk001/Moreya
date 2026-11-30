@@ -33,27 +33,16 @@ BLOOD_SIZE = 128
 
 # Per creature type: base colour, accent colour (RGB 0-255) and the painting style (see paint_pile).
 PILES = {
-    'Kobold': ((150, 104, 60), (200, 60, 50), 'speckle'),
+    'Ziv': ((150, 104, 60), (200, 60, 50), 'speckle'),
     'DwarfWorker': ((128, 92, 58), (80, 70, 64), 'speckle'),
-    'Dwarf1': ((140, 98, 50), (245, 235, 200), 'speckle'),
-    'Dwarf2': ((124, 88, 56), (90, 90, 96), 'speckle'),
+    'DwarfWarrior': ((124, 88, 56), (90, 90, 96), 'speckle'),
     'RunelordDwarf': ((110, 82, 62), (90, 200, 255), 'sparkle'),
     'Orc': ((84, 100, 56), (235, 226, 200), 'speckle'),
     'Troll': ((92, 76, 60), (120, 170, 80), 'speckle'),
     'Goblin': ((96, 112, 50), (150, 160, 70), 'coil'),
     'PitDemon': ((60, 40, 38), (255, 120, 30), 'embers'),
-    'LavaSpawn': ((58, 44, 44), (255, 150, 40), 'cracks'),
-    'Rat': ((70, 56, 50), (110, 90, 80), 'speckle'),
-    'Roach': ((88, 56, 32), (210, 190, 140), 'speckle'),
-    'Spider': ((190, 190, 180), (120, 120, 115), 'coil'),
     'CaveHornet': ((214, 160, 40), (255, 214, 100), 'glossy'),
-    'Slime': ((70, 190, 80), (190, 255, 190), 'glossy'),
-    'Scarab': ((96, 70, 36), (60, 44, 24), 'heap'),
-    'TentacleAlbine': ((214, 204, 190), (236, 170, 170), 'coil'),
-    'TentacleGreen': ((70, 150, 70), (150, 210, 110), 'coil'),
-    'Wyvern': ((100, 86, 64), (70, 140, 180), 'speckle'),
     'Dragon': ((40, 34, 34), (200, 90, 30), 'embers'),
-    'Kreatur': ((40, 30, 46), (240, 230, 120), 'speckle'),
     'LizardMan': ((90, 104, 60), (200, 190, 120), 'speckle'),
     'Lich': ((140, 140, 146), (200, 200, 210), 'dust'),
     'Skeleton': ((232, 226, 208), (250, 246, 232), 'dust'),
@@ -66,8 +55,7 @@ PILES = {
     'Defender': ((126, 100, 76), (150, 140, 130), 'heap'),
     'Elf': ((110, 110, 60), (240, 150, 190), 'speckle'),
     'DarkElf': ((44, 36, 48), (90, 70, 110), 'speckle'),
-    'NatureMonster': ((66, 52, 34), (100, 200, 70), 'speckle'),
-    'Champion': ((210, 170, 60), (255, 230, 120), 'sparkle'),
+    'ShadowLord': ((210, 170, 60), (255, 230, 120), 'sparkle'),
 }
 
 BLOOD_RGB = (150, 18, 20)

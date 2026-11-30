@@ -143,6 +143,7 @@ void SpellBreakWall::checkSpellCast(GameMap* gameMap, const InputManager& inputM
 }
 
 //! \brief Casts the spell: the wall turns back into earth that can be dug, like the walls in the radius of Tremor.
+//! The wall breaks with its own sound Spells/BreakWall.
 bool SpellBreakWall::castSpell(GameMap* gameMap, Player* player, ODPacket& packet)
 {
     Tile* tile = gameMap->tileFromPacket(packet);
@@ -162,7 +163,7 @@ bool SpellBreakWall::castSpell(GameMap* gameMap, Player* player, ODPacket& packe
     // We notify the previous owner that the tile is lost, like when it is claimed by an enemy
     tile->getSeat()->notifyTileClaimedByEnemy(tile);
     tile->unclaimTile();
-    fireSpellEffect(*tile, "Tremor", "TremorImpact", gameMap, player->getSeat());
+    fireSpellEffect(*tile, "Tremor", "BreakWall", gameMap, player->getSeat());
 
     return true;
 }

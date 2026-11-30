@@ -21,6 +21,7 @@
 #include "entities/Creature.h"
 #include "entities/ItemEffects.h"
 #include "utils/LogManager.h"
+#include "sound/SoundEvents.h"
 
 static const std::string CreatureEffectSpeedChangeName = "SpeedChange";
 
@@ -65,9 +66,14 @@ void CreatureEffectSpeedChange::applyEffect(Creature& creature)
 }
 
 //! \brief Takes only the factor of this effect out of the speed modifier of the creature.
+//! \brief Takes the contribution of the effect back; the effect of a keeper spell ends with the end sound of that
+//! spell (Haste, Slow, Strength, Weak or Defense).
 void CreatureEffectSpeedChange::releaseEffect(Creature& creature)
 {
     creature.removeSpeedContribution(this);
+    const std::string family = SoundEvents::spellEffectEndFamily(getParticleEffectScript());
+    if(!family.empty() && creature.isAlive() && creature.getIsOnServerMap())
+        SoundEvents::fireAtCreature(creature, family);
 }
 
 CreatureEffectSpeedChange* CreatureEffectSpeedChange::load(std::istream& is)

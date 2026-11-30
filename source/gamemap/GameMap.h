@@ -841,8 +841,9 @@ public:
     static const int32_t TIME_LIMIT_COUNTDOWN_FLAG = 0x40000000;
 
     //! \brief Tells the human players how many seconds are left (-1: there is no time limit), the
-    //! wave countdown that checkGameDuration set and the countdown of the raid with whether the gate is still closed.
-    //! Nothing is sent when all of them are the same as last time.
+    //! wave countdown that checkGameDuration set and the countdown of the raid with whether the gate is still closed,
+    //! and to each of them the threat of its music (MusicRules::Threat: boss while heroes attack its heart, raid while a
+    //! raid group is in the level). Nothing is sent when all of them are the same as last time.
     //! \param remainingSeconds Seconds left, with TIME_LIMIT_COUNTDOWN_FLAG added for a countdown
     void sendTimeLimit(int32_t remainingSeconds);
 
@@ -953,6 +954,11 @@ public:
 
     //! \brief Fires to the human seats in the given tile the game sound corresponding to the family
     void fireGameSound(Tile& tile, const std::string& soundFamily);
+
+    //! \brief Fires the game sound of the family once for one build action on the tiles (a room or trap built on
+    //! many tiles plays one sound, not one per tile): every human seat that sees one of the tiles hears it once, at
+    //! the tile it sees that is nearest to the middle of the tiles. Only the server game map sends it.
+    void fireBuildSound(const std::vector<Tile*>& tiles, const std::string& soundFamily);
 
     //! \brief Convenience function to send a relative sound to the human seats in the given list
     void fireRelativeSound(const std::vector<Seat*>& seats, const std::string& soundFamily);
@@ -1195,7 +1201,8 @@ private:
 
     //! \brief Checks each turn whether an enemy creature is within range of the seat's
     //! living heart. While one is, the seat's runners defend the heart. The alarm call
-    //! sounds once, when the defence starts, not the combat music.
+    //! sounds once, when the defence starts, not the combat music. While a creature of a
+    //! hero seat is in range the keeper hears the boss music (Seat::getHeartAttackedByHeroes).
     void updateSeatHeartDefense(Seat* seat);
 
     //! \brief Resets the unique numbers

@@ -23,6 +23,7 @@
 #include "entities/Creature.h"
 #include "entities/Tile.h"
 #include "spells/Spell.h"
+#include "sound/SoundEvents.h"
 
 #include <vector>
 
@@ -54,6 +55,7 @@ const std::string& CreatureSkillTaunt::getSkillName() const
 
 //! \brief Taunts the nearest enemy within the range that the creature does not taunt yet (AREA: every enemy within
 //! the AREA radius); used only while the creature fights.
+//! Plays its own sound Combat/Taunt (no longer the heal chime).
 bool CreatureSkillTaunt::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || !creature->isActionInList(CreatureActionType::fight))
@@ -82,7 +84,7 @@ bool CreatureSkillTaunt::tryUseSupport(GameMap& gameMap, Creature* creature) con
 
     for(Tile* tile : creature->getCoveredTiles())
     {
-        Spell::fireSpellSound(*tile, "Heal");
+        SoundEvents::fireAtTile(*tile, "Combat/Taunt");
     }
     return true;
 }

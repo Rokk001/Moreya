@@ -253,6 +253,9 @@ struct ReactionEvent
     {}
 
     std::string mName;
+    //! Sound family (below sounds/Spatial) played at the creature when the event is triggered for it; empty = none.
+    //! The sound has the cooldown of the event of its own, so it is not repeated by every trigger.
+    std::string mSound;
     ReactionPriority mPriority;
     //! Time in seconds before the same creature can show a reaction of this kind again
     double mCooldown;

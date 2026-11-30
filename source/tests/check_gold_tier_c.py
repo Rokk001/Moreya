@@ -32,17 +32,17 @@ assert 'creature->setPosition' not in render.split('void RenderManager::updateTr
 for name in ('pourRise', 'pourLean', 'pourSway', 'pourDuration'):
     assert name in rules
 
-# Pour clips: the Kobold skeleton carries ClimbGold and PourGold, the code plays them and keeps the procedural
+# Pour clips: the Ziv skeleton carries ClimbGold and PourGold, the code plays them and keeps the procedural
 # motion as the fallback when a mesh has no such clips.
 assert 'pourClimbClip = "ClimbGold"' in rules and 'pourTipClip = "PourGold"' in rules
 assert 'pourClipPhase' in rules and 'pourClipTime' in rules
 assert 'TreasuryCreatureRules::pourClipTime' in render and 'newPour.mEntity = entity' in render
 assert 'it->mEntity == nullptr' in render
-# The Kobold skeleton is game data of the content package creatures: without the content it is named as not checked.
-if content_packages.data_file(repo, 'models/Kobold.skeleton') is None and not content_packages.has_content(repo):
-    content_packages.unchecked('check_gold_tier_c', ['models/Kobold.skeleton (ClimbGold, PourGold)'])
+# The Ziv skeleton is game data of the content package creatures: without the content it is named as not checked.
+if content_packages.data_file(repo, 'models/Ziv.skeleton') is None and not content_packages.has_content(repo):
+    content_packages.unchecked('check_gold_tier_c', ['models/Ziv.skeleton (ClimbGold, PourGold)'])
 else:
-    skeleton = content_packages.resolve(repo, 'models/Kobold.skeleton').read_bytes()
+    skeleton = content_packages.resolve(repo, 'models/Ziv.skeleton').read_bytes()
     assert b'ClimbGold' in skeleton and b'PourGold' in skeleton
 
 # Dust: same effect list, view test and detail option, own budget per room, only full piles.

@@ -56,6 +56,9 @@ protected:
     //! \brief Nothing to update each turn: the frozen state is deduced from the effect (Creature::isFrozen).
     virtual void applyEffect(Creature& creature) override;
 
+    //! \brief Plays the sound Traps/Freeze/Thaw when the effect ends (the creature thaws).
+    void releaseEffect(Creature& creature) override;
+
 private:
     //! \brief A loaded remaining duration has already had its resistance applied.
     bool mItemResistanceApplied;
