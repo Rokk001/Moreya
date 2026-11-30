@@ -5540,7 +5540,8 @@ bool RenderManager::getWeaponMount(const Ogre::Skeleton* skeleton, const std::st
     return skeleton->hasBone(mount.mBoneName);
 }
 
-//! \brief Attaches the spawn mesh or quality variant and tints every quality without changing mounts or combat values.
+//! \brief Attaches the spawn mesh or the quality model of the worn weapon item, the Poor model while that quality
+//! model is not in the resources, without tint and without changing mounts or combat values.
 void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapon, const std::string& hand)
 {
     // A weapon with the mesh name "none" is already part of the creature model, so nothing is attached
@@ -5566,18 +5567,16 @@ void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapo
     const std::string qualitySuffix = QUALITY_SUFFIXES.at(static_cast<size_t>(quality));
     if(quality != Quality::poor)
     {
-        std::string baseName = meshName.substr(0, meshName.find_last_of('.'));
-        if(curWeapon->getName() == "RustySword")
-            baseName = "RustySword";
+        const std::string baseName = meshName.substr(0, meshName.find_last_of('.'));
         // A worn weapon item shows the wearer's own weapon model for the tree and quality of the item
         // "<PoorMesh>_<Path>_<quality>.mesh"; the champion and shields show "<PoorMesh>_<quality>.mesh", as does a
-        // weapon whose tree model is not delivered yet
+        // weapon whose tree model is not delivered yet. While neither model is in the resources the Poor model stays,
+        // so a missing quality model never asks Ogre for a mesh that does not exist
         const ItemDefinition* definition = curCreature->getGameMap()->getItemDefinition(item->mDefinitionId);
         const CreatureSkillTree::TypeInfo type = curCreature->getSkillTypeInfo();
         const std::vector<std::string> candidates = ItemAdvantages::wornMeshNames(baseName, quality,
             definition == nullptr ? std::string() : definition->getSlot(),
             definition == nullptr ? std::string() : definition->getPath(), !type.mGroup.empty() || !type.mFamily.empty());
-        meshName = candidates.back() + ".mesh";
         for(const std::string& candidate : candidates)
         {
             if(Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(candidate + ".mesh"))

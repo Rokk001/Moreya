@@ -29,6 +29,9 @@ def main():
     assert "ItemAdvantages::wornMeshNames(" in render and 'resourceExistsInAnyGroup(candidate + ".mesh")' in render
     # The worn model shows its quality only by its make: no tint, glow or rim on its materials (plan 11.8)
     assert 'setDiffuse(' not in render and 'setAmbient(' not in render and 'QUALITY_TINTS' not in render
+    # No weapon has a model name of its own any more (the former RustySword case), and a missing quality model keeps
+    # the Poor model instead of naming a mesh the resources do not have (plan 11.7)
+    assert 'RustySword' not in render and 'candidates.back()' not in render
     fill = function(source("source/entities/Creature.cpp"), "void Creature::fillItemSlotWindows(")
     assert "heldWeapon = slot == 0 ? creature->mWeaponR : creature->mWeaponL;" in fill
     missing = [name for name in CONTENT_FILES if content_packages.data_file(ROOT, name) is None]
