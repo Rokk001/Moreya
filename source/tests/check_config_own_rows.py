@@ -41,10 +41,11 @@ import content_packages  # noqa: E402
 #: The mixed data tables and interface files and their number of marker lines, counted once when the own rows were
 #: split off; equipments.cfg 147 since the Wand and Crossbow blocks left and the keeper weapons came in (counted on
 #: feature/drop-items-roster after the merge of main; was 155 on main); 148 with the block of the hero
-#: weapons and shields
+#: weapons and shields; 91 after the entries of BasicShield and the T2-T4 hammers, swords and shields left with their
+#: 57 blocks (plan 11.7, 2026-11-30)
 OWN_ROW_TABLES = {
     'config/creatures.cfg': 603,
-    'config/equipments.cfg': 148,
+    'config/equipments.cfg': 91,
     'config/global.cfg': 17,
     'config/mainmenuscene.cfg': 19,
     'config/rooms.cfg': 25,

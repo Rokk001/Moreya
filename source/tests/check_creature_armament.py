@@ -17,14 +17,16 @@ import content_packages  # noqa: E402
 ASSIGNMENTS = {
     'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'AdventurerSword',
     'Skeleton': 'SkeletonSword', 'Wizard': 'WizardStaff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
-    'RunelordDwarf': 'RunelordHammer', 'Priestess': 'PriestessStaff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
+    'RunelordDwarf': 'RunelordHammer', 'Priestess': 'PriestessStaff', 'Cyclops': 'CyclopsClub', 'Minotaur': 'MinotaurAxe',
     'Monk': 'MonkStaff',
 }
+# The Cyclops and the Minotaur carry their own look-only copies of Club and BasicAxe since 2026-11-30 (same values)
 UNCHANGED = {
     'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
     'Knight': ('KnightSword', 'KnightShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
     'DwarfWarrior': ('BasicHammerDwarfWarrior', 'DwarfWarriorShield'),
-    'DarkElf': ('DarkElfDagger', 'Knife'), 'Elf': ('none', 'Bow'),
+    # the Dark Elf holds its own dagger in both hands, the Elf its own bow (2026-11-30)
+    'DarkElf': ('DarkElfDagger', 'DarkElfDagger'), 'Elf': ('none', 'ElfBow'),
     # Own weapons taken out of the creature meshes onto the weapon bones (plan 11.3, 2026-11-30): the Goblin's knife
     # sits in the left hand, the Paladin's mace beside his shield, the Defender's halberd replaces the Guard Blade
     'Goblin': ('none', 'KnifeGoblin'), 'Paladin': ('PaladinMace', 'PaladinShield'),
@@ -48,32 +50,33 @@ OWN_WEAPON_TYPES = {
 # The own weapons that replace a weapon the creature held are copies of it (same values)
 OWN_WEAPON_COPIES = {'KnifeGoblin': 'Knife', 'DefenderHalberd': 'DefenderWeapon'}
 # Own entries of the heroes (look only) -> the entry each one copies, so a hero with an own weapon model carries the
-# values of today; the Dark Elf holds the DarkElfDagger in the right hand only, the left keeps the Knife
+# values of today; the Dark Elf holds the DarkElfDagger in both hands since 2026-11-30 (the left one on its mirrored
+# weapon bone Weapon_L), the Elf the ElfBow, the model the shared Bow entry showed before
 HERO_COPIES = {
     'AdventurerSword': 'BasicSword', 'KnightSword': 'RustySword', 'KnightShield': 'RustyShield',
-    'PaladinShield': 'RustyShield', 'DwarfWarriorShield': 'RustyShield', 'DarkElfDagger': 'Knife',
+    'PaladinShield': 'RustyShield', 'DwarfWarriorShield': 'RustyShield', 'DarkElfDagger': 'Knife', 'ElfBow': 'Bow',
     'WizardStaff': 'Staff', 'PriestessStaff': 'Staff', 'RunelordHammer': 'BasicHammer',
 }
 TYPES = {
-    'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood', 'AdventurerSword',
-              'KnightSword'), 1),
+    'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'AdventurerSword', 'KnightSword'),
+              1),
     'dagger': (('Knife', 'RitualDagger', 'DarkElfDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('Staff', 'StaffLich', 'LizardManStaff', 'WizardStaff', 'PriestessStaff', 'MonkStaff'), 2),
-    'bow': (('Bow',), 2),
+    'bow': (('Bow', 'ElfBow'), 2),
     'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
-EXPECTED_TYPES.update({name: ('sword', 2) for name in ('Longsword', 'T3SwordGood', 'T4SwordGood', 'DefenderWeapon')})
+# BasicShield and the T2-T4 hammers, swords and shields were removed (no creature, level or item carried them, plan
+# 11.7, 2026-11-30)
+EXPECTED_TYPES.update({name: ('sword', 2) for name in ('Longsword', 'DefenderWeapon')})
 EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammer', 'BasicHammerDwarfWarrior', 'RunelordHammer')})
-EXPECTED_TYPES.update({name: ('hammer', 2) for name in ('T2HammerGood', 'T3HammerGood', 'T4HammerGood')})
 EXPECTED_TYPES['HandAxe'] = ('axe', 1)
 EXPECTED_TYPES.update(OWN_WEAPON_TYPES)
 # The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
-EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield',
-                                                  'KnightShield', 'PaladinShield', 'DwarfWarriorShield')})
-EXPECTED_TYPES.update({f'T{tier}Shield{side}': ('shield', 1) for tier in (2, 3, 4) for side in ('Good', 'Evil')})
+EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'OrcShield', 'KnightShield',
+                                                  'PaladinShield', 'DwarfWarriorShield')})
 # The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
 # the content package creatures, the same for all thirteen figures (the monk's fighting staff, 2026-11-29)
 PARENTS = {
@@ -92,7 +95,7 @@ PARENTS = {
     'Defender': ('Defender', 'RightHand'),
 }
 # The skeleton and parent bone of the Weapon_L mount of a creature whose own weapon sits in the left hand
-PARENTS_L = {'Goblin': ('Goblin', 'LeftHand')}
+PARENTS_L = {'Goblin': ('Goblin', 'LeftHand'), 'DarkElf': ('DarkElf', 'LeftHand')}
 NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1}
 # The material each of these weapon models names: the shared surface, or the own material of the approved Meshy
 # weapon of its keeper creature that replaced the primitive model (club, trident, ritual dagger, 2026-11-27)

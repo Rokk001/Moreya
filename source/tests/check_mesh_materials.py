@@ -29,8 +29,9 @@ CHUNK = 6
 #: CyclopsClub; 515 with the four meshes each of the own items LizardManStaff, SkeletonSword and OrcShield; 568 = 532 found on content main
 #: plus the four meshes each of the nine hero weapon and shield items; 658 = 553 found on the merged content of the
 #: creature weapons branch plus the 17 own creature weapons taken out of the creature meshes and the 88 projected
-#: Common and Rare models per skill tree of 11 of them)
-CONTENT_MESHES = 658
+#: Common and Rare models per skill tree of 11 of them; 645 after removing the 13 meshes of BasicShield and the T2-T4
+#: hammers, swords and shields, plan 11.7)
+CONTENT_MESHES = 645
 TILE_MESHES = 17
 #: materials the engine itself defines
 ENGINE_MATERIALS = {'BaseWhite', 'BaseWhiteNoLighting'}

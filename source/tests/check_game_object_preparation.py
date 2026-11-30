@@ -67,7 +67,10 @@ def mesh_exists(name):
 # fix/roster-internal-names; was 229)
 # 224 with the nine hero weapon and shield items of feature/hero-weapons-main (215 + 9, counted after its merge
 # into feature/creature-weapons-3d)
-LISTED = 224
+# 225 with the monk's MonkStaff of feature/monk-fighting-staff; 212 since BasicShield and the T2-T4 hammers, swords and
+# shields left the list with their equipment entries (plan 11.7; counted on feature/creature-weapons-3d); 229 with the
+# 17 own creature weapons on the weapon bones (plan 11.3, counted on the same branch)
+LISTED = 229
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')

@@ -193,8 +193,10 @@ for current, former in FORMER_NAMES.items():
 # Weapons: cooldown in turns (shields and other non-weapons have none)
 EXPECTED_WEAPON_COOLDOWN = {
     'ShortSword': 1, 'BasicHammer': 1, 'RustySword': 2, 'BasicSword': 2, 'Sabre': 2, 'Longsword': 3, 'BasicAxe': 3,
-    'Staff': 3, 'Bow': 2, 'T2SwordGood': 2, 'T3SwordGood': 3, 'T4SwordGood': 3,
-    'T2HammerGood': 4, 'T3HammerGood': 5, 'T4HammerGood': 6,
+    'Staff': 3, 'Bow': 2,
+    # the Elf's own bow, a copy of Bow (2026-11-30)
+    'ElfBow': 2,
+    # the T2-T4 swords and hammers were removed (no creature, level or item carried them, plan 11.7, 2026-11-30)
     # weapons that belong to the model: knife and pick count as tools (1 turn), the Defender weapon follows its damage
     'Knife': 1, 'ZivPick': 1, 'Pickaxe': 1, 'DefenderWeapon': 4,
     'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1,
@@ -217,7 +219,8 @@ EXPECTED_WEAPON_COOLDOWN = {
 # Defender's weapon were parts of the creature models; since 2026-11-30 they are meshes of their own on the weapon
 # bones (KnifeGoblin, ZivPick, DefenderHalberd). The Knife stays in the left hand of the Dark Elf, the DefenderWeapon
 # has no carrier any more (removed with the old weapons, plan 11.7)
-EXPECTED_MODEL_WEAPONS = {'Knife': ['DarkElf'], 'DefenderWeapon': []}
+# Since 2026-11-30 the Dark Elf holds its own DarkElfDagger in the left hand too, so no creature carries the Knife
+EXPECTED_MODEL_WEAPONS = {'Knife': [], 'DefenderWeapon': []}
 # The weapons taken out of the creature models, the model that held them and the material name of the old part
 MOVED_MODEL_WEAPONS = {'KnifeGoblin': ('Goblin', b'GoblinKnife'), 'ZivPick': ('Ziv', b'ZivPickMeshy'),
                        'DefenderHalberd': ('Defender', b'DefenderWeapon')}

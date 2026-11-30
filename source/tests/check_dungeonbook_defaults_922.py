@@ -40,11 +40,15 @@ def main():
     # Hero weapons: AdventurerSword takes the place of BasicSword and KnightSword of RustySword; KnightShield,
     # PaladinShield and WizardStaff are defaults beside the entries they copy; DwarfWarriorShield, RunelordHammer and
     # PriestessStaff take the place of RustyShield, BasicHammer and Staff, DarkElfDagger is one beside the Knife
+    # Own creature weapons (plan 11.3, 2026-11-30): 16 more defaults, 40 in all; KnifeGoblin takes the place of the
+    # Goblin's Knife, which the Dark Elf still holds, and DefenderHalberd that of DefenderWeapon, which was no default;
+    # MinotaurAxe takes the place of BasicAxe and CyclopsClub is one beside the Troll's Club (41); the Dark Elf holds
+    # its DarkElfDagger in both hands, so the Knife is no default any more, and ElfBow takes the place of Bow: 40
     if content_packages.has_content(ROOT):
         assert len(creatures) == 36, len(creatures)
-        assert len(defaults) == 24, defaults
+        assert len(defaults) == 40, defaults
     else:
-        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 36 classes, 24 defaults"])
+        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 36 classes, 40 defaults"])
     # The item catalogue and the item atlas lie in the content packages (core-config, core-gui)
     if not content_packages.has_content(ROOT):
         content_packages.unchecked("check_dungeonbook_defaults_922", ["config/items.cfg", "gui/Items.imageset coverage"])

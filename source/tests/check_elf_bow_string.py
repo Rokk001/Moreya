@@ -49,7 +49,8 @@ ELF_ROW = 'BowDraw\t%s\t%s\t%s\t%s\t%s\t%s' % (BOW_DRAW_CLIP, BOW_TAKE, BOW_GRIP
 CLIP_LENGTH = 5.0
 CLIP_RATE = 1.4
 SHOT_INTERVAL = 3.0 / 1.4
-BOW_MESHES = ['Bow.mesh', 'Bow_common.mesh', 'Bow_rare.mesh', 'Bow_epic.mesh']
+# The Elf's own bow ElfBow (the meshes were named Bow before 2026-11-30)
+BOW_MESHES = ['ElfBow.mesh', 'ElfBow_common.mesh', 'ElfBow_rare.mesh', 'ElfBow_epic.mesh']
 
 failures = []
 
