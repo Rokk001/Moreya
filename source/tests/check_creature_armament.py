@@ -15,45 +15,124 @@ import content_packages  # noqa: E402
 # Roster change (CREATURE-ROSTER W4a): the equipment column of the roster plan (sections 2-4) with the equipment that exists today;
 # the weapons still missing (mace, spear, cleaver, bombs, throwing spears) are an open item of the content split
 ASSIGNMENTS = {
-    'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'BasicSword',
-    'Skeleton': 'SkeletonSword', 'Wizard': 'Staff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
-    'RunelordDwarf': 'BasicHammer', 'Priestess': 'Staff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
+    'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'AdventurerSword',
+    'Skeleton': 'SkeletonSword', 'Wizard': 'WizardStaff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
+    'RunelordDwarf': 'RunelordHammer', 'Priestess': 'PriestessStaff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
+    'Monk': 'MonkStaff',
 }
 UNCHANGED = {
-    'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
-    'Knight': ('RustySword', 'RustyShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
-    'DwarfWarrior': ('BasicHammerDwarfWarrior', 'RustyShield'), 'Paladin': ('none', 'RustyShield'),
-    'DarkElf': ('Knife', 'Knife'), 'Elf': ('none', 'Bow'),
-    'Defender': ('DefenderWeapon', 'none'),
+    'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
+    'Knight': ('KnightSword', 'KnightShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
+    'DwarfWarrior': ('BasicHammerDwarfWarrior', 'DwarfWarriorShield'),
+    'DarkElf': ('DarkElfDagger', 'Knife'), 'Elf': ('none', 'Bow'),
+    # Own weapons taken out of the creature meshes onto the weapon bones (plan 11.3, 2026-11-30): the Goblin's knife
+    # sits in the left hand, the Paladin's mace beside his shield, the Defender's halberd replaces the Guard Blade
+    'Goblin': ('none', 'KnifeGoblin'), 'Paladin': ('PaladinMace', 'PaladinShield'),
+    'Defender': ('DefenderHalberd', 'none'),
 }
-UNARMED = ('Monk', 'Hunter', 'Vampire', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
-           'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'ShadowLord')
+# The creatures that fought without a weapon and now hold their own weapon in the right hand (plan 11.3, 2026-11-30)
+OWN_WEAPONS = {
+    'Banshee': 'BansheeLantern', 'Ghoul': 'GhoulClub', 'Witch': 'WitchStaff', 'Butcher': 'ButcherCleaver',
+    'Vampire': 'VampireDagger', 'Hunter': 'HunterSpear', 'Gnoll': 'GnollJavelin', 'Gnome': 'GnomeHandBomb',
+    'Werewolf': 'WerewolfClaws', 'CaveHornet': 'CaveHornetSting', 'Dragon': 'DragonClaws',
+    'CrystalGolem': 'CrystalGolemHammer', 'ShadowLord': 'ShadowLordSword',
+}
+# Type and hands of each own weapon (plan 11.3 question 1; hands follow the model until Mario decides them)
+OWN_WEAPON_TYPES = {
+    'BansheeLantern': ('staff', 1), 'GhoulClub': ('club', 1), 'WitchStaff': ('staff', 2), 'ButcherCleaver': ('axe', 1),
+    'VampireDagger': ('dagger', 1), 'HunterSpear': ('spear', 2), 'PaladinMace': ('club', 1),
+    'GnollJavelin': ('spear', 1), 'GnomeHandBomb': ('bomb', 1), 'WerewolfClaws': ('fist', 1),
+    'KnifeGoblin': ('dagger', 1), 'CaveHornetSting': ('fist', 1), 'DragonClaws': ('fist', 1),
+    'CrystalGolemHammer': ('hammer', 2), 'ShadowLordSword': ('sword', 2), 'DefenderHalberd': ('sword', 2),
+}
+# The own weapons that replace a weapon the creature held are copies of it (same values)
+OWN_WEAPON_COPIES = {'KnifeGoblin': 'Knife', 'DefenderHalberd': 'DefenderWeapon'}
+# Own entries of the heroes (look only) -> the entry each one copies, so a hero with an own weapon model carries the
+# values of today; the Dark Elf holds the DarkElfDagger in the right hand only, the left keeps the Knife
+HERO_COPIES = {
+    'AdventurerSword': 'BasicSword', 'KnightSword': 'RustySword', 'KnightShield': 'RustyShield',
+    'PaladinShield': 'RustyShield', 'DwarfWarriorShield': 'RustyShield', 'DarkElfDagger': 'Knife',
+    'WizardStaff': 'Staff', 'PriestessStaff': 'Staff', 'RunelordHammer': 'BasicHammer',
+}
 TYPES = {
-    'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood'), 1),
-    'dagger': (('Knife', 'RitualDagger'), 1),
+    'sword': (('SkeletonSword', 'AdventurerSword', 'KnightSword'), 1),
+    'dagger': (('Knife', 'RitualDagger', 'DarkElfDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
-    'staff': (('Staff', 'StaffLich', 'LizardManStaff'), 2), 'bow': (('Bow',), 2),
+    'staff': (('StaffLich', 'LizardManStaff', 'WizardStaff', 'PriestessStaff', 'MonkStaff'), 2),
+    'bow': (('Bow',), 2),
     'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
-EXPECTED_TYPES.update({name: ('sword', 2) for name in ('Longsword', 'T3SwordGood', 'T4SwordGood', 'DefenderWeapon')})
-EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammer', 'BasicHammerDwarfWarrior')})
-EXPECTED_TYPES.update({name: ('hammer', 2) for name in ('T2HammerGood', 'T3HammerGood', 'T4HammerGood')})
-EXPECTED_TYPES['HandAxe'] = ('axe', 1)
+EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammerDwarfWarrior', 'RunelordHammer')})
+EXPECTED_TYPES.update(OWN_WEAPON_TYPES)
 # The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
-EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield')})
-EXPECTED_TYPES.update({f'T{tier}Shield{side}': ('shield', 1) for tier in (2, 3, 4) for side in ('Good', 'Evil')})
+EXPECTED_TYPES.update({name: ('shield', 1) for name in ('OrcShield', 'KnightShield', 'PaladinShield',
+                                                  'DwarfWarriorShield')})
 # The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
-# the content package creatures, the same for all twelve figures
+# the content package creatures, the same for all thirteen figures (the monk's fighting staff, 2026-11-29)
 PARENTS = {
     'Orc': ('Orc', 'RightHand'), 'Troll': ('Troll', 'RightHand'), 'Cultist': ('Cultist', 'RightHand'),
     'Gnome': ('Gnome', 'RightHand'), 'Adventurer': ('Adventurer', 'RightHand'),
     'DwarfWarrior': ('DwarfWarrior', 'RightHand'), 'Wizard': ('Wizard', 'RightHand'),
     'LizardMan': ('Lizardman', 'RightHand'), 'Skeleton': ('skeleton', 'RightHand'),
-    'Lich': ('lich', 'RightHand'), 'PitDemon': ('PitDemon', 'RightHand'),
+    'Lich': ('lich', 'RightHand'), 'PitDemon': ('PitDemon', 'RightHand'), 'Monk': ('Monk', 'RightHand'),
+    # The creatures with their own weapon on the weapon bone (2026-11-30); the sting of the Cave Hornet sits on its
+    # abdomen bone abd3, the Banshee and the Dragon have the hand bones of their own rigs
+    'Banshee': ('Banshee', 'hand.R'), 'Ghoul': ('Ghoul', 'RightHand'), 'Witch': ('Witch', 'RightHand'),
+    'Butcher': ('Butcher', 'RightHand'), 'Vampire': ('Vampire', 'RightHand'), 'Hunter': ('Hunter', 'RightHand'),
+    'Paladin': ('Paladin', 'RightHand'), 'Gnoll': ('Gnoll', 'RightHand'), 'Werewolf': ('Werewolf', 'RightHand'),
+    'CaveHornet': ('CaveHornet', 'abd3'), 'Dragon': ('Dragon', 'hand.R'),
+    'CrystalGolem': ('CrystalGolem', 'RightHand'), 'ShadowLord': ('ShadowLord', 'RightHand'),
+    'Defender': ('Defender', 'RightHand'),
 }
+# The skeleton and parent bone of the Weapon_L mount of a creature whose own weapon sits in the left hand
+PARENTS_L = {'Goblin': ('Goblin', 'LeftHand')}
 NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1}
+# The entries of NEW_WEAPONS that are still equipment: the shared HandAxe left the equipment with the other old shared
+# weapons (plan DROP-ITEMS-ROSTER 11.7); its model stays the source of the orc's axe
+NEW_WEAPON_ENTRIES = ('Club', 'Trident', 'RitualDagger')
+# The old shared weapons and shields that left the equipment (plan DROP-ITEMS-ROSTER 11.7)
+REMOVED = ('RustySword', 'Longsword', 'RustyShield', 'Roundshield', 'BasicShield', 'BasicHammer', 'BasicSword',
+           'Staff', 'Sabre', 'ShortSword', 'DefenderWeapon', 'HandAxe') + tuple(
+    'T%d%s' % (tier, kind) for tier in (2, 3, 4) for kind in ('HammerGood', 'SwordGood', 'ShieldGood', 'ShieldEvil'))
+# The values of the removed entries that own weapons were copied from, taken once from equipments.cfg on
+# feature/weapon-items-content before the removal: those copies keep exactly these values (every field but Name,
+# DisplayName and MeshName; the fields not named here were 0)
+FORMER_VALUES = {
+    'RustySword': {'WeaponType': 'sword', 'Hands': '1', 'PhysicalDamage': '0.2', 'PhysicalDamageMin': '0.14',
+                   'CooldownNbTurns': '2', 'ParryBase': '10.5', 'ParryMax': '15'},
+    'BasicSword': {'WeaponType': 'sword', 'Hands': '1', 'PhysicalDamage': '0', 'PhysicalDamageMin': '0',
+                   'CooldownNbTurns': '2', 'ParryBase': '10.5', 'ParryMax': '15'},
+    'Staff': {'WeaponType': 'staff', 'Hands': '2', 'PhysicalDamage': '0', 'PhysicalDamageMin': '0',
+              'CooldownNbTurns': '3', 'ParryBase': '10.5', 'ParryMax': '15'},
+    'BasicHammer': {'WeaponType': 'hammer', 'Hands': '1', 'PhysicalDamage': '0', 'PhysicalDamageMin': '0',
+                    'CooldownNbTurns': '1', 'ParryBase': '10.5', 'ParryMax': '15'},
+    'HandAxe': {'WeaponType': 'axe', 'Hands': '1', 'PhysicalDamage': '0', 'PhysicalDamageMin': '0',
+                'CooldownNbTurns': '2', 'ParryBase': '10.5', 'ParryMax': '15'},
+    'DefenderWeapon': {'WeaponType': 'sword', 'Hands': '2', 'PhysicalDamage': '0', 'PhysicalDamageMin': '0',
+                       'CooldownNbTurns': '4', 'ParryBase': '5.25', 'ParryMax': '7.5'},
+    'RustyShield': {'WeaponType': 'shield', 'Hands': '1', 'PhysicalDamage': '0', 'PhysicalDefense': '0.2'},
+}
+# The fields with the value 0 of a weapon and of a shield of FORMER_VALUES (a shield had no damage minimum, cooldown
+# or parry fields)
+FORMER_ZERO_WEAPON = ('MagicalDamage', 'MagicalDamageMin', 'ElementDamage', 'ElementDamageMin', 'ParryPerLevel',
+                      'PhysicalDefense', 'MagicalDefense', 'ElementDefense', 'AttackRating', 'DefenseRating')
+FORMER_ZERO_SHIELD = ('MagicalDamage', 'ElementDamage', 'MagicalDefense', 'ElementDefense', 'AttackRating',
+                      'DefenseRating')
+
+
+def reference_values(equipment, original):
+    """The values a copy of the entry original must have, without DisplayName: the entry itself while it is
+    equipment, else its former values of FORMER_VALUES with its Name and MeshName."""
+    if original in equipment:
+        values = dict(equipment[original])
+        values.pop('DisplayName', None)
+        return values
+    values = dict(FORMER_VALUES[original], Name=original, MeshName=original + '.mesh')
+    zero = FORMER_ZERO_SHIELD if values['WeaponType'] == 'shield' else FORMER_ZERO_WEAPON
+    values.update({field: '0' for field in zero})
+    return values
 # The material each of these weapon models names: the shared surface, or the own material of the approved Meshy
 # weapon of its keeper creature that replaced the primitive model (club, trident, ritual dagger, 2026-11-27)
 WEAPON_MATERIALS = {'HandAxe': 'ArmamentWeapons', 'Club': 'ClubMeshy', 'Trident': 'TridentMeshy',
@@ -133,7 +212,10 @@ def check_equipment(equipment):
     for name, (kind, hands) in EXPECTED_TYPES.items():
         assert equipment[name].get('WeaponType') == kind, (name, 'WeaponType')
         assert equipment[name].get('Hands') == str(hands), (name, 'Hands')
-    for name, cooldown in NEW_WEAPONS.items():
+    for name in REMOVED:
+        assert name not in equipment, ('old shared equipment left', name)
+    for name in NEW_WEAPON_ENTRIES:
+        cooldown = NEW_WEAPONS[name]
         item = equipment[name]
         assert item['MeshName'] == name + '.mesh', name
         assert int(item['CooldownNbTurns']) == cooldown, name
@@ -142,19 +224,37 @@ def check_equipment(equipment):
                       'ElementDamageMin', 'AttackRating', 'DefenseRating'):
             assert float(item.get(field, '0')) == 0, (name, field)
         assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
-    for name in ('BasicSword', 'BasicAxe', 'BasicHammer', 'Staff', 'BasicAxeOrc',
-                 'BasicHammerDwarfWarrior', 'StaffLich', 'LizardManStaff', 'SkeletonSword'):
+    for name in ('BasicAxe', 'BasicAxeOrc', 'BasicHammerDwarfWarrior', 'StaffLich', 'LizardManStaff',
+                 'SkeletonSword', 'MonkStaff'):
         for field in ('PhysicalDamage', 'PhysicalDamageMin', 'MagicalDamage', 'MagicalDamageMin',
                       'ElementDamage', 'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense'):
             assert float(equipment[name][field]) == 0, (name, field)
-    # The copies differ from their originals only in Name, MeshName and the name the player reads (DisplayName,
-    # plan INGAME-QS-11 K6), which every equipment has
+    # The copies differ from their originals (or the former values of a removed original) only in Name, MeshName
+    # and the name the player reads (DisplayName, plan INGAME-QS-11 K6), which every equipment has
     for name, original in (('BasicAxeOrc', 'HandAxe'), ('BasicHammerDwarfWarrior', 'BasicHammer'), ('StaffLich', 'Staff'),
                            ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club'),
-                           ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'),
+                           ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'), ('MonkStaff', 'Staff'),
                            ('OrcShield', 'RustyShield')):
-        expected = dict(equipment[original], Name=name, MeshName=name + '.mesh')
-        expected.pop('DisplayName', None)
+        expected = dict(reference_values(equipment, original), Name=name, MeshName=name + '.mesh')
+        copy = dict(equipment[name])
+        copy.pop('DisplayName', None)
+        assert copy == expected, (name, copy, expected)
+    # A creature that fought without a weapon keeps its fight with its own weapon (combat values neutral until
+    # Mario decides them, plan 11.3f): no damage and no defence, cooldown 1 (melee keeps the larger cooldown of skill
+    # and weapon) and the usual parry values (none of these creatures parries)
+    for name in OWN_WEAPON_TYPES:
+        if name in OWN_WEAPON_COPIES:
+            continue
+        item = equipment[name]
+        assert item['MeshName'] == name + '.mesh', name
+        for field in ('PhysicalDamage', 'PhysicalDamageMin', 'MagicalDamage', 'MagicalDamageMin', 'ElementDamage',
+                      'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense', 'AttackRating',
+                      'DefenseRating'):
+            assert float(item[field]) == 0, (name, field)
+        assert int(item['CooldownNbTurns']) == 1, name
+        assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
+    for name, original in list(HERO_COPIES.items()) + list(OWN_WEAPON_COPIES.items()):
+        expected = dict(reference_values(equipment, original), Name=name, MeshName=name + '.mesh')
         copy = dict(equipment[name])
         copy.pop('DisplayName', None)
         assert copy == expected, (name, copy, expected)
@@ -171,8 +271,9 @@ def check_creatures(creatures, equipment):
         assert creatures[name].get('WeaponSpawnL', 'none') == 'none', name
     for name, expected in UNCHANGED.items():
         assert tuple(creatures[name].get('WeaponSpawn' + hand, 'none') for hand in ('R', 'L')) == expected, name
-    for name in UNARMED:
-        assert all(creatures[name].get('WeaponSpawn' + hand, 'none') == 'none' for hand in ('R', 'L')), name
+    for name, weapon in OWN_WEAPONS.items():
+        held = tuple(creatures[name].get('WeaponSpawn' + hand, 'none') for hand in ('R', 'L'))
+        assert held == (weapon, 'none'), name
     for name, creature in creatures.items():
         held = [creature.get('WeaponSpawn' + hand, 'none') for hand in ('R', 'L')]
         for weapon in held:
@@ -188,12 +289,24 @@ def check_creatures(creatures, equipment):
         mounts = [handle for handle, (bone_name, _) in bones.items() if bone_name == 'Weapon_R']
         assert len(mounts) == 1, name
         assert bones[parents[mounts[0]]][0] == parent_name, (name, parent_name)
+    for name, (filename, parent_name) in PARENTS_L.items():
+        skeleton = data('models/' + filename + '.skeleton')
+        if skeleton is None:
+            content_packages.unchecked('check_creature_armament', ['models/' + filename + '.skeleton mount L'])
+            continue
+        bones, parents = skeleton_bones(skeleton)
+        mounts = [handle for handle, (bone_name, _) in bones.items() if bone_name == 'Weapon_L']
+        assert len(mounts) == 1, name
+        assert bones[parents[mounts[0]]][0] == parent_name, (name, parent_name)
 
 
 # Require every delivered asset/tool and its explicit credit row, plus the shared material binding.
 def check_assets():
     paths = ['models/' + name + '.mesh' for name in NEW_WEAPONS]
     paths += ['models/' + name + '.mesh' for name in ('BasicAxeOrc', 'BasicHammerDwarfWarrior', 'StaffLich')]
+    paths += ['models/' + name + '.mesh' for name in HERO_COPIES]
+    paths += ['models/' + name + '.mesh' for name in OWN_WEAPON_TYPES]
+    paths += ['materials/scripts/' + name + '.material' for name in OWN_WEAPON_TYPES]
     paths += ['models/' + name + '.skeleton' for name in ('StaffLich', 'skeleton', 'lich', 'PitDemon')]
     paths += ['materials/scripts/ArmamentWeapons.material', 'materials/textures/ArmamentWeaponsSurface.png',
               'tools/gen_armament_weapons.py', 'tools/gen_scaled_weapons.py', 'tools/add_weapon_bones.py',

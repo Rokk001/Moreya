@@ -161,7 +161,8 @@ int main(int argc,char** argv) { try {
     Creature victim(&map,&seat); victim.mEquipment[2]=ItemInstance::create(*primary,Quality::common);
     victim.mEquipment[3]=ItemInstance::createPoor("armour"); victim.mInventory[0]=ItemInstance::create(*alternate,Quality::rare);
     victim.mPotionSlots[0]=ItemInstance::createPotion("healing_small");
-    Weapon sword,shield; sword.name="BasicSword"; sword.type="sword"; sword.hands=1; shield.name="RustyShield"; shield.type="shield"; shield.hands=1;
+    // Own equipment names of the Knight; the shared BasicSword and RustyShield left the equipment (plan DROP-ITEMS-ROSTER 11.7)
+    Weapon sword,shield; sword.name="KnightSword"; sword.type="sword"; sword.hands=1; shield.name="KnightShield"; shield.type="shield"; shield.hands=1;
     ConfigManager::getSingleton().weapons[sword.name]=&sword;
     ConfigManager::getSingleton().weapons[shield.name]=&shield;
     std::unique_ptr<ItemInstance> poorSword=ItemDrops::poorWeapon(sword),poorShield=ItemDrops::poorWeapon(shield);

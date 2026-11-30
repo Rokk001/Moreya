@@ -32,6 +32,10 @@ PATH_COUNTS = {
 # Shield lines whose WeaponClass no creature of their group or family spawns with (counted once on the branch
 # feature/drop-items-roster): none, the lines that named a class their path does not carry moved to paths that carry it.
 UNWEARABLE = set()
+# PoorEquipment of the shield lines (counted once on feature/weapon-items-content): the own shield of the creature
+# family of the Path; none for the tank trees and the Human family, which more than one own shield fits
+SHIELD_POOR_EQUIPMENT = {"BLK_B_Shield": "none", "BLK_C_Shield": "OrcShield", "DWF_Shield": "DwarfWarriorShield",
+                         "DMN_Shield": "none", "HUM_Shield": "none", "WLD_Shield": "none"}
 # The creature weapon items (drop items plan section 11): creatures.cfg class -> (WeaponClass of its own weapon,
 # PoorEquipment, its four skill trees). The weapon classes follow plan 11.3 question 1; PoorEquipment is the creature's
 # own weapon (plan 11.7), under the equipment names of the creature weapons work.
@@ -211,7 +215,11 @@ def main():
                             eligible.append(value(equipment[spawned], "WeaponType"))
             if weapon_class not in eligible:
                 unwearable.add(item_id)
-            assert value(equipment[representative], "WeaponType") == weapon_class, item_id
+            # A shield line names the own shield of its creature family or none where no single own shield fits
+            # (plan DROP-ITEMS-ROSTER 11.7)
+            assert representative == SHIELD_POOR_EQUIPMENT[item_id], (item_id, representative)
+            if representative != "none":
+                assert value(equipment[representative], "WeaponType") == weapon_class, item_id
         for quality, block in qualities.items():
             display = value(block, "Display")
             if quality != "Poor":

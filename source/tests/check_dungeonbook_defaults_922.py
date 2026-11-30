@@ -27,7 +27,7 @@ def field(block, key, default="none"):
 
 
 def main():
-    """Verify 36 classes, 20 distinct defaults, real atlas entries and production tooltip probe generation."""
+    """Verify 36 classes, 40 distinct defaults, real atlas entries and production tooltip probe generation."""
     creatures = blocks("config/creatures.cfg", "Creature")
     weapons = {field(b, "Name"): b for b in blocks("config/equipments.cfg", "Equipment")}
     defaults = {field(b, "WeaponSpawn" + hand) for b in creatures for hand in ("R", "L")} - {"none"}
@@ -37,11 +37,17 @@ def main():
     # more (the wand and the crossbow later left the game), BasicAxe and BasicHammer are (Minotaur, Runelord Dwarf);
     # the keeper weapons add LizardManStaff, SkeletonSword and OrcShield, and BasicAxeOrc replaces HandAxe for the orc
     # (2026-11-28)
+    # Hero weapons: AdventurerSword takes the place of BasicSword and KnightSword of RustySword; KnightShield,
+    # PaladinShield and WizardStaff are defaults beside the entries they copy; DwarfWarriorShield, RunelordHammer and
+    # PriestessStaff take the place of RustyShield, BasicHammer and Staff, DarkElfDagger is one beside the Knife
+    # Own weapons (plan DROP-ITEMS-ROSTER 11.3 and 11.7): MonkStaff, DefenderHalberd, KnifeGoblin and the own weapons
+    # of the 13 creatures that fought without one make 40 defaults (counted once on feature/weapon-items-content
+    # merged with the 3D weapon branch)
     if content_packages.has_content(ROOT):
         assert len(creatures) == 36, len(creatures)
-        assert len(defaults) == 20, defaults
+        assert len(defaults) == 40, defaults
     else:
-        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 36 classes, 20 defaults"])
+        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 36 classes, 40 defaults"])
     # The item catalogue and the item atlas lie in the content packages (core-config, core-gui)
     if not content_packages.has_content(ROOT):
         content_packages.unchecked("check_dungeonbook_defaults_922", ["config/items.cfg", "gui/Items.imageset coverage"])
@@ -86,17 +92,18 @@ int main(int argc, char** argv) {
         std::unique_ptr<Weapon> weapon(Weapon::load(input)); check(weapon.get()!=nullptr,"equipment parser");
         ConfigManager::getSingleton().weapons[weapon->getName()]=weapon.get(); equipment.push_back(std::move(weapon));
     }
-    ItemInstance sword; sword.mDefinitionId="RustySword";
-    const Weapon* actual=ConfigManager::getSingleton().getWeapon("RustySword");
+    // The KnightSword keeps the values of the removed RustySword (plan DROP-ITEMS-ROSTER 11.7)
+    ItemInstance sword; sword.mDefinitionId="KnightSword";
+    const Weapon* actual=ConfigManager::getSingleton().getWeapon("KnightSword");
     check(actual!=nullptr,"sword exists");
     const std::string tooltip=sword.describe(&map,actual);
     check(tooltip.find("Quality: Poor")!=std::string::npos,"explicit Poor quality");
     // Every value line names its value, a value of 0 has no line (plan INGAME-QS-11 K6)
     check(tooltip.find("Physical damage: 0.14-0.2")!=std::string::npos,"base values retain sub-unit precision");
     check(tooltip.find("Magical damage")==std::string::npos&&tooltip.find(" / ")==std::string::npos,"no line of 0 values");
-    check(tooltip.find("Rusty Sword")!=std::string::npos&&tooltip.find("RustySword")==std::string::npos,"display name");
+    check(tooltip.find("Sword")!=std::string::npos&&tooltip.find("KnightSword")==std::string::npos,"display name");
     check(sword.getImageName(actual)=="Ritter_Ironclad_base","exact-equipment picture before type fallback");
-    std::stringstream tuned("Name RustySword [Stats] MeshName Longsword.mesh WeaponType axe Hands 2 PhysicalDamageMin 0.375 PhysicalDamage 0.625 [/Stats] [/Equipment]");
+    std::stringstream tuned("Name KnightSword [Stats] MeshName KnightSword.mesh WeaponType axe Hands 2 PhysicalDamageMin 0.375 PhysicalDamage 0.625 [/Stats] [/Equipment]");
     std::unique_ptr<Weapon> overrideWeapon(Weapon::load(tuned));
     check(overrideWeapon.get()!=nullptr,"authoritative override parsed");
     check(sword.describe(&map,overrideWeapon.get()).find("0.375-0.625")!=std::string::npos,"actual held values override global config");
@@ -119,7 +126,7 @@ int main(int argc, char** argv) {
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(probe, encoding="utf-8")
         coverage = "atlas coverage passed" if content_packages.has_content(ROOT) else "atlas coverage not checked"
-        print("decision 922: 36 classes, 20 defaults, " + coverage + "; C++ probe emitted, not compiled")
+        print("decision 922: 36 classes, 40 defaults, " + coverage + "; C++ probe emitted, not compiled")
     else:
         compile_and_run("dungeonbook-defaults-922", probe)
 

@@ -28,9 +28,10 @@ sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
 
 # Display entries per table, counted once on this branch (items 887 on feature/weapon-items-content: 5 Poor and 294
-# path lines with three qualities each; equipment 40 with LizardManStaff, SkeletonSword and OrcShield, potions 29,
-# herbs 4, skills 111 + tier 4 skills 35 + templates 24 + skill paths 37 = 207)
-EXPECTED_ENTRIES = {'item': 887, 'equipment': 40, 'potion': 29, 'herb': 4, 'skill': 207}
+# path lines with three qualities each; equipment 16 since the 24 old shared weapons and shields left (40 with
+# LizardManStaff, SkeletonSword and OrcShield before), potions 29, herbs 4, skills 111 + tier 4 skills 35 +
+# templates 24 + skill paths 37 = 207)
+EXPECTED_ENTRIES = {'item': 887, 'equipment': 16, 'potion': 29, 'herb': 4, 'skill': 207}
 # The text files of the areas in each language package
 FILES = {'item': 'items.txt', 'equipment': 'equipment.txt', 'potion': 'potions.txt', 'herb': 'herbs.txt',
          'skill': 'skills.txt'}
