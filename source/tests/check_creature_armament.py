@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
+import private_tools  # noqa: E402
 # Roster change (CREATURE-ROSTER W4a): the equipment column of the roster plan (sections 2-4) with the equipment that exists today;
 # the weapons still missing (mace, spear, cleaver, bombs, throwing spears) are an open item of the content split
 ASSIGNMENTS = {
@@ -196,9 +197,11 @@ def check_assets():
     paths += ['models/' + name + '.mesh' for name in ('BasicAxeOrc', 'BasicHammerDwarfWarrior', 'StaffLich')]
     paths += ['models/' + name + '.skeleton' for name in ('StaffLich', 'skeleton', 'lich', 'PitDemon')]
     paths += ['materials/scripts/ArmamentWeapons.material', 'materials/textures/ArmamentWeaponsSurface.png',
-              'tools/gen_armament_weapons.py', 'tools/gen_scaled_weapons.py', 'tools/add_weapon_bones.py',
-              'tools/blender-assets/armament_blend.py', 'tools/blender-assets/armament_preview.py',
               'source/tests/check_creature_armament.py']
+    # The asset tools are private (scripts/private_tools.py): present in the private tools folder when it is there
+    tools = ['tools/gen_armament_weapons.py', 'tools/gen_scaled_weapons.py', 'tools/add_weapon_bones.py',
+             'tools/blender-assets/armament_blend.py', 'tools/blender-assets/armament_preview.py']
+    assert not private_tools.missing(ROOT, 'check_creature_armament', tools), 'Missing private tool'
     # The rows of the files of the content packages lie in the CREDITS of the content repository
     credits = read('CREDITS')
     content = campaign_packages.content_repository(ROOT)

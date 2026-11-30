@@ -66,7 +66,7 @@ const std::string TAVERN_COUNTER_MESH = "TavernCounter";
 const std::string TAVERN_KEG_MESH = "TavernKeg";
 //! \brief Mesh name of the table on a tavern tile that lies inside the room.
 const std::string TAVERN_TABLE_MESH = "TavernTable";
-//! Mesh of the round stool at each end of a table (decision 863, built by tools/tavern-meshes/make_tavern_stool.py)
+//! Mesh of the round stool at each end of a table (decision 863, built by the private tool make_tavern_stool.py)
 const std::string TAVERN_STOOL_MESH = "TavernStool";
 //! \brief A stool stands this far from the middle of its table along the table, in tiles: just beyond the ends of the
 //! benches (0.656), still on the tiles of the table, so that its guest looks along the table to its middle.

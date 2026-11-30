@@ -23,6 +23,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import content_packages  # noqa: E402
+import private_tools  # noqa: E402
 import room_packages  # noqa: E402
 
 problems = []
@@ -120,7 +121,8 @@ need(banner.index("fireTrapEffect(TrapEffectKind::fired") > banner.index("mNextD
 # The Droop clip is content: its row stands in the CREDITS of the content repository (the clip tool is code, covered by
 # the CREDITS header); without the content the row is not checked
 need(bool(missing_content) or "WarBanner.skeleton (clip Droop)" in credits, "CREDITS has no entry for the Droop clip")
-need(os.path.isfile(os.path.join(ROOT, "tools", "blender-assets", "banner_droop_clip.py")),
+# The clip tool is private (scripts/private_tools.py): checked when the private tools folder is there
+need(not private_tools.missing(ROOT, "check_effects_gaps", ["tools/blender-assets/banner_droop_clip.py"]),
      "tools/blender-assets/banner_droop_clip.py is missing")
 if not missing_content:
     skeleton = content_packages.resolve(ROOT, "models/WarBanner.skeleton").read_bytes()

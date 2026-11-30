@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Age the wood of the start screen "Lords of the Deep" signpost so it matches the worn courtyard.
 
-The courtyard of the main menu is old, cracked and sooty; the signpost wood of tools/blender-assets/moreya_raid_models.py
+The courtyard of the main menu is old, cracked and sooty; the signpost wood of the private tool moreya_raid_models.py
 is a clean dark brown. This module bleaches and greys that wood, adds grime, water stains and soot, splits along the
 grain, end checks and chipped edges, and puts the same cracks into the tangent-space normal map. It is used twice:
 

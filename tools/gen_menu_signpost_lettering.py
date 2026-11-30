@@ -3,7 +3,7 @@
 
 The board of models/MenuSignpost.mesh carries the material MenuSignpostBoard; its texture spans the whole board
 outline (u 0..1 from the back end to the arrow tip, v 0..1 from the upper to the lower edge in image rows) and the
-rectangular lettering area is u 0..0.875 (tools/blender-assets/moreya_raid_models.py writes the plain planks).
+rectangular lettering area is u 0..0.875 (the private tool moreya_raid_models.py writes the plain planks).
 This script reads the plain board colour and normal map and writes lettered copies next to them:
 
     materials/textures/menu/MenuSignpostBoardLettered.png        the planks aged like the courtyard, the letters carved
@@ -21,7 +21,7 @@ gui/fonts/SourceSerif4-Semibold.ttf, the menu font. The result is deterministic 
 Run from anywhere: python tools/gen_menu_signpost_lettering.py [<repo>]
 
 The Moreya signpost at the staircase behind the campaign table (models/MenuMoreyaSignpost.mesh,
-tools/blender-assets/menu_moreya_entrance.py) uses the same planks with the word "Moreya":
+the private tool menu_moreya_entrance.py) uses the same planks with the word "Moreya":
 
     python tools/gen_menu_signpost_lettering.py [<repo>] --text Moreya --output MenuMoreyaSignpostBoard --paint-keep 1.1
 

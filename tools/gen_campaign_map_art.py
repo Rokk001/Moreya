@@ -20,7 +20,7 @@ its frame on TABLE_CROP) stay on their caves. This script writes:
   bonus caves): the places of the flat layout mapped through the view of the render onto the map plane
   (map_plane_projection), so every marker stays on its cave of the carved map; sizes stay;
 - materials/textures/menu/MenuCampaignMap.png (2560 x 1600): the carved map frame, TABLE_CROP, which covers the whole
-  table top (the table is fitted to its aspect ratio by tools/menu_table_map_plane.py), stretched to the map size; the
+  table top (the table is fitted to its aspect ratio by the private tool menu_table_map_plane.py), stretched to the map size; the
   plane maps it back to its own aspect ratio;
 - gui/campaign/moreya/wing<N>_locked.png: for every wing a greyed out, darkened copy of its basin (WING_BASINS, outlines
   traced on the flat map, feathered, mapped onto the map plane) of the full screen map, drawn over a wing that is
@@ -67,7 +67,7 @@ SLAB_TILE = 2.0
 FLAT_LAYOUT = os.path.join("tools", "campaign_map_flat_layout.json")
 TABLE_CENTRE_Y = 22.0
 #: The cut-off corners of the table top on the flat map (map pixels along both edges from every corner of TABLE_CROP):
-#: the chamfer of 0.6 mesh units of tools/menu_table_map_chamfer.py on the 6.15 x 3.44 map plane.
+#: the chamfer of 0.6 mesh units of the private tool menu_table_map_chamfer.py on the 6.15 x 3.44 map plane.
 MAP_CHAMFER = 0.6 / 6.15 * 1752.0
 #: Size of a level cave and of a bonus cave marker on the flat map (map pixels).
 FLAT_CAVE_SIZES = {"level": 72, "bonus": 64}
@@ -78,7 +78,7 @@ CAVE_REACH = 1.0
 FLOOR_EDGE_DARKEN = 0.85
 FLOOR_FEATHER = 420.0
 #: The part of the map on the table top (x, y, width, height): exactly the carved map frame, no stone around it; the
-#: table follows its aspect ratio (map plane 6.15 x 3.44, tools/menu_table_map_plane.py).
+#: table follows its aspect ratio (map plane 6.15 x 3.44, the private tool menu_table_map_plane.py).
 TABLE_CROP = (400, 418, 1752, 980)
 #: Outlines of the six wing basins of the map in map pixels, traced on the map; a wing gets the basin that holds its
 #: caves. Feather of their edge and the brightness and saturation kept when a wing is locked.
@@ -354,7 +354,7 @@ def place_layout(root, world, project):
 def fade_into_slab(root, texture):
     """Returns the table texture (RGB array 0..1 of the map size over the 6.15 x 3.44 map plane) with its outer border
     faded into the plain stone of the slab (MenuTableStone.png, one tile per SLAB_TILE mesh units) along the octagon of
-    the table top (the map plane with its corners cut off MAP_PLANE_CHAMFER, tools/menu_table_map_chamfer.py): within
+    the table top (the map plane with its corners cut off MAP_PLANE_CHAMFER, the private tool menu_table_map_chamfer.py): within
     SLAB_FADE of that outline the carving runs out into the slab, so the rectangular rim of the carved map frame does
     not show and the carving follows the cut-off corners."""
     height, width = texture.shape[:2]
