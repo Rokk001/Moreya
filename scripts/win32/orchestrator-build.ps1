@@ -1,5 +1,5 @@
-# HaiveQueen Orchestrator, Build step of ODP. Runs in the plan worktree: build number, configure, Release build, then all check scripts and the load test (run-checks.py).
-# Parallel value, compiler jobs and minimum free RAM come from the HaiveQueen build settings (BUILD_PARALLEL, BUILD_JOBS, BUILD_MIN_FREE_RAM_GB).
+# Build step of ODP. Runs in the plan worktree: build number, configure, Release build, then all check scripts and the load test (run-checks.py).
+# Parallel value, compiler jobs and minimum free RAM come from the build settings (BUILD_PARALLEL, BUILD_JOBS, BUILD_MIN_FREE_RAM_GB).
 # -Counter: file with the last deployed build number (only read here, the Deploy step writes it). -Base: the last deployed state. -Checks: path of run-checks.py.
 param(
     [Parameter(Mandatory = $true)][string]$Counter,
@@ -13,7 +13,7 @@ if (-not $Worktree) { $Worktree = Join-Path $PSScriptRoot '..\..' }
 $wt = (Resolve-Path -LiteralPath $Worktree).Path
 # A pinned external entry point runs against the selected plan worktree, never its bundle folder.
 $scripts = Split-Path -Parent $PSScriptRoot
-# The versioned ODP runner owns the journal; the historical -Checks argument remains accepted for existing HQ commands.
+# The versioned ODP runner runs the checks; the historical -Checks argument remains accepted for existing callers.
 $Checks = Join-Path $scripts 'run-checks.py'
 New-Item -ItemType Directory -Force "$wt\out" | Out-Null
 $run = 'orch-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
@@ -35,7 +35,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & python "$scripts\run-campaign-load-tests.py" --repo $wt --capture-base $Base --output "$wt\out\load-base-$run.json" 2>&1 | Tee-Object -FilePath $preflightLog
 if ($LASTEXITCODE -ne 0) { throw 'could not capture integration load-test base' }
 $loadBase = (Get-Content -Raw "$wt\out\load-base-$run.json" | ConvertFrom-Json).base
-# The compiler job count of HaiveQueen (BUILD_JOBS) becomes the /MP job count of the project (BUILD_MP_JOBS, read by windows-paths.ps1)
+# The compiler job count of the build settings (BUILD_JOBS) becomes the /MP job count of the project (BUILD_MP_JOBS, read by windows-paths.ps1)
 if ($env:BUILD_JOBS -and -not $env:BUILD_MP_JOBS) { $env:BUILD_MP_JOBS = $env:BUILD_JOBS }
 . (Join-Path $PSScriptRoot 'windows-paths.ps1')
 $n = [int](& python -I "$wt\scripts\next-build-number.py" --counter $Counter --base $Base 2>&1 | Tee-Object -FilePath $preflightLog -Append)

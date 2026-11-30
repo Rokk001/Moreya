@@ -254,24 +254,17 @@ def execute(runner, arguments, report):
         return code, output, ignored_seconds
 
     module.run_script = measured
-    previous_defer = os.environ.get('HQ_CHECK_DEFER_RELEASE')
-    os.environ['HQ_CHECK_DEFER_RELEASE'] = '1'
     saved_argv = sys.argv
     sys.argv = [str(runner)] + arguments
     try:
         with LoadMonitor() as monitor:
             code = module.main()
-        report['_hq_session'] = getattr(module, 'LAST_SESSION', None)
         report['load_reasons'] = sorted(monitor.reasons)
         report['comparable'] = not monitor.reasons
         return code
     finally:
         report['tests'] = list(rows.values())
         sys.argv = saved_argv
-        if previous_defer is None:
-            os.environ.pop('HQ_CHECK_DEFER_RELEASE', None)
-        else:
-            os.environ['HQ_CHECK_DEFER_RELEASE'] = previous_defer
 
 
 # Save reports beside the check output and retain immutable local history shared by worktrees.
@@ -308,7 +301,6 @@ def main():
     dirty_before = git(settings.repo, 'status', '--porcelain', '--untracked-files=no')
     previous = baseline(history, base, report['profile'])
     code = execute(args.runner, remaining, report)
-    diagnostic_session = report.pop('_hq_session', None)
     if dirty_before or git(settings.repo, 'status', '--porcelain', '--untracked-files=no'):
         report['load_reasons'].append('tracked-worktree-changes')
     if comparison_error:
@@ -328,10 +320,6 @@ def main():
         (history / (uuid.uuid4().hex + '.json')).write_text(json.dumps(report) + '\n', encoding='utf-8')
     except OSError as error:
         print('TIMING REPORT ERROR: ' + str(error), file=sys.stderr)
-    # Shared timing history has now been written and every check has returned.
-    if (diagnostic_session is not None and not diagnostic_session.initial_error
-            and not os.environ.get('HQ_CHECK_DEFER_RELEASE') and not diagnostic_session.verify()):
-        sys.modules['hq_check_events'].report('shared_writes_finished')
     return code
 
 
