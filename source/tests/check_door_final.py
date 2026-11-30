@@ -21,6 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
+import private_tools  # noqa: E402
 HAS_CONTENT = content_packages.has_content(ROOT)
 
 
@@ -64,8 +65,8 @@ else:
                 problems.append("%s.skeleton lacks the clip %s" % (name, clip.decode()))
         if "models/%s.skeleton" % name not in credits:
             problems.append("models/%s.skeleton is not in CREDITS" % name)
-# The rig tool is code: the CREDITS header covers every code file, so the tool itself must be present
-if not os.path.isfile(os.path.join(ROOT, "tools", "blender-assets", "door_skeletons.py")):
+# The rig tool is a private tool (scripts/private_tools.py): it must be present in the private tools folder when that is there
+if private_tools.missing(ROOT, "check_door_final", ["tools/blender-assets/door_skeletons.py"]):
     problems.append("tools/blender-assets/door_skeletons.py is missing")
 if HAS_CONTENT and b"Collapse" not in read("models", "WoodenDoor.skeleton", binary=True):
     problems.append("WoodenDoor.skeleton lost its clips")

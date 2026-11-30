@@ -14,7 +14,7 @@ the front of the table by TILT degrees, so the table shows as a solid stone tabl
 front side of the thick top slab, the trestles standing on the floor, the shadow of the slab) and the floor recedes:
 its flagstones get smaller towards the back and the light of the fires falls off into the distance. The dark surface materials (moss, lichen, water stains) are
 lifted by SURFACE_LIFT of the stone colour. The slab is the stone of the carved map (MenuTableStone) and its own top
-faces carry the carved map texture (materials/textures/menu/MenuCampaignMap.png, tools/menu_table_top_map.py, as in the
+faces carry the carved map texture (materials/textures/menu/MenuCampaignMap.png, the private tool menu_table_top_map.py, as in the
 game), whose carving runs out into the slab along the cut-off corners: one top surface with one edge, nothing laid over
 it. Table and floor share the light of
 the hall: the fires over the front of the table, a weak light from the top left and the ambient of the hall.
@@ -92,7 +92,7 @@ NORMAL_MAPS = {
 }
 NORMAL_STRENGTH = 1.0
 #: The floor plane under the hall floor: its height, half its size (mesh units) and the size of one tile of its
-#: flagstones (tools/menu_hall_floor_walls.py: FLOOR_TILE).
+#: flagstones (the private tool menu_hall_floor_walls.py: FLOOR_TILE).
 FLOOR_PLANE = (-0.12, 30.0, 4.0)
 #: Light of the hall: the point lights over the front of the table at the places of HallFire and GateBacklight of
 #: config/mainmenuscene.cfg (name, position, colour, power), in a milder warm colour than in the game so the carved

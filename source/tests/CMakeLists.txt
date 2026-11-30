@@ -13,8 +13,9 @@ endif()
 # tests and need no server.
 # On Unix we wrap the integration tests in a launcher script that starts and
 # stops that server, so they can be run through a plain `ctest` (or by running
-# scripts/unix/run_unit_tests.sh from the build directory). On Windows, use
-# scripts/win32/OpenDungeonsTests.bat instead.
+# scripts/unix/run_unit_tests.sh from the build directory). On Windows, start the
+# server of an integration test by hand (moreya.exe --server LL.level --port 32222)
+# before running its boosttest-source_tests-LL-* executable.
 if(UNIX)
     set(SERVER_LAUNCHER_AA LAUNCHER
         ${CMAKE_SOURCE_DIR}/scripts/unix/run_boost_test_with_server.sh
