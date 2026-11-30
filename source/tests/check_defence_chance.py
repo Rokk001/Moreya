@@ -24,7 +24,7 @@ def read(path):
 HAS_VALUES = content_packages.has_content(root)
 if not HAS_VALUES:
     content_packages.unchecked('check_defence_chance', ['config/global.cfg hit and avoidance values',
-                                                        'config/creatures.cfg Goblin', 'config/equipments.cfg Knife'])
+                                                        'config/creatures.cfg Goblin', 'config/equipments.cfg KnifeGoblin'])
 
 
 # Extract a function for checks of the actual runtime path.
@@ -266,7 +266,7 @@ for skeleton in ('Adventurer', 'Cultist', 'DwarfWarrior', 'Gnome', 'Goblin', 'Kn
     assert b'WeaponParry' in data and b'Idle' in data and b'Attack1' in data, skeleton
 content_packages.unchecked('check_defence_chance', absent_skeletons)
 
-# The Goblin's built-in knife is explicitly a dagger even though it attaches no mesh.
+# The Goblin's own knife (KnifeGoblin, a copy of the Knife since 2026-11-30, in the left hand) is explicitly a dagger.
 # Mirror the explicit server type set to verify its configured parry chance.
 def mirror_is_parry_weapon(weapon_type):
     return weapon_type in ('sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'scepter', 'spear', 'polearm')
@@ -275,13 +275,15 @@ def mirror_is_parry_weapon(weapon_type):
 if HAS_VALUES:
     creatures_cfg = read('config/creatures.cfg')
     goblin = re.search(r'\[Creature\]\s*\n\s+Name\s+Goblin\s*\n(.*?)\[/Creature\]', creatures_cfg, re.S).group(1)
-    assert re.search(r'^\s+WeaponSpawnR\s+Knife\s*$', goblin, re.M)
-    assert not re.search(r'^\s+WeaponSpawnL\s+(?!none)\S+', goblin, re.M)
-    equipment = re.search(r'\[Equipment\]\s*\n\s+Name\s+Knife\s*\n(.*?)\[/Equipment\]', read('config/equipments.cfg'), re.S).group(1)
+    assert re.search(r'^\s+WeaponSpawnL\s+KnifeGoblin\s*$', goblin, re.M)
+    assert not re.search(r'^\s+WeaponSpawnR\s+(?!none)\S+', goblin, re.M)
+    equipment = re.search(r'\[Equipment\]\s*\n\s+Name\s+KnifeGoblin\s*\n(.*?)\[/Equipment\]',
+                          read('config/equipments.cfg'), re.S).group(1)
     knife_mesh = re.search(r'MeshName\s+(\S+)', equipment).group(1)
-    # the knife is a submesh of the Goblin model, so the weapon attaches no mesh of its own
-    assert knife_mesh == 'none'
-    assert b'GoblinKnife' in content_packages.resolve(root, 'models/Goblin.mesh').read_bytes()
+    # the knife is a mesh of its own on the weapon bone Weapon_L, no longer a submesh of the Goblin model
+    assert knife_mesh == 'KnifeGoblin.mesh'
+    assert re.search(r'WeaponType\s+dagger\s*$', equipment, re.M)
+    assert b'GoblinKnife' not in content_packages.resolve(root, 'models/Goblin.mesh').read_bytes()
 assert mirror_is_parry_weapon('dagger')
 # no shield, so the parry chance is the weapon one: level 1 and level 10 as in the table above
 assert abs(parry_chance(1, mirror_is_parry_weapon('dagger'), *PARRY) - 3.5) < 1e-9

@@ -191,12 +191,15 @@ for current, former in FORMER_NAMES.items():
 # ---------------------------------------------------------------- the decided values
 
 # Weapons: cooldown in turns (shields and other non-weapons have none). The old shared weapons (ShortSword,
-# BasicHammer, RustySword, BasicSword, Sabre, Longsword, Staff, the T2-T4 swords and hammers, DefenderWeapon, HandAxe)
-# left the equipment (plan DROP-ITEMS-ROSTER 11.7); BasicAxe and Bow stay until their carriers hold own weapons
+# BasicHammer, RustySword, BasicSword, Sabre, Longsword, Staff, Bow, Knife, DefenderWeapon, HandAxe) left the
+# equipment (plan DROP-ITEMS-ROSTER 11.7)
 EXPECTED_WEAPON_COOLDOWN = {
-    'BasicAxe': 3, 'Bow': 2,
-    # weapons that belong to the model: knife and pick count as tools (1 turn)
-    'Knife': 1, 'ZivPick': 1, 'Pickaxe': 1,
+    'BasicAxe': 3,
+    # the Elf's own bow, a copy of Bow (2026-11-30)
+    'ElfBow': 2,
+    # the T2-T4 swords and hammers were removed (no creature, level or item carried them, plan 11.7, 2026-11-30)
+    # weapons that belong to the model: the pick counts as a tool (1 turn)
+    'ZivPick': 1, 'Pickaxe': 1,
     'Club': 2, 'Trident': 4, 'RitualDagger': 1,
     'BasicAxeOrc': 2, 'BasicHammerDwarfWarrior': 1, 'StaffLich': 3, 'LizardManStaff': 3, 'SkeletonSword': 2,
     # look-only copies of BasicAxe and Club for the neutral Minotaurus and Zyklop (same values)
@@ -215,9 +218,11 @@ EXPECTED_WEAPON_COOLDOWN = {
 }
 # Weapons without a mesh of their own and the creatures that carry them. The Goblin's knife, the Ziv's pick and the
 # Defender's weapon were parts of the creature models; since 2026-11-30 they are meshes of their own on the weapon
-# bones (KnifeGoblin, ZivPick, DefenderHalberd). The Knife stays in the left hand of the Dark Elf; the DefenderWeapon
-# left the equipment with the old weapons (plan 11.7)
-EXPECTED_MODEL_WEAPONS = {'Knife': ['DarkElf']}
+# bones (KnifeGoblin, ZivPick, DefenderHalberd). The Knife stays in the left hand of the Dark Elf, the DefenderWeapon
+# has no carrier any more (removed with the old weapons, plan 11.7)
+# Since 2026-11-30 the Dark Elf holds its own DarkElfDagger in the left hand too, so no creature carries the Knife;
+# the Knife and the DefenderWeapon left the equipment with the old weapons (plan 11.7), no weapon is part of a model
+EXPECTED_MODEL_WEAPONS = {}
 # The weapons taken out of the creature models, the model that held them and the material name of the old part
 MOVED_MODEL_WEAPONS = {'KnifeGoblin': ('Goblin', b'GoblinKnife'), 'ZivPick': ('Ziv', b'ZivPickMeshy'),
                        'DefenderHalberd': ('Defender', b'DefenderWeapon')}
@@ -600,9 +605,10 @@ if WITH_CONTENT:
     roster = Roster(root)
     name = 'Goblin'
     fields = roster.creatures[name][0]
-    fields['WeaponSpawnR'] = ['Knife']
+    # the Goblin's own knife (the shared Knife left the equipment, plan 11.7)
+    fields['WeaponSpawnR'] = ['KnifeGoblin']
     fields['WeaponSpawnL'] = ['none']
-    item = roster.equipment['Knife'][0]
+    item = roster.equipment['KnifeGoblin'][0]
     item['WeaponType'] = ['dagger']
     item['MeshName'] = ['misleading_staff.mesh']
     item['CooldownNbTurns'] = ['1']

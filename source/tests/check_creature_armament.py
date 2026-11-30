@@ -17,14 +17,16 @@ import content_packages  # noqa: E402
 ASSIGNMENTS = {
     'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'AdventurerSword',
     'Skeleton': 'SkeletonSword', 'Wizard': 'WizardStaff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
-    'RunelordDwarf': 'RunelordHammer', 'Priestess': 'PriestessStaff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
+    'RunelordDwarf': 'RunelordHammer', 'Priestess': 'PriestessStaff', 'Cyclops': 'CyclopsClub', 'Minotaur': 'MinotaurAxe',
     'Monk': 'MonkStaff',
 }
+# The Cyclops and the Minotaur carry their own look-only copies of Club and BasicAxe since 2026-11-30 (same values)
 UNCHANGED = {
     'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
     'Knight': ('KnightSword', 'KnightShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
     'DwarfWarrior': ('BasicHammerDwarfWarrior', 'DwarfWarriorShield'),
-    'DarkElf': ('DarkElfDagger', 'Knife'), 'Elf': ('none', 'Bow'),
+    # the Dark Elf holds its own dagger in both hands, the Elf its own bow (2026-11-30)
+    'DarkElf': ('DarkElfDagger', 'DarkElfDagger'), 'Elf': ('none', 'ElfBow'),
     # Own weapons taken out of the creature meshes onto the weapon bones (plan 11.3, 2026-11-30): the Goblin's knife
     # sits in the left hand, the Paladin's mace beside his shield, the Defender's halberd replaces the Guard Blade
     'Goblin': ('none', 'KnifeGoblin'), 'Paladin': ('PaladinMace', 'PaladinShield'),
@@ -48,21 +50,24 @@ OWN_WEAPON_TYPES = {
 # The own weapons that replace a weapon the creature held are copies of it (same values)
 OWN_WEAPON_COPIES = {'KnifeGoblin': 'Knife', 'DefenderHalberd': 'DefenderWeapon'}
 # Own entries of the heroes (look only) -> the entry each one copies, so a hero with an own weapon model carries the
-# values of today; the Dark Elf holds the DarkElfDagger in the right hand only, the left keeps the Knife
+# values of today; the Dark Elf holds the DarkElfDagger in both hands since 2026-11-30 (the left one on its mirrored
+# weapon bone Weapon_L), the Elf the ElfBow, the model the shared Bow entry showed before
 HERO_COPIES = {
     'AdventurerSword': 'BasicSword', 'KnightSword': 'RustySword', 'KnightShield': 'RustyShield',
-    'PaladinShield': 'RustyShield', 'DwarfWarriorShield': 'RustyShield', 'DarkElfDagger': 'Knife',
+    'PaladinShield': 'RustyShield', 'DwarfWarriorShield': 'RustyShield', 'DarkElfDagger': 'Knife', 'ElfBow': 'Bow',
     'WizardStaff': 'Staff', 'PriestessStaff': 'Staff', 'RunelordHammer': 'BasicHammer',
 }
 TYPES = {
     'sword': (('SkeletonSword', 'AdventurerSword', 'KnightSword'), 1),
-    'dagger': (('Knife', 'RitualDagger', 'DarkElfDagger'), 1),
+    'dagger': (('RitualDagger', 'DarkElfDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('StaffLich', 'LizardManStaff', 'WizardStaff', 'PriestessStaff', 'MonkStaff'), 2),
-    'bow': (('Bow',), 2),
+    'bow': (('ElfBow',), 2),
     'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
+# BasicShield and the T2-T4 hammers, swords and shields were removed (no creature, level or item carried them, plan
+# 11.7, 2026-11-30), and with them the other old shared weapons and shields, Knife and Bow (REMOVED below)
 EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammerDwarfWarrior', 'RunelordHammer')})
 EXPECTED_TYPES.update(OWN_WEAPON_TYPES)
 # The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
@@ -87,14 +92,14 @@ PARENTS = {
     'Defender': ('Defender', 'RightHand'),
 }
 # The skeleton and parent bone of the Weapon_L mount of a creature whose own weapon sits in the left hand
-PARENTS_L = {'Goblin': ('Goblin', 'LeftHand')}
+PARENTS_L = {'Goblin': ('Goblin', 'LeftHand'), 'DarkElf': ('DarkElf', 'LeftHand')}
 NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1}
 # The entries of NEW_WEAPONS that are still equipment: the shared HandAxe left the equipment with the other old shared
 # weapons (plan DROP-ITEMS-ROSTER 11.7); its model stays the source of the orc's axe
 NEW_WEAPON_ENTRIES = ('Club', 'Trident', 'RitualDagger')
 # The old shared weapons and shields that left the equipment (plan DROP-ITEMS-ROSTER 11.7)
 REMOVED = ('RustySword', 'Longsword', 'RustyShield', 'Roundshield', 'BasicShield', 'BasicHammer', 'BasicSword',
-           'Staff', 'Sabre', 'ShortSword', 'DefenderWeapon', 'HandAxe') + tuple(
+           'Staff', 'Sabre', 'ShortSword', 'DefenderWeapon', 'HandAxe', 'Knife', 'Bow') + tuple(
     'T%d%s' % (tier, kind) for tier in (2, 3, 4) for kind in ('HammerGood', 'SwordGood', 'ShieldGood', 'ShieldEvil'))
 # The values of the removed entries that own weapons were copied from, taken once from equipments.cfg on
 # feature/weapon-items-content before the removal: those copies keep exactly these values (every field but Name,
@@ -112,6 +117,10 @@ FORMER_VALUES = {
                 'CooldownNbTurns': '2', 'ParryBase': '10.5', 'ParryMax': '15'},
     'DefenderWeapon': {'WeaponType': 'sword', 'Hands': '2', 'PhysicalDamage': '0', 'PhysicalDamageMin': '0',
                        'CooldownNbTurns': '4', 'ParryBase': '5.25', 'ParryMax': '7.5'},
+    'Knife': {'WeaponType': 'dagger', 'Hands': '1', 'PhysicalDamage': '0', 'PhysicalDamageMin': '0',
+              'CooldownNbTurns': '1', 'ParryBase': '10.5', 'ParryMax': '15'},
+    'Bow': {'WeaponType': 'bow', 'Hands': '2', 'PhysicalDamage': '0.2', 'PhysicalDamageMin': '0.14',
+            'CooldownNbTurns': '2', 'ParryBase': '10.5', 'ParryMax': '15'},
     'RustyShield': {'WeaponType': 'shield', 'Hands': '1', 'PhysicalDamage': '0', 'PhysicalDefense': '0.2'},
 }
 # The fields with the value 0 of a weapon and of a shield of FORMER_VALUES (a shield had no damage minimum, cooldown

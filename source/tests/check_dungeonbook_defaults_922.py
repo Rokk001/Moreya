@@ -27,7 +27,7 @@ def field(block, key, default="none"):
 
 
 def main():
-    """Verify 36 classes, 40 distinct defaults, real atlas entries and production tooltip probe generation."""
+    """Verify 36 classes, 24 distinct defaults, real atlas entries and production tooltip probe generation."""
     creatures = blocks("config/creatures.cfg", "Creature")
     weapons = {field(b, "Name"): b for b in blocks("config/equipments.cfg", "Equipment")}
     defaults = {field(b, "WeaponSpawn" + hand) for b in creatures for hand in ("R", "L")} - {"none"}
@@ -40,9 +40,10 @@ def main():
     # Hero weapons: AdventurerSword takes the place of BasicSword and KnightSword of RustySword; KnightShield,
     # PaladinShield and WizardStaff are defaults beside the entries they copy; DwarfWarriorShield, RunelordHammer and
     # PriestessStaff take the place of RustyShield, BasicHammer and Staff, DarkElfDagger is one beside the Knife
-    # Own weapons (plan DROP-ITEMS-ROSTER 11.3 and 11.7): MonkStaff, DefenderHalberd, KnifeGoblin and the own weapons
-    # of the 13 creatures that fought without one make 40 defaults (counted once on feature/weapon-items-content
-    # merged with the 3D weapon branch)
+    # Own creature weapons (plan 11.3, 2026-11-30): 16 more defaults, 40 in all; KnifeGoblin takes the place of the
+    # Goblin's Knife, which the Dark Elf still holds, and DefenderHalberd that of DefenderWeapon, which was no default;
+    # MinotaurAxe takes the place of BasicAxe and CyclopsClub is one beside the Troll's Club (41); the Dark Elf holds
+    # its DarkElfDagger in both hands, so the Knife is no default any more, and ElfBow takes the place of Bow: 40
     if content_packages.has_content(ROOT):
         assert len(creatures) == 36, len(creatures)
         assert len(defaults) == 40, defaults
@@ -126,7 +127,7 @@ int main(int argc, char** argv) {
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(probe, encoding="utf-8")
         coverage = "atlas coverage passed" if content_packages.has_content(ROOT) else "atlas coverage not checked"
-        print("decision 922: 36 classes, 40 defaults, " + coverage + "; C++ probe emitted, not compiled")
+        print("decision 922: 36 classes, 24 defaults, " + coverage + "; C++ probe emitted, not compiled")
     else:
         compile_and_run("dungeonbook-defaults-922", probe)
 
