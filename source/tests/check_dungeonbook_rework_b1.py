@@ -1,7 +1,7 @@
 """Static check of the Dungeonbook rework after owner check build 0.7.3.37 (decision 664, package B1).
 
 No game and no compiler needed. Targets: book-variant-2.png (pages of one creature) and book-switch-variant-1.png (start
-page) in G:/Moreya-Internal/medien/ingame-qs-8/m1/.
+page) in ingame-qs-8/m1/ below ODP_ASSETS_SRC.
 
 1. Whole book: start page with the creature list left and the all-creature feed right, the pages of one creature with
    the bottom navigation; framed panels with the thin rust frame of the concepts.

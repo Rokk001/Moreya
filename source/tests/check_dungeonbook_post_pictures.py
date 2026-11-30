@@ -1,6 +1,6 @@
 """Static check of the Dungeonbook after owner check build 0.7.3.41 (decision 710, finding 1). No game, no compiler.
 
-Targets: book-variant-2.png and book-switch-variant-1.png in G:/Moreya-Internal/medien/ingame-qs-8/m1/.
+Targets: book-variant-2.png and book-switch-variant-1.png in ingame-qs-8/m1/ below ODP_ASSETS_SRC.
 
 Cause of the finding "every post shows the same crossed-swords placeholder": the posts of the owner's game were all
 fight posts ("Intruders at the door. Rude.", "Swinging at things again.", "#fight"), and postPictureName gave every
