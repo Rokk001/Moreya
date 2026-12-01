@@ -34,7 +34,8 @@ TYPES = {
     'dagger': (('Knife', 'RitualDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('Staff', 'StaffLich', 'LizardManStaff'), 2), 'bow': (('Bow',), 2),
-    'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
+    # Picks are two-handed (owner decision 2026-12-01): ZivPick and Pickaxe are held with both hands
+    'tool': (('ZivPick', 'Pickaxe'), 2), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
 EXPECTED_TYPES.update({name: ('sword', 2) for name in ('Longsword', 'T3SwordGood', 'T4SwordGood', 'DefenderWeapon')})

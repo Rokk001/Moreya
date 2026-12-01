@@ -747,7 +747,7 @@ def place(cursor, hand, item, size, screen, gap):
 def card_size(screen, user):
     """Pixel size of the item card of the ZivPick: name, quality and price, type, hands, level, inside the frame."""
     lines = [('MedievalSharp-13', 'Ziv Pick'), ('MedievalSharp-10', 'Poor     00 20'),
-             ('MedievalSharp-10', 'Type: tool'), ('MedievalSharp-10', 'Hands: 1'), ('MedievalSharp-10', 'Level 1')]
+             ('MedievalSharp-10', 'Type: tool'), ('MedievalSharp-10', 'Hands: 2'), ('MedievalSharp-10', 'Level 1')]
     inset = 2 * (frame_design * layout_scale(screen, user) + 8.0)
     return (max(text_width(f, t, screen, user) for f, t in lines) + inset,
             sum(line_height(f, screen, user) for f, _ in lines) + inset)
