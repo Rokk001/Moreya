@@ -21,18 +21,20 @@ Static part, always:
   * the settings have no keeper voice: no KeeperVoice in the settings layout, the settings window, the config and
     the default user config.
 With the content present:
-  * the language packages lang-de and lang-en hold, for every family, exactly the files <moment>_1.ogg to
+  * the language packages lang-de, lang-en and lang-ru hold, for every family, exactly the files <moment>_1.ogg to
     <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
   * every other language package of the game (source/tests/game_languages.py) holds no recording, so the keeper
     speaks English in that language; a language gets its keeper recordings together with its line in
     KEEPER_LANGUAGES;
   * the CREDITS of the content repository has one row per family and language, marked "AI-generated with ElevenLabs"
     and "All rights reserved";
-  * the overview table KEEPER-LINES.md next to the English files names every file exactly once with the state
-    "approved", and no file that does not exist.
+  * the overview table KEEPER-LINES.md next to the English files names every file exactly once with the German,
+    English and Russian text and the state "approved" in German/English and in Russian, and no file that does not
+    exist.
 
 Fixed expected values, counted once for this branch: the 60 moments K01 to K60 with their families and line counts
-(3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language), EXPECTED_CASES test cases
+(3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language, in German, English and
+Russian), EXPECTED_CASES test cases
 with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine, EXPECTED_COMBINED_SITES calls of
 fireKeeperLines.
 
@@ -59,7 +61,7 @@ EXPECTED_CASES = 9
 EXPECTED_KEEPER_LINE_SITES = 41
 EXPECTED_COMBINED_SITES = 2
 #: The languages with their own keeper recordings; every other language of the game plays the English lines
-KEEPER_LANGUAGES = ('de', 'en')
+KEEPER_LANGUAGES = ('de', 'en', 'ru')
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
@@ -305,7 +307,7 @@ def check_content():
     """The recordings of the language packages, their CREDITS rows and the overview table."""
     started = time.monotonic()
     found = content_packages.packages(ROOT)
-    if 'lang-de' not in found or 'lang-en' not in found:
+    if any('lang-' + language not in found for language in KEEPER_LANGUAGES):
         content_packages.unchecked('check_keeper_lines', ['keeper recordings, CREDITS rows and overview table'])
         return
     expected_files = set()
@@ -340,13 +342,16 @@ def check_content():
     table_path = Path(found['lang-en']) / KEEPER_FOLDER / TABLE_NAME
     check(table_path.is_file(), 'the overview table lies next to the English keeper files')
     if table_path.is_file():
-        rows = re.findall(r'^\| (K\d\d_\d\.ogg) \| (.+?) \| (.+?) \| (\w[\w ]*) \|$', table_path.read_text(encoding='utf-8'),
-                          re.M)
+        # Columns: file, German, English, state, Russian, Russian state
+        rows = re.findall(r'^\| (K\d\d_\d\.ogg) \| ([^|]+?) \| ([^|]+?) \| (\w[\w ]*) \| ([^|]+?) \| (\w[\w ]*) \|$',
+                          table_path.read_text(encoding='utf-8'), re.M)
         names = [row[0] for row in rows]
         check(sorted(names) == sorted(expected_files) and len(names) == len(set(names)),
               'the overview table names every keeper file exactly once (%d rows)' % len(names))
-        check(all(row[3] == 'approved' for row in rows), 'every line of the overview table is approved')
-        check(all(row[1].strip() and row[2].strip() for row in rows), 'every row has the German and the English text')
+        check(all(row[3] == 'approved' and row[5] == 'approved' for row in rows),
+              'every line of the overview table is approved, also in Russian')
+        check(all(row[1].strip() and row[2].strip() and row[4].strip() for row in rows),
+              'every row has the German, the English and the Russian text')
     phase('content', started)
 
 
