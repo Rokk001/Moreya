@@ -39,6 +39,9 @@ const std::string Translation::FALLBACK_LANGUAGE = "en";
 const std::string Translation::LANGUAGE_KEY = "Language";
 const std::string Translation::LANGUAGE_NAME_KEY = "LanguageName";
 const std::string Translation::TEXTS_FOLDER = "texts";
+const std::string Translation::WIDE_FONT_FILE = "NotoSerifCJKsc-SemiBold.otf";
+const unsigned int Translation::WIDE_FONT_FIRST_CODE_POINT = 0x2E80;
+const float Translation::WIDE_FONT_SIZE_FACTOR = 0.954f;
 
 namespace
 {
@@ -187,15 +190,54 @@ unsigned int Translation::parseTexts(const std::string& fileText, const std::str
     return added;
 }
 
-//! \brief Saved language, else system language, else English; only available languages are chosen.
+//! \brief Saved language, else the package of the system language, else English; only available languages are chosen.
 std::string Translation::chooseLanguage(const std::string& saved, const std::string& systemLanguage,
     const std::vector<std::string>& available)
 {
     if(!saved.empty() && (std::find(available.begin(), available.end(), saved) != available.end()))
         return saved;
-    if(!systemLanguage.empty() && (std::find(available.begin(), available.end(), systemLanguage) != available.end()))
-        return systemLanguage;
+    const std::string system = toPackageLanguage(systemLanguage);
+    if(!system.empty() && (std::find(available.begin(), available.end(), system) != available.end()))
+        return system;
     return FALLBACK_LANGUAGE;
+}
+
+//! \brief Splits the tag into its parts and maps Chinese, Portuguese and Spanish to their packages.
+std::string Translation::toPackageLanguage(const std::string& systemLanguage)
+{
+    const std::string tag = systemLanguage.substr(0, systemLanguage.find_first_of(".@"));
+    std::vector<std::string> parts;
+    std::string part;
+    for(std::string::size_type i = 0; i <= tag.size(); ++i)
+    {
+        if((i == tag.size()) || (tag[i] == '-') || (tag[i] == '_'))
+        {
+            std::string lower;
+            for(char c : part)
+                lower += static_cast<char>(((c >= 'A') && (c <= 'Z')) ? (c - 'A' + 'a') : c);
+            parts.push_back(lower);
+            part.clear();
+            continue;
+        }
+        part += tag[i];
+    }
+    const std::string& language = parts[0];
+    if(language == "zh")
+    {
+        for(std::vector<std::string>::const_iterator it = parts.begin() + 1; it != parts.end(); ++it)
+        {
+            if((*it == "hans") || (*it == "cn") || (*it == "sg"))
+                return "zh-Hans";
+            if((*it == "hant") || (*it == "tw") || (*it == "hk") || (*it == "mo"))
+                return "zh-Hant";
+        }
+        return language;
+    }
+    if(language == "pt")
+        return "pt-BR";
+    if(language == "es")
+        return "es";
+    return language;
 }
 
 //! \brief Replaces every "{name}" whose name is in values.
@@ -337,15 +379,16 @@ const std::string& Translation::getLanguage()
     return getState().mLanguage;
 }
 
-//! \brief The two-letter code of the user's display language.
+//! \brief The tag of the user's display language with its script and region ("zh-TW", "de-DE").
 std::string Translation::getSystemLanguage()
 {
 #ifdef _WIN32
     wchar_t localeName[LOCALE_NAME_MAX_LENGTH] = {0};
     if(LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), localeName, LOCALE_NAME_MAX_LENGTH, 0) == 0)
         return std::string();
+    // The region decides between Simplified and Traditional Chinese (toPackageLanguage), so the whole tag is kept
     std::string code;
-    for(const wchar_t* c = localeName; (*c != 0) && (*c != L'-'); ++c)
+    for(const wchar_t* c = localeName; *c != 0; ++c)
         code += static_cast<char>(*c);
     return code;
 #else
@@ -353,9 +396,227 @@ std::string Translation::getSystemLanguage()
     if(lang == nullptr)
         return std::string();
     std::string code(lang);
-    const std::string::size_type end = code.find_first_of("_.@");
+    const std::string::size_type end = code.find_first_of(".@");
     return code.substr(0, end);
 #endif
+}
+
+namespace
+{
+//! \brief Decodes the UTF-8 sequence that starts at byte index of text into codePoint and its byte length; a byte that
+//! does not start a valid sequence gives U+FFFD and the length 1.
+void decodeAt(const std::string& text, std::string::size_type index, unsigned int& codePoint, unsigned int& length)
+{
+    const unsigned char first = static_cast<unsigned char>(text[index]);
+    length = 0;
+    codePoint = 0;
+    if(first < 0x80)
+    {
+        length = 1;
+        codePoint = first;
+    }
+    else if((first & 0xE0) == 0xC0)
+    {
+        length = 2;
+        codePoint = first & 0x1F;
+    }
+    else if((first & 0xF0) == 0xE0)
+    {
+        length = 3;
+        codePoint = first & 0x0F;
+    }
+    else if((first & 0xF8) == 0xF0)
+    {
+        length = 4;
+        codePoint = first & 0x07;
+    }
+    bool valid = (length != 0) && (index + length <= text.size());
+    for(unsigned int k = 1; valid && (k < length); ++k)
+    {
+        const unsigned char next = static_cast<unsigned char>(text[index + k]);
+        if((next & 0xC0) != 0x80)
+            valid = false;
+        else
+            codePoint = (codePoint << 6) | (next & 0x3F);
+    }
+    if(!valid)
+    {
+        codePoint = 0xFFFD;
+        length = 1;
+    }
+}
+} // namespace
+
+//! \brief Decodes UTF-8; bad bytes give U+FFFD.
+std::vector<unsigned int> Translation::decodeUtf8(const std::string& text)
+{
+    std::vector<unsigned int> codePoints;
+    std::string::size_type i = 0;
+    while(i < text.size())
+    {
+        unsigned int codePoint = 0;
+        unsigned int length = 0;
+        decodeAt(text, i, codePoint, length);
+        codePoints.push_back(codePoint);
+        i += length;
+    }
+    return codePoints;
+}
+
+namespace
+{
+//! \brief Adds the code points of the text, without the control characters, to codePoints.
+void addCodePoints(const std::string& text, std::set<unsigned int>& codePoints)
+{
+    const std::vector<unsigned int> decoded = Translation::decodeUtf8(text);
+    for(unsigned int codePoint : decoded)
+    {
+        if(codePoint >= 0x20)
+            codePoints.insert(codePoint);
+    }
+}
+
+//! \brief True for the spaces at which CEGUI's word wrap breaks a line (its wrap delimiters, without the line break).
+bool isWrapSpace(unsigned int codePoint)
+{
+    return (codePoint == ' ') || (codePoint == '\t') || (codePoint == '\r');
+}
+} // namespace
+
+//! \brief Collects the code points of the texts of one or every language.
+std::set<unsigned int> Translation::getLanguageCodePoints(const std::string& code)
+{
+    std::set<unsigned int> codePoints;
+    const State& state = getState();
+    for(const std::pair<const std::string, std::map<std::string, std::string>>& language : state.mTexts)
+    {
+        if(!code.empty() && (language.first != code))
+            continue;
+        for(const std::pair<const std::string, std::string>& text : language.second)
+            addCodePoints(text.second, codePoints);
+    }
+    return codePoints;
+}
+
+//! \brief Collects the code points of the text of one key in every language.
+std::set<unsigned int> Translation::getKeyCodePoints(const std::string& key)
+{
+    std::set<unsigned int> codePoints;
+    const State& state = getState();
+    for(const std::pair<const std::string, std::map<std::string, std::string>>& language : state.mTexts)
+    {
+        const std::string* text = findText(state, language.first, key);
+        if(text != nullptr)
+            addCodePoints(*text, codePoints);
+    }
+    return codePoints;
+}
+
+//! \brief Searches the texts of the language for a character of the wide font.
+bool Translation::needsWideFont(const std::string& code)
+{
+    const State& state = getState();
+    std::map<std::string, std::map<std::string, std::string>>::const_iterator texts = state.mTexts.find(code);
+    if(texts == state.mTexts.end())
+        return false;
+    for(const std::pair<const std::string, std::string>& text : texts->second)
+    {
+        // Only a byte of a three or four byte sequence can start a code point of the wide font
+        bool candidate = false;
+        for(char c : text.second)
+            candidate = candidate || (static_cast<unsigned char>(c) >= 0xE2);
+        if(!candidate)
+            continue;
+        const std::vector<unsigned int> decoded = decodeUtf8(text.second);
+        for(unsigned int codePoint : decoded)
+        {
+            if(isWideFontCodePoint(codePoint))
+                return true;
+        }
+    }
+    return false;
+}
+
+//! \brief The code points from the CJK radicals on, without the replacement character and the specials.
+bool Translation::isWideFontCodePoint(unsigned int codePoint)
+{
+    return (codePoint >= WIDE_FONT_FIRST_CODE_POINT) && ((codePoint < 0xFFF0) || (codePoint > 0xFFFF));
+}
+
+//! \brief The blocks of the CJK scripts (Korean Hangul is written with spaces and is not among them).
+bool Translation::isBreakAnywhere(unsigned int codePoint)
+{
+    return ((codePoint >= 0x2E80) && (codePoint <= 0x312F))     // radicals, CJK symbols and punctuation, kana, bopomofo
+        || ((codePoint >= 0x3190) && (codePoint <= 0x9FFF))     // kanbun, strokes, enclosed, ideographs
+        || ((codePoint >= 0xF900) && (codePoint <= 0xFAFF))     // compatibility ideographs
+        || ((codePoint >= 0xFE30) && (codePoint <= 0xFE4F))     // compatibility forms
+        || ((codePoint >= 0xFF00) && (codePoint <= 0xFF9F))     // full-width forms, half-width katakana
+        || ((codePoint >= 0x20000) && (codePoint <= 0x3FFFF));  // supplementary ideographs
+}
+
+//! \brief Closing punctuation, small kana and marks that belong to the character before them.
+bool Translation::isNoLineStart(unsigned int codePoint)
+{
+    static const unsigned int MARKS[] = {
+        ')', ']', '}', ',', '.', ':', ';', '!', '?', '%',
+        0x00BB, 0x2019, 0x201D, 0x2025, 0x2026, 0x203A,
+        0x3001, 0x3002, 0x3005, 0x3009, 0x300B, 0x300D, 0x300F, 0x3011, 0x3015, 0x3017, 0x3019, 0x301F,
+        0x3041, 0x3043, 0x3045, 0x3047, 0x3049, 0x3063, 0x3083, 0x3085, 0x3087, 0x308E, 0x3095, 0x3096,
+        0x309D, 0x309E, 0x30A1, 0x30A3, 0x30A5, 0x30A7, 0x30A9, 0x30C3, 0x30E3, 0x30E5, 0x30E7, 0x30EE,
+        0x30F5, 0x30F6, 0x30FB, 0x30FC, 0x30FD, 0x30FE,
+        0xFF01, 0xFF05, 0xFF09, 0xFF0C, 0xFF0E, 0xFF1A, 0xFF1B, 0xFF1F, 0xFF3D, 0xFF5D, 0xFF60, 0xFF61, 0xFF63,
+        0xFF64};
+    for(unsigned int mark : MARKS)
+    {
+        if(mark == codePoint)
+            return true;
+    }
+    return false;
+}
+
+//! \brief Opening brackets and quotes that belong to the character after them.
+bool Translation::isNoLineEnd(unsigned int codePoint)
+{
+    static const unsigned int MARKS[] = {
+        '(', '[', '{', 0x00AB, 0x2018, 0x201C, 0x2039,
+        0x3008, 0x300A, 0x300C, 0x300E, 0x3010, 0x3014, 0x3016, 0x3018, 0x301D,
+        0xFF08, 0xFF3B, 0xFF5B, 0xFF5F, 0xFF62};
+    for(unsigned int mark : MARKS)
+    {
+        if(mark == codePoint)
+            return true;
+    }
+    return false;
+}
+
+//! \brief Cuts the line where two characters meet of which one is Chinese or Japanese and the marks allow a break.
+std::vector<std::string> Translation::splitLineBreakPieces(const std::string& line)
+{
+    std::vector<std::string> pieces;
+    std::string::size_type pieceStart = 0;
+    std::string::size_type index = 0;
+    unsigned int before = 0;
+    while(index < line.size())
+    {
+        unsigned int codePoint = 0;
+        unsigned int length = 0;
+        decodeAt(line, index, codePoint, length);
+        if(index > pieceStart)
+        {
+            const bool chance = (isBreakAnywhere(before) || isBreakAnywhere(codePoint))
+                && !isWrapSpace(before) && !isWrapSpace(codePoint)
+                && !isNoLineStart(codePoint) && !isNoLineEnd(before);
+            if(chance)
+            {
+                pieces.push_back(line.substr(pieceStart, index - pieceStart));
+                pieceStart = index;
+            }
+        }
+        before = codePoint;
+        index += length;
+    }
+    pieces.push_back(line.substr(pieceStart));
+    return pieces;
 }
 
 //! \brief True when the chosen language or English has the key.
@@ -592,4 +853,118 @@ unsigned int Translation::addListener(const std::function<void()>& listener)
 void Translation::removeListener(unsigned int id)
 {
     getState().mListeners.erase(id);
+}
+
+namespace
+{
+//! \brief The characters of a UTF-8 text, each as its own text (a bad byte is a character of its own).
+std::vector<std::string> splitCharacters(const std::string& text)
+{
+    std::vector<std::string> characters;
+    std::string::size_type index = 0;
+    while(index < text.size())
+    {
+        unsigned int codePoint = 0;
+        unsigned int length = 0;
+        decodeAt(text, index, codePoint, length);
+        characters.push_back(text.substr(index, length));
+        index += length;
+    }
+    return characters;
+}
+
+//! \brief The text without the spaces at which CEGUI breaks a line at its start.
+std::string trimWrapSpaces(const std::string& text)
+{
+    const std::string::size_type first = text.find_first_not_of(" \t\r");
+    return first == std::string::npos ? std::string() : text.substr(first);
+}
+
+//! \brief The words of CEGUI's word wrap in a paragraph: every word with the spaces before it, and a new word at every
+//! piece of Translation::splitLineBreakPieces.
+std::vector<std::string> splitWrapTokens(const std::string& paragraph)
+{
+    std::vector<std::string> tokens;
+    const std::vector<std::string> pieces = Translation::splitLineBreakPieces(paragraph);
+    for(const std::string& piece : pieces)
+    {
+        std::string::size_type position = 0;
+        while(position < piece.size())
+        {
+            const std::string::size_type wordStart = piece.find_first_not_of(" \t\r", position);
+            if(wordStart == std::string::npos)
+            {
+                tokens.push_back(piece.substr(position));
+                break;
+            }
+            std::string::size_type wordEnd = piece.find_first_of(" \t\r", wordStart);
+            if(wordEnd == std::string::npos)
+                wordEnd = piece.size();
+            tokens.push_back(piece.substr(position, wordEnd - position));
+            position = wordEnd;
+        }
+    }
+    return tokens;
+}
+} // namespace
+
+//! \brief Greedy word wrap of every paragraph over the words and pieces, as CEGUI formats a word wrapped text.
+std::size_t Translation::countWrappedLines(const std::string& text, float width,
+    const std::function<float(const std::string&)>& measure)
+{
+    std::size_t lines = 0;
+    std::string::size_type start = 0;
+    while(true)
+    {
+        const std::string::size_type end = text.find('\n', start);
+        const std::string paragraph = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        ++lines;
+        float lineWidth = 0.0f;
+        bool lineEmpty = true;
+        bool broken = false;
+        const std::vector<std::string> tokens = splitWrapTokens(paragraph);
+        for(const std::string& wrapToken : tokens)
+        {
+            // CEGUI drops the spaces at the start of a line that it broke
+            std::string token = (lineEmpty && broken) ? trimWrapSpaces(wrapToken) : wrapToken;
+            if(token.empty())
+                continue;
+            float tokenWidth = measure(token);
+            if(!lineEmpty && (lineWidth + tokenWidth > width))
+            {
+                ++lines;
+                lineWidth = 0.0f;
+                lineEmpty = true;
+                broken = true;
+                token = trimWrapSpaces(token);
+                if(token.empty())
+                    continue;
+                tokenWidth = measure(token);
+            }
+            // A word wider than a whole line is cut after its last character that fits, at least one per line
+            while(lineEmpty && (tokenWidth > width))
+            {
+                const std::vector<std::string> characters = splitCharacters(token);
+                std::string fitting = characters[0];
+                for(std::vector<std::string>::size_type i = 1; i < characters.size(); ++i)
+                {
+                    if(measure(fitting + characters[i]) > width)
+                        break;
+                    fitting += characters[i];
+                }
+                // A single character wider than the line stays on it
+                if(fitting.size() == token.size())
+                    break;
+                token = token.substr(fitting.size());
+                ++lines;
+                broken = true;
+                tokenWidth = measure(token);
+            }
+            lineWidth += tokenWidth;
+            lineEmpty = false;
+        }
+        if(end == std::string::npos)
+            return lines;
+        start = end + 1;
+    }
 }

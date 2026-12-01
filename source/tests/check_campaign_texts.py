@@ -7,7 +7,8 @@ objectiveid, optionalobjectiveid, conditionalobjectiveid, objective and hint) ar
 files (texts/campaign.txt and texts/levels-*.txt of the language packages). Checked:
   - no such text is written out in a wing package or level file, and the numbers of references are the fixed numbers
     below (R8.1, R8.2);
-  - every referenced key has a text in English and in German, no key of the areas "campaign." and "level." is left
+  - every referenced key has a text in English and in every other language of the game (game_languages.LANGUAGES:
+    German and every further language), no key of the areas "campaign." and "level." is left
     unused (the texts of the campaign code, "campaign.code.", are not wing package or level texts and are skipped), no text is empty and both languages hold the same line breaks and placeholders per key (R1.1, R1.5);
   - the English texts together are the texts the game showed before they moved into the language files, word for word:
     their sha256 is the fixed value ENGLISH_DIGEST (R1.6);
@@ -28,6 +29,10 @@ repo = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo / 'scripts'))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
+sys.path.insert(0, str(repo / 'source/tests'))
+import game_languages  # noqa: E402
+#: The names of the languages in the messages of this check (other languages are named by their code)
+LANGUAGE_NAMES = {'de': 'German'}
 
 #: Package.cfg keys that hold player texts
 PACKAGE_KEYS = ('Title', 'Briefing', 'Debriefing', 'Guild', 'GuildLeader', 'GuildFirstLeader', 'GuildOrigin', 'Warden')
@@ -81,7 +86,7 @@ def parse_texts(path):
 def language_texts(folder, code):
     """The entries of the areas of this check of every texts/*.txt file of the language package <code>."""
     entries = {}
-    for path in sorted((Path(folder) / ('lang-' + code) / 'texts').glob('*.txt')):
+    for path in sorted((Path(folder) / game_languages.package_name(code) / 'texts').glob('*.txt')):
         for key, value in parse_texts(path).items():
             if key.startswith(PREFIXES) and not key.startswith(CODE_PREFIX):
                 if key in entries:
@@ -188,10 +193,10 @@ else:
     count_references(content_levels, EXPECTED_CONTENT_REFERENCES, 'content', keys)
 
     english = language_texts(folder, 'en')
-    german = language_texts(folder, 'de')
+    others = [(code, language_texts(folder, code)) for code in game_languages.codes() if code != 'en']
     if len(keys) != EXPECTED_KEYS:
         errors.append('expected %d different references, found %d' % (EXPECTED_KEYS, len(keys)))
-    for name, texts in (('English', english), ('German', german)):
+    for name, texts in [('English', english)] + [(LANGUAGE_NAMES.get(code, code), texts) for code, texts in others]:
         for key in sorted(keys - set(texts)):
             errors.append('%s text missing: %s' % (name, key))
         for key in sorted(set(texts) - keys):
@@ -199,9 +204,10 @@ else:
         for key, text in texts.items():
             if not text.strip():
                 errors.append('%s text is empty: %s' % (name, key))
-    for key in sorted(set(english) & set(german)):
-        if placeholders(english[key]) != placeholders(german[key]):
-            errors.append('placeholders or line breaks differ: ' + key)
+    for code, texts in others:
+        for key in sorted(set(english) & set(texts)):
+            if placeholders(english[key]) != placeholders(texts[key]):
+                errors.append('placeholders or line breaks differ (%s): %s' % (code, key))
     digest = hashlib.sha256(''.join('%s=%s\n' % (key, english[key]) for key in sorted(english)).encode('utf-8'))
     if digest.hexdigest() != ENGLISH_DIGEST:
         errors.append('the English texts differ from the texts the game showed before (sha256 %s)' % digest.hexdigest())

@@ -86,7 +86,8 @@ void checkNoEmptyField(const social::CreatureProfile& profile, bool distinctPair
     BOOST_CHECK_MESSAGE(!profile.mDislikes[1].empty(), profile.mCreatureName);
     BOOST_CHECK_MESSAGE(!profile.mQuirk.empty(), profile.mCreatureName);
     BOOST_CHECK_MESSAGE(!profile.mBio.empty(), profile.mCreatureName);
-    BOOST_CHECK_MESSAGE(profile.mBio.size() <= social::SocialGenerator::MAX_BIO_LENGTH, profile.mCreatureName);
+    BOOST_CHECK_MESSAGE(social::SocialGenerator::countCharacters(profile.mBio) <= social::SocialGenerator::MAX_BIO_LENGTH,
+        profile.mCreatureName);
     BOOST_CHECK_MESSAGE(profile.mBio.find('{') == std::string::npos, profile.mCreatureName);
     BOOST_CHECK_MESSAGE(profile.mBio.find('}') == std::string::npos, profile.mCreatureName);
     if(distinctPairs)
@@ -96,6 +97,21 @@ void checkNoEmptyField(const social::CreatureProfile& profile, bool distinctPair
     }
 }
 
+}
+
+//! Checks that the bio limit counts characters, not bytes: a Cyrillic or Chinese text has as many characters as its
+//! letters, and a cut keeps whole characters.
+BOOST_AUTO_TEST_CASE(test_SocialBioCharacters)
+{
+    const std::string cyrillic = "\xD0\x96\xD0\x96\xD0\x96";
+    const std::string chinese = "\xE4\xB8\xAD\xE6\x96\x87";
+    BOOST_CHECK_EQUAL(social::SocialGenerator::countCharacters("abc"), 3u);
+    BOOST_CHECK_EQUAL(social::SocialGenerator::countCharacters(cyrillic), 3u);
+    BOOST_CHECK_EQUAL(social::SocialGenerator::countCharacters(chinese), 2u);
+    BOOST_CHECK_EQUAL(social::SocialGenerator::cutCharacters(cyrillic, 2), "\xD0\x96\xD0\x96");
+    BOOST_CHECK_EQUAL(social::SocialGenerator::cutCharacters(chinese, 1), "\xE4\xB8\xAD");
+    BOOST_CHECK_EQUAL(social::SocialGenerator::cutCharacters("abc", 5), "abc");
+    BOOST_CHECK_EQUAL(social::SocialGenerator::cutCharacters("abc", 0), "");
 }
 
 BOOST_AUTO_TEST_CASE(test_SocialRng)

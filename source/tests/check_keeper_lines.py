@@ -23,6 +23,9 @@ Static part, always:
 With the content present:
   * the language packages lang-de and lang-en hold, for every family, exactly the files <moment>_1.ogg to
     <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
+  * every other language package of the game (source/tests/game_languages.py) holds no recording, so the keeper
+    speaks English in that language; a language gets its keeper recordings together with its line in
+    KEEPER_LANGUAGES;
   * the CREDITS of the content repository has one row per family and language, marked "AI-generated with ElevenLabs"
     and "All rights reserved";
   * the overview table KEEPER-LINES.md next to the English files names every file exactly once with the state
@@ -47,12 +50,16 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import content_packages  # noqa: E402
+sys.path.insert(0, str(ROOT / 'source/tests'))
+import game_languages  # noqa: E402
 import campaign_packages  # noqa: E402
 
 START = time.monotonic()
 EXPECTED_CASES = 9
 EXPECTED_KEEPER_LINE_SITES = 41
 EXPECTED_COMBINED_SITES = 2
+#: The languages with their own keeper recordings; every other language of the game plays the English lines
+KEEPER_LANGUAGES = ('de', 'en')
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
@@ -302,7 +309,14 @@ def check_content():
         content_packages.unchecked('check_keeper_lines', ['keeper recordings, CREDITS rows and overview table'])
         return
     expected_files = set()
-    for language in ('de', 'en'):
+    for language in game_languages.codes():
+        if language in KEEPER_LANGUAGES or game_languages.package_name(language) not in found:
+            continue
+        package = Path(found[game_languages.package_name(language)])
+        recordings = sorted(path.relative_to(package).as_posix() for path in (package / 'sounds').rglob('*.ogg'))
+        check(not recordings, '%s: %d recordings, expected none (the keeper speaks English in this language)'
+              % (game_languages.package_name(language), len(recordings)))
+    for language in KEEPER_LANGUAGES:
         package = Path(found['lang-' + language])
         recordings = sorted(path.relative_to(package).as_posix() for path in (package / 'sounds').rglob('*.ogg'))
         wanted = sorted('%s/%s/%s_%d.ogg' % (KEEPER_FOLDER, family, moment, index)
@@ -314,7 +328,7 @@ def check_content():
     credits_path = Path(campaign_packages.content_folder(ROOT)).parent / 'CREDITS'
     credits = credits_path.read_text(encoding='utf-8') if credits_path.is_file() else ''
     check(credits != '', 'the CREDITS of the content repository is found')
-    for language in ('de', 'en'):
+    for language in KEEPER_LANGUAGES:
         section = credits[credits.find('packages/lang-%s/ (' % language):]
         for moment, family, _ in MOMENTS:
             row = re.search(r'^%s/%s/%s_\*\.ogg\s+(.*)$' % (re.escape(KEEPER_FOLDER), family, moment), section, re.M)
