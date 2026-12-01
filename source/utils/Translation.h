@@ -19,7 +19,9 @@
 #define TRANSLATION_H
 
 #include <functional>
+#include <cstddef>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -44,6 +46,16 @@ namespace Translation
     extern const std::string LANGUAGE_NAME_KEY;
     //! Folder of a language package that holds its text files
     extern const std::string TEXTS_FOLDER;
+    //! Font file (in gui/fonts of a content package) for the characters that the game's own font file lacks: the
+    //! interface fonts use it while a language with such characters is chosen (needsWideFont), and the overlay fonts
+    //! take those characters from it (isWideFontCodePoint)
+    extern const std::string WIDE_FONT_FILE;
+    //! First code point that the game's own font file lacks (the CJK radicals)
+    extern const unsigned int WIDE_FONT_FIRST_CODE_POINT;
+    //! Size of WIDE_FONT_FILE in a font, relative to the size of the own font file it replaces: the ratio of their
+    //! line heights (ascender to descender, 1.371 em of the own file to 1.437 em of the wide file), so that a line of
+    //! the wide font is not higher than a line of the own font and fits the same boxes
+    extern const float WIDE_FONT_SIZE_FACTOR;
 
     //! \brief One available language.
     struct LanguageInfo
@@ -68,12 +80,20 @@ namespace Translation
         std::map<std::string, std::string>& texts, std::vector<std::string>& errors);
 
     //! \brief The language to use: the saved language when it is available, else the language of the system when it
-    //! is available, else English.
+    //! is available, else English. The system language is first turned into the code of its language package
+    //! (toPackageLanguage).
     //! \param saved The language saved in the user configuration, empty on the first start.
-    //! \param systemLanguage The code of the system display language, for example "de".
+    //! \param systemLanguage The tag of the system display language, for example "de", "de-DE" or "zh-TW".
     //! \param available The codes of the available languages.
     std::string chooseLanguage(const std::string& saved, const std::string& systemLanguage,
         const std::vector<std::string>& available);
+
+    //! \brief The code of the language package for the tag of a system display language. Chinese is chosen by its
+    //! script or region: the script "Hans" and the regions CN and SG give "zh-Hans", the script "Hant" and the
+    //! regions TW, HK and MO give "zh-Hant". Every Portuguese tag gives "pt-BR" and every Spanish tag gives "es".
+    //! Every other tag gives its main language part in lower case ("de-DE" gives "de"). The parts may be separated by
+    //! '-' or '_' and a POSIX ending ".UTF-8" or "@..." is ignored; an empty tag gives an empty text.
+    std::string toPackageLanguage(const std::string& systemLanguage);
 
     //! \brief The text with every placeholder "{name}" of values replaced by its value; unknown placeholders stay.
     std::string formatText(const std::string& text, const std::map<std::string, std::string>& values);
@@ -100,8 +120,54 @@ namespace Translation
     //! \brief The chosen language.
     const std::string& getLanguage();
 
-    //! \brief The code of the display language of the system ("de" for German), or an empty text when unknown.
+    //! \brief The tag of the display language of the system with its region ("de-DE" for German in Germany, "zh-TW"
+    //! for Chinese in Taiwan), or an empty text when unknown. chooseLanguage turns it into a package code.
     std::string getSystemLanguage();
+
+    //! \brief The code points of a UTF-8 text; a byte that does not start a valid sequence gives U+FFFD.
+    std::vector<unsigned int> decodeUtf8(const std::string& text);
+
+    //! \brief The code points of every text of the language (of every language for an empty code), without the
+    //! control characters below U+0020.
+    std::set<unsigned int> getLanguageCodePoints(const std::string& code);
+
+    //! \brief The code points of the text of the key in every language, without the control characters.
+    std::set<unsigned int> getKeyCodePoints(const std::string& key);
+
+    //! \brief True when a text of the language has a character that the game's own font file lacks
+    //! (isWideFontCodePoint), so that the texts of the language are shown with WIDE_FONT_FILE.
+    bool needsWideFont(const std::string& code);
+
+    //! \brief True for a code point that the game's own font file (SourceSerif4-Semibold.ttf: Latin, Greek,
+    //! Cyrillic and the general punctuation) lacks and WIDE_FONT_FILE has: from WIDE_FONT_FIRST_CODE_POINT on (the
+    //! CJK radicals, symbols and punctuation, kana, the CJK ideographs, the full-width forms).
+    bool isWideFontCodePoint(unsigned int codePoint);
+
+    //! \brief True for a character of a script written without spaces between its words (Chinese, Japanese: the CJK
+    //! ideographs, kana, the CJK symbols and punctuation, the full-width forms): a line may break before and after
+    //! it, except where isNoLineStart or isNoLineEnd forbid it.
+    bool isBreakAnywhere(unsigned int codePoint);
+
+    //! \brief True for a punctuation mark that may not start a line: closing brackets and quotes, the commas, stops,
+    //! colons, question and exclamation marks, the small kana, the iteration and prolonged sound marks.
+    bool isNoLineStart(unsigned int codePoint);
+
+    //! \brief True for a punctuation mark that may not end a line: opening brackets and quotes.
+    bool isNoLineEnd(unsigned int codePoint);
+
+    //! \brief The pieces of one line of UTF-8 text between which a line may break although no space is there: every
+    //! Chinese or Japanese character (isBreakAnywhere) is a piece of its own, a punctuation mark that may not start a
+    //! line stays with the piece before it and one that may not end a line with the piece after it; everything else
+    //! stays together, so a text without such characters is one piece. Joining the pieces gives the line again.
+    std::vector<std::string> splitLineBreakPieces(const std::string& line);
+
+    //! \brief The number of lines of a text when it is word wrapped to width, as CEGUI's word wrap does with the game's
+    //! text parser (Gui): a line breaks at a space or between two pieces of splitLineBreakPieces, the spaces at the
+    //! start of a new line are dropped, a word wider than a whole line is cut after its last character that fits (at
+    //! least one character per line) and every line break "\n" starts a new line. An empty text has one line.
+    //! \param measure The width of a text in the font of the window.
+    std::size_t countWrappedLines(const std::string& text, float width,
+        const std::function<float(const std::string&)>& measure);
 
     //! \brief True when the key has a text in the chosen language or in English.
     bool hasText(const std::string& key);

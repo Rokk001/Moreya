@@ -142,7 +142,9 @@ if code != 0 or ('%d cases, 0 failures' % EXPECTED_CASES) not in output:
 recordings = [p for p in (repo / 'sounds/Relative').rglob('*') if p.is_file()]
 if len(recordings) != EXPECTED_RECORDINGS:
     errors.append('sounds/Relative: %d files, expected %d' % (len(recordings), EXPECTED_RECORDINGS))
-language_folders = [p for p in (repo / 'sounds/Relative').glob('*/*') if p.is_dir() and re.fullmatch(r'[a-z]{2}', p.name)]
+# a language folder of any code of a language package ("de", "zh-Hans", "pt-BR")
+language_folders = [p for p in (repo / 'sounds/Relative').glob('*/*')
+                    if p.is_dir() and re.fullmatch(r'[a-z]{2,3}(-[A-Za-z0-9]{2,8})*', p.name)]
 if language_folders:
     errors.append('sounds/Relative: language folder %s exists; this branch adds no recordings' % language_folders[0])
 

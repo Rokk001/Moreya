@@ -3,12 +3,15 @@ class names), config/social-names.cfg (epithets, hometowns, age jokes) and confi
 the language packages. Checked:
   * the keys of the language files are exactly the keys the game derives from the tables (SocialData::makeTextKey,
     NameGroup::getDisplay*, DungeonbookQuirks::getDisplayText) and the 31 texts of the social code (social.code.*),
-    counted per type, in German and in English;
-  * the English text of every key is the text of the table (R1.6: no wording changes), the German text exists, is not
-    empty, has the same placeholders and no control characters;
-  * German has as many different texts as English in every pool of the social texts and names (the generator draws
-    another text when two are the same, so a language must not merge two entries); the quirks have a fixed number;
-  * the longest German biography fits into the 160 bytes of SocialGenerator::MAX_BIO_LENGTH;
+    counted per type, in every language of the game (game_languages.LANGUAGES: English, German and every further
+    language);
+  * the English text of every key is the text of the table (R1.6: no wording changes), the text of every other
+    language exists, is not empty, has the same placeholders and no control characters;
+  * every language has as many different texts as English in every pool of the social texts and names (the generator
+    draws another text when two are the same, so a language must not merge two entries); the quirks have a fixed number
+    per language (EXPECTED_DISTINCT_QUIRKS);
+  * the longest biography of every language fits into the 160 characters (UTF-8 code points) of
+    SocialGenerator::MAX_BIO_LENGTH;
   * both files are valid UTF-8; the tables themselves stay as they are (plain ASCII, checked by check_social_data.py).
 Expected values are counted once for this branch (see the constants).
 
@@ -25,6 +28,8 @@ import sys
 repo = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
+sys.path.insert(0, str(repo / 'source/tests'))
+import game_languages  # noqa: E402
 
 # Entries counted once for this branch: the lines of social-texts.cfg per key type (ClassName is not here: it belongs to
 # the creature class names), the pool entries of social-names.cfg and the lines of dungeonbook-quirks.cfg
@@ -35,6 +40,12 @@ EXPECTED_QUIRKS = 4678
 # Some tags that differ only in a spelling (gray/grey, blond/blonde) or in a dropped helper word (image)
 # give the same German remark. The choice of the remarks uses the texts of the table, so this does not change it.
 EXPECTED_DISTINCT_GERMAN_QUIRKS = 4490
+# Different quirk remarks of every language but English, counted once by the branch of the language (one line each,
+# kept apart by empty lines like game_languages.LANGUAGES)
+EXPECTED_DISTINCT_QUIRKS = {
+    'de': EXPECTED_DISTINCT_GERMAN_QUIRKS,
+
+}
 # The texts of the social code (CreaturePosts room names and relationship states, fallbacks of SocialGenerator): the
 # English text is the text the code showed before the language files
 CODE_TEXTS = {
@@ -177,6 +188,11 @@ def language_texts(code):
     return None
 
 
+# The generator counts the bio limit in characters (UTF-8 code points), the same unit as this check
+generator = (repo / 'source/social/SocialGenerator.cpp').read_text(encoding='utf-8')
+check('if(countCharacters(bio) <= MAX_BIO_LENGTH)' in generator and 'profile.mBio = cutCharacters(bio, MAX_BIO_LENGTH);' in generator,
+      'SocialGenerator::makeProfile counts the bio limit in characters')
+
 if not content_packages.has_content(repo):
     content_packages.unchecked('check_social_languages', ['social, name and quirk texts of the language packages'])
 else:
@@ -202,7 +218,7 @@ else:
     check(len(table) == EXPECTED_TOTAL, 'two entries of the tables have the same key')
 
     languages = {}
-    for code in ('en', 'de'):
+    for code in ['en'] + [code for code in game_languages.codes() if code != 'en']:
         entries = language_texts(code)
         check(entries is not None, 'language package %s is missing' % code)
         if entries is None:
@@ -212,43 +228,49 @@ else:
         check(set(mine) == set(table), 'language %s: %d of %d keys differ from the keys of the tables (e.g. %s)' % (
             code, len(set(mine) ^ set(table)), len(table), sorted(set(mine) ^ set(table))[:3]))
 
-    if 'en' in languages and 'de' in languages:
+    if 'en' in languages:
         for key, fixed in sorted(table.items()):
             english = languages['en'].get(key)
-            german = languages['de'].get(key)
-            if english is None or german is None:
-                continue
-            check(english == fixed, 'language en: %s is not the text of the table' % key)
-            check(german.strip() != '', 'language de: %s is empty' % key)
-            check(placeholders(german) == placeholders(english), 'key %s: German and English have different placeholders' % key)
-        # A pool keeps as many different texts in German as in English
+            if english is not None:
+                check(english == fixed, 'language en: %s is not the text of the table' % key)
         pools = {}
         for key in table:
             pool = key.rsplit('.', 1)[0] if key.startswith('social.') else 'quirk'
             pools.setdefault(pool, []).append(key)
-        for pool, keys in sorted(pools.items()):
-            english_count = len(set(languages['en'].get(key) for key in keys))
-            german_count = len(set(languages['de'].get(key) for key in keys))
-            if pool == 'quirk':
-                check(german_count == EXPECTED_DISTINCT_GERMAN_QUIRKS, 'pool quirk: %d different German texts, expected %d' %
-                      (german_count, EXPECTED_DISTINCT_GERMAN_QUIRKS))
-                continue
-            check(german_count == english_count, 'pool %s: %d different German texts for %d English texts' %
-                  (pool, german_count, english_count))
-        # The longest German bio, with the longest German text in every slot, fits the limit
         bio_keys = [key for key in table if key.startswith('social.bio.')]
+        for code in sorted(set(languages) - {'en'}):
+            name = 'German' if code == 'de' else code
+            for key in sorted(table):
+                english = languages['en'].get(key)
+                text = languages[code].get(key)
+                if english is None or text is None:
+                    continue
+                check(text.strip() != '', 'language %s: %s is empty' % (code, key))
+                check(placeholders(text) == placeholders(english),
+                      'key %s: %s and English have different placeholders' % (key, name))
+            # A pool keeps as many different texts in every language as in English
+            for pool, keys in sorted(pools.items()):
+                english_count = len(set(languages['en'].get(key) for key in keys))
+                count = len(set(languages[code].get(key) for key in keys))
+                if pool == 'quirk':
+                    expected = EXPECTED_DISTINCT_QUIRKS.get(code)
+                    check(count == expected, 'pool quirk: %d different %s texts, expected %s' % (count, name, expected))
+                    continue
+                check(count == english_count, 'pool %s: %d different %s texts for %d English texts' %
+                      (pool, count, name, english_count))
 
-        def longest(prefix):
-            values = [languages['de'][key] for key in table if key.startswith(prefix) and key in languages['de']]
-            return max(values, key=lambda value: len(value.encode('utf-8'))) if values else ''
-        slots = {'quirk': longest('social.quirk.')}
-        for key in bio_keys:
-            text = languages['de'].get(key, '')
-            for slot in placeholders(text):
-                slots.setdefault(slot, 'x' * 24)
-            filled = re.sub(r'\{([^{}]*)\}', lambda match: slots[match.group(1)], text)
-            check(len(filled.encode('utf-8')) <= MAX_BIO_LENGTH, 'German bio %s is longer than %d bytes with the longest quirk' %
-                  (key, MAX_BIO_LENGTH))
+            # The longest bio of the language, with its longest text in every slot, fits the limit
+            def longest(prefix):
+                values = [languages[code][key] for key in table if key.startswith(prefix) and key in languages[code]]
+                return max(values, key=len) if values else ''
+            slots = {'quirk': longest('social.quirk.')}
+            for key in bio_keys:
+                text = languages[code].get(key, '')
+                for slot in placeholders(text):
+                    slots.setdefault(slot, 'x' * 24)
+                filled = re.sub(r'\{([^{}]*)\}', lambda match: slots[match.group(1)], text)
+                check(len(filled) <= MAX_BIO_LENGTH, '%s bio %s is longer than %d characters with the longest quirk' %
+                      (name, key, MAX_BIO_LENGTH))
         print('social texts: %d entries per language checked' % len(table))
 
 for failure in failures:

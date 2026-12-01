@@ -22,7 +22,9 @@ from the git config key protectedcontent.terms. Besides terms (one per line, "#"
 it may contain lines "path: <prefix>" that name blocked path prefixes and lines
 "word: <term>" whose term only matches as a whole word (case-insensitive; no letter, digit
 or underscore directly before or after it). Lines without a prefix match as substrings, as
-before. An older copy of this script that does not know "word:" reads the whole line as a
+before. The texts of the further languages are matched as written and also folded to plain Latin
+letters (accents removed, Cyrillic transliterated), so a name written with accents or in Cyrillic
+letters is found by its Latin term. An older copy of this script that does not know "word:" reads the whole line as a
 substring that practically never occurs, so it blocks nothing extra. If the term list is
 not configured, missing or empty the push is blocked as well (fail safe).
 
@@ -43,6 +45,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 
 ZERO_SHA = "0" * 40
 
@@ -172,15 +175,40 @@ def find_terms(cwd, explicit_path):
     return terms, None
 
 
+# Cyrillic letters in plain Latin letters (the usual transliteration of Russian)
+CYRILLIC_TO_LATIN = {
+    "\u0430": "a", "\u0431": "b", "\u0432": "v", "\u0433": "g", "\u0434": "d", "\u0435": "e", "\u0451": "e",
+    "\u0436": "zh", "\u0437": "z", "\u0438": "i", "\u0439": "y", "\u043a": "k", "\u043b": "l", "\u043c": "m",
+    "\u043d": "n", "\u043e": "o", "\u043f": "p", "\u0440": "r", "\u0441": "s", "\u0442": "t", "\u0443": "u",
+    "\u0444": "f", "\u0445": "kh", "\u0446": "ts", "\u0447": "ch", "\u0448": "sh", "\u0449": "shch",
+    "\u044a": "", "\u044b": "y", "\u044c": "", "\u044d": "e", "\u044e": "yu", "\u044f": "ya",
+}
+
+
+def fold_to_latin(text):
+    """Return the lower-case text with its accents removed and its Cyrillic letters transliterated."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    plain = plain.replace("\u0142", "l").replace("\u00df", "ss").replace("\u00f8", "o")
+    return "".join(CYRILLIC_TO_LATIN.get(c, c) for c in plain)
+
+
 def find_term(text, terms):
-    """Return the first term that occurs in text (case-insensitive), or None."""
+    """Return the first term that occurs in text (case-insensitive, also in the text folded to plain Latin
+    letters), or None."""
     lowered = text.lower()
+    variants = [lowered]
+    if not lowered.isascii():
+        folded = fold_to_latin(lowered)
+        if folded != lowered:
+            variants.append(folded)
     for term in terms:
-        if isinstance(term, WordTerm):
-            if term.pattern.search(lowered):
+        for variant in variants:
+            if isinstance(term, WordTerm):
+                if term.pattern.search(variant):
+                    return term
+            elif term in variant:
                 return term
-        elif term in lowered:
-            return term
     return None
 
 
@@ -199,22 +227,29 @@ def credits_text(tip, cwd):
 
 
 def is_covered_by_credits(path, credits):
-    """Return True if the credits text names the file, one of its folders or a matching pattern."""
+    """Return True if the credits text names the file, one of its folders or a matching pattern. A file of a
+    content package (packages/<package>/<path>) may also be named by its path inside the package, as the CREDITS
+    of the content repository lists the files below the heading of their package."""
+    candidates = [path]
+    inside = re.match(r"^packages/[^/]+/(.+)$", path)
+    if inside:
+        candidates.append(inside.group(1))
     tokens = re.split(r"[\s`,;()\[\]<>\"']+", credits)
     for token in tokens:
         token = token.strip()
         if token == "":
             continue
-        if token == path:
-            return True
-        if "/" in token and not any(c in token for c in "*?["):
-            if path.startswith(token.rstrip("/") + "/"):
+        for candidate in candidates:
+            if token == candidate:
                 return True
-        if any(c in token for c in "*?["):
-            if fnmatch.fnmatch(path, token):
-                return True
-            if "/" not in token and fnmatch.fnmatch(os.path.basename(path), token):
-                return True
+            if "/" in token and not any(c in token for c in "*?["):
+                if candidate.startswith(token.rstrip("/") + "/"):
+                    return True
+            if any(c in token for c in "*?["):
+                if fnmatch.fnmatch(candidate, token):
+                    return True
+                if "/" not in token and fnmatch.fnmatch(os.path.basename(candidate), token):
+                    return True
     return False
 
 
@@ -578,6 +613,13 @@ def self_test():
                                 "" if expected else "not "))
         if find_term("xxzzterm", word_terms) is None:
             failures.append("substring term must match inside words")
+        # the texts of the further languages: Cyrillic and accented spellings of a term
+        for text, expected in (("\u0417\u043e\u0440\u043a", True), ("\u0410 \u0437\u043e\u0440\u043a!", True),
+                               ("\u0437\u043e\u0440\u043a\u043c\u0438\u0434", False),
+                               ("Z\u00f6rk", True), ("\u4e2d\u6587", False)):
+            if (find_term(text, word_terms) is not None) != expected:
+                failures.append("folded word term on %r must %smatch" % (text,
+                                "" if expected else "not "))
         word_file = os.path.join(tempfile.gettempdir(), "odp-word-terms-selftest.txt")
         with open(word_file, "w") as handle:
             handle.write("word: Zork\nplain\n")
@@ -631,6 +673,16 @@ def self_test():
         one_commit_scenario("media with directory",
                             {"snd/a.ogg": b"OggS", "CREDITS": "snd/ - own, CC0\n"},
                             "add sound", terms, False)
+        one_commit_scenario("package media with package credits",
+                            {"packages/core-gui/gui/fonts/F.otf": b"OTTO",
+                             "CREDITS": "packages/core-gui/ (fonts)\ngui/fonts/F.otf  Owner  SIL OFL 1.1\n"},
+                            "add font", terms, False)
+        one_commit_scenario("package media without credits",
+                            {"packages/core-gui/gui/fonts/F.otf": b"OTTO", "CREDITS": "other\n"},
+                            "add font", terms, True, "CREDITS")
+        one_commit_scenario("language line in Cyrillic",
+                            {"packages/lang-ru/texts/menus.txt": "menu.x=\u0417\u043e\u0440\u043a\n".encode("utf-8")},
+                            "add Russian texts", [WordTerm("zork")], True, "added line")
 
         work, git, commit_files, base = new_repo()
         git("branch", "-q", "newbranch")
