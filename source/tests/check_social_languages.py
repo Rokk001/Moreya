@@ -45,6 +45,24 @@ EXPECTED_DISTINCT_GERMAN_QUIRKS = 4490
 EXPECTED_DISTINCT_QUIRKS = {
     'de': EXPECTED_DISTINCT_GERMAN_QUIRKS,
 
+    'zh-Hans': 4552,
+
+    'zh-Hant': 4478,
+
+    'ru': 4369,
+
+    'es': 4424,
+
+    'fr': 4483,
+
+    'pt-BR': 4444,
+
+    'ja': 4451,
+
+    'pl': 4467,
+
+    'it': 4602,
+
 }
 # The texts of the social code (CreaturePosts room names and relationship states, fallbacks of SocialGenerator): the
 # English text is the text the code showed before the language files

@@ -24,23 +24,23 @@ LANGUAGES = [
 
     ('en', 'English', True),
 
-    ('zh-Hans', '简体中文', False),
+    ('zh-Hans', '简体中文', True),
 
-    ('zh-Hant', '繁體中文', False),
+    ('zh-Hant', '繁體中文', True),
 
-    ('ru', 'Русский', False),
+    ('ru', 'Русский', True),
 
-    ('es', 'Español', False),
+    ('es', 'Español', True),
 
-    ('fr', 'Français', False),
+    ('fr', 'Français', True),
 
-    ('pt-BR', 'Português (Brasil)', False),
+    ('pt-BR', 'Português (Brasil)', True),
 
-    ('ja', '日本語', False),
+    ('ja', '日本語', True),
 
-    ('pl', 'Polski', False),
+    ('pl', 'Polski', True),
 
-    ('it', 'Italiano', False),
+    ('it', 'Italiano', True),
 ]
 
 #: The own font file of the game (gui/fonts of the public tree)
