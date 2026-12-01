@@ -21,7 +21,8 @@ Static part, always:
   * the settings have no keeper voice: no KeeperVoice in the settings layout, the settings window, the config and
     the default user config.
 With the content present:
-  * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it) hold, for every
+  * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it,
+    lang-es) hold, for every
     family, exactly the files <moment>_1.ogg to
     <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
   * every other language package of the game (source/tests/game_languages.py) holds no recording, so the keeper
@@ -35,7 +36,7 @@ With the content present:
 
 Fixed expected values, counted once for this branch: the 60 moments K01 to K60 with their families and line counts
 (3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language, in German, English,
-Russian, French, Polish and Italian), EXPECTED_CASES test cases
+Russian, French, Polish, Italian and Spanish), EXPECTED_CASES test cases
 with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine, EXPECTED_COMBINED_SITES calls of
 fireKeeperLines.
 
@@ -62,9 +63,9 @@ EXPECTED_CASES = 9
 EXPECTED_KEEPER_LINE_SITES = 41
 EXPECTED_COMBINED_SITES = 2
 #: The languages with their own keeper recordings; every other language of the game plays the English lines
-KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it')
+KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es')
 #: The languages with a text and a state column in the overview table after German and English, in column order
-TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it')
+TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es')
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
