@@ -22,7 +22,7 @@ Static part, always:
     the default user config.
 With the content present:
   * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it,
-    lang-es) hold, for every
+    lang-es, lang-pt-br) hold, for every
     family, exactly the files <moment>_1.ogg to
     <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
   * every other language package of the game (source/tests/game_languages.py) holds no recording, so the keeper
@@ -36,7 +36,7 @@ With the content present:
 
 Fixed expected values, counted once for this branch: the 60 moments K01 to K60 with their families and line counts
 (3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language, in German, English,
-Russian, French, Polish, Italian and Spanish), EXPECTED_CASES test cases
+Russian, French, Polish, Italian, Spanish and Brazilian Portuguese), EXPECTED_CASES test cases
 with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine, EXPECTED_COMBINED_SITES calls of
 fireKeeperLines.
 
@@ -63,9 +63,9 @@ EXPECTED_CASES = 9
 EXPECTED_KEEPER_LINE_SITES = 41
 EXPECTED_COMBINED_SITES = 2
 #: The languages with their own keeper recordings; every other language of the game plays the English lines
-KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es')
+KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es', 'pt-BR')
 #: The languages with a text and a state column in the overview table after German and English, in column order
-TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es')
+TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es', 'pt-BR')
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
@@ -311,7 +311,7 @@ def check_content():
     """The recordings of the language packages, their CREDITS rows and the overview table."""
     started = time.monotonic()
     found = content_packages.packages(ROOT)
-    if any('lang-' + language not in found for language in KEEPER_LANGUAGES):
+    if any(game_languages.package_name(language) not in found for language in KEEPER_LANGUAGES):
         content_packages.unchecked('check_keeper_lines', ['keeper recordings, CREDITS rows and overview table'])
         return
     expected_files = set()
@@ -323,19 +323,19 @@ def check_content():
         check(not recordings, '%s: %d recordings, expected none (the keeper speaks English in this language)'
               % (game_languages.package_name(language), len(recordings)))
     for language in KEEPER_LANGUAGES:
-        package = Path(found['lang-' + language])
+        package = Path(found[game_languages.package_name(language)])
         recordings = sorted(path.relative_to(package).as_posix() for path in (package / 'sounds').rglob('*.ogg'))
         wanted = sorted('%s/%s/%s_%d.ogg' % (KEEPER_FOLDER, family, moment, index)
                         for moment, family, count in MOMENTS for index in range(1, count + 1))
-        check(recordings == wanted, 'lang-%s: %d recordings, expected the %d files of MOMENTS'
-              % (language, len(recordings), len(wanted)))
+        check(recordings == wanted, '%s: %d recordings, expected the %d files of MOMENTS'
+              % (game_languages.package_name(language), len(recordings), len(wanted)))
         expected_files.update(Path(name).name for name in wanted)
 
     credits_path = Path(campaign_packages.content_folder(ROOT)).parent / 'CREDITS'
     credits = credits_path.read_text(encoding='utf-8') if credits_path.is_file() else ''
     check(credits != '', 'the CREDITS of the content repository is found')
     for language in KEEPER_LANGUAGES:
-        section = credits[credits.find('packages/lang-%s/ (' % language):]
+        section = credits[credits.find('packages/%s/ (' % game_languages.package_name(language)):]
         for moment, family, _ in MOMENTS:
             row = re.search(r'^%s/%s/%s_\*\.ogg\s+(.*)$' % (re.escape(KEEPER_FOLDER), family, moment), section, re.M)
             check(row is not None and 'AI-generated with ElevenLabs' in row.group(1)
