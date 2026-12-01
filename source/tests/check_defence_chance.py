@@ -266,7 +266,7 @@ for skeleton in ('Adventurer', 'Cultist', 'DwarfWarrior', 'Gnome', 'Goblin', 'Kn
     assert b'WeaponParry' in data and b'Idle' in data and b'Attack1' in data, skeleton
 content_packages.unchecked('check_defence_chance', absent_skeletons)
 
-# The Goblin's own knife (KnifeGoblin, a copy of the Knife since 2026-11-30, in the left hand) is explicitly a dagger.
+# The Goblin's own knife (KnifeGoblin, a copy of the Knife since 2026-11-30, in the right hand since 2026-12-01) is explicitly a dagger.
 # Mirror the explicit server type set to verify its configured parry chance.
 def mirror_is_parry_weapon(weapon_type):
     return weapon_type in ('sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'scepter', 'spear', 'polearm')
@@ -275,8 +275,8 @@ def mirror_is_parry_weapon(weapon_type):
 if HAS_VALUES:
     creatures_cfg = read('config/creatures.cfg')
     goblin = re.search(r'\[Creature\]\s*\n\s+Name\s+Goblin\s*\n(.*?)\[/Creature\]', creatures_cfg, re.S).group(1)
-    assert re.search(r'^\s+WeaponSpawnL\s+KnifeGoblin\s*$', goblin, re.M)
-    assert not re.search(r'^\s+WeaponSpawnR\s+(?!none)\S+', goblin, re.M)
+    assert re.search(r'^\s+WeaponSpawnR\s+KnifeGoblin\s*$', goblin, re.M)
+    assert not re.search(r'^\s+WeaponSpawnL\s+(?!none)\S+', goblin, re.M)
     equipment = re.search(r'\[Equipment\]\s*\n\s+Name\s+KnifeGoblin\s*\n(.*?)\[/Equipment\]',
                           read('config/equipments.cfg'), re.S).group(1)
     knife_mesh = re.search(r'MeshName\s+(\S+)', equipment).group(1)

@@ -28,8 +28,8 @@ UNCHANGED = {
     # the Dark Elf holds its own dagger in both hands, the Elf its own bow (2026-11-30)
     'DarkElf': ('DarkElfDagger', 'DarkElfDagger'), 'Elf': ('none', 'ElfBow'),
     # Own weapons taken out of the creature meshes onto the weapon bones (plan 11.3, 2026-11-30): the Goblin's knife
-    # sits in the left hand, the Paladin's mace beside his shield, the Defender's halberd replaces the Guard Blade
-    'Goblin': ('none', 'KnifeGoblin'), 'Paladin': ('PaladinMace', 'PaladinShield'),
+    # sits in the right hand (Mario 2026-12-01: the Goblin is right-handed), the Paladin's mace beside his shield, the Defender's halberd replaces the Guard Blade
+    'Goblin': ('KnifeGoblin', 'none'), 'Paladin': ('PaladinMace', 'PaladinShield'),
     'Defender': ('DefenderHalberd', 'none'),
 }
 # The creatures that fought without a weapon and now hold their own weapon in the right hand (plan 11.3, 2026-11-30)
