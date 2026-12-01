@@ -21,22 +21,24 @@ Static part, always:
   * the settings have no keeper voice: no KeeperVoice in the settings layout, the settings window, the config and
     the default user config.
 With the content present:
-  * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it,
-    lang-es, lang-pt-br) hold, for every
-    family, exactly the files <moment>_1.ogg to
+  * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it, lang-es,
+    lang-pt-br, lang-zh-hans, lang-zh-hant, lang-ja) hold, for every family, exactly the files <moment>_1.ogg to
     <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
-  * every other language package of the game (source/tests/game_languages.py) holds no recording, so the keeper
-    speaks English in that language; a language gets its keeper recordings together with its line in
-    KEEPER_LANGUAGES;
+    lang-zh-hans and lang-zh-hant hold the same Mandarin recordings, byte for byte (the voice lookup goes from the
+    chosen language straight to English);
+  * every language of the game (source/tests/game_languages.py) is one of KEEPER_LANGUAGES, so the keeper speaks
+    every language of the game;
   * the CREDITS of the content repository has one row per family and language, marked "AI-generated with ElevenLabs"
     and "All rights reserved";
   * the overview table KEEPER-LINES.md next to the English files names every file exactly once with the German and
     English text and their state, then a text and a state column for every language of TABLE_LANGUAGES in that
-    order, every state "approved", and no file that does not exist.
+    order (one Mandarin Chinese column for zh-Hans and zh-Hant), every state "approved", and no file that does not
+    exist.
 
 Fixed expected values, counted once for this branch: the 60 moments K01 to K60 with their families and line counts
 (3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language, in German, English,
-Russian, French, Polish, Italian, Spanish and Brazilian Portuguese), EXPECTED_CASES test cases
+Russian, French, Polish, Italian, Spanish, Brazilian Portuguese, Mandarin Chinese (zh-Hans and zh-Hant) and
+Japanese), EXPECTED_CASES test cases
 with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine, EXPECTED_COMBINED_SITES calls of
 fireKeeperLines.
 
@@ -62,10 +64,13 @@ START = time.monotonic()
 EXPECTED_CASES = 9
 EXPECTED_KEEPER_LINE_SITES = 41
 EXPECTED_COMBINED_SITES = 2
-#: The languages with their own keeper recordings; every other language of the game plays the English lines
-KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es', 'pt-BR')
+#: The languages with their own keeper recordings: every language of the game
+KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'zh-Hant', 'ja')
+#: Languages that hold the same recordings as another language: (language, language with the same files)
+SHARED_RECORDINGS = (('zh-Hant', 'zh-Hans'),)
 #: The languages with a text and a state column in the overview table after German and English, in column order
-TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es', 'pt-BR')
+#: (zh-Hans stands for the Mandarin recordings of zh-Hans and zh-Hant)
+TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'ja')
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
@@ -316,12 +321,16 @@ def check_content():
         return
     expected_files = set()
     for language in game_languages.codes():
-        if language in KEEPER_LANGUAGES or game_languages.package_name(language) not in found:
-            continue
-        package = Path(found[game_languages.package_name(language)])
-        recordings = sorted(path.relative_to(package).as_posix() for path in (package / 'sounds').rglob('*.ogg'))
-        check(not recordings, '%s: %d recordings, expected none (the keeper speaks English in this language)'
-              % (game_languages.package_name(language), len(recordings)))
+        check(language in KEEPER_LANGUAGES, '%s has keeper recordings (KEEPER_LANGUAGES)' % language)
+    for language, original in SHARED_RECORDINGS:
+        shared = Path(found[game_languages.package_name(language)])
+        source = Path(found[game_languages.package_name(original)])
+        names = ['%s/%s/%s_%d.ogg' % (KEEPER_FOLDER, family, moment, index)
+                 for moment, family, count in MOMENTS for index in range(1, count + 1)]
+        same = all((shared / name).is_file() and (source / name).is_file()
+                   and (shared / name).read_bytes() == (source / name).read_bytes() for name in names)
+        check(same, '%s holds the same keeper recordings as %s' % (game_languages.package_name(language),
+                                                                    game_languages.package_name(original)))
     for language in KEEPER_LANGUAGES:
         package = Path(found[game_languages.package_name(language)])
         recordings = sorted(path.relative_to(package).as_posix() for path in (package / 'sounds').rglob('*.ogg'))
