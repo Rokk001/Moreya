@@ -19,10 +19,10 @@ ASSIGNMENTS = {
     'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'BasicSword',
     'Skeleton': 'SkeletonSword', 'Wizard': 'Staff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
     'RunelordDwarf': 'BasicHammer', 'Priestess': 'Staff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
-    'Vampire': 'VampireDagger',
+    'Vampire': 'VampireDagger', 'Goblin': 'KnifeGoblin',
 }
 UNCHANGED = {
-    'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'), 'Goblin': ('Knife', 'none'),
+    'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
     'Knight': ('RustySword', 'RustyShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
     'DwarfWarrior': ('BasicHammerDwarfWarrior', 'RustyShield'), 'Paladin': ('none', 'RustyShield'),
     'DarkElf': ('Knife', 'Knife'), 'Elf': ('none', 'Bow'),
@@ -32,7 +32,7 @@ UNARMED = ('Monk', 'Hunter', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet
            'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'ShadowLord')
 TYPES = {
     'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood'), 1),
-    'dagger': (('Knife', 'RitualDagger', 'VampireDagger'), 1),
+    'dagger': (('Knife', 'RitualDagger', 'VampireDagger', 'KnifeGoblin'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('Staff', 'StaffLich', 'LizardManStaff'), 2), 'bow': (('Bow',), 2),
     'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),

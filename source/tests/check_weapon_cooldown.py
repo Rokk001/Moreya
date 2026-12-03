@@ -200,12 +200,15 @@ EXPECTED_WEAPON_COOLDOWN = {
     'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1,
     # the blood dagger of the Vampire, its own mesh on the weapon bone
     'VampireDagger': 1,
+    # the knife of the Goblin, its own mesh on the weapon bone
+    'KnifeGoblin': 1,
     'BasicAxeOrc': 2, 'BasicHammerDwarfWarrior': 1, 'StaffLich': 3, 'LizardManStaff': 3, 'SkeletonSword': 2,
     # look-only copies of BasicAxe and Club for the neutral Minotaurus and Zyklop (same values)
     'MinotaurAxe': 3, 'CyclopsClub': 2,
 }
 # Weapons that are part of the creature model and attach no mesh of their own
-EXPECTED_MODEL_WEAPONS = {'Knife': 'Goblin', 'ZivPick': 'Ziv', 'DefenderWeapon': 'Defender'}
+# The Goblin holds its own knife mesh KnifeGoblin since 2026-12-03; the model knife Knife stays with the Dark Elf (one per hand)
+EXPECTED_MODEL_WEAPONS = {'Knife': 'DarkElf', 'ZivPick': 'Ziv', 'DefenderWeapon': 'Defender'}
 # Cooldown in turns at level 1 per creature skill (melee: from the weapon if one is carried)
 # Roster change (CREATURE-ROSTER W4a): the new types take the cooldown of the attack line of their wage class (melee 2, wage class 400
 # melee 4, ranged 3) or the larger one of their weapon; the Dark Elf fights in melee, the Gnome throws from a distance
@@ -316,13 +319,16 @@ if WITH_CONTENT:
     # Every creature carries what its model shows: the model weapons attach nothing, the pickaxe is the dwarf tool
     for name, carrier in EXPECTED_MODEL_WEAPONS.items():
         assert equipments[name]['mesh'] == 'none', name
-        assert creatures[carrier]['weapons'] == [name], (carrier, creatures[carrier]['weapons'])
+        assert set(creatures[carrier]['weapons']) == {name}, (carrier, creatures[carrier]['weapons'])
     assert equipments['Pickaxe']['mesh'] == 'DwarfPick.mesh'
     dwarf_pick = data('models/DwarfPick.mesh')
     assert dwarf_pick is None or dwarf_pick.is_file()
     assert creatures['DwarfWorker']['weapons'] == ['Pickaxe']
-    # Evidence from the models: the knife and the Defender weapon are parts of their meshes, the ziv has a pick bone
-    for path, part in (('models/Goblin.mesh', b'GoblinKnife'), ('models/Defender.mesh', b'DefenderWeapon'),
+    # Evidence from the models: the Defender weapon is part of its mesh, the ziv has a pick bone; the Goblin's knife is
+    # its own weapon mesh on the weapon bone
+    assert creatures['Goblin']['weapons'] == ['KnifeGoblin'], creatures['Goblin']['weapons']
+    assert equipments['KnifeGoblin']['mesh'] == 'KnifeGoblin.mesh'
+    for path, part in (('models/Defender.mesh', b'DefenderWeapon'),
                        ('models/Ziv.skeleton', b'Pick')):
         model = data(path)
         assert model is None or part in model.read_bytes(), (path, part)
