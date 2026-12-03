@@ -202,13 +202,17 @@ EXPECTED_WEAPON_COOLDOWN = {
     'VampireDagger': 1,
     # the knife of the Goblin, its own mesh on the weapon bone
     'KnifeGoblin': 1,
+    # the daggers of the Dark Elf, its own mesh on both weapon bones
+    'DarkElfDagger': 1,
     'BasicAxeOrc': 2, 'BasicHammerDwarfWarrior': 1, 'StaffLich': 3, 'LizardManStaff': 3, 'SkeletonSword': 2,
     # look-only copies of BasicAxe and Club for the neutral Minotaurus and Zyklop (same values)
     'MinotaurAxe': 3, 'CyclopsClub': 2,
 }
 # Weapons that are part of the creature model and attach no mesh of their own
-# The Goblin holds its own knife mesh KnifeGoblin since 2026-12-03; the model knife Knife stays with the Dark Elf (one per hand)
-EXPECTED_MODEL_WEAPONS = {'Knife': 'DarkElf', 'ZivPick': 'Ziv', 'DefenderWeapon': 'Defender'}
+# The Goblin holds its own knife mesh KnifeGoblin and the Dark Elf its own daggers DarkElfDagger since 2026-12-03
+EXPECTED_MODEL_WEAPONS = {'ZivPick': 'Ziv', 'DefenderWeapon': 'Defender'}
+# Model weapons that stay in the equipment table but no creature carries any more
+UNCARRIED_MODEL_WEAPONS = {'Knife'}
 # Cooldown in turns at level 1 per creature skill (melee: from the weapon if one is carried)
 # Roster change (CREATURE-ROSTER W4a): the new types take the cooldown of the attack line of their wage class (melee 2, wage class 400
 # melee 4, ranged 3) or the larger one of their weapon; the Dark Elf fights in melee, the Gnome throws from a distance
@@ -328,13 +332,19 @@ if WITH_CONTENT:
     # its own weapon mesh on the weapon bone
     assert creatures['Goblin']['weapons'] == ['KnifeGoblin'], creatures['Goblin']['weapons']
     assert equipments['KnifeGoblin']['mesh'] == 'KnifeGoblin.mesh'
+    # the Dark Elf holds its own dagger mesh in both hands
+    assert set(creatures['DarkElf']['weapons']) == {'DarkElfDagger'}, creatures['DarkElf']['weapons']
+    assert equipments['DarkElfDagger']['mesh'] == 'DarkElfDagger.mesh'
     for path, part in (('models/Defender.mesh', b'DefenderWeapon'),
                        ('models/Ziv.skeleton', b'Pick')):
         model = data(path)
         assert model is None or part in model.read_bytes(), (path, part)
     for name, item in equipments.items():
         if item['mesh'] == 'none':
-            assert name in EXPECTED_MODEL_WEAPONS, name + ' has no mesh but is not a model weapon'
+            assert name in EXPECTED_MODEL_WEAPONS or name in UNCARRIED_MODEL_WEAPONS, name + ' has no mesh but is not a model weapon'
+    for name in UNCARRIED_MODEL_WEAPONS:
+        assert equipments[name]['mesh'] == 'none', name
+        assert all(name not in c['weapons'] for c in creatures.values()), name
     # The goblin no longer carries the short sword (the knife replaces it)
     assert 'ShortSword' not in creatures['Goblin']['weapons']
 

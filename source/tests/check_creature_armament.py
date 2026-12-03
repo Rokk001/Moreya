@@ -25,14 +25,14 @@ UNCHANGED = {
     'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
     'Knight': ('RustySword', 'RustyShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
     'DwarfWarrior': ('BasicHammerDwarfWarrior', 'RustyShield'), 'Paladin': ('none', 'RustyShield'),
-    'DarkElf': ('Knife', 'Knife'), 'Elf': ('none', 'Bow'),
+    'DarkElf': ('DarkElfDagger', 'DarkElfDagger'), 'Elf': ('none', 'Bow'),
     'Defender': ('DefenderWeapon', 'none'),
 }
 UNARMED = ('Monk', 'Hunter', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
            'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'ShadowLord')
 TYPES = {
     'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood'), 1),
-    'dagger': (('Knife', 'RitualDagger', 'VampireDagger', 'KnifeGoblin'), 1),
+    'dagger': (('Knife', 'RitualDagger', 'VampireDagger', 'KnifeGoblin', 'DarkElfDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('Staff', 'StaffLich', 'LizardManStaff'), 2), 'bow': (('Bow',), 2),
     'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
