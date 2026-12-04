@@ -204,6 +204,8 @@ EXPECTED_WEAPON_COOLDOWN = {
     'KnifeGoblin': 1,
     # the daggers of the Dark Elf, its own mesh on both weapon bones
     'DarkElfDagger': 1,
+    # the sword of the Adventurer with the 150 mm grip, its own mesh on the weapon bone (look-only copy of BasicSword)
+    'AdventurerSword': 2,
     'BasicAxeOrc': 2, 'BasicHammerDwarfWarrior': 1, 'StaffLich': 3, 'LizardManStaff': 3, 'SkeletonSword': 2,
     # look-only copies of BasicAxe and Club for the neutral Minotaurus and Zyklop (same values)
     'MinotaurAxe': 3, 'CyclopsClub': 2,
@@ -335,6 +337,9 @@ if WITH_CONTENT:
     # the Dark Elf holds its own dagger mesh in both hands
     assert set(creatures['DarkElf']['weapons']) == {'DarkElfDagger'}, creatures['DarkElf']['weapons']
     assert equipments['DarkElfDagger']['mesh'] == 'DarkElfDagger.mesh'
+    # the Adventurer holds its own sword mesh with the approved 150 mm grip
+    assert creatures['Adventurer']['weapons'] == ['AdventurerSword'], creatures['Adventurer']['weapons']
+    assert equipments['AdventurerSword']['mesh'] == 'AdventurerSword.mesh'
     for path, part in (('models/Defender.mesh', b'DefenderWeapon'),
                        ('models/Ziv.skeleton', b'Pick')):
         model = data(path)

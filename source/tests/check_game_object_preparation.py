@@ -71,7 +71,9 @@ def mesh_exists(name):
 # feature/goblin-knife-grip; was 216)
 # 218 with DarkElfDagger.mesh, the daggers of the Dark Elf as their own weapon mesh (counted on
 # feature/darkelf-dagger-grip; was 217)
-LISTED = 218
+# 219 with AdventurerSword.mesh, the sword of the Adventurer with the 150 mm grip as its own weapon mesh (counted on
+# feature/adventurer-sword-grip; was 218)
+LISTED = 219
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')

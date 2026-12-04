@@ -16,7 +16,7 @@ import private_tools  # noqa: E402
 # Roster change (CREATURE-ROSTER W4a): the equipment column of the roster plan (sections 2-4) with the equipment that exists today;
 # the weapons still missing (mace, spear, cleaver, bombs, throwing spears) are an open item of the content split
 ASSIGNMENTS = {
-    'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'BasicSword',
+    'Troll': 'Club', 'PitDemon': 'Trident', 'Cultist': 'RitualDagger', 'Adventurer': 'AdventurerSword',
     'Skeleton': 'SkeletonSword', 'Wizard': 'Staff', 'Lich': 'StaffLich', 'LizardMan': 'LizardManStaff',
     'RunelordDwarf': 'BasicHammer', 'Priestess': 'Staff', 'Cyclops': 'Club', 'Minotaur': 'BasicAxe',
     'Vampire': 'VampireDagger', 'Goblin': 'KnifeGoblin',
@@ -31,7 +31,7 @@ UNCHANGED = {
 UNARMED = ('Monk', 'Hunter', 'Ghoul', 'Butcher', 'Banshee', 'Witch', 'CaveHornet', 'CrystalGolem',
            'Werewolf', 'Gnoll', 'Gnome', 'Dragon', 'ShadowLord')
 TYPES = {
-    'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'ShortSword', 'Sabre', 'T2SwordGood'), 1),
+    'sword': (('RustySword', 'BasicSword', 'SkeletonSword', 'AdventurerSword', 'ShortSword', 'Sabre', 'T2SwordGood'), 1),
     'dagger': (('Knife', 'RitualDagger', 'VampireDagger', 'KnifeGoblin', 'DarkElfDagger'), 1),
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('Staff', 'StaffLich', 'LizardManStaff'), 2), 'bow': (('Bow',), 2),
@@ -145,7 +145,7 @@ def check_equipment(equipment):
             assert float(item.get(field, '0')) == 0, (name, field)
         assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
     for name in ('BasicSword', 'BasicAxe', 'BasicHammer', 'Staff', 'BasicAxeOrc',
-                 'BasicHammerDwarfWarrior', 'StaffLich', 'LizardManStaff', 'SkeletonSword'):
+                 'BasicHammerDwarfWarrior', 'StaffLich', 'LizardManStaff', 'SkeletonSword', 'AdventurerSword'):
         for field in ('PhysicalDamage', 'PhysicalDamageMin', 'MagicalDamage', 'MagicalDamageMin',
                       'ElementDamage', 'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense'):
             assert float(equipment[name][field]) == 0, (name, field)
@@ -153,7 +153,7 @@ def check_equipment(equipment):
     # plan INGAME-QS-11 K6), which every equipment has
     for name, original in (('BasicAxeOrc', 'HandAxe'), ('BasicHammerDwarfWarrior', 'BasicHammer'), ('StaffLich', 'Staff'),
                            ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club'),
-                           ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'),
+                           ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'), ('AdventurerSword', 'BasicSword'),
                            ('OrcShield', 'RustyShield')):
         expected = dict(equipment[original], Name=name, MeshName=name + '.mesh')
         expected.pop('DisplayName', None)
