@@ -352,6 +352,9 @@ if WITH_CONTENT:
     assert creatures['Paladin']['weapons'] == ['PaladinMace', 'PaladinShield'], creatures['Paladin']['weapons']
     assert equipments['PaladinMace']['mesh'] == 'PaladinMace.mesh'
     assert equipments['PaladinShield']['mesh'] == 'PaladinShield.mesh'
+    # the Dwarf Warrior holds its own hammer in the approved fist and wears its own tower shield
+    assert creatures['DwarfWarrior']['weapons'] == ['BasicHammerDwarfWarrior', 'DwarfWarriorShield'], creatures['DwarfWarrior']['weapons']
+    assert equipments['DwarfWarriorShield']['mesh'] == 'DwarfWarriorShield.mesh'
     for path, part in (('models/Defender.mesh', b'DefenderWeapon'),
                        ('models/Ziv.skeleton', b'Pick')):
         model = data(path)

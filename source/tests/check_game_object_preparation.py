@@ -77,7 +77,9 @@ def mesh_exists(name):
 # their own meshes (counted on feature/knight-sword-shield-grip; was 219)
 # 223 with PaladinMace.mesh and PaladinShield.mesh, the mace and the sun shield of the Paladin as their own meshes
 # (counted on feature/paladin-mace-shield-grip; was 221)
-LISTED = 223
+# 224 with DwarfWarriorShield.mesh, the tower shield of the Dwarf Warrior with one grip bracket as its own mesh
+# (counted on feature/dwarfwarrior-hammer-shield-grip; was 223)
+LISTED = 224
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')

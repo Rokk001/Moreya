@@ -24,7 +24,7 @@ ASSIGNMENTS = {
 UNCHANGED = {
     'Ziv': ('ZivPick', 'none'), 'DwarfWorker': ('Pickaxe', 'none'),
     'Knight': ('KnightSword', 'KnightShield'), 'Orc': ('BasicAxeOrc', 'OrcShield'),
-    'DwarfWarrior': ('BasicHammerDwarfWarrior', 'RustyShield'), 'Paladin': ('PaladinMace', 'PaladinShield'),
+    'DwarfWarrior': ('BasicHammerDwarfWarrior', 'DwarfWarriorShield'), 'Paladin': ('PaladinMace', 'PaladinShield'),
     'DarkElf': ('DarkElfDagger', 'DarkElfDagger'), 'Elf': ('none', 'Bow'),
     'Defender': ('DefenderWeapon', 'none'),
 }
@@ -44,7 +44,7 @@ EXPECTED_TYPES.update({name: ('hammer', 2) for name in ('T2HammerGood', 'T3Hamme
 EXPECTED_TYPES['HandAxe'] = ('axe', 1)
 # The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
-EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield', 'KnightShield', 'PaladinShield')})
+EXPECTED_TYPES.update({name: ('shield', 1) for name in ('RustyShield', 'Roundshield', 'BasicShield', 'OrcShield', 'KnightShield', 'PaladinShield', 'DwarfWarriorShield')})
 EXPECTED_TYPES.update({f'T{tier}Shield{side}': ('shield', 1) for tier in (2, 3, 4) for side in ('Good', 'Evil')})
 # The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
 # the content package creatures, the same for all twelve figures
@@ -155,7 +155,7 @@ def check_equipment(equipment):
                            ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club'),
                            ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'), ('AdventurerSword', 'BasicSword'),
                            ('OrcShield', 'RustyShield'), ('KnightSword', 'RustySword'), ('KnightShield', 'RustyShield'),
-                           ('PaladinShield', 'RustyShield')):
+                           ('PaladinShield', 'RustyShield'), ('DwarfWarriorShield', 'RustyShield')):
         expected = dict(equipment[original], Name=name, MeshName=name + '.mesh')
         expected.pop('DisplayName', None)
         copy = dict(equipment[name])
