@@ -135,8 +135,8 @@ bool findShooterWeapon(const Creature* creature, ShooterWeapon& result)
         if(weapons[i] == nullptr)
             continue;
 
-        std::string mesh = toLower(weapons[i]->getMeshName());
-        if(mesh.find("bow") == std::string::npos)
+        // The configured type decides (plan DROP-ITEMS-ROSTER 11.7), never the mesh name
+        if(weapons[i]->getWeaponType() != "bow")
             continue;
 
         result.mHand = hands[i];
@@ -518,7 +518,7 @@ void startTrail(CreatureReactions& reactions, Creature* attacker)
         if(weapons[i] == nullptr)
             continue;
 
-        if(toLower(weapons[i]->getMeshName()).find("shield") != std::string::npos)
+        if(weapons[i]->getWeaponType() == "shield")
             continue;
 
         std::string name = weaponEntityName(attacker, hands[i]);

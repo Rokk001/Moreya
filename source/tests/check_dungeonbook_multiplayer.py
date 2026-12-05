@@ -144,9 +144,12 @@ assert 'askDungeonbookRoster, true' in window and 'askDungeonbookRoster, false' 
 assert 'getDungeonbookRoster()' in window and 'const std::string keeper = Translation::resolve(entry->keeper);' in window \
     and 'rowValues["keeper"] = keeper;' in window
 # Roster rendering must not require a visible map entity: every page works with the roster entry alone, a creature
-# known on this side only adds its relationships, its mood level, its items and its skill tree (the Skills page)
+# known on this side only adds its relationships, its mood level, its items, its skill tree (the Skills page) and the
+# weapon advantages that act for it (the equipment tile of the values page)
 assert 'getCreature(selected->name)' not in window
-assert window.count('mGameMap.getCreature(') == 6, 'every use of a map entity in the book is one of the six below'
+assert window.count('mGameMap.getCreature(') == 7, 'every use of a map entity in the book is one of the seven below'
+assert ('const Creature* creature = known ? mGameMap.getCreature(entry.name) : nullptr;' in window and
+        'creature == nullptr ? std::string() : creature->describeWeaponAdvantages()' in window)
 # The Skills page of the book (INGAME-QS-12 K7; the skill tree window before) reads the ranks of a known creature and
 # fills nothing when the creature is not known, the book then shows its inventory; the Skills button of the bar can
 # only be used for a known creature with a skill tree

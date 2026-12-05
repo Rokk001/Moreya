@@ -63,8 +63,8 @@ def main():
     fill = function(source("source/entities/Creature.cpp"), "void Creature::fillItemSlotWindows(")
     assert fill.index("item = creature->mEquipment[slot].get()") < fill.index("if(item == nullptr && slot < VISIBLE_ITEM_HAND_SLOTS)")
     assert "slot == 0 ? creature->mWeaponR : creature->mWeaponL" in fill
-    assert "heldWeapon = weapon;" in fill and "item->getImageName(heldWeapon)" in fill
-    assert "Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon)" in fill
+    assert "heldWeapon = weapon;" in fill and "Gui::itemImage(*item, heldWeapon)" in fill
+    assert "Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon, creature)" in fill
 
     # Replace only the world fixture's weapon stand-in with the actual class and actual parser.
     probe = catalogue_fixture()
@@ -103,12 +103,14 @@ int main(int argc, char** argv) {
     check(tooltip.find("Physical damage: 0.14-0.2")!=std::string::npos,"base values retain sub-unit precision");
     check(tooltip.find("Magical damage")==std::string::npos&&tooltip.find(" / ")==std::string::npos,"no line of 0 values");
     check(tooltip.find("Sword")!=std::string::npos&&tooltip.find("KnightSword")==std::string::npos,"display name");
-    check(sword.getImageName(actual)=="Ritter_Ironclad_base","exact-equipment picture before type fallback");
+    // The own Poor picture of the equipment, the base picture of its class while the atlas has not the own one
+    check(sword.getImageName(actual)=="KnightSword_poor","own Poor picture of the equipment");
+    check(sword.getFallbackImageName(actual)=="Ritter_Ironclad_base","exact-equipment picture before type fallback");
     std::stringstream tuned("Name KnightSword [Stats] MeshName KnightSword.mesh WeaponType axe Hands 2 PhysicalDamageMin 0.375 PhysicalDamage 0.625 [/Stats] [/Equipment]");
     std::unique_ptr<Weapon> overrideWeapon(Weapon::load(tuned));
     check(overrideWeapon.get()!=nullptr,"authoritative override parsed");
     check(sword.describe(&map,overrideWeapon.get()).find("0.375-0.625")!=std::string::npos,"actual held values override global config");
-    check(sword.getImageName(overrideWeapon.get())=="Ork_Ironclad_base","actual held class controls fallback image");
+    check(sword.getFallbackImageName(overrideWeapon.get())=="Ork_Ironclad_base","actual held class controls fallback image");
     ItemInstance rare; rare.mDefinitionId="Skelett_Slayer"; rare.mQuality=Quality::rare;
     rare.mBonuses.push_back(std::make_pair("Damage%",12.3));
     check(rare.getImageName()=="Skelett_Slayer_rare","rolled picture retained");
@@ -116,7 +118,7 @@ int main(int argc, char** argv) {
 '''
     for name in sorted(defaults):
         probe += '\n    { ItemInstance item; item.mDefinitionId="' + name + '"; const Weapon* weapon=ConfigManager::getSingleton().getWeapon(item.mDefinitionId);\n'
-        probe += '      check(weapon!=nullptr,"default exists"); const std::string image=item.getImageName(weapon);\n'
+        probe += '      check(weapon!=nullptr,"default exists"); const std::string image=item.getFallbackImageName(weapon);\n'
         probe += '      check(cleanFile(std::string(argv[1])+"/gui/Items.imageset").find("name=\\\""+image+"\\\"")!=std::string::npos,"default picture in atlas");\n'
         # The tooltip names the actual default by its display name, never by the internal name (plan INGAME-QS-11 K6)
         probe += '      check(item.describe(&map,weapon).find(weapon->getDisplayName())!=std::string::npos,"actual default name");\n'

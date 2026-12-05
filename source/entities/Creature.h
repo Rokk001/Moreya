@@ -33,6 +33,7 @@
 #include "eventsystem/Subject.h"
 #include "game/CreatureAppearance.h"
 #include "entities/ItemInstance.h"
+#include "entities/ItemAdvantages.h"
 
 
 #include <Ogre.h>
@@ -678,14 +679,34 @@ public:
     bool breakSoulCrystal(std::unique_ptr<ItemInstance>& item);
     //! \brief Rates rolled bonuses with configured weights and identifies worthwhile crystals.
     double rateItem(const ItemInstance& item) const;
+    //! \brief The facts the weapon advantage rules need about this creature as a wearer: its class and the skill
+    //! paths in which it has at least one skill point (the free pre-skill rank not counted).
+    ItemAdvantages::Wearer getItemWearer() const;
+    //! \brief The item lines whose advantages can act for this creature now: every worn item line with its quality and,
+    //! while no weapon item is worn, the creature's own weapon (the first weapon item line of its class, as Poor).
+    std::vector<std::pair<const ItemDefinition*, Quality>> getAdvantageItems() const;
+    //! \brief The creature advantage of the worn weapon for a bonus kind: its value when the weapon worn (or the own
+    //! weapon held while no weapon item is worn) belongs to this creature's class, else 0.
+    double getCreatureAdvantageBonus(const std::string& kind) const;
+    //! \brief The factor (1 + percent / 100) of the tree advantages of the worn items on a skill of a skilled path.
+    double getTreeAdvantageFactor(const std::string& skillId) const;
+    //! \brief The part of a passive stat that the tree advantages of the worn items add to the passive skills of that
+    //! stat: rank value times the advantage percent / 100, for skilled paths only.
+    double getTreeAdvantagePassive(const std::string& stat) const;
+    //! \brief The weapon power of the weapon the creature fights with (plan DROP-ITEMS-ROSTER 11.3f): the factor of the
+    //! quality of its worn weapon item, of Poor for its own weapon in the hand, 1 without a weapon.
+    double getWeaponPower() const;
+    //! \brief The weapon power on one use (normal attacks, damage skills, heals, work) when it acts on that use for the
+    //! creature's skill group (ItemAdvantages::weaponPowerApplies), else 1.
+    double getWeaponPowerFor(ItemAdvantages::WeaponPowerUse use) const;
+    //! \brief The weapon advantages that act now, as one line for the Dungeonbook values page (empty when none).
+    std::string describeWeaponAdvantages() const;
     //! \brief Accepts an owned instance, equipping upgrades outside combat and retaining or dropping overflow.
     bool acceptItem(std::unique_ptr<ItemInstance> item, bool equip = true);
     //! \brief Equips carried upgrades outside combat, retaining items below their level gate.
     void decideEquipment();
     //! \brief Drops eligible rolled items on knockout or all held items on death.
     void dropItems(bool dead);
-    //! \brief Unregisters held Epics when this creature permanently leaves the map.
-    void unregisterHeldEpics();
     //! \brief Adds the mood points of a merchant deal or keeper gift to the stored mood.
     void addMerchantMood(double points);
     //! \brief Returns carried gold including the fractional proceeds retained by the existing gold helper.
@@ -2321,8 +2342,6 @@ private:
     std::array<std::unique_ptr<ItemInstance>, 4> mInventory;
     //! \brief Prevents repeated knockout drops until the creature stands up again.
     bool mKoDroppedThisFight = false;
-    //! \brief Prevents an exiting creature and its later destructor from unregistering the same Epic twice.
-    bool mHeldEpicsUnregistered = false;
     //! \brief Multipliers of running potion effects, keyed by their independent effect objects.
     std::map<const CreatureEffect*, std::pair<std::string, double>> mPotionContributions;
     //! \brief Owner-only active potion contributions received from the server, without effect-object pointers.

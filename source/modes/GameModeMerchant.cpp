@@ -77,8 +77,9 @@ class MerchantImageItem : public CEGUI::ListboxTextItem
 public:
     //! \brief Retains image names while the existing list owns the item and its tooltip.
     MerchantImageItem(const ItemInstance& item, uint32_t index) : CEGUI::ListboxTextItem("", index),
-        mImage(index == 0 ? "" : "ItemImages/" + item.getImageName()), mFrame("OpenDungeonsIcons/ItemFrame" + qualityName(item.mQuality)),
-        mQualityColour(ItemInstance::getQualityColour(item.mQuality)) {}
+        mImage(index == 0 ? "" : Gui::itemImage(item, nullptr)), mFrame("OpenDungeonsIcons/ItemFrame" + qualityName(item.mQuality)),
+        mQualityColour(ItemInstance::getQualityColour(item.mQuality)),
+        mFrameTint(static_cast<CEGUI::argb_t>(std::stoul(ItemInstance::getFrameTint(item.mQuality), nullptr, 16))) {}
     //! \brief The colour of the item's quality, for the frame of its item card tooltip.
     const std::string& getQualityColour() const { return mQualityColour; }
     //! \brief Fits the 76-design-pixel slot height to the registered window's actual scale.
@@ -97,8 +98,11 @@ public:
         colours.setAlpha(alpha);
         if(CEGUI::ImageManager::getSingleton().isDefined(mImage))
             CEGUI::ImageManager::getSingleton().get(mImage).render(buffer, area, clipper, colours);
+        // The Common frame shows the quality green (plan DROP-ITEMS-ROSTER 11.8)
+        CEGUI::ColourRect frameColours(mFrameTint);
+        frameColours.setAlpha(alpha);
         if(CEGUI::ImageManager::getSingleton().isDefined(mFrame))
-            CEGUI::ImageManager::getSingleton().get(mFrame).render(buffer, area, clipper, colours);
+            CEGUI::ImageManager::getSingleton().get(mFrame).render(buffer, area, clipper, frameColours);
     }
 private:
     //! \brief ItemImages entry for the actual quality or potion.
@@ -107,6 +111,8 @@ private:
     std::string mFrame;
     //! \brief Colour of the item's quality (ARGB hex).
     std::string mQualityColour;
+    //! \brief The colour the quality frame image is drawn with (the quality green on the neutral Common frame).
+    CEGUI::argb_t mFrameTint;
 };
 
 // History remains a transport field; the page displays only stock and settings.
@@ -273,7 +279,7 @@ bool GameMode::refreshMerchantSelection(const CEGUI::EventArgs&)
         if(entry.first == mMerchantPendingId)
         {
             const double price = entry.second.getPrice(mGameMap);
-            confirmation->getChild("Item")->setProperty("Image", "ItemImages/" + entry.second.getImageName());
+            confirmation->getChild("Item")->setProperty("Image", Gui::itemImage(entry.second, nullptr));
             confirmation->getChild("Name")->setText(Gui::toCeguiText(entry.second.getDisplayName(mGameMap)));
             confirmation->getChild("Price")->setText(Helper::toString(price));
             confirmation->getChild("OK")->setEnabled(player != nullptr && player->getSeat() != nullptr && player->getSeat()->getGold() >= price);

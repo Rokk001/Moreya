@@ -33,7 +33,7 @@ CrystalGolem 100 16 61.5 Melee 0 0 8.88 11.85 0 0 1.0149
 Cyclops 100 16 61.5 Melee 0 0 9.21 11.52 0 0 0.7911
 DarkElf 100 16 52.3 Melee 6.77 9.48 0 0 0 0 0.4855
 Elf 100 16 61.5 MissileLaunch 0 0 0 0 10.89 14.58 1.1088
-Gnoll 100 16 61.5 MissileLaunch 0 0 0 0 9.68 12.91 0.7789
+Gnoll 100 16 61.5 MissileLaunch 9.68 12.91 0 0 0 0 0.7789
 Goblin 100 16 61.5 Melee 8.82 11.77 0 0 0 0 1.0216
 Hunter 100 16 61.5 Melee 9.29 13.27 0 0 0 0 0.9902
 Werewolf 100 16 61.5 Melee 0 0 6.85 9.42 0 0 0.8267

@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import content_packages  # noqa: E402
 
 CHANNELS = ("Physical", "Magical", "Element")
+# The weapon types that parry, as DefenceChance::isParryWeaponType (plan DROP-ITEMS-ROSTER 11.7)
+PARRY_WEAPON_TYPES = ("sword", "axe", "dagger", "club", "mace", "hammer", "spear")
 MAX_LEVEL = 30
 DUEL_LIMIT = 5000
 GROUP_LIMIT = 20000
@@ -141,8 +143,14 @@ class Roster:
                 result.append(name)
         return result
 
-    # Apply level curves, typed item bonuses and melee recovery damage compensation.
-    def unit(self, name, level=1):
+    # The weapon power of a quality ("Poor", "Common", "Rare", "Epic") from global.cfg (plan DROP-ITEMS-ROSTER 11.3f).
+    def weapon_power(self, quality):
+        return float(self.global_values["WeaponPower" + quality])
+
+    # Apply level curves, typed item bonuses and melee recovery damage compensation. With a weapon power (the factor of
+    # the quality of the weapon the creature holds, plan DROP-ITEMS-ROSTER 11.3f) the line damage is multiplied by it and
+    # the weapons add no fixed damage; without one (power None) the model of today's game.
+    def unit(self, name, level=1, power=None, armed_all=False):
         level = max(1, min(MAX_LEVEL, level))
         fields = self.creatures[name][0]
         attack, old_start, range_start = self.attack(name)
@@ -156,8 +164,14 @@ class Roster:
             old = float(attack[old_start + 2 * i]) + float(attack[old_start + 2 * i + 1])
             lo = float(attack[range_start + 2 * i]) if len(attack) >= range_start + 6 else old
             hi = float(attack[range_start + 2 * i + 1]) if len(attack) >= range_start + 6 else old
-            minimum.append(lo * multiplier(level, "damage") + sum(self.number(item, channel + "DamageMin", self.number(item, channel + "Damage")) for item in items))
-            maximum.append(hi * multiplier(level, "damage") + sum(self.number(item, channel + "Damage") for item in items))
+            if power is None:
+                minimum.append(lo * multiplier(level, "damage") + sum(self.number(item, channel + "DamageMin", self.number(item, channel + "Damage")) for item in items))
+                maximum.append(hi * multiplier(level, "damage") + sum(self.number(item, channel + "Damage") for item in items))
+            else:
+                # A creature without any weapon has no weapon power
+                held = power if armed_all or any(item.get("WeaponType", [""])[0] != "shield" for item in items) else 1.0
+                minimum.append(lo * multiplier(level, "damage") * held)
+                maximum.append(hi * multiplier(level, "damage") * held)
             defense.append(combat_stat(self.number(fields, channel + "Defense"), self.number(fields, channel + "Def/Level"), level, "damage") + sum(self.number(item, channel + "Defense") for item in items))
         melee = attack[0] == "Melee"
         weapon_cooldowns = [self.number(item, "CooldownNbTurns") for item in items if self.number(item, "CooldownNbTurns") > 0]
@@ -170,20 +184,16 @@ class Roster:
         cooldown = max(1, cooldown * (1 - COOLDOWN_REDUCTION_PER_LEVEL * (level - 1))) if cooldown else 0
         parry = 0
         shield = False
+        # The avoidance kind follows the equipment (plan DROP-ITEMS-ROSTER 11.6): a shield blocks, a parry weapon
+        # parries, every other creature dodges; the avoidance field of creatures.cfg no longer decides it
+        has_parry_weapon = False
         for item in items:
+            # The configured WeaponType decides, never the mesh name (plan DROP-ITEMS-ROSTER 11.7)
             weapon_type = item.get("WeaponType", [""])[0]
-            if not weapon_type:
-                mesh = item.get("MeshName", [""])[0].lower()
-                weapon_type = "sword"
-                for legacy_type, words in (("shield", ("shield",)), ("bow", ("bow",)), ("axe", ("axe",)),
-                                           ("hammer", ("hammer", "mace")), ("spear", ("spear", "lance", "pike")),
-                                           ("dagger", ("dagger", "knife")), ("staff", ("staff",))):
-                    if any(word in mesh for word in words):
-                        weapon_type = legacy_type
-                        break
             if weapon_type == "shield":
                 shield = True
-            elif weapon_type in ("sword", "axe", "dagger", "club", "mace", "hammer", "scepter", "spear", "polearm"):
+            elif weapon_type in PARRY_WEAPON_TYPES:
+                has_parry_weapon = True
                 base = self.number(item, "ParryBase", float(self.global_values["ParryBase"]))
                 step = self.number(item, "ParryPerLevel", float(self.global_values["ParryPerLevel"]))
                 cap = self.number(item, "ParryMax", float(self.global_values["ParryMax"]))
@@ -192,7 +202,7 @@ class Roster:
                     tuple(minimum), tuple(maximum), tuple(defense),
                     combat_stat(self.number(fields, "AttackRating", 300), 0, level, "attack") + sum(self.number(item, "AttackRating") for item in items),
                     combat_stat(self.number(fields, "DefenseRating", 100), 0, level, "defense") + sum(self.number(item, "DefenseRating") for item in items),
-                    cooldown, melee, fields.get("Avoidance", ["none"])[0], shield, parry)
+                    cooldown, melee, "block" if shield else ("parry" if has_parry_weapon else "dodge"), shield, parry)
 
     # Evaluate exactly one configured avoidance type after a landed hit.
     def avoidance_chance(self, target, melee):
@@ -476,13 +486,28 @@ class SkillCatalog:
 # Run the fights of the attribute model for the creatures of one repository checkout.
 class World:
     # Load the catalog and the fighter list of a roster; all numbers are read from the roster's configuration.
-    def __init__(self, roster):
+    # weapon_quality ("Poor", "Common", "Rare", "Epic") gives every creature a weapon of that quality with its weapon
+    # power (plan DROP-ITEMS-ROSTER 11.3f); None keeps the model of today's game.
+    def __init__(self, roster, weapon_quality=None, armed_all=False):
         self.roster = roster
+        self.weapon_quality = weapon_quality
+        self.armed_all = armed_all
+        self.power = roster.weapon_power(weapon_quality) if weapon_quality else None
         self.catalog = SkillCatalog(roster.root)
         self.names = roster.fighters()
         self.wage = {name: roster.number(roster.creatures[name][0], "FeeBase") for name in self.names}
         self.cache = {}
         self.glob = {key: float(value) for key, value in roster.global_values.items() if re.fullmatch(r"-?[0-9.]+", value)}
+
+    # True when a creature type holds a weapon (a spawn equipment that is not a shield); it then has a weapon power.
+    def holds_weapon(self, name):
+        if self.armed_all:
+            return True
+        for hand in ("L", "R"):
+            item = self.field(name, "WeaponSpawn" + hand)
+            if item and self.roster.equipment[item][0].get("WeaponType", [""])[0] != "shield":
+                return True
+        return False
 
     # One text field of a creature type ("none" and a missing key give None).
     def field(self, name, key):
@@ -521,7 +546,7 @@ class World:
     # The plain unit of a type at a level with critical chance and mana pool (attribute levels equal the level).
     def base_unit(self, name, level):
         level = max(1, min(MAX_LEVEL, level))
-        plain = self.roster.unit(name, level)
+        plain = self.roster.unit(name, level, self.power, self.armed_all)
         values = {f.name: getattr(plain, f.name) for f in dataclasses.fields(plain)}
         group = self.field(name, "SkillGroup")
         mana_max = (self.stat(name, "Mana") + self.stat(name, "ManaPerLevel") * (level - 1)) * self.stat(name, "ManaPerPoint")
@@ -715,8 +740,24 @@ class World:
         casts = []
         dots = []
         flurries = []
+        # The weapon power on the skills (plan DROP-ITEMS-ROSTER 11.3f, as ItemAdvantages::weaponPowerApplies and
+        # weaponPowerScalesSkill): damage skills of the damage groups, heals of healers and tanks, the defence buffs of
+        # tanks, the auras and debuffs of supporters; durations are not multiplied
+        held = self.power if self.power is not None and self.holds_weapon(name) else 1.0
+        damage_power = held if group in ("warrior", "skirmisher", "marksman", "mage") else 1.0
+        heal_power = held if group in ("healer", "tank") else 1.0
+        buff_power = held if group in ("tank", "supporter") else 1.0
         for (skill, kind, value, cooldown, duration, cost), sustain in zip(eff, sustain_of):
             uptime = min(1.0, duration / cooldown) * sustain
+            if buff_power != 1.0:
+                if group == "supporter" and kind in ("AURA_ALLY StrengthChange", "MARK"):
+                    value = 1 + (value - 1) * buff_power
+                elif group == "supporter" and kind == "DEBUFF Weak":
+                    value = max(0.0, 1 - (1 - value) * buff_power)
+                elif kind in DEFENSE_KINDS and (group == "tank" or kind == "AURA_ALLY Defense"):
+                    value = value * buff_power
+                elif group == "supporter" and kind == "CURSE_DOT":
+                    value = value * buff_power
             if kind in ("BUFF_SELF StrengthChange", "AURA_ALLY StrengthChange"):
                 dmgk *= 1 + (value - 1) * uptime
             elif kind in DEFENSE_KINDS:
@@ -729,9 +770,9 @@ class World:
                 average, channel = self.cast_base(kind, skill["baseline"])
                 hit = SKILL_HIT if kind in ("GRENADE", "GUIDEDBOLT", "CHAIN_LIGHTNING") else 1.0
                 area = kind in ("HAILSTORM", "GASCLOUD")
-                casts.append([average * value * dm, sustain / cooldown, channel, hit, area])
+                casts.append([average * value * dm * damage_power, sustain / cooldown, channel, hit, area])
             elif kind in DOT_KINDS:
-                dots.append([value * dm, sustain / cooldown, ABSOLUTE, 1.0, False])
+                dots.append([value * dm * damage_power, sustain / cooldown, ABSOLUTE, 1.0, False])
             elif kind == "FLURRY":
                 flurries.append((value[0] * sustain / cooldown, value[1]))
             elif kind == "STRIKE":
@@ -741,7 +782,7 @@ class World:
             elif kind == "FREEZE":
                 enemy_turnloss += 28 * value / cooldown * sustain
             elif kind in HEAL_KINDS:
-                heal_pt += value / 100 * minhp * multiplier(level, "damage") / cooldown * sustain
+                heal_pt += value / 100 * minhp * multiplier(level, "damage") * heal_power / cooldown * sustain
             elif kind == "DRAIN":
                 share = value / 100 * base.hp / cooldown * sustain
                 drain_dpt += share
@@ -795,7 +836,9 @@ class World:
             average, _, channel = shot
             unskilled = self.apply(name, level, 0, base, False)[0]
             passives = sum(u.maximum) / max(1e-9, sum(unskilled.maximum)) if skills_on else 1.0
-            per_shot = average * multiplier(level, "damage") * passives * (1 + u.crit / 100)
+            # The kept second missile attack is a normal attack: the weapon power of every class acts on it
+            held = self.power if self.power is not None and self.holds_weapon(name) else 1.0
+            per_shot = average * multiplier(level, "damage") * passives * (1 + u.crit / 100) * held
             extras["casts"].append([per_shot, extras["shot_rate"], channel, SKILL_HIT, False])
         self.cache[key] = (u, extras)
         return self.cache[key]
@@ -981,13 +1024,66 @@ def world_rule_one(world):
 
 
 # Compare any checkout's configuration using reproducible command-line parameters.
+# The weapon qualities compared per level by weapon_power_compare: today's game (no weapon power), every creature with
+# its own Poor weapon, and with the best quality the level may wear (Common from 1, Rare from 10, Epic from 20).
+WEAPON_POWER_CASES = {1: (None, "Poor", "Common"), 10: (None, "Poor", "Rare"), 20: (None, "Poor", "Epic"),
+                      30: (None, "Poor", "Epic")}
+
+
+# The fight comparison before going live with the weapon power (plan DROP-ITEMS-ROSTER 11.3f) at the levels 1, 10, 20
+# and 30, each case with and without the new values: the mean fight length in seconds of two equal creatures, the
+# class win shares (one creature against two of half its wage, as world_class_means) and, for a better weapon, the win
+# share of a creature with it against the same creature with its Poor weapon. Template 0 from level 10 on, no skills
+# at level 1 (as world_verify).
+def weapon_power_compare(roster, fights=40, armed_all=False):
+    crit_multiplier = float(roster.global_values["CritDamageMultiplier"])
+    rng = random.Random(20261129)
+    worlds = {quality: World(roster, quality, armed_all) for quality in (None, "Poor", "Common", "Rare", "Epic")}
+    result = {}
+    for level, qualities in WEAPON_POWER_CASES.items():
+        template = -1 if level == 1 else 0
+        row = {}
+        for quality in qualities:
+            world = worlds[quality]
+            units = {name: world.unit(name, level, template) for name in world.names}
+            lengths = [skill_fight(roster, crit_multiplier, units[name], units[name], 1, fights, rng)[1]
+                       for name in world.names]
+            wins = {}
+            for wage in (100, 200, 400):
+                shares = [skill_fight(roster, crit_multiplier, units[a], units[b], 2, fights, rng)[0]
+                          for a in world.names if world.wage[a] == wage
+                          for b in world.names if world.wage[b] == wage // 2]
+                wins[wage] = round(statistics.mean(shares), 3) if shares else None
+            case = {"fight_seconds": round(statistics.mean(lengths) / TURNS_PER_SECOND, 1), "class_wins": wins}
+            if quality not in (None, "Poor"):
+                poor = worlds["Poor"]
+                case["edge_vs_poor"] = round(statistics.mean(
+                    skill_fight(roster, crit_multiplier, units[name], poor.unit(name, level, template), 1, fights, rng)[0]
+                    for name in world.names), 3)
+            if quality == "Poor":
+                today = worlds[None]
+                case["edge_vs_today"] = round(statistics.mean(
+                    skill_fight(roster, crit_multiplier, units[name], today.unit(name, level, template), 1, fights, rng)[0]
+                    for name in world.names), 3)
+            row[quality or "today"] = case
+        result[level] = row
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--fights", type=int, default=150)
     parser.add_argument("--group-fights", type=int, default=60)
+    parser.add_argument("--weapon-power", action="store_true",
+                        help="compare fights at the levels 1, 10, 20 and 30 with and without the weapon power")
     args = parser.parse_args()
+    if args.weapon_power:
+        roster = Roster(args.repo)
+        print(json.dumps({"as_configured": weapon_power_compare(roster),
+                          "every_creature_armed": weapon_power_compare(roster, armed_all=True)}, indent=2))
+        return
     print(json.dumps(evaluate(Roster(args.repo), args.seed, args.fights, args.group_fights), indent=2))
 
 

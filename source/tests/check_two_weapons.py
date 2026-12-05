@@ -71,9 +71,10 @@ def field(block, key):
 def weapon_kind(weapon_type):
     """Use the equipment type rather than guessing from a mesh."""
     mesh = weapon_type.lower()
-    for kind, parts in (('Shield', ('shield',)), ('Bow', ('bow',)), ('Axe', ('axe',)), ('Hammer', ('club', 'hammer', 'mace', 'scepter')),
-                        ('Spear', ('spear', 'polearm', 'javelin')), ('Dagger', ('dagger', 'throwing', 'claw')),
-                        ('Staff', ('staff', 'orb'))):
+    for kind, parts in (('Shield', ('shield',)), ('Bow', ('bow',)), ('Bomb', ('bomb',)), ('Axe', ('axe',)),
+                        ('Hammer', ('club', 'hammer', 'mace')),
+                        ('Spear', ('spear',)), ('Dagger', ('dagger', 'fist')),
+                        ('Staff', ('staff',))):
         if mesh in parts:
             return kind
     return 'Sword'

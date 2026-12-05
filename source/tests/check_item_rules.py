@@ -1,7 +1,7 @@
-"""Compile actual catalogue, rolling, rating, outfitting and item-loss code against bounded world fixtures.
+"""Compile actual catalogue, rolling, rating, Poor equipment and item-loss code against bounded world fixtures.
 
 This check compiles C++; do not execute it during a compilation-free feature window.
-Quality expectations interpolate the approved level-one and level-thirty endpoints exactly.
+The outfit rule of arriving creatures and the weapon advantages are checked by check_weapon_advantages.py.
 The catalogue (config/items.cfg, config/potions.cfg) and the atlas gui/Items.imageset live in content packages (found
 through scripts/content_packages.py); without the content the rules probe is named as not checked and only the entity
 lookup probe runs. The probe reads the atlas from the path the check resolves for it.
@@ -117,16 +117,8 @@ struct RoomAlchemyLab:Room {
 };
 '''
     checks = r'''
-//! \brief Counts all actual held item and potion instances after a production arrival roll.
-std::pair<uint32_t,uint32_t> heldCounts(const Creature& creature) {
-    uint32_t items=0,potions=0;
-    for(const std::unique_ptr<ItemInstance>& item:creature.mEquipment) if(item.get()!=nullptr) ++items;
-    for(const std::unique_ptr<ItemInstance>& item:creature.mInventory) if(item.get()!=nullptr&&!item->isGhostGood()) { if(item->mPotionId.empty()) ++items; else ++potions; }
-    for(const std::unique_ptr<ItemInstance>& item:creature.mPotionSlots) if(item.get()!=nullptr) ++potions;
-    for(const std::unique_ptr<ItemInstance>& item:creature.dropped) if(item.get()!=nullptr&&!item->isGhostGood()) { if(item->mPotionId.empty()) ++items; else ++potions; }
-    return std::make_pair(items,potions);
-}
-//! \brief Runs fixed-seed roll, ownership, affinity and the approved drop probabilities and armed arrival flow.
+//! \brief Runs fixed-seed roll, ownership, affinity and Poor equipment rules; the outfit rule and the weapon
+//! advantages are checked by check_weapon_advantages.
 int main(int argc,char** argv) { try {
     check(argc==2,"repository argument"); GameMap map; Seat seat; loadCatalogue(argv[1],map);
     for(uint32_t rank=0;rank<4;++rank) {
@@ -156,8 +148,9 @@ int main(int argc,char** argv) { try {
     check(wearer.rateItem(*own)>wearer.rateItem(*other),"actual rating prefers primary path for identical bonuses");
     std::unique_ptr<ItemInstance> first=map.rollItem(Quality::epic,"head","","Slayer");
     std::unique_ptr<ItemInstance> second=map.rollItem(Quality::epic,"head","","Slayer");
-    check(first.get()!=nullptr&&second.get()!=nullptr&&first->mQuality==Quality::epic&&first->mEpicSerial>0,"first unique Epic");
-    check(second->mQuality==Quality::rare&&second->mDefinitionId==first->mDefinitionId,"registered Epic line falls back to Rare");
+    check(first.get()!=nullptr&&second.get()!=nullptr&&first->mQuality==Quality::epic&&first->mEpicSerial>0,"first Epic");
+    // Epics are not unique per map any more (plan DROP-ITEMS-ROSTER 11.3f): the second roll is an Epic with its own serial
+    check(second->mQuality==Quality::epic&&second->mEpicSerial>first->mEpicSerial,"a second Epic of the same rolls stays Epic");
     Creature victim(&map,&seat); victim.mEquipment[2]=ItemInstance::create(*primary,Quality::common);
     victim.mEquipment[3]=ItemInstance::createPoor("armour"); victim.mInventory[0]=ItemInstance::create(*alternate,Quality::rare);
     victim.mPotionSlots[0]=ItemInstance::createPotion("healing_small");
@@ -172,7 +165,10 @@ int main(int argc,char** argv) { try {
         &&poorSword->getDisplayName(&map)!=sword.name&&poorShield->getDisplayName(&map)!=shield.name,"Poor spawn equipment names");
     check(poorSword->getPrice(&map)==20&&poorShield->getPrice(&map)==20,"Poor spawn equipment price");
     for(const ItemInstance* poor:{poorSword.get(),poorShield.get()}) {
-        const std::string image=poor->getImageName(); check(image.size()>5&&image.substr(image.size()-5)=="_base","Poor weapon uses base image");
+        // A Poor weapon or shield shows its own Poor picture; the base picture of its class stays the fallback while
+        // the atlas does not have the own one (plan DROP-ITEMS-ROSTER section 8)
+        check(poor->getImageName()==poor->mDefinitionId+"_poor","Poor weapon shows its own Poor picture");
+        const std::string image=poor->getFallbackImageName(); check(image.size()>5&&image.substr(image.size()-5)=="_base","Poor weapon falls back to the base image");
         const ItemDefinition* imageLine=map.getItemDefinition(image.substr(0,image.size()-5));
         const Weapon* equipment=ConfigManager::getSingleton().getWeapon(poor->mDefinitionId);
         check(imageLine!=nullptr&&imageLine->getWeaponClass()==equipment->getWeaponType()&&
@@ -196,30 +192,6 @@ int main(int argc,char** argv) { try {
     wearer.definition.mRoomAffinity.clear(); wearer.definition.mRoomAffinity.push_back(CreatureRoomAffinity(RoomType::herbGarden,100,1));
     wearer.definition.mRoomAffinity.push_back(CreatureRoomAffinity(RoomType::alchemyLab,90,1));
     check(garden.hasOpenCreatureSpot(&wearer)&&laboratory.hasOpenCreatureSpot(&wearer),"positive affinity control can work");
-    // Expected flows use the approved chance per slot and exact quality endpoints.
-    const double expectedFlows[5][3]={{1,.36,.31},{5,.40,.35},{10,.45,.40},{20,1.10,.50},{30,1.95,.60}};
-    for(const double* expected:expectedFlows) {
-        const uint32_t level=static_cast<uint32_t>(expected[0]); uint32_t qualities[4]={0,0,0,0},items=0,potions=0,armedItems=0,armedPotions=0;
-        for(uint32_t roll=0;roll<100000;++roll) {
-            ++qualities[static_cast<size_t>(heroQuality(level))];
-            map.mEpicRegistry.clear(); Creature arrival(&map,&seat); arrival.mLevel=level; arrival.resizePotionSlots();
-            ItemDrops::outfit(arrival,"hero"); const std::pair<uint32_t,uint32_t> held=heldCounts(arrival); items+=held.first; potions+=held.second;
-            map.mEpicRegistry.clear(); Creature armed(&map,&seat); armed.mLevel=level; armed.resizePotionSlots(); armed.mWeaponR=&sword; armed.mWeaponL=&shield;
-            ItemDrops::outfit(armed,"hero"); const std::pair<uint32_t,uint32_t> armedHeld=heldCounts(armed); armedItems+=armedHeld.first; armedPotions+=armedHeld.second;
-        }
-        const double progress=(level-1)/29.0;
-        const double linear[4]={.60+(.02-.60)*progress,.35+(.17-.35)*progress,
-            .04+(.62-.04)*progress,.01+(.19-.01)*progress};
-        for(size_t rank=0;rank<4;++rank)
-            check(std::abs(qualities[rank]/100000.0-linear[rank])<.01,"actual quality roll follows exact endpoint interpolation");
-        check(std::abs(items/100000.0-expected[1])<.01,"actual hero outfit item flow");
-        check(std::abs(potions/100000.0-expected[2])<.01,"actual hero outfit potion flow");
-        check(std::abs(armedItems/100000.0-expected[1])<.01,"armed Poor weapon and shield rolls preserve full item flow");
-        check(std::abs(armedPotions/100000.0-expected[2])<.01,"armed hero potion flow");
-        // Report every seeded flow count so optimized and unoptimized probes can be compared exactly.
-        std::cout<<"item-flow "<<level<<" "<<qualities[0]<<" "<<qualities[1]<<" "<<qualities[2]<<" "<<qualities[3]
-                 <<" "<<items<<" "<<potions<<" "<<armedItems<<" "<<armedPotions<<"\n";
-    }
     std::cout<<"item production rules passed\n";
 } catch(const std::exception& error) { std::cerr<<"FAIL: "<<error.what()<<"\n";return 1; }
 }

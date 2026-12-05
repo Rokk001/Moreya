@@ -366,26 +366,27 @@ def check_source():
                      r'def1->getWeaponType\(\) != def2->getWeaponType\(\)', writer), \
         'Explicit type overrides must survive a changed mesh on an inherited legacy definition'
     fallback = body(weapon, 'std::string Weapon::getWeaponType() const')
-    assert 'if(!mWeaponType.empty())' in fallback and 'return mWeaponType;' in fallback
-    for keyword in ('shield', 'bow', 'axe', 'hammer', 'mace', 'spear', 'lance', 'pike', 'dagger', 'knife', 'staff'):
-        assert 'mesh.find("' + keyword + '")' in fallback, keyword
+    # The configured WeaponType decides, never the mesh name (plan DROP-ITEMS-ROSTER 11.7)
+    assert 'return mWeaponType;' in fallback and 'mesh' not in fallback.lower()
+    for name in ('source/render/WeaponTrail.cpp', 'source/render/CreatureWeaponVisuals.cpp'):
+        assert 'getMeshName()).find(' not in read(name) and 'mesh.find("' not in read(name), name
     reaction = body(read('source/render/CreatureCombatReactions.cpp'), 'std::string weaponKind(')
     assert 'weapon->getWeaponType()' in reaction and 'getMeshName' not in reaction
     actual = {}
     for condition, kind in re.findall(r'if\((.*?)\)\s*return "(\w+)";', reaction):
         for name in re.findall(r'type == "(\w+)"', condition):
             actual[name] = kind
-    expected = {'axe': 'Axe', 'shield': 'Shield', 'bow': 'Bow',
-                'club': 'Hammer', 'mace': 'Hammer', 'hammer': 'Hammer', 'scepter': 'Hammer',
-                'spear': 'Spear', 'polearm': 'Spear', 'javelin': 'Spear', 'dagger': 'Dagger',
-                'throwing': 'Dagger', 'claw': 'Dagger', 'staff': 'Staff', 'orb': 'Staff'}
+    # The weapon types of the roster (plan DROP-ITEMS-ROSTER 11.3 and 11.7)
+    expected = {'axe': 'Axe', 'shield': 'Shield', 'bow': 'Bow', 'bomb': 'Bomb',
+                'club': 'Hammer', 'mace': 'Hammer', 'hammer': 'Hammer', 'spear': 'Spear',
+                'dagger': 'Dagger', 'fist': 'Dagger', 'staff': 'Staff'}
     assert actual == expected, (actual, expected)
     assert reaction.rstrip().endswith('return "Sword";')
     defence = read('source/entities/DefenceChance.h')
     assert body(defence, 'inline bool isShieldType(').strip() == 'return type == "shield";'
     parry = body(defence, 'inline bool isParryWeaponType(')
     assert set(re.findall(r'type == "(\w+)"', parry)) == {
-        'sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'scepter', 'spear', 'polearm'}
+        'sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'spear'}
     creature = read('source/entities/Creature.cpp')
     assert 'const std::string type = weapons[i]->getWeaponType();' in creature
     assert 'DefenceChance::isShieldType(type)' in creature

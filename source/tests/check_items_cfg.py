@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import content_packages  # noqa: E402
 KINDS = {"Damage%", "MaxHP%", "CritChance", "Defense%", "AttackRating%", "DefenseRating%",
          "MoveSpeed%", "Avoid", "Cooldown%", "DamageAttribute", "Life", "Mana", "ManaCost%",
-         "Wakefulness%", "Dig%", "Claim%", "Carry%"}
+         "Wakefulness%", "Dig%", "Claim%", "Carry%", "MaxMana%"}
 # Path lines per (Group, Path), counted once on the branch feature/weapon-items-content (drop items plan section 11):
 # the head, armour, boots, ring and shield lines of the path plus one creature weapon item per creature that has the
 # path among its four skill trees.
@@ -173,6 +173,7 @@ def main():
         expected = skill_paths[value(block, "SkillGroup")] | {family_paths[value(block, "SkillFamily")]}
         assert set(trees) == expected, (creature, sorted(expected))
     path_counts, unwearable, creature_items = {}, set(), set()
+    skill_ids = {value(skill, "Id") for skill in blocks(read("config/creatureSkills.cfg"), "Skill")}
     identifiers, displays, poor, paths = set(), set(), [], []
     for item in items:
         item_id = value(item, "Id")
@@ -234,6 +235,10 @@ def main():
             for bonus in bonuses:
                 kind, low, high = bonus.split()
                 assert kind in KINDS and float(low) <= float(high), (item_id, bonus)
+            # A skill tree advantage strengthens an existing skill of creatureSkills.cfg by a positive percent
+            for tree_bonus in values(block, "TreeBonus"):
+                skill_id, percent = tree_bonus.split()
+                assert quality != "Poor" and skill_id in skill_ids and float(percent) > 0, (item_id, tree_bonus)
             actual_effects = values(block, "Effect")
             assert len(actual_effects) == {"Poor": 0, "Common": 0, "Rare": 1, "Epic": 2}[quality], item_id
             assert all(effect.split()[0] in effects for effect in actual_effects), item_id

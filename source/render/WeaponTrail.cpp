@@ -90,15 +90,6 @@ struct Trail
 std::vector<Trail> sTrails;
 uint32_t sNextTrailId = 0;
 
-std::string toLower(const std::string& text)
-{
-    std::string result = text;
-    for(std::string::iterator it = result.begin(); it != result.end(); ++it)
-        *it = static_cast<char>(std::tolower(static_cast<unsigned char>(*it)));
-
-    return result;
-}
-
 //! Name of the entity of the weapon in a hand (the same name the weapons are created with)
 std::string weaponEntityName(const Creature* creature, const std::string& hand)
 {
@@ -124,12 +115,11 @@ std::string findStrikingWeapon(const Creature* attacker)
         if(weapons[i] == nullptr)
             continue;
 
-        std::string mesh = toLower(weapons[i]->getMeshName());
-        if((mesh.find("shield") != std::string::npos) || (mesh.find("bow") != std::string::npos) ||
-           (mesh.find("staff") != std::string::npos))
-        {
+        // The configured type decides (plan DROP-ITEMS-ROSTER 11.7): shields, bows, staffs and thrown bombs draw no
+        // swing trail
+        const std::string type = weapons[i]->getWeaponType();
+        if((type == "shield") || (type == "bow") || (type == "staff") || (type == "bomb"))
             continue;
-        }
 
         std::string name = weaponEntityName(attacker, hands[i]);
         if(sceneManager->hasEntity(name) && sceneManager->getEntity(name)->isVisible())

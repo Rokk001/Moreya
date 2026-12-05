@@ -207,7 +207,8 @@ assert '"bow"' in carries and 'crossbow' not in carries
 damage = text('source/entities/CombatDamage.h')
 scale = function(damage, 'inline void scale(')
 assert 'damageMultiplierAt(damageLevel)' in scale and 'getSkillPassive("alldmg%")' in scale
-assert scale.index('damageMultiplierAt(damageLevel)') < damage.index('weapon->getPhysicalDamageMin()')
+# The weapon power multiplies the line damage in place of a fixed weapon damage (plan DROP-ITEMS-ROSTER 11.3f)
+assert 'attacker.getWeaponPowerFor(use)' in scale and 'getPhysicalDamageMin()' not in scale
 melee = text('source/creatureskill/CreatureSkillMeleeFight.cpp')
 assert 'creature->getStrengthLevel(), "dmg%"' in melee.replace(chr(10), ' ').replace('  ', '')
 launch = text('source/creatureskill/CreatureSkillMissileLaunch.cpp')

@@ -110,6 +110,8 @@ struct Gui {
     static void setPlainTooltip(CEGUI::Window* window,const std::string& text){window->setTooltipText(text);window->properties["ItemTooltip"]="0";}
     static void markItemTooltip(CEGUI::Window* window,const std::string& colour,const std::string& area){
         window->properties["ItemTooltip"]="1";window->properties["ItemTooltipColour"]=colour;window->properties["ItemTooltipArea"]=area;}
+    //! \brief The item picture as Gui::itemImage names it, from the fixture's picture name.
+    template<class Item> static std::string itemImage(const Item& item,const void*){return "ItemImages/"+item.getImageName();}
 };
 enum class GhostProduct:unsigned {research=0,mana=1,crystal=2};
 enum class TavernPayer:unsigned {keeper=0,creature=1};
