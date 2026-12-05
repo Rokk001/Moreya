@@ -117,6 +117,8 @@ def compile_and_run(name, probe, optimize=False):
 def catalogue_fixture():
     """Combine the actual definition, instance, price, roll and Epic-registry code with small world services."""
     fixture = r'''
+#include "creatureskill/CreatureSkillTree.h"
+#include "entities/ItemAdvantages.h"
 #include "entities/ItemDefinition.h"
 #include "entities/ItemInstance.h"
 #include "entities/ItemValueLines.h"
@@ -140,6 +142,7 @@ static const uint32_t MAX_LEVEL = 30;
 #include <vector>
 // Retain production log expressions while the fixture supplies no game log service.
 #define OD_LOG_INF(message) static_cast<void>(message)
+#define OD_LOG_ERR(message) static_cast<void>(message)
 //! \brief Supplies unused packet services while stream and gameplay methods run unchanged.
 class ODPacket {
 public:
@@ -252,20 +255,6 @@ struct Weapon {
     //! \brief Supplies neutral base equipment values outside presentation probes.
     double getDefenseRating() const { return 0.0; }
 };
-namespace CreatureSkillTree {
-//! \brief Supplies creature group/family identity to the real drop and rating methods.
-struct TypeInfo { std::string mGroup="tank", mFamily="human"; };
-//! \brief Holds the fixture's real catalogue primary path.
-struct TemplateDef { std::string mPrimary="Ironclad"; };
-//! \brief Supplies world-selected paths; path scoring itself remains production code.
-struct SkillTreeConfig {
-    TemplateDef primary;
-    //! \brief Gives the fixed fixture template used for the primary-path comparison.
-    const TemplateDef* findTemplate(const std::string&, const std::string&) const { return &primary; }
-    //! \brief Supplies the primary path and the family paths of the tank fixture to the actual outfit and rating methods.
-    std::vector<std::string> getPathNames(const TypeInfo& type) const;
-};
-}
 //! \brief Loads the actual catalogue and configured probability/price inputs used by production methods.
 struct ConfigManager {
     std::map<std::string, std::unique_ptr<ItemDefinition>> items;
@@ -302,42 +291,47 @@ struct ConfigManager {
     double getSoulCrystalHeroRareStart() const { return 0.04; }
     //! \brief Returns the configured hero soul crystal chance at the last level.
     double getSoulCrystalHeroRareEnd() const { return 0.62; }
-    //! \brief Returns the fixture path metadata used by production rating and outfit logic.
+    //! \brief Returns the actual skill trees of creatureSkills.cfg used by production rating, advantage and outfit logic.
     const CreatureSkillTree::SkillTreeConfig& getCreatureSkillTree() const { return tree; }
-};
-//! \brief Derives valid fixture paths from real catalogue metadata without reproducing drop selection.
-//! \details A type with a group gets the template primary path (its catalogue lines cover every armed slot of the
-//! fixture) and its family paths; a family-only type gets the family paths alone.
-std::vector<std::string> CreatureSkillTree::SkillTreeConfig::getPathNames(const TypeInfo& type) const {
-    std::set<std::string> paths;
-    if(!type.mGroup.empty()) paths.insert(primary.mPrimary);
-    for(const std::pair<const std::string,std::unique_ptr<ItemDefinition>>& entry:ConfigManager::getSingleton().items) {
-        const ItemDefinition& item=*entry.second; std::string family=item.getPath();
-        for(char& letter:family) letter=static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
-        if(item.getGroup()=="family"&&family==type.mFamily) paths.insert(item.getPath());
+    //! \brief Returns a skill tree value of global.cfg, whatever section the fixture read it in.
+    double skillSetting(const std::string& key) const {
+        for(const std::pair<const std::string,std::map<std::string,double>>& section:settings) {
+            std::map<std::string,double>::const_iterator found=section.second.find(key); if(found!=section.second.end()) return found->second; }
+        throw std::runtime_error("skill tree setting "+key);
     }
-    return std::vector<std::string>(paths.begin(),paths.end());
-}
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getSkillDeviationPoints() const { return skillSetting("SkillDeviationPoints"); }
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getSkillResetMinFollowers() const { return skillSetting("SkillResetMinFollowers"); }
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getSkillTier2UnlockRanks() const { return skillSetting("SkillTier2UnlockRanks"); }
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getSkillTier3UnlockRanks() const { return skillSetting("SkillTier3UnlockRanks"); }
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getSkillTier4MinSpent() const { return skillSetting("SkillTier4MinSpent"); }
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getSkillUnfollowedWeight() const { return skillSetting("SkillUnfollowedWeight"); }
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getAuraAllyMinAllies() const { return skillSetting("AuraAllyMinAllies"); }
+    //! \brief Supplies the skill tree rule values of global.cfg to the actual skill tree code.
+    double getSkeletonArmyRadius() const { return skillSetting("SkeletonArmyRadius"); }
+};
 struct Seat;
 struct Room;
 struct Creature;
 //! \brief Supplies catalogue ownership and the actual per-map Epic registry.
 struct GameMap {
-    std::vector<const ItemDefinition*> mItemDefinitions; std::set<std::string> mEpicRegistry; uint32_t mNextEpicSerial=1;
+    std::vector<const ItemDefinition*> mItemDefinitions; uint32_t mNextEpicSerial=1;
     std::vector<Creature*> creatures; std::vector<Room*> rooms;
     std::map<std::string,uint32_t> merchantPotions,waitingPotions,potionSales;
     //! \brief Looks up an authoritative parsed item definition.
     const ItemDefinition* getItemDefinition(const std::string& id) const { return ConfigManager::getSingleton().getItem(id); }
-    //! \brief Reports whether a unique Epic line already has a holder.
-    bool isEpicRegistered(const std::string& id) const { return mEpicRegistry.count(id)!=0; }
     //! \brief Allocates an isolated serial for fixed-line Epic resolution.
     uint32_t allocateEpicSerial() { return mNextEpicSerial++; }
-    //! \brief Runs the actual production candidate selection and Epic downgrade.
-    std::unique_ptr<ItemInstance> rollItem(Quality quality,const std::string& slot="",const std::string& weaponClass="",const std::string& path="");
-    //! \brief Runs the actual production registration method.
+    //! \brief Runs the actual production candidate selection.
+    std::unique_ptr<ItemInstance> rollItem(Quality quality,const std::string& slot="",const std::string& weaponClass="",const std::string& path="",const std::string& creature="");
+    //! \brief Runs the actual production Epic serial method.
     void registerEpic(const ItemInstance& item);
-    //! \brief Runs the actual production release method.
-    void unregisterEpic(const ItemInstance& item);
     //! \brief Supplies real fixture occupants to production brew selection.
     const std::vector<Creature*>& getCreatures() const { return creatures; }
     //! \brief Supplies fixture room ownership to inventory and merchant methods.
@@ -385,13 +379,17 @@ void loadCatalogue(const std::string& root, GameMap& map) {
             else if(row>>number) cfg.settings[section][key]=number;
         }
     }
-    check(cfg.items.size()==224&&cfg.potions.size()==29,"actual catalogue sizes");
+    check(cfg.items.size()==299&&cfg.potions.size()==29,"actual catalogue sizes");
+    std::stringstream skills(cleanFile(root+"/config/creatureSkills.cfg")); std::string error;
+    check(cfg.tree.load(skills,error),"parse actual skill trees "+error);
 }
 '''
     definitions = cpp("source/entities/ItemDefinition.cpp") + cpp("source/entities/PotionDefinition.cpp")
     definitions += cpp("source/entities/ItemInstance.cpp")
+    # The actual skill tree rules and the weapon advantage rules (std-only translation units)
+    definitions += cpp("source/creatureskill/CreatureSkillTree.cpp") + cpp("source/entities/ItemAdvantages.cpp")
     game_map = source("source/gamemap/GameMap.cpp")
-    for signature in ("std::unique_ptr<ItemInstance> GameMap::rollItem(", "void GameMap::registerEpic(", "void GameMap::unregisterEpic("):
+    for signature in ("std::unique_ptr<ItemInstance> GameMap::rollItem(", "void GameMap::registerEpic("):
         definitions += "\n" + function(game_map, signature)
     return fixture + "\n" + definitions
 
@@ -454,8 +452,12 @@ struct TileData {
 static CreatureRoomAffinity EMPTY_AFFINITY(RoomType::nullRoomType,0,0);
 //! \brief Supplies creature identity while using the actual room-affinity lookup.
 struct CreatureDefinition {
-    std::string group="tank",family="human"; bool worker=false;
+    std::string group="tank",family="human",className="Knight",preSkill="TNK_A1"; bool worker=false;
     std::vector<CreatureRoomAffinity> mRoomAffinity;
+    //! \brief Returns the fixture creature class name the weapon advantages compare with.
+    const std::string& getClassName() const { return className; }
+    //! \brief Returns the fixture pre-skill (its free rank is no skill point).
+    const std::string& getPreSkill() const { return preSkill; }
     //! \brief Returns the fixture skill group.
     const std::string& getSkillGroup() const { return group; }
     //! \brief Returns the fixture family.
@@ -472,14 +474,19 @@ struct Creature {
     uint32_t mLevel=1; bool fighting=false,mKoDroppedThisFight=false,mNeedFireRefresh=false;
     bool frozen=false,wanted=true; double hp=100,mana=50,gold=10000,mood=0; unsigned drinks=0;
     Weapon* mWeaponR=nullptr; Weapon* mWeaponL=nullptr; std::string name="buyer";
-    //! \brief Supplies the template identity consumed by the actual rating function.
-    struct Build {std::string mTemplate="fixture";} mSkillBuild;
+    //! \brief The actual skill state: template 0 of the group (the tank's Ironclad) and the ranks of the probe.
+    CreatureSkillTree::SkillBuild mSkillBuild;
     std::array<std::unique_ptr<ItemInstance>,6> mEquipment;
     std::array<std::unique_ptr<ItemInstance>,4> mInventory;
     std::vector<std::unique_ptr<ItemInstance>> mPotionSlots;
     std::vector<std::unique_ptr<ItemInstance>> dropped;
     //! \brief Creates an empty living holder for a particular keeper.
-    Creature(GameMap* value,Seat* owner):map(value),seat(owner),mDefinition(&definition),mPotionSlots(1){}
+    Creature(GameMap* value,Seat* owner):map(value),seat(owner),mDefinition(&definition),mPotionSlots(1){ mSkillBuild.mTemplate=0; }
+    //! \brief The skill type of the fixture definition, as Creature::getSkillTypeInfo builds it.
+    CreatureSkillTree::TypeInfo getSkillTypeInfo() const {
+        CreatureSkillTree::TypeInfo type; type.mGroup=definition.group; type.mFamily=definition.family; type.mPreSkill=definition.preSkill; return type; }
+    //! \brief The actual skill state of the fixture.
+    const CreatureSkillTree::SkillBuild& getSkillBuild() const { return mSkillBuild; }
     //! \brief Returns the isolated authoritative world.
     GameMap* getGameMap() const { return map; }
     //! \brief Returns the assigned keeper.
@@ -542,6 +549,10 @@ struct Creature {
     bool isItemEquippable(const ItemInstance& item) const;
     //! \brief Uses actual configured bonus and path weights.
     double rateItem(const ItemInstance& item) const;
+    //! \brief Uses the actual weapon power of the worn or held weapon.
+    double getWeaponPower() const;
+    //! \brief Uses the actual weapon power per use of the skill group.
+    double getWeaponPowerFor(ItemAdvantages::WeaponPowerUse use) const;
     //! \brief Uses actual safe equip/store/overflow ownership.
     bool acceptItem(std::unique_ptr<ItemInstance> item,bool equip=true);
     //! \brief Fixture stand-in: these probes never buy soul crystals, the crystal rules have their own check.
@@ -583,7 +594,8 @@ bool GameMap::withdrawFromTreasuries(int32_t amount,Seat* seat) { if(seat->treas
     fixture += "\n" + function(equipment, "bool sameItemPath(")
     fixture += "\n" + function(equipment, "bool isFamilyItemPath(")
     for signature in ("int32_t Creature::getItemEquipmentSlot(", "bool Creature::isItemEquippable(",
-                      "double Creature::rateItem(", "bool Creature::acceptItem(", "void Creature::decideEquipment(", "void Creature::dropItems("):
+                      "double Creature::rateItem(", "bool Creature::acceptItem(", "void Creature::decideEquipment(", "void Creature::dropItems(",
+                      "double Creature::getWeaponPower(", "double Creature::getWeaponPowerFor("):
         fixture += "\n" + function(equipment, signature)
     creature = source("source/entities/Creature.cpp")
     for signature in ("std::unique_ptr<ItemInstance> Creature::setEquipment(", "std::unique_ptr<ItemInstance> Creature::setInventorySlot(",

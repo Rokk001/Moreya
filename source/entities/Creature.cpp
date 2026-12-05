@@ -138,6 +138,7 @@
 #include "network/ODClient.h"
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
+#include "render/BowStringVisuals.h"
 #include "render/CreatureOverlayStatus.h"
 #include "render/CreatureAppearancePicture.h"
 #include "render/CreaturePortrait.h"
@@ -1133,8 +1134,6 @@ Creature::~Creature()
     interruptGhostHunt();
     clearGhostHuntVisuals();
     stopSleepSound();
-    if(getIsOnServerMap())
-        unregisterHeldEpics();
     // The active skills made from the skill tree belong to the creature
     for(CreatureSkill* skill : mTreeSkills)
         delete skill;
@@ -1177,6 +1176,8 @@ void Creature::destroyMeshLocal(NodeType nt)
 {
     clearGhostHuntVisuals();
     stopSleepSound();
+    if(!getIsOnServerMap())
+        BowStringVisuals::destroy(*this);
     destroyMeshWeapons();
     MovableGameEntity::destroyMeshLocal();
     if(getIsOnServerMap())
@@ -2441,7 +2442,8 @@ bool Creature::importItemsFromPacket(ODPacket& packet)
     return true;
 }
 
-//! \brief Returns the sum of the requested bonus across worn slots.
+//! \brief Returns the sum of the requested bonus across worn slots, with the creature advantage of the worn weapon
+//! when that weapon belongs to this creature's class.
 double Creature::getItemBonus(const std::string& kind) const
 {
     double sum = 0.0;
@@ -2450,7 +2452,7 @@ double Creature::getItemBonus(const std::string& kind) const
         if(item.get() != nullptr)
             sum += item->getBonus(kind);
     }
-    return sum;
+    return sum + getCreatureAdvantageBonus(kind);
 }
 
 //! \brief Returns the sum of one special effect across worn slots.
@@ -2488,6 +2490,8 @@ double Creature::getItemAttribute(const std::string& attribute) const
 void Creature::itemsChanged()
 {
     mNeedFireRefresh = true;
+    // The tree advantages of the worn weapon items change the strength of the skill tree skills
+    mTreeSkillsDirty = true;
     if(mDefinition == nullptr)
         return;
     buildStats();
@@ -3043,6 +3047,10 @@ void Creature::update(Ogre::Real timeSinceLastFrame)
     // A sleeping creature snores with the own loop of its class
     if(!getIsOnServerMap())
         updateSleepSound();
+
+    // The bow string follows the pulling hand of an archer with the key BowDraw, and its arrow lies on it
+    if(!getIsOnServerMap())
+        BowStringVisuals::update(*this, static_cast<double>(timeSinceLastFrame) * getGameMap()->getGameSpeedFactor());
 
     // Animated drag contact is applied by the renderer after all creatures have moved.
 
@@ -4864,6 +4872,18 @@ void Creature::updateDragTether()
     RenderManager::getSingleton().rrApplyDragContact(*this, *worker);
 }
 
+//! \brief Clients only: a shot of an archer with the key BowDraw starts its draw clip at the release
+void Creature::onClientClipStarted()
+{
+    BowStringVisuals::clipStarted(*this);
+}
+
+//! \brief Clients only: runs the draw clip of an archer with the key BowDraw as its draw cycle (BowStringVisuals)
+bool Creature::advanceClientClip(double clipSeconds, double gameSeconds)
+{
+    return BowStringVisuals::advanceClip(*this, clipSeconds, gameSeconds);
+}
+
 void Creature::updateClientPose(double timeSinceLastFrame)
 {
     updateGhostHuntVisuals(timeSinceLastFrame);
@@ -5143,15 +5163,19 @@ bool Creature::rollCritical() const
 }
 
 //! \brief Returns the claim rate of the creature: the config rate with the level bonus times 1 + claim% / 100.
+//! Times the weapon power of a worker.
 double Creature::getClaimRate() const
 {
-    return mClaimRate * (1.0 + getSkillPassive("claim%") / 100.0);
+    // A worker's weapon power speeds its claiming (plan DROP-ITEMS-ROSTER 11.3f)
+    return mClaimRate * (1.0 + getSkillPassive("claim%") / 100.0) * getWeaponPowerFor(ItemAdvantages::WeaponPowerUse::work);
 }
 
 //! \brief Returns 1 + dig% / 100: the factor of the dig% passives on the dig rate and on the gold of a dig step.
+//! Times the weapon power of a worker.
 double Creature::getDigFactor() const
 {
-    return 1.0 + getSkillPassive("dig%") / 100.0;
+    // A worker's weapon power speeds its digging (plan DROP-ITEMS-ROSTER 11.3f)
+    return (1.0 + getSkillPassive("dig%") / 100.0) * getWeaponPowerFor(ItemAdvantages::WeaponPowerUse::work);
 }
 
 //! \brief Returns true if one of the held items has the weapon type bow.
@@ -5174,6 +5198,8 @@ bool Creature::carriesBow() const
 double Creature::getSkillPassive(const std::string& stat) const
 {
     double sum = CreatureSkillTree::passiveSum(ConfigManager::getSingleton().getCreatureSkillTree(), mSkillBuild, stat);
+    // The tree advantages of the worn weapon items strengthen the passive skills of skilled paths
+    sum += getTreeAdvantagePassive(stat);
     static const std::map<std::string, std::string> BONUS_STATS = {
         {"hp%", "MaxHP%"}, {"cd%", "Cooldown%"}, {"avoid", "Avoid"}, {"ar%", "AttackRating%"},
         {"dr%", "DefenseRating%"}, {"move%", "MoveSpeed%"}, {"wake%", "Wakefulness%"},
@@ -5692,8 +5718,17 @@ CreatureSkill* Creature::createTreeSkill(const std::string& skillId, uint32_t ra
     else if(def != nullptr && rank > 0 && !def->mValues.empty())
     {
         const size_t index = std::min(static_cast<size_t>(rank), def->mValues.size()) - 1;
-        line = CreatureSkillTree::buildSkillLine(def->mKind, def->mValues[index], def->mCooldown, def->mDuration,
+        // The tree advantages of the worn weapon items strengthen the rank value (for RAISEDEAD the duration below)
+        const double advantage = getTreeAdvantageFactor(skillId);
+        // The weapon power strengthens the defense buffs of a tank and the auras and debuffs of a supporter
+        const std::string& group = mDefinition->getSkillGroup();
+        const double power = ItemAdvantages::weaponPowerScalesSkill(group, def->mKind) ? getWeaponPower() : 1.0;
+        const std::string value = def->mKind == "RAISEDEAD" ? def->mValues[index] :
+            ItemAdvantages::scaleRankValue(def->mKind, def->mValues[index], advantage * power);
+        line = CreatureSkillTree::buildSkillLine(def->mKind, value, def->mCooldown, def->mDuration,
             def->mRadius, def->mRange, def->mBaseLine, def->mMinAllies);
+        if(def->mKind == "RAISEDEAD" && advantage != 1.0)
+            line = ItemAdvantages::scaleRaiseDeadDuration(line, advantage);
         if(index < def->mMana.size())
             manaCost = def->mMana[index];
         properties = CreatureSkillTree::propertiesAtRank(*def, rank);
@@ -5704,10 +5739,13 @@ CreatureSkill* Creature::createTreeSkill(const std::string& skillId, uint32_t ra
             {
                 if(it->mToken != TREE_PROPERTY_DEFENSE_BOOST || it->mValues.size() < 3)
                     continue;
-                // "DefenseSelf cooldown warmup LevelMin EffectDuration PhyDef MagDef EleDef"
+                // "DefenseSelf cooldown warmup LevelMin EffectDuration PhyDef MagDef EleDef"; a tank's weapon power
+                // strengthens the defence of its boost, never its duration
+                const double defence = it->mValues[0] *
+                    (ItemAdvantages::weaponPowerScalesSkill(group, "DEFENSE_BOOST") ? getWeaponPower() : 1.0);
                 std::ostringstream boost;
-                boost << "DefenseSelf " << it->mValues[2] << " 0 0 " << it->mValues[1] << " " << it->mValues[0]
-                    << " " << it->mValues[0] << " " << it->mValues[0];
+                boost << "DefenseSelf " << it->mValues[2] << " 0 0 " << it->mValues[1] << " " << defence
+                    << " " << defence << " " << defence;
                 line = boost.str();
                 manaCost = (it->mValues.size() > 3) ? it->mValues[3] : 0.0;
                 break;
@@ -5732,15 +5770,17 @@ CreatureSkill* Creature::createTreeSkill(const std::string& skillId, uint32_t ra
 }
 
 //! \brief Returns the heal amount of 100 percent of a heal skill: the MinHP of the type times the damage multiplier of
-//! the Mana attribute level.
+//! the Mana attribute level, times the weapon power of a healer or a tank.
 double Creature::getHealBase() const
 {
-    return mDefinition->getMinHp() * CreatureProgression::damageMultiplierAt(getManaLevel());
+    // The weapon power of a healer (heals and shields) and of a tank (its self heals), plan DROP-ITEMS-ROSTER 11.3f
+    return mDefinition->getMinHp() * CreatureProgression::damageMultiplierAt(getManaLevel()) *
+        getWeaponPowerFor(ItemAdvantages::WeaponPowerUse::heal);
 }
 
 //! \brief Returns the factor on the damage of a damage skill of the skill tree: the damage multiplier of the level, the
-//! own MinHP divided by the calibration MinHP, and the spell% and alldmg% passives. The SkillDamageFactor of the type
-//! is applied by the skills themselves.
+//! own MinHP divided by the calibration MinHP, the spell% and alldmg% passives and the weapon power of the damage groups.
+//! The SkillDamageFactor of the type is applied by the skills themselves.
 double Creature::getTreeSpellDamageFactor() const
 {
     ConfigManager& config = ConfigManager::getSingleton();
@@ -5748,7 +5788,9 @@ double Creature::getTreeSpellDamageFactor() const
     if(config.getSkillSpellReferenceMinHP() > 0.0)
         factor *= mDefinition->getMinHp() / config.getSkillSpellReferenceMinHP();
 
-    return factor * (1.0 + (getSkillPassive("spell%") + getSkillPassive("alldmg%")) / 100.0);
+    // The weapon power of the damage groups on all their damage skills, plan DROP-ITEMS-ROSTER 11.3f
+    return factor * (1.0 + (getSkillPassive("spell%") + getSkillPassive("alldmg%")) / 100.0) *
+        getWeaponPowerFor(ItemAdvantages::WeaponPowerUse::damageSkill);
 }
 
 //! \brief Arms the next melee blow against a creature to do its damage times the factor.
@@ -6856,10 +6898,12 @@ void Creature::importSkillBuildFromPacket(ODPacket& is)
     mSkillBuild = build;
 }
 
-//! \brief Returns the size of the mana pool: Mana attribute (with equipment) x ManaPerPoint of the type.
+//! \brief Returns the size of the mana pool: Mana attribute (with equipment) x ManaPerPoint of the type, times
+//! 1 + MaxMana% / 100 of the items (the creature advantage of the healer and supporter weapons).
 double Creature::getMaxMana() const
 {
-    return std::max(0.0, getMana() * mDefinition->getManaPerPoint() * getPotionFactor("MaxManaChange"));
+    return std::max(0.0, getMana() * mDefinition->getManaPerPoint() * getPotionFactor("MaxManaChange") *
+        (1.0 + getItemBonus("MaxMana%") / 100.0));
 }
 
 //! \brief Returns the mana the creature has right now (0 .. getMaxMana()).
@@ -8013,11 +8057,16 @@ void Creature::fillItemSlotWindows(Creature* creature, const std::vector<CEGUI::
                     heldWeapon = weapon;
                 }
             }
+            // A worn weapon or shield item shows the base values (damage, defence) of the equipment the creature
+            // holds in that hand, which the item inherits (plan DROP-ITEMS-ROSTER 11.3f)
+            else if(item != nullptr && slot < VISIBLE_ITEM_HAND_SLOTS && heldWeapon == nullptr)
+                heldWeapon = slot == 0 ? creature->mWeaponR : creature->mWeaponL;
             // Every seat knows how many potion slots the creature has unlocked by its level
             locked = showLocks && slot >= 6 && slot < 9 && slot - 6 >= creature->mPotionSlots.size();
         }
         CEGUI::Window* image = slots[slot];
-        const std::string name = item == nullptr ? "" : "ItemImages/" + item->getImageName(heldWeapon);
+        // The own picture of the item, or its fallback picture while the atlas does not have the own one yet
+        const std::string name = item == nullptr ? "" : Gui::itemImage(*item, heldWeapon);
         image->setProperty("Image", !name.empty() && CEGUI::ImageManager::getSingleton().isDefined(name) ?
             name : "OpenDungeonsIcons/ItemSlotEmpty");
         CEGUI::Window* slotType = image->getChild("SlotType");
@@ -8026,11 +8075,16 @@ void Creature::fillItemSlotWindows(Creature* creature, const std::vector<CEGUI::
         if(item == nullptr)
             Gui::setPlainTooltip(image, "");
         else
-            Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon);
+            Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon, creature);
         CEGUI::Window* frame = image->getChild("QualityFrame");
         frame->setVisible(item != nullptr);
         if(item != nullptr)
+        {
             frame->setProperty("Image", "OpenDungeonsIcons/ItemFrame" + qualityName(item->mQuality));
+            // The Common frame shows the quality green (plan DROP-ITEMS-ROSTER 11.8)
+            const std::string& tint = ItemInstance::getFrameTint(item->mQuality);
+            frame->setProperty("ImageColours", "tl:" + tint + " tr:" + tint + " bl:" + tint + " br:" + tint);
+        }
         if(!showLocks)
             continue;
 
@@ -11099,8 +11153,9 @@ bool Creature::rollAttackHit(double attackRating, uint32_t attackerLevel, bool p
         ConfigManager::getSingleton().getHitChanceMin(), ConfigManager::getSingleton().getHitChanceMax());
 }
 
-//! \brief Rolls one configured avoidance kind; parry cannot stop missiles and block requires a shield. The avoid
-//! passives add to the chance; a creature without avoidance kind dodges with their sum.
+//! \brief Rolls the avoidance kind that the equipment gives (plan DROP-ITEMS-ROSTER 11.6): a creature carrying a shield
+//! blocks, one carrying a parry weapon parries, every other dodges; the avoidance field of creatures.cfg no longer
+//! decides it. A parry cannot stop a missile. The avoid passives add to the chance.
 DefenceChance::Outcome Creature::rollMeleeDefence(bool missile) const
 {
     ConfigManager& config = ConfigManager::getSingleton();
@@ -11112,14 +11167,7 @@ DefenceChance::Outcome Creature::rollMeleeDefence(bool missile) const
     if(!getIsOnServerMap() || !getIsOnMap() || !isAlive() || isKo() || mIsInHand || mIsBeingDragged || isPossessed())
         return DefenceChance::none;
 
-    const CreatureDefinition::Avoidance avoidance = getDefinition()->getAvoidance();
-    // The avoid passives add to the avoidance chance; a creature without avoidance kind dodges with their sum
-    const double avoidBonus = getSkillPassive("avoid") + (missile ? getItemEffect("Deflect") : 0.0);
-    if((avoidance == CreatureDefinition::Avoidance::none && avoidBonus <= 0.0) ||
-        (missile && avoidance == CreatureDefinition::Avoidance::parry))
-        return DefenceChance::none;
-
-    // Inspect held equipment for the selected avoidance kind; other creature types do not gain parry or block.
+    // The held equipment decides the avoidance kind
     bool hasShield = false;
     const Weapon* parryWeapons[2] = {nullptr, nullptr};
     const Weapon* weapons[2] = {getWeaponL(), getWeaponR()};
@@ -11134,28 +11182,19 @@ DefenceChance::Outcome Creature::rollMeleeDefence(bool missile) const
         else if(DefenceChance::isParryWeaponType(type))
             parryWeapons[i] = weapons[i];
     }
+    const DefenceChance::Outcome kind = DefenceChance::avoidanceKind(hasShield,
+        parryWeapons[0] != nullptr || parryWeapons[1] != nullptr);
+    if(missile && kind == DefenceChance::parried)
+        return DefenceChance::none;
 
     double chance = 0.0;
-    DefenceChance::Outcome kind = DefenceChance::none;
-    if(avoidance == CreatureDefinition::Avoidance::dodge)
-    {
-        kind = DefenceChance::dodged;
+    if(kind == DefenceChance::dodged)
         chance = DefenceChance::dodgeChance(getLevel(), config.getDodgeBase(), config.getDodgePerLevel(), config.getDodgeMax());
-    }
-    else if(avoidance == CreatureDefinition::Avoidance::block && hasShield)
+    else if(kind == DefenceChance::shieldBlocked)
+        chance = DefenceChance::dodgeChance(getLevel(), config.getShieldBlockBase() + getItemEffect("Block"),
+            config.getShieldBlockPerLevel(), config.getShieldBlockMax());
+    else
     {
-        kind = DefenceChance::shieldBlocked;
-        chance = DefenceChance::dodgeChance(getLevel(), config.getShieldBlockBase() + getItemEffect("Block"), config.getShieldBlockPerLevel(),
-            config.getShieldBlockMax());
-    }
-    else if(avoidance == CreatureDefinition::Avoidance::none)
-    {
-        // Only the avoid passives give the creature a chance to dodge
-        kind = DefenceChance::dodged;
-    }
-    else if(avoidance == CreatureDefinition::Avoidance::parry)
-    {
-        kind = DefenceChance::parried;
         // With two carried parry weapons, keep the larger resulting chance.
         for(uint32_t i = 0; i < 2; ++i)
         {
@@ -11165,9 +11204,8 @@ DefenceChance::Outcome Creature::rollMeleeDefence(bool missile) const
                 parryWeapons[i]->getParryPerLevel(), parryWeapons[i]->getParryMax()));
         }
     }
-    if(kind != DefenceChance::none)
-        chance += avoidBonus;
-    // The selected avoidance kind uses exactly one server roll.
+    chance += getSkillPassive("avoid") + (missile ? getItemEffect("Deflect") : 0.0);
+    // The avoidance kind uses exactly one server roll.
     return DefenceChance::decide(kind, chance, Random::Double(0.0, 100.0));
 }
 

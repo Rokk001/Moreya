@@ -18,6 +18,7 @@
 #include "render/CreatureWeaponVisuals.h"
 
 #include "entities/Creature.h"
+#include "entities/CreatureDefinition.h"
 #include "entities/Weapon.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
@@ -135,8 +136,8 @@ bool findShooterWeapon(const Creature* creature, ShooterWeapon& result)
         if(weapons[i] == nullptr)
             continue;
 
-        std::string mesh = toLower(weapons[i]->getMeshName());
-        if(mesh.find("bow") == std::string::npos)
+        // The configured type decides (plan DROP-ITEMS-ROSTER 11.7), never the mesh name
+        if(weapons[i]->getWeaponType() != "bow")
             continue;
 
         result.mHand = hands[i];
@@ -518,7 +519,7 @@ void startTrail(CreatureReactions& reactions, Creature* attacker)
         if(weapons[i] == nullptr)
             continue;
 
-        if(toLower(weapons[i]->getMeshName()).find("shield") != std::string::npos)
+        if(weapons[i]->getWeaponType() == "shield")
             continue;
 
         std::string name = weaponEntityName(attacker, hands[i]);
@@ -931,6 +932,15 @@ void tick(CreatureReactions& reactions)
         ShooterWeapon weapon;
         if(!findShooterWeapon(creature, weapon))
             continue;
+
+        // An archer whose type has the key BowDraw gets its arrow from BowStringVisuals, in step with its draw clip
+        if(creature->getDefinition()->drawsBow())
+        {
+            std::map<std::string, Shooter>::iterator itOwn = sShooters.find(creature->getName());
+            if(itOwn != sShooters.end())
+                removeArrow(itOwn->second);
+            continue;
+        }
 
         std::map<std::string, Shooter>::iterator it = sShooters.find(creature->getName());
         bool known = (it != sShooters.end());

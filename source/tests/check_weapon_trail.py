@@ -110,8 +110,10 @@ assert 'for(std::vector<Trail>::iterator it = sTrails.begin(); it != sTrails.end
 
 # The weapon: no shield, bow or staff; the tip is derived from the bounding box of the weapon model
 find = function_body(trail, 'std::string findStrikingWeapon(')
-for word in ('shield', 'bow', 'staff', 'getWeaponR()', 'getWeaponL()'):
+for word in ('shield', 'bow', 'staff', 'bomb', 'getWeaponR()', 'getWeaponL()'):
     assert word in find, word
+# The configured weapon type decides, never the mesh name (plan DROP-ITEMS-ROSTER 11.7)
+assert 'getWeaponType()' in find and 'getMeshName()' not in find
 # With two attack weapons the streak follows the striking hand: the left one only after a left-hand blow, else the right
 assert 'RenderManager::getSingleton().isLastBlowLeftHanded(attacker)' in find
 assert find.index('{"R", "L"}') < find.index('if(leftBlow)') < find.index('std::swap(weapons[0], weapons[1]);')

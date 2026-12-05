@@ -515,20 +515,9 @@ ODPacket& operator >>(ODPacket& is, Weapon *weapon)
     return is;
 }
 
-//! \brief Uses the configured type or the former client mesh-keyword classification for old files.
+//! \brief Returns the configured WeaponType (plan DROP-ITEMS-ROSTER 11.7: the type is never guessed from the mesh name);
+//! an equipment without one has no type.
 std::string Weapon::getWeaponType() const
 {
-    if(!mWeaponType.empty())
-        return mWeaponType;
-    std::string mesh = mMeshName;
-    for(std::string::iterator it = mesh.begin(); it != mesh.end(); ++it)
-        *it = static_cast<char>(std::tolower(static_cast<unsigned char>(*it)));
-    if(mesh.find("shield") != std::string::npos) return "shield";
-    if(mesh.find("bow") != std::string::npos) return "bow";
-    if(mesh.find("axe") != std::string::npos) return "axe";
-    if(mesh.find("hammer") != std::string::npos || mesh.find("mace") != std::string::npos) return "hammer";
-    if(mesh.find("spear") != std::string::npos || mesh.find("lance") != std::string::npos || mesh.find("pike") != std::string::npos) return "spear";
-    if(mesh.find("dagger") != std::string::npos || mesh.find("knife") != std::string::npos) return "dagger";
-    if(mesh.find("staff") != std::string::npos) return "staff";
-    return "sword";
+    return mWeaponType;
 }

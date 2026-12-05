@@ -140,7 +140,145 @@ double Creature::rateItem(const ItemInstance& item) const
             continue;
         rating += bonus.second * ConfigManager::getSingleton().getItemSetting("ItemRating", bonus.first) * pathWeight;
     }
+    // The weapon advantages count only where they act: the creature advantage for the creature of the weapon (with the
+    // weight of its bonus kind) and each tree advantage of a skilled path (with the TreeBonus weight)
+    const std::pair<std::string, double>& creatureBonus = definition->getCreatureBonus();
+    if(ItemAdvantages::isCreatureAdvantageFor(*definition, mDefinition->getClassName()))
+        rating += creatureBonus.second * ConfigManager::getSingleton().getItemSetting("ItemRating", creatureBonus.first);
+    const std::vector<std::pair<std::string, double>>& treeBonuses = definition->getQuality(item.mQuality).mTreeBonuses;
+    if(!treeBonuses.empty())
+    {
+        const std::set<std::string> skilled = ItemAdvantages::skilledPaths(tree, getSkillTypeInfo(), mSkillBuild);
+        for(const std::pair<std::string, double>& bonus : treeBonuses)
+            if(ItemAdvantages::isTreeAdvantageActive(tree, bonus.first, skilled))
+                rating += ConfigManager::getSingleton().getItemSetting("ItemRating", "TreeBonus");
+    }
     return rating;
+}
+
+//! \brief Builds the wearer facts from the class name, the skill type and the skill state of the creature.
+ItemAdvantages::Wearer Creature::getItemWearer() const
+{
+    if(mDefinition == nullptr)
+        return ItemAdvantages::Wearer();
+    return ItemAdvantages::makeWearer(ConfigManager::getSingleton().getCreatureSkillTree(), mDefinition->getClassName(),
+        getSkillTypeInfo(), mSkillBuild);
+}
+
+//! \brief Collects the worn item lines; while no weapon item is worn, the own weapon in the hand stands for the
+//! creature's own weapon item as Poor (its creature advantage acts, it has no tree advantage).
+std::vector<std::pair<const ItemDefinition*, Quality>> Creature::getAdvantageItems() const
+{
+    std::vector<std::pair<const ItemDefinition*, Quality>> items;
+    if(getGameMap() == nullptr || mDefinition == nullptr)
+        return items;
+    bool weaponWorn = false;
+    for(const std::unique_ptr<ItemInstance>& item : mEquipment)
+    {
+        if(item.get() == nullptr || !item->mPotionId.empty())
+            continue;
+        const ItemDefinition* definition = getGameMap()->getItemDefinition(item->mDefinitionId);
+        if(definition == nullptr)
+            continue;
+        weaponWorn = weaponWorn || definition->getSlot() == "weapon";
+        items.push_back(std::make_pair(definition, item->mQuality));
+    }
+    const bool holdsWeapon = (mWeaponR != nullptr && mWeaponR->getWeaponType() != "shield") ||
+        (mWeaponL != nullptr && mWeaponL->getWeaponType() == "bow");
+    if(!weaponWorn && holdsWeapon)
+    {
+        const ItemDefinition* own = getGameMap()->getCreatureWeaponItem(mDefinition->getClassName());
+        if(own != nullptr)
+            items.push_back(std::make_pair(own, Quality::poor));
+    }
+    return items;
+}
+
+//! \brief Sums the creature advantage of the kind over the advantage items that belong to this creature's class.
+double Creature::getCreatureAdvantageBonus(const std::string& kind) const
+{
+    if(mDefinition == nullptr)
+        return 0.0;
+    double sum = 0.0;
+    for(const std::pair<const ItemDefinition*, Quality>& item : getAdvantageItems())
+    {
+        const std::pair<std::string, double>& bonus = item.first->getCreatureBonus();
+        if(bonus.first == kind && ItemAdvantages::isCreatureAdvantageFor(*item.first, mDefinition->getClassName()))
+            sum += bonus.second;
+    }
+    return sum;
+}
+
+//! \brief Sums the tree advantages of the worn items on the skill when its path is skilled.
+double Creature::getTreeAdvantageFactor(const std::string& skillId) const
+{
+    const CreatureSkillTree::SkillTreeConfig& tree = ConfigManager::getSingleton().getCreatureSkillTree();
+    const std::vector<std::pair<const ItemDefinition*, Quality>> items = getAdvantageItems();
+    if(items.empty())
+        return 1.0;
+    const std::set<std::string> skilled = ItemAdvantages::skilledPaths(tree, getSkillTypeInfo(), mSkillBuild);
+    return 1.0 + ItemAdvantages::treeBonusPercent(tree, items, skillId, skilled) / 100.0;
+}
+
+//! \brief Adds the tree advantages on the passive skills of the stat: their rank value times the percent / 100.
+double Creature::getTreeAdvantagePassive(const std::string& stat) const
+{
+    const std::vector<std::pair<const ItemDefinition*, Quality>> items = getAdvantageItems();
+    double sum = 0.0;
+    const CreatureSkillTree::SkillTreeConfig& tree = ConfigManager::getSingleton().getCreatureSkillTree();
+    std::set<std::string> skilled;
+    bool skilledKnown = false;
+    for(const std::pair<const ItemDefinition*, Quality>& item : items)
+    {
+        for(const std::pair<std::string, double>& bonus : item.first->getQuality(item.second).mTreeBonuses)
+        {
+            const CreatureSkillTree::SkillDef* skill = tree.findSkill(bonus.first);
+            if(skill == nullptr || skill->mKind != "PASSIVE_" + stat)
+                continue;
+            if(!skilledKnown)
+            {
+                skilled = ItemAdvantages::skilledPaths(tree, getSkillTypeInfo(), mSkillBuild);
+                skilledKnown = true;
+            }
+            if(ItemAdvantages::isTreeAdvantageActive(tree, bonus.first, skilled))
+                sum += CreatureSkillTree::rankValue(*skill, CreatureSkillTree::getRank(mSkillBuild, skill->mId)) *
+                    bonus.second / 100.0;
+        }
+    }
+    return sum;
+}
+
+//! \brief Takes the quality of the weapon item worn in the fighting hand (the right hand, the left for a bow), Poor
+//! for the own weapon held without an item, and no power without any weapon.
+double Creature::getWeaponPower() const
+{
+    for(size_t hand = 0; hand < 2; ++hand)
+    {
+        const ItemInstance* item = mEquipment[hand].get();
+        if(item == nullptr || getGameMap() == nullptr)
+            continue;
+        const ItemDefinition* definition = getGameMap()->getItemDefinition(item->mDefinitionId);
+        if(definition != nullptr && definition->getSlot() == "weapon")
+            return ItemInstance::getWeaponPower(item->mQuality);
+    }
+    const bool holdsWeapon = (mWeaponR != nullptr && mWeaponR->getWeaponType() != "shield") ||
+        (mWeaponL != nullptr && mWeaponL->getWeaponType() != "shield");
+    return holdsWeapon ? ItemInstance::getWeaponPower(Quality::poor) : 1.0;
+}
+
+//! \brief Applies the weapon power only on the uses of the creature's skill group.
+double Creature::getWeaponPowerFor(ItemAdvantages::WeaponPowerUse use) const
+{
+    if(mDefinition == nullptr || !ItemAdvantages::weaponPowerApplies(mDefinition->getSkillGroup(), use))
+        return 1.0;
+    return getWeaponPower();
+}
+
+//! \brief Joins the creature and tree advantages that act now for this creature.
+std::string Creature::describeWeaponAdvantages() const
+{
+    return ItemAdvantages::describeActive(ConfigManager::getSingleton().getCreatureSkillTree(), getAdvantageItems(),
+        getItemWearer());
 }
 
 //! \brief Equips an upgrade when safe, otherwise stores it and preserves all overflow as floor bags.
@@ -258,18 +396,6 @@ void Creature::dropItems(bool dead)
         if(mWeaponL != nullptr) dropDeathItem(*this, ItemDrops::poorWeapon(*mWeaponL));
     }
     itemsChanged();
-}
-
-//! \brief Frees Epics only when their creature permanently leaves the map rather than transferring a holder.
-void Creature::unregisterHeldEpics()
-{
-    if(mHeldEpicsUnregistered)
-        return;
-    mHeldEpicsUnregistered = true;
-    for(const std::unique_ptr<ItemInstance>& item : mEquipment)
-        if(item.get() != nullptr) getGameMap()->unregisterEpic(*item);
-    for(const std::unique_ptr<ItemInstance>& item : mInventory)
-        if(item.get() != nullptr) getGameMap()->unregisterEpic(*item);
 }
 
 //! \brief Compares the time saved by a full XP step with the creature's payday earning time.

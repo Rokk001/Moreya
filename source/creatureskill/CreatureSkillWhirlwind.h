@@ -40,7 +40,7 @@ public:
         mMaxRange(0.0),
         mCreatureLevelMin(0),
         mPushTiles(0),
-        mStunTurns(0)
+        mStunTurns(0.0)
     {}
 
     //! \brief Destroys the skill.
@@ -82,7 +82,8 @@ private:
     double mMaxRange;
     uint32_t mCreatureLevelMin;
     uint32_t mPushTiles;
-    uint32_t mStunTurns;
+    //! Turns of stun; a tree advantage of a weapon item may lengthen them by a share of a turn
+    double mStunTurns;
 };
 
 #endif // CREATURESKILLWHIRLWIND_H

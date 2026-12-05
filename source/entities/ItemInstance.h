@@ -51,16 +51,33 @@ public:
     double getPrice(const GameMap* map = nullptr) const;
     //! \brief Returns the minimum required level.
     uint32_t getLevelMin(const GameMap* map = nullptr) const;
-    //! \brief Returns the ItemImages entry, using actual held equipment for a spawn fallback when supplied.
+    //! \brief Returns the ItemImages entry, using actual held equipment for a spawn fallback when supplied; a Poor weapon
+    //! or shield shows its own Poor picture "<Equipment name>_poor".
     std::string getImageName(const Weapon* heldWeapon = nullptr) const;
+    //! \brief Returns the ItemImages entry shown when the entry of getImageName is not in the atlas: for a Poor weapon
+    //! or shield the base picture of an item line of its weapon class, else the same entry as getImageName.
+    std::string getFallbackImageName(const Weapon* heldWeapon = nullptr) const;
     //! \brief Builds the shared tooltip, including actual base values for a supplied spawn fallback.
     std::string describe(const GameMap* map = nullptr, const Weapon* heldWeapon = nullptr) const;
     //! \brief Builds the card tooltip of the merchant mockup: name, quality and price with a gold coin of coinSize pixels,
     //! then the same values as describe() as a short left-aligned list. The window shows it in the OD/ItemTooltip look.
-    std::string describeTooltip(const GameMap* map, const Weapon* heldWeapon, int32_t coinSize) const;
+    //! The advantage lines of a creature weapon item (ItemAdvantages::describeLines, each with its colour tag) stand
+    //! after the effects.
+    std::string describeTooltip(const GameMap* map, const Weapon* heldWeapon, int32_t coinSize,
+        const std::vector<std::string>& advantageLines = std::vector<std::string>()) const;
     //! \brief Returns the frame colour of an item card of the given quality as ARGB hex (Poor grey, Common white,
     //! Rare blue, Epic violet); Gui tints the OD/ItemTooltip frame with it.
     static const std::string& getQualityColour(Quality quality);
+    //! \brief Returns the ARGB hex colour the frame image "OpenDungeonsIcons/ItemFrame<Quality>" is drawn with: white
+    //! for the Poor, Rare and Epic frames (their pictures carry the colour), the quality green for the neutral Common
+    //! frame (plan DROP-ITEMS-ROSTER 11.8).
+    static const std::string& getFrameTint(Quality quality);
+    //! \brief The weapon power of a weapon of the quality: the factor on the main output of its wearer compared with
+    //! no weapon (global.cfg [ItemEffects] WeaponPowerPoor, WeaponPowerCommon, WeaponPowerRare, WeaponPowerEpic).
+    static double getWeaponPower(Quality quality);
+    //! \brief True for a weapon (a weapon item line, or a Poor equipment that is not a shield); it has a weapon power.
+    //! \param heldWeapon The equipment held for a spawn fallback, nullptr to look it up by the definition id.
+    bool isWeapon(const GameMap* map = nullptr, const Weapon* heldWeapon = nullptr) const;
 
     //! \brief Catalogue id of the item line, or the potion id for a consumable.
     std::string mDefinitionId;

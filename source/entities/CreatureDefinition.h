@@ -303,6 +303,20 @@ public:
     //! \brief Material (as named in the mesh file) of the bomb part of the creature model that is hidden on the
     //! clients while the bomb flies (key ThrownBomb), empty for none
     inline const std::string& getThrownBombMaterial() const { return mThrownBombMaterial; }
+    //! \brief True when the bow of this type has a moving string drawn by the pulling hand in a clip (key BowDraw)
+    inline bool drawsBow() const { return !mBowDrawClip.empty(); }
+    //! \brief The clip in which the hand draws the bow string (key BowDraw), empty when the string never moves
+    inline const std::string& getBowDrawClip() const { return mBowDrawClip; }
+    //! \brief Share of the draw clip from where the pulling hand holds the new arrow (key BowDraw)
+    inline double getBowDrawTake() const { return mBowDrawTake; }
+    //! \brief Share of the draw clip where the pulling hand grips the string (key BowDraw)
+    inline double getBowDrawGrip() const { return mBowDrawGrip; }
+    //! \brief Share of the draw clip where the string is fully drawn and held until the next shot (key BowDraw)
+    inline double getBowDrawHold() const { return mBowDrawHold; }
+    //! \brief Share of the draw clip where the hand lets the string go; a shot starts the clip there (key BowDraw)
+    inline double getBowDrawRelease() const { return mBowDrawRelease; }
+    //! \brief Length of the arrow on the drawn string in model units of the bow (key BowDraw)
+    inline double getBowArrowLength() const { return mBowArrowLength; }
     //! \brief Returns how fast the urge to use a toilet grows per turn (0 = the creature has no urge).
     inline double getUrgeGrowthPerTurn() const { return mUrgeGrowthPerTurn; }
     //! \brief Returns how much the creature minds dirt (0 = not at all, 1 = normal, 2 = twice as much).
@@ -525,6 +539,18 @@ private:
     //! \brief Optional (ThrownBomb, third value, none for empty): material of the bomb part of the creature model,
     //! hidden on the clients while the thrown bomb flies
     std::string mThrownBombMaterial;
+
+    //! \brief Optional (BowDraw, first value, none for empty): the clip in which the hand draws the bow string. Empty
+    //! when not set: the string of the bow model stays as it is. Look only, the shot and its timing are unchanged
+    std::string mBowDrawClip;
+    //! \brief Optional (BowDraw, second to fifth value): shares of the clip from where the hand holds the new arrow,
+    //! where it grips the string, holds it fully drawn and lets it go
+    double mBowDrawTake;
+    double mBowDrawGrip;
+    double mBowDrawHold;
+    double mBowDrawRelease;
+    //! \brief Optional (BowDraw, sixth value): length of the arrow in model units of the bow
+    double mBowArrowLength;
 
     //! \brief Optional (UrgeGrowth/Turn): how fast the urge to use a toilet grows per turn. Default 0.0 when not set
     double mUrgeGrowthPerTurn;

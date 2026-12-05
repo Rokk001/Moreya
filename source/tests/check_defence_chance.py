@@ -111,9 +111,11 @@ for key, value in (('HitChanceScale', '200'), ('HitChanceMin', '5'), ('HitChance
 # Client reactions and server avoidance both use the configured equipment type.
 client_kinds = function_body(read('source/render/CreatureCombatReactions.cpp'), 'std::string weaponKind(')
 assert 'getWeaponType()' in client_kinds and 'getMeshName()' not in client_kinds
-for keyword in ('shield', 'sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'scepter', 'spear', 'polearm'):
+for keyword in ('shield', 'sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'spear'):
     assert '"' + keyword + '"' in header, keyword
-for excluded in ('bow', 'staff', 'orb', 'tool', 'throwing', 'javelin', 'claw'):
+# The weapon types of the roster without parry; the former types scepter, polearm, orb, throwing, javelin and claw
+# are gone (plan DROP-ITEMS-ROSTER 11.7)
+for excluded in ('bow', 'staff', 'tool', 'fist', 'bomb', 'scepter', 'polearm', 'orb', 'throwing', 'javelin', 'claw'):
     assert '"' + excluded + '"' not in function_body(header, 'inline bool isParryWeaponType('), excluded
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -151,12 +153,13 @@ for needle in ('getMeleeDodgeParry()', 'getIsOnServerMap()', 'isAlive()', 'isKo(
                'getParryPerLevel()', 'getParryMax()', 'getShieldBlockBase()', 'getShieldBlockPerLevel()',
                'getShieldBlockMax()', 'getLevel()'):
     assert needle in roll, needle
-# One roll only, and only the configured mechanism; a block also needs a real shield.
+# One roll only; the equipment decides the kind (plan DROP-ITEMS-ROSTER 11.6): a shield blocks, a parry weapon parries,
+# every other creature dodges, and a parry cannot stop a missile
 assert roll.count('Random::Double(0.0, 100.0)') == 1
-for kind in ('none', 'dodge', 'parry', 'block'):
-    assert 'CreatureDefinition::Avoidance::' + kind in roll
-assert '(missile && avoidance == CreatureDefinition::Avoidance::parry)' in roll
-assert 'CreatureDefinition::Avoidance::block && hasShield' in roll
+assert 'getAvoidance()' not in roll and 'CreatureDefinition::Avoidance::' not in roll
+assert 'DefenceChance::avoidanceKind(hasShield,' in roll and 'missile && kind == DefenceChance::parried' in roll
+kind_body = function_body(header, 'inline Outcome avoidanceKind(')
+assert kind_body.index('return shieldBlocked;') < kind_body.index('return parried;') < kind_body.index('return dodged;')
 assert roll.index('getMeleeDodgeParry()') < roll.index('Random::Double')
 for forbidden in ('takeDamage', 'mHp', 'setAnimation', 'mCooldown', 'mWarmup'):
     assert forbidden not in roll, forbidden
@@ -266,10 +269,10 @@ for skeleton in ('Adventurer', 'Cultist', 'DwarfWarrior', 'Gnome', 'Goblin', 'Kn
     assert b'WeaponParry' in data and b'Idle' in data and b'Attack1' in data, skeleton
 content_packages.unchecked('check_defence_chance', absent_skeletons)
 
-# The Goblin's own knife KnifeGoblin is explicitly a dagger (its own mesh on the weapon bone since 2026-12-03).
+# The Goblin's own knife KnifeGoblin (in the right hand since 2026-12-01) is explicitly a dagger.
 # Mirror the explicit server type set to verify its configured parry chance.
 def mirror_is_parry_weapon(weapon_type):
-    return weapon_type in ('sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'scepter', 'spear', 'polearm')
+    return weapon_type in ('sword', 'axe', 'dagger', 'club', 'mace', 'hammer', 'spear')
 
 
 if HAS_VALUES:
@@ -282,6 +285,7 @@ if HAS_VALUES:
     # the knife is its own mesh, attached to the Goblin's weapon bone
     assert knife_mesh == 'KnifeGoblin.mesh'
     assert re.search(r'WeaponType\s+dagger', equipment)
+    assert b'GoblinKnife' not in content_packages.resolve(root, 'models/Goblin.mesh').read_bytes()
 assert mirror_is_parry_weapon('dagger')
 # no shield, so the parry chance is the weapon one: level 1 and level 10 as in the table above
 assert abs(parry_chance(1, mirror_is_parry_weapon('dagger'), *PARRY) - 3.5) < 1e-9
@@ -342,6 +346,12 @@ int main()
     check(DefenceChance::isShieldType("shield") && !DefenceChance::isParryWeaponType("shield"), "shield");
     check(!DefenceChance::isParryWeaponType("bow") && !DefenceChance::isParryWeaponType("staff"), "bow and staff");
     check(DefenceChance::isParryWeaponType("sword") && DefenceChance::isParryWeaponType("axe"), "sword and axe");
+    check(DefenceChance::isParryWeaponType("mace") && !DefenceChance::isParryWeaponType("fist") &&
+        !DefenceChance::isParryWeaponType("bomb"), "mace parries, fist and bomb do not");
+    // The avoidance kind follows the equipment: shield blocks (also with a parry weapon), a parry weapon parries
+    check(DefenceChance::avoidanceKind(true, true) == DefenceChance::shieldBlocked, "shield blocks");
+    check(DefenceChance::avoidanceKind(false, true) == DefenceChance::parried, "parry weapon parries");
+    check(DefenceChance::avoidanceKind(false, false) == DefenceChance::dodged, "no shield, no parry weapon dodges");
     std::cout << "CHECKS=" << checks << " FAILURES=" << failures << '\\n';
     return failures ? 1 : 0;
 }

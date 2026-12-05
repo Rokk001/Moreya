@@ -100,7 +100,7 @@ check('sPlainTooltipHoverTime = defaultTooltip->getHoverTime();' in gui_cpp and
 refresh = function_of(social_cpp, 'void SocialWindow::refreshInventory(')
 fill = function_of(creature_cpp, 'void Creature::fillItemSlotWindows(')
 check('Creature::fillItemSlotWindows(creature, slots, true);' in refresh and 'Gui::copyTooltip(slot, slot->getParent());'
-      in refresh and 'Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon);' in fill,
+      in refresh and 'Gui::setItemTooltip(image, *item, creature->getGameMap(), heldWeapon, creature);' in fill,
       'the refresh marks the slots and their boxes as item cards again')
 check('markItemTooltip(window, ' in function_of(gui_cpp, 'void Gui::setItemTooltip('),
       'setItemTooltip marks the window as item card')

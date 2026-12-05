@@ -220,9 +220,9 @@ ProtectDungeonTemple	NULL
 
 [Creatures]
 1	Water	Slime	6	3	0	Slime	1	0	max	100	0	0	none	none	nullSkillType	none	0
-1	Knight1	Knight.mesh	1	4	0	Knight	1	0	max	100	0	0	RustyShield	RustySword	nullSkillType	none	0
-1	Knight3	Knight.mesh	8	8	0	Knight	1	0	max	100	0	0	RustyShield	RustySword	nullSkillType	none	0
-1	Knight4	Knight.mesh	4	4	0	Knight	1	0	max	100	0	0	RustyShield	RustySword	nullSkillType	none	0
+1	Knight1	Knight.mesh	1	4	0	Knight	1	0	max	100	0	0	KnightShield	KnightSword	nullSkillType	none	0
+1	Knight3	Knight.mesh	8	8	0	Knight	1	0	max	100	0	0	KnightShield	KnightSword	nullSkillType	none	0
+1	Knight4	Knight.mesh	4	4	0	Knight	1	0	max	100	0	0	KnightShield	KnightSword	nullSkillType	none	0
 [/Creatures]
 
 [Spells]
