@@ -7,7 +7,8 @@ of the entry, in lower case:
   item.<id>.<quality>.name      equipment.<name>.name      potion.<id>.name      herb.<id>.name
   skill.<id>.name               skill.t4_<creature>.name   skill.template.<group>.<index>.name
 The tables keep the English name as the fallback and the identity of the entry. Checked: every display entry has a
-text in lang-en (equal to the English name of the table) and in lang-de (not empty), the language files hold no other
+text in lang-en (equal to the English name of the table) and in every other language of the game
+(game_languages.LANGUAGES: lang-de and every further language, not empty), the language files hold no other
 entry of these areas, the number of entries is the fixed number below, and the C++ places show the names through the
 language files.
 
@@ -26,6 +27,8 @@ import sys
 repo = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
+sys.path.insert(0, str(repo / 'source/tests'))
+import game_languages  # noqa: E402
 
 # Display entries per table, counted once on this branch (items 887 on feature/weapon-items-content: 5 Poor and 294
 # path lines with three qualities each; equipment 14 since the 24 old shared weapons and shields, Knife and Bow
@@ -124,7 +127,7 @@ def language_texts(code):
     """{key: text} of all text files of a language package, and the folder of the package."""
     for root in content_packages.package_roots(repo):
         definition = (Path(root) / 'Package.cfg').read_text(encoding='utf-8', errors='replace')
-        if re.search(r'^Language=%s\s*$' % code, definition, re.M):
+        if re.search(r'^Language=%s\s*$' % re.escape(code), definition, re.M):
             texts = {}
             for area_file in FILES.values():
                 path = Path(root) / 'texts' / area_file
@@ -156,7 +159,7 @@ else:
         counts[area_of(key)] = counts.get(area_of(key), 0) + 1
     if counts != EXPECTED_ENTRIES:
         errors.append('display entries per table %s, expected %s' % (counts, EXPECTED_ENTRIES))
-    for code in ('en', 'de'):
+    for code in game_languages.codes():
         texts = language_texts(code)
         own = {key: text for key, text in texts.items() if area_of(key) in EXPECTED_ENTRIES}
         for key, english in entries.items():

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
+import private_tools  # noqa: E402
 # Roster change (CREATURE-ROSTER W4a): the equipment column of the roster plan (sections 2-4) with the equipment that exists today;
 # the weapons still missing (mace, spear, cleaver, bombs, throwing spears) are an open item of the content split
 ASSIGNMENTS = {
@@ -28,8 +29,9 @@ UNCHANGED = {
     # the Dark Elf holds its own dagger in both hands, the Elf its own bow (2026-11-30)
     'DarkElf': ('DarkElfDagger', 'DarkElfDagger'), 'Elf': ('none', 'ElfBow'),
     # Own weapons taken out of the creature meshes onto the weapon bones (plan 11.3, 2026-11-30): the Goblin's knife
-    # sits in the left hand, the Paladin's mace beside his shield, the Defender's halberd replaces the Guard Blade
-    'Goblin': ('none', 'KnifeGoblin'), 'Paladin': ('PaladinMace', 'PaladinShield'),
+    # sits in the right hand (the Goblin is right-handed, 2026-12-01), the Paladin's mace beside his shield, the
+    # Defender's halberd replaces the Guard Blade
+    'Goblin': ('KnifeGoblin', 'none'), 'Paladin': ('PaladinMace', 'PaladinShield'),
     'Defender': ('DefenderHalberd', 'none'),
 }
 # The creatures that fought without a weapon and now hold their own weapon in the right hand (plan 11.3, 2026-11-30)
@@ -89,10 +91,10 @@ PARENTS = {
     'Paladin': ('Paladin', 'RightHand'), 'Gnoll': ('Gnoll', 'RightHand'), 'Werewolf': ('Werewolf', 'RightHand'),
     'CaveHornet': ('CaveHornet', 'abd3'), 'Dragon': ('Dragon', 'hand.R'),
     'CrystalGolem': ('CrystalGolem', 'RightHand'), 'ShadowLord': ('ShadowLord', 'RightHand'),
-    'Defender': ('Defender', 'RightHand'),
+    'Defender': ('Defender', 'RightHand'), 'Goblin': ('Goblin', 'RightHand'),
 }
 # The skeleton and parent bone of the Weapon_L mount of a creature whose own weapon sits in the left hand
-PARENTS_L = {'Goblin': ('Goblin', 'LeftHand'), 'DarkElf': ('DarkElf', 'LeftHand')}
+PARENTS_L = {'DarkElf': ('DarkElf', 'LeftHand')}
 NEW_WEAPONS = {'HandAxe': 2, 'Club': 2, 'Trident': 4, 'RitualDagger': 1}
 # The entries of NEW_WEAPONS that are still equipment: the shared HandAxe left the equipment with the other old shared
 # weapons (plan DROP-ITEMS-ROSTER 11.7); its model stays the source of the orc's axe
@@ -318,9 +320,11 @@ def check_assets():
     paths += ['materials/scripts/' + name + '.material' for name in OWN_WEAPON_TYPES]
     paths += ['models/' + name + '.skeleton' for name in ('StaffLich', 'skeleton', 'lich', 'PitDemon')]
     paths += ['materials/scripts/ArmamentWeapons.material', 'materials/textures/ArmamentWeaponsSurface.png',
-              'tools/gen_armament_weapons.py', 'tools/gen_scaled_weapons.py', 'tools/add_weapon_bones.py',
-              'tools/blender-assets/armament_blend.py', 'tools/blender-assets/armament_preview.py',
               'source/tests/check_creature_armament.py']
+    # The asset tools are private (scripts/private_tools.py): present in the private tools folder when it is there
+    tools = ['tools/gen_armament_weapons.py', 'tools/gen_scaled_weapons.py', 'tools/add_weapon_bones.py',
+             'tools/blender-assets/armament_blend.py', 'tools/blender-assets/armament_preview.py']
+    assert not private_tools.missing(ROOT, 'check_creature_armament', tools), 'Missing private tool'
     # The rows of the files of the content packages lie in the CREDITS of the content repository
     credits = read('CREDITS')
     content = campaign_packages.content_repository(ROOT)
@@ -332,7 +336,10 @@ def check_assets():
             absent.append(path)  # a file of a content package and its row are not checked without the content
             continue
         assert data(path).is_file(), path
-        assert re.search(r'^' + re.escape(path) + r'\s+', credits, re.M), 'Missing credit: ' + path
+        # Code and text files of the public tree (tools, checks, material scripts) are covered by the header of the
+        # public CREDITS; every asset file needs its own row
+        public_text = path.endswith(('.py', '.material')) and (ROOT / path).is_file()
+        assert public_text or re.search(r'^' + re.escape(path) + r'\s+', credits, re.M), 'Missing credit: ' + path
     if absent:
         content_packages.unchecked('check_creature_armament', absent)
         return

@@ -55,8 +55,8 @@ SCENE_FILES = ("models/MenuSignpost.mesh", "models/MenuTitleCrest.mesh", "materi
 #: INGAME-QS-12 branch, so that the board turned towards the gate ends short of the left brazier, stays clear of the
 #: replay flight (which now passes behind its back end) and its far end stays as readable as before.
 SIGNPOST_LINE = "AddEntity Signpost MenuSignpost.mesh -9.5 -13.5 -0.05"
-#: Board of MenuSignpost.mesh in the board frame (tools/blender-assets/moreya_raid_models.py, before the turn about
-#: the post foot by tools/menu_turn_signpost.py): back end, tip, lower and upper edge and the front face.
+#: Board of MenuSignpost.mesh in the board frame (the private tool moreya_raid_models.py, before the turn about
+#: the post foot by the private tool menu_turn_signpost.py): back end, tip, lower and upper edge and the front face.
 BOARD_BACK, BOARD_TIP, BOARD_BOTTOM, BOARD_TOP, BOARD_FRONT_Y = -0.5, 3.5, 3.7, 4.7, -0.36
 #: Board front vertices may differ from this layout by this much (mesh units).
 LAYOUT_TOLERANCE = 0.03

@@ -184,9 +184,15 @@ def icon():
     assert bronze >= 0.02 * 216 * 216, bronze
     slots = read("assets-src/gui/icons/slots.json")
     assert re.search(r'"name": "GhostHuntersButton",\s*"width": "128",\s*"xPos": "640",\s*"yPos": "2176",\s*"source": "tiles/GhostHuntersButton.png"', slots)
-    credits = read("CREDITS")
+    # The icon is content: its rows stand in the CREDITS of the content repository under its licence; without the
+    # content they are not checked
+    import room_packages  # noqa: E402
+    credits = room_packages.credits_text(repo)
     for name in ("assets-src/gui/icons/tiles/GhostHuntersButton.png", "gui/ODIcons.png (GhostHuntersButton)"):
-        assert any(row.startswith(name) and "GPLv3+" in row for row in credits.splitlines()), name
+        if not CONTENT:
+            content_packages.unchecked('check_ghost_hunters_button', ['CREDITS row of ' + name])
+            continue
+        assert any(row.startswith(name) and "All rights reserved" in row for row in credits.splitlines()), name
     print("ghost hunters icon: own atlas cell, iron row frame, painted stone and bronze, green-white trap light: ok")
 
 

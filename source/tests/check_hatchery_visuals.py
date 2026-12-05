@@ -12,6 +12,7 @@ import sys
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / 'scripts'))
 import content_packages  # noqa: E402
+import private_tools  # noqa: E402
 import room_packages  # noqa: E402
 
 #: The content files of the asset part
@@ -282,8 +283,9 @@ assert 'look.mMountCrouch > 0.0f) && look.mEntity->getSkeleton()->hasAnimation("
 assert 'ChickenPose::isOneShotClip(clip)' in hook and 'hasAnimation(clip)' in hook
 assert 'hasAnimation("Lay")' in looks and 'hasAnimation("Flutter")' in looks
 assert 'values.mLayStretchX, values.mLayStretchY' in looks and 'lift = values.mFlutterLift * rise' in looks
-for name in ('hen_lay_flutter.py', 'coop_house.py'):
-    assert (root / 'tools/blender-assets' / name).exists(), name
+# The clip and mesh tools are private (scripts/private_tools.py)
+assert not private_tools.missing(root, 'check_hatchery_visuals', ['tools/blender-assets/hen_lay_flutter.py',
+                                                                   'tools/blender-assets/coop_house.py'])
 # Lay and Flutter keep their translations in the parent frame (the frame fix tool says why ogre_fix must not touch them)
 fix_tool = (root / 'tools/blender-assets/chicken_frame_fix.py').read_text()
 assert 'ogre_fix.py must NOT be applied' in fix_tool and 'T_new = q_bind * T_old' in fix_tool

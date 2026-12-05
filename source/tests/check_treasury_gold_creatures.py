@@ -11,6 +11,7 @@ import tempfile
 repo = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
+import private_tools  # noqa: E402
 import room_packages  # noqa: E402
 
 
@@ -56,7 +57,8 @@ else:
         coin_step = 'sounds/Spatial/Rooms/Treasury/CoinStep/%02d.ogg' % number
         assert coin_step + ' ' in credits, 'no CREDITS row for ' + coin_step
         assert content_packages.data_file(repo, coin_step) is not None
-assert (repo / 'tools/treasury-gold/generate_coin_step.py').exists()
+# The sound tool is private (scripts/private_tools.py)
+assert not private_tools.missing(repo, 'check_treasury_gold_creatures', ['tools/treasury-gold/generate_coin_step.py'])
 
 probe = r"""
 #include "render/TreasuryCreatureRules.h"

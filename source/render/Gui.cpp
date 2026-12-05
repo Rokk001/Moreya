@@ -37,6 +37,8 @@
 
 #include <CEGUI/CEGUI.h>
 #include <CEGUI/BasicImage.h>
+#include <CEGUI/BasicRenderedStringParser.h>
+#include <CEGUI/FontManager.h>
 #include <CEGUI/RendererModules/Ogre/Renderer.h>
 #include <CEGUI/RendererModules/Ogre/ResourceProvider.h>
 #include <CEGUI/RendererModules/Ogre/ImageCodec.h>
@@ -1824,17 +1826,119 @@ std::string scaleFormattedImageSizes(const CEGUI::String& ceguiText, float scale
 }
 }
 
+//! \brief The text parser of every window that parses its text (the CEGUI markup of colours, fonts and images): CEGUI's
+//! basic parser, which gives every line of Chinese or Japanese text to CEGUI in the pieces of
+//! Translation::splitLineBreakPieces, one text component each. CEGUI's word wrap breaks a line only at a space or
+//! between two components, so such a line, which has no spaces, can then break between its characters. A line without
+//! Chinese or Japanese characters stays one component, as before.
+class LineBreakStringParser : public CEGUI::BasicRenderedStringParser
+{
+protected:
+    //! \brief Appends the text as the basic parser does, a line with Chinese or Japanese characters in its pieces.
+    void appendRenderedText(CEGUI::RenderedString& rs, const CEGUI::String& text) const override
+    {
+        bool breakAnywhere = false;
+        for(size_t i = 0; (i < text.length()) && !breakAnywhere; ++i)
+            breakAnywhere = Translation::isBreakAnywhere(text[i]);
+        if(!breakAnywhere)
+        {
+            CEGUI::BasicRenderedStringParser::appendRenderedText(rs, text);
+            return;
+        }
+
+        const std::string utf8(text.c_str());
+        std::string::size_type start = 0;
+        while(true)
+        {
+            const std::string::size_type end = utf8.find('\n', start);
+            const std::string line = utf8.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            const std::vector<std::string> pieces = Translation::splitLineBreakPieces(line);
+            for(std::vector<std::string>::size_type i = 0; i < pieces.size(); ++i)
+            {
+                // The line break goes with the last piece of its line, as the basic parser ends a line
+                std::string piece = pieces[i];
+                if((i + 1 == pieces.size()) && (end != std::string::npos))
+                    piece += '\n';
+                if(!piece.empty())
+                    CEGUI::BasicRenderedStringParser::appendRenderedText(rs, Gui::toCeguiText(piece));
+            }
+            if(end == std::string::npos)
+                break;
+            start = end + 1;
+        }
+    }
+};
+
+//! \brief The one text parser of the game, set as the default parser of CEGUI by the Gui.
+static LineBreakStringParser& getLineBreakStringParser()
+{
+    static LineBreakStringParser parser;
+    return parser;
+}
+
+//! Ending of the name of the own copy of an interface font (Gui::getOwnFontCopy)
+static const char* const OWN_FONT_COPY_SUFFIX = "-own";
+
+//! \brief True for the name of an own copy of an interface font.
+static bool isOwnFontCopy(const CEGUI::String& name)
+{
+    const CEGUI::String suffix(OWN_FONT_COPY_SUFFIX);
+    return (name.length() > suffix.length()) && (name.substr(name.length() - suffix.length()) == suffix);
+}
+
+//! \brief Changes the font file and the size of an existing CEGUI font, which CEGUI only sets when it creates the
+//! font: the class reaches the protected file name, the rebuild of the font and the event that makes every window
+//! that uses the font format its text again. It is never created.
+class FontFileAccess : public CEGUI::Font
+{
+public:
+    //! \brief Gives the font the file and the point size and rebuilds it; throws the CEGUI exception of a file that
+    //! cannot be loaded.
+    static void changeFile(CEGUI::Font& font, const CEGUI::String& fileName, float pointSize)
+    {
+        font.*(&FontFileAccess::d_filename) = fileName;
+        if(CEGUI::PropertyHelper<float>::fromString(font.getProperty("PointSize")) != pointSize)
+        {
+            // The point size of a FreeType font rebuilds it and tells its windows
+            font.setProperty("PointSize", CEGUI::PropertyHelper<float>::toString(pointSize));
+            return;
+        }
+        (font.*(&FontFileAccess::updateFont))();
+        CEGUI::FontEventArgs args(&font);
+        (font.*(&FontFileAccess::onRenderSizeChanged))(args);
+    }
+};
+
 //! \brief The resource provider of the interface: the Ogre resource provider of CEGUI that also puts the own rows of
 //! a mixed interface file in place of its marker lines "<!--#@own <n>-->" (ContentPackages::joinOwnRows). The own rows
 //! file (ContentPackages::getOwnRowsPath, for example ModeGame.own.layout) lies in a content package and is found in
 //! the same resource group; without it the markers stay XML comments.
+//! A font file (.ttf, .otf, .ttc) is read once and shared by every font that uses it: every interface font reads its
+//! file again whenever it is rebuilt (scaling, language) and the wide font file of the Chinese and Japanese texts is
+//! large; the shared data stays until the provider is destroyed with the CEGUI system.
 class OwnRowsResourceProvider : public CEGUI::OgreResourceProvider
 {
 public:
-    //! \brief Loads the file like the Ogre resource provider and joins the own rows of a mixed interface file.
+    //! \brief Loads the file like the Ogre resource provider and joins the own rows of a mixed interface file; a font
+    //! file gets its shared data.
     void loadRawDataContainer(const CEGUI::String& filename, CEGUI::RawDataContainer& output,
         const CEGUI::String& resourceGroup) override
     {
+        if(isFontFile(filename))
+        {
+            std::map<CEGUI::String, std::vector<unsigned char> >::iterator shared = mFontFiles.find(filename);
+            if(shared == mFontFiles.end())
+            {
+                CEGUI::RawDataContainer data;
+                CEGUI::OgreResourceProvider::loadRawDataContainer(filename, data, resourceGroup);
+                shared = mFontFiles.insert(std::make_pair(filename, std::vector<unsigned char>(data.getDataPtr(),
+                    data.getDataPtr() + data.getSize()))).first;
+                CEGUI::OgreResourceProvider::unloadRawDataContainer(data);
+            }
+            output.setData(shared->second.data());
+            output.setSize(shared->second.size());
+            return;
+        }
         CEGUI::OgreResourceProvider::loadRawDataContainer(filename, output, resourceGroup);
         const std::string text(reinterpret_cast<const char*>(output.getDataPtr()), output.getSize());
         if(text.find(ContentPackages::OWN_ROWS_MARKER) == std::string::npos)
@@ -1893,6 +1997,42 @@ public:
         output.setData(data);
         output.setSize(merged.size());
     }
+
+    //! \brief Releases the data like the Ogre resource provider; the shared data of a font file is only let go.
+    void unloadRawDataContainer(CEGUI::RawDataContainer& data) override
+    {
+        for(std::map<CEGUI::String, std::vector<unsigned char> >::const_iterator it = mFontFiles.begin();
+            it != mFontFiles.end(); ++it)
+        {
+            if(!it->second.empty() && (data.getDataPtr() == it->second.data()))
+            {
+                data.setData(nullptr);
+                data.setSize(0);
+                return;
+            }
+        }
+        CEGUI::OgreResourceProvider::unloadRawDataContainer(data);
+    }
+
+private:
+    //! \brief The data of every font file read so far, by file name.
+    std::map<CEGUI::String, std::vector<unsigned char> > mFontFiles;
+
+    //! \brief True for a file name with the ending of a font file.
+    static bool isFontFile(const CEGUI::String& filename)
+    {
+        std::string name(filename.c_str());
+        for(std::string::size_type i = 0; i < name.size(); ++i)
+            name[i] = static_cast<char>(((name[i] >= 'A') && (name[i] <= 'Z')) ? (name[i] - 'A' + 'a') : name[i]);
+        const char* const endings[] = {".ttf", ".otf", ".ttc"};
+        for(const char* ending : endings)
+        {
+            const std::string text(ending);
+            if((name.size() >= text.size()) && (name.compare(name.size() - text.size(), text.size(), text) == 0))
+                return true;
+        }
+        return false;
+    }
 };
 
 //! \brief Loads and registers the GUI sheets, including immediate navigation visibility reflow.
@@ -1901,6 +2041,7 @@ Gui::Gui(SoundEffectsManager* soundEffectsManager, const std::string& ceguiLogFi
     mFontScaledDisplaySize(0.0f, 0.0f),
     mFontsScaled(false),
     mLanguageListener(0),
+    mWideFontsActive(false),
     mSoundEffectsManager(soundEffectsManager)
 {
     OD_LOG_INF("*** Initializing CEGUI ***");
@@ -1914,6 +2055,8 @@ Gui::Gui(SoundEffectsManager* soundEffectsManager, const std::string& ceguiLogFi
     CEGUI::System::create(renderer, &rp, static_cast<CEGUI::XMLParser*>(nullptr), &ic, nullptr, "",
                           reinterpret_cast<const CEGUI::utf8*>(ceguiLogFileName.c_str()));
     OD_LOG_INF("CEGUI::System created");
+    // Chinese and Japanese text wraps between its characters (LineBreakStringParser)
+    CEGUI::System::getSingleton().setDefaultCustomRenderedStringParser(&getLineBreakStringParser());
 
     // The frame of the item card in OD.looknfeel refers to this image, so it is made before the scheme is loaded
     createItemTooltipFrameImage();
@@ -1924,6 +2067,8 @@ Gui::Gui(SoundEffectsManager* soundEffectsManager, const std::string& ceguiLogFi
 
     mUserScale = getConfiguredUiScalePercent() / static_cast<float>(DEFAULT_UI_SCALE_PERCENT);
     updateResourceScaling(renderer.getDisplaySize());
+    // The language was chosen before the interface existed; its characters may need the wide font file
+    applyLanguageFonts();
 
     // We want Ogre overlays to be displayed in front of CEGUI. According to
     // http://cegui.org.uk/forum/viewtopic.php?f=10&t=5694
@@ -2293,6 +2438,23 @@ void Gui::translateWindow(CEGUI::Window* window)
         window->setText(trCegui(window->getUserString(TEXT_KEY).c_str()));
         textChanged = true;
     }
+    else if(mSymbolWindows.count(window) == 0)
+    {
+        // A layout text without letters is a symbol, no language text: it keeps the own font file (applySymbolFont)
+        const CEGUI::String& text = window->getText();
+        bool letter = false;
+        for(size_t i = 0; (i < text.length()) && !letter; ++i)
+        {
+            const CEGUI::utf32 c = text[i];
+            letter = ((c >= 'A') && (c <= 'Z')) || ((c >= 'a') && (c <= 'z')) || ((c >= 0xC0) && (c < 0x2000))
+                || Translation::isWideFontCodePoint(c);
+        }
+        if(!text.empty() && !letter)
+        {
+            mSymbolWindows[window] = window->getFont(false);
+            applySymbolFont(window);
+        }
+    }
 
     if(!window->isUserStringDefined(TOOLTIP_KEY))
     {
@@ -2324,6 +2486,7 @@ void Gui::translateWindowTree(CEGUI::Window* window)
 //! \brief Translates every sheet (the open windows and dialogs lie on them) and applies the scale to the new texts.
 void Gui::translateAll()
 {
+    applyLanguageFonts();
     for(const std::pair<const guiSheet, CEGUI::Window*>& sheet : mSheets)
         translateWindowTree(sheet.second);
     if(CEGUI::System::getSingletonPtr() == nullptr)
@@ -2500,6 +2663,7 @@ bool Gui::onWindowDestroyed(const CEGUI::EventArgs& e)
 {
     const CEGUI::WindowEventArgs& windowEvent = static_cast<const CEGUI::WindowEventArgs&>(e);
     mScaledWindows.erase(windowEvent.window);
+    mSymbolWindows.erase(windowEvent.window);
     return true;
 }
 
@@ -2662,6 +2826,101 @@ void Gui::updateResourceScaling(const CEGUI::Sizef& displaySize)
     mFontsScaled = true;
     mFontScaledDisplaySize = displaySize;
     CEGUI::ImageManager::getSingleton().notifyDisplaySizeChanged(displaySize);
+}
+
+//! \brief Switches the file of every FreeType font between its own file and the wide font file of the language.
+void Gui::applyLanguageFonts()
+{
+    const std::string& language = Translation::getLanguage();
+    bool wide = Translation::needsWideFont(language);
+    if(wide && !Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(Translation::WIDE_FONT_FILE))
+    {
+        OD_LOG_ERR("The font file " + Translation::WIDE_FONT_FILE + " is missing; the language " + language
+            + " is shown with the own fonts");
+        wide = false;
+    }
+    // The fonts are collected first: the own copies of the symbol windows are new fonts of the manager
+    std::vector<CEGUI::Font*> fonts;
+    CEGUI::FontManager::FontIterator font = CEGUI::FontManager::getSingleton().getIterator();
+    while(!font.isAtEnd())
+    {
+        CEGUI::Font* current = font.getCurrentValue();
+        ++font;
+        // Only a FreeType font has a font file (Font_xmlHandler::FontTypeFreeType); a pixmap font keeps its image.
+        // An own copy (getOwnFontCopy) always keeps the own file.
+        if(current->getTypeName() != "FreeType")
+            continue;
+        fonts.push_back(current);
+    }
+    for(CEGUI::Font* current : fonts)
+    {
+        if(isOwnFontCopy(current->getName()))
+            continue;
+        std::map<CEGUI::String, CEGUI::String>::iterator own = mOwnFontFiles.find(current->getName());
+        if(own == mOwnFontFiles.end())
+        {
+            own = mOwnFontFiles.insert(std::make_pair(current->getName(), current->getFileName())).first;
+            mOwnFontSizes[current->getName()] =
+                CEGUI::PropertyHelper<float>::fromString(current->getProperty("PointSize"));
+        }
+        const float ownSize = mOwnFontSizes[current->getName()];
+        const CEGUI::String wanted = wide ? CEGUI::String(Translation::WIDE_FONT_FILE.c_str()) : own->second;
+        if(current->getFileName() == wanted)
+            continue;
+        try
+        {
+            FontFileAccess::changeFile(*current, wanted, wide ? ownSize * Translation::WIDE_FONT_SIZE_FACTOR : ownSize);
+        }
+        catch(const CEGUI::Exception& e)
+        {
+            OD_LOG_ERR("Font " + std::string(current->getName().c_str()) + " cannot use " + std::string(wanted.c_str())
+                + ": " + std::string(e.getMessage().c_str()));
+            FontFileAccess::changeFile(*current, own->second, ownSize);
+        }
+    }
+    mWideFontsActive = wide;
+    for(std::map<CEGUI::Window*, const CEGUI::Font*>::const_iterator it = mSymbolWindows.begin();
+        it != mSymbolWindows.end(); ++it)
+        applySymbolFont(it->first);
+}
+
+//! \brief The own copy of the window's font while the wide font file is used, else the window's own font.
+void Gui::applySymbolFont(CEGUI::Window* window)
+{
+    std::map<CEGUI::Window*, const CEGUI::Font*>::const_iterator symbol = mSymbolWindows.find(window);
+    if(symbol == mSymbolWindows.end())
+        return;
+    if(!mWideFontsActive)
+    {
+        if(window->getFont(false) != symbol->second)
+            window->setFont(symbol->second);
+        return;
+    }
+    const CEGUI::Font* font = (symbol->second != nullptr) ? symbol->second : window->getFont();
+    if((font == nullptr) || (font->getTypeName() != "FreeType") || isOwnFontCopy(font->getName()))
+        return;
+    CEGUI::Font* copy = getOwnFontCopy(*font);
+    if(window->getFont(false) != copy)
+        window->setFont(copy);
+}
+
+//! \brief Creates the own copy of a font once, with the own file, the own size and the scaling of the font.
+CEGUI::Font* Gui::getOwnFontCopy(const CEGUI::Font& font)
+{
+    const CEGUI::String name = font.getName() + CEGUI::String(OWN_FONT_COPY_SUFFIX);
+    CEGUI::FontManager& fonts = CEGUI::FontManager::getSingleton();
+    if(fonts.isDefined(name))
+        return &fonts.get(name);
+    std::map<CEGUI::String, CEGUI::String>::const_iterator file = mOwnFontFiles.find(font.getName());
+    std::map<CEGUI::String, float>::const_iterator size = mOwnFontSizes.find(font.getName());
+    const CEGUI::String ownFile = (file != mOwnFontFiles.end()) ? file->second : font.getFileName();
+    const float ownSize = (size != mOwnFontSizes.end()) ? size->second
+        : CEGUI::PropertyHelper<float>::fromString(font.getProperty("PointSize"));
+    CEGUI::Font& copy = fonts.createFreeTypeFont(name, ownSize, font.getProperty("Antialiased") == "true", ownFile, "",
+        font.getAutoScaled(), font.getNativeResolution());
+    const CEGUI::Sizef displaySize = CEGUI::System::getSingleton().getRenderer()->getDisplaySize();
+    copy.notifyDisplaySizeChanged(displaySize);
+    return &copy;
 }
 
 //! \brief Updates the existing heart-health ring and attack blink within its painted badge texture.

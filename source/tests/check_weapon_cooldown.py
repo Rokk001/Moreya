@@ -372,7 +372,10 @@ if WITH_CONTENT:
     assert ziv_skeleton is None or b'Pick' in ziv_skeleton.read_bytes()
     for name, item in equipments.items():
         if item['mesh'] == 'none':
-            assert name in EXPECTED_MODEL_WEAPONS, name + ' has no mesh but is not a model weapon'
+            assert name in EXPECTED_MODEL_WEAPONS or name in UNCARRIED_MODEL_WEAPONS, name + ' has no mesh but is not a model weapon'
+    for name in UNCARRIED_MODEL_WEAPONS:
+        assert equipments[name]['mesh'] == 'none', name
+        assert all(name not in c['weapons'] for c in creatures.values()), name
     # The goblin no longer carries the short sword (the knife replaces it)
     assert 'ShortSword' not in creatures['Goblin']['weapons']
 

@@ -18,18 +18,108 @@
 #include "render/TextRenderer.h"
 
 #include "utils/Helper.h"
+#include "utils/LogManager.h"
+#include "utils/Translation.h"
 
+#include <OgreResourceGroupManager.h>
+#include <Overlay/OgreFontManager.h>
 #include <Overlay/OgreOverlayManager.h>
 #include <Overlay/OgreOverlay.h>
 #include <Overlay/OgreOverlayContainer.h>
 
+#include <vector>
+
 template<> TextRenderer* Ogre::Singleton<TextRenderer>::msSingleton = nullptr;
+
+namespace
+{
+//! \brief The code point ranges of the sorted code points: every run of consecutive code points is one range.
+std::vector<Ogre::Font::CodePointRange> toRanges(const std::set<unsigned int>& codePoints)
+{
+    std::vector<Ogre::Font::CodePointRange> ranges;
+    for(unsigned int codePoint : codePoints)
+    {
+        if(!ranges.empty() && (ranges.back().second + 1 == codePoint))
+            ranges.back().second = codePoint;
+        else
+            ranges.push_back(Ogre::Font::CodePointRange(codePoint, codePoint));
+    }
+    return ranges;
+}
+} // namespace
+
+//! \brief Sorts the missing characters into the font and its wide merge font.
+void TextRenderer::addCodePoints(const Ogre::FontPtr& font, const std::set<unsigned int>& codePoints)
+{
+    if(!font)
+        return;
+    std::set<unsigned int> own;
+    std::set<unsigned int> wide;
+    const Ogre::Font::CodePointRangeList& existing = font->getCodePointRangeList();
+    for(unsigned int codePoint : codePoints)
+    {
+        bool covered = false;
+        for(const Ogre::Font::CodePointRange& range : existing)
+            covered = covered || ((codePoint >= range.first) && (codePoint <= range.second));
+        if(covered)
+            continue;
+        if(Translation::isWideFontCodePoint(codePoint))
+            wide.insert(codePoint);
+        else
+            own.insert(codePoint);
+    }
+    if(own.empty() && wide.empty())
+        return;
+
+    const bool reload = font->isLoaded();
+    if(reload)
+        font->unload();
+    const std::vector<Ogre::Font::CodePointRange> ownRanges = toRanges(own);
+    for(const Ogre::Font::CodePointRange& range : ownRanges)
+        font->addCodePointRange(range);
+    if(!wide.empty())
+    {
+        Ogre::ResourceGroupManager& groups = Ogre::ResourceGroupManager::getSingleton();
+        if(!groups.resourceExists(font->getGroup(), Translation::WIDE_FONT_FILE))
+        {
+            OD_LOG_ERR("The font file " + Translation::WIDE_FONT_FILE + " is missing; " + Helper::toString(wide.size())
+                + " characters of the font " + font->getName() + " stay missing");
+        }
+        else
+        {
+            const std::string wideName = font->getName() + "Wide";
+            Ogre::FontManager& fonts = Ogre::FontManager::getSingleton();
+            Ogre::FontPtr wideFont = fonts.getByName(wideName, font->getGroup());
+            if(!wideFont)
+            {
+                wideFont = fonts.create(wideName, font->getGroup());
+                wideFont->setType(Ogre::FT_TRUETYPE);
+                wideFont->setSource(Translation::WIDE_FONT_FILE);
+                // The same line height as the own font file (Translation::WIDE_FONT_SIZE_FACTOR)
+                wideFont->setTrueTypeSize(font->getTrueTypeSize() * Translation::WIDE_FONT_SIZE_FACTOR);
+                wideFont->setTrueTypeResolution(font->getTrueTypeResolution());
+                font->addMergeFont(wideFont);
+            }
+            const std::vector<Ogre::Font::CodePointRange> wideRanges = toRanges(wide);
+            for(const Ogre::Font::CodePointRange& range : wideRanges)
+                wideFont->addCodePointRange(range);
+        }
+    }
+    if(reload)
+    {
+        OD_LOG_WRN("The font " + font->getName() + " was loaded before it got the characters of the languages");
+        font->load();
+    }
+}
 
 TextRenderer::TextRenderer() :
         mOverlayMgr(Ogre::OverlayManager::getSingletonPtr()),
         mOverlay(mOverlayMgr->create("overlay1")),
         mPanel(static_cast<Ogre::OverlayContainer*>(mOverlayMgr->createOverlayElement("Panel", "container1")))
 {
+    // The text boxes and the texts above the creatures show the texts of every language with this font
+    addCodePoints(Ogre::FontManager::getSingleton().getByName("MedievalSharp", "GUI"),
+        Translation::getLanguageCodePoints(std::string()));
     mPanel->setDimensions(1, 1);
     mPanel->setPosition(0, 0);
 

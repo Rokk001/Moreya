@@ -65,7 +65,19 @@ def mesh_exists(name):
 # 229 since Crossbow.mesh was removed with the crossbow (Mario 2026-11-27; counted on feature/drop-items-roster; was 230)
 # 215 since the models, the bed and the piles of removed creatures left preparedobjects.cfg (counted on
 # fix/roster-internal-names; was 229)
-LISTED = 215
+# 216 with VampireDagger.mesh, the blood dagger of the Vampire as its own weapon mesh (counted on
+# feature/vampire-dagger-grip; was 215)
+# 217 with KnifeGoblin.mesh, the knife of the Goblin as its own weapon mesh (counted on
+# feature/goblin-knife-grip; was 216)
+# 218 with DarkElfDagger.mesh, the daggers of the Dark Elf as their own weapon mesh (counted on
+# feature/darkelf-dagger-grip; was 217)
+# 219 with AdventurerSword.mesh, the sword of the Adventurer with the 150 mm grip as its own weapon mesh (counted on
+# feature/adventurer-sword-grip; was 218)
+# 221 with KnightShield.mesh and KnightSword.mesh, the kite shield and the sword with the 98 mm grip of the Knight as
+# their own meshes (counted on feature/knight-sword-shield-grip; was 219)
+# 223 with PaladinMace.mesh and PaladinShield.mesh, the mace and the sun shield of the Paladin as their own meshes
+# (counted on feature/paladin-mace-shield-grip; was 221)
+LISTED = 223
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')

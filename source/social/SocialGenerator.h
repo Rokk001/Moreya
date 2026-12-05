@@ -34,8 +34,15 @@ namespace social
 class SocialGenerator
 {
 public:
-    //! Maximum length (in bytes) of a bio after the slots are expanded
+    //! Maximum length (in characters, that is UTF-8 code points, so that the same visible length applies in every
+    //! language) of a bio after the slots are expanded
     static const std::size_t MAX_BIO_LENGTH = 160;
+
+    //! \brief The number of characters (UTF-8 code points) of a text: every byte that does not continue a character.
+    static std::size_t countCharacters(const std::string& text);
+
+    //! \brief The text cut after its first count characters (UTF-8 code points); a shorter text stays as it is.
+    static std::string cutCharacters(const std::string& text, std::size_t count);
 
     //! Highest name variant that is drawn from the name tables, see makeProfile
     static const uint32_t MAX_NAME_VARIANT = 12;

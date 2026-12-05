@@ -4,10 +4,13 @@ checks the language packages of the content.
 The test file is compiled with utils/Translation.cpp against a tiny stand-in for the Boost.Test macros it uses and for
 the log singleton (like check_creature_skill_tree_view.py). The language packages are the content packages whose
 Package.cfg has a line "Language=<code>"; their texts lie in texts/*.txt as "<key>=<text>" lines (UTF-8). Checked:
-German and English are there, every key has a text in both, both texts of a key have the same placeholders, every
-file is valid UTF-8 and every line follows the rules of Translation::parseTexts.
+every language of the fixed list game_languages.LANGUAGES (German and English since the start, every further language
+switched on by the branch of its package) is there with its name, and no other language package; every language has
+exactly the keys of English, every text of a key has the same placeholders as the English text, no text is empty
+where the English text is not (no entry falls back to English), every file is valid UTF-8 and every line follows the
+rules of Translation::parseTexts.
 
-Expected: 7 test cases, 0 failures; EXPECTED_ENTRIES entries in each language (counted once for this branch).
+Expected: 11 test cases, 0 failures; EXPECTED_ENTRIES entries in each language (counted once for this branch).
 
 Calls (from the repository root):
   python source/tests/check_localization.py
@@ -31,12 +34,15 @@ import tempfile
 repo = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
+sys.path.insert(0, str(repo / 'source/tests'))
+import game_languages  # noqa: E402
 HAS_CONTENT = content_packages.has_content(repo)
 
 # Test cases of test_Translation.cpp
-EXPECTED_CASES = 7
-# Languages of the game at the start (plan D1) and entries of each language, counted once for this branch
-EXPECTED_LANGUAGES = {'de': 'Deutsch', 'en': 'English'}
+EXPECTED_CASES = 11
+# Languages of the game with their names (German and English since the start, plan D1; the further languages are
+# switched on in game_languages.LANGUAGES) and entries of each language, counted once for this branch
+EXPECTED_LANGUAGES = game_languages.names()
 # (9464: the text of the removed keeper voice selection left both languages; 9472: the texts of the four new volume
 # sliders of the Audio tab, their layout label and their value text, came to both languages)
 EXPECTED_ENTRIES = 9472
@@ -219,6 +225,8 @@ if not HAS_CONTENT:
 else:
     languages = language_packages()
     texts = {}
+    for code_ in sorted(set(languages) - set(EXPECTED_LANGUAGES)):
+        errors.append('language package %s is not in the languages of the game (game_languages.LANGUAGES)' % code_)
     for code_, name in EXPECTED_LANGUAGES.items():
         if code_ not in languages:
             errors.append('language package %s is missing' % code_)
@@ -239,12 +247,15 @@ else:
         texts[code_] = entries
         if len(entries) != EXPECTED_ENTRIES:
             errors.append('language %s: %d entries, expected %d' % (code_, len(entries), EXPECTED_ENTRIES))
-    if 'en' in texts and 'de' in texts:
-        for key in sorted(set(texts['en']) ^ set(texts['de'])):
-            errors.append('key %s is not in both German and English' % key)
-        for key in sorted(set(texts['en']) & set(texts['de'])):
-            if placeholders(texts['en'][key]) != placeholders(texts['de'][key]):
-                errors.append('key %s: German and English have different placeholders' % key)
+    if 'en' in texts:
+        for code_ in sorted(set(texts) - {'en'}):
+            for key in sorted(set(texts['en']) ^ set(texts[code_])):
+                errors.append('key %s is not in both %s and English' % (key, code_))
+            for key in sorted(set(texts['en']) & set(texts[code_])):
+                if placeholders(texts['en'][key]) != placeholders(texts[code_][key]):
+                    errors.append('key %s: %s and English have different placeholders' % (key, code_))
+                if not texts[code_][key].strip() and texts['en'][key].strip():
+                    errors.append('key %s: the %s text is empty' % (key, code_))
 
 
 def read(path):
@@ -330,10 +341,10 @@ if HAS_CONTENT:
         if literals[name] != expected:
             errors.append('layout literals (%s): %d found, expected %d' % (name, literals[name], expected))
 
-# Every text key of a layout (public tree and content) has a text in both languages
+# Every text key of a layout (public tree and content) has a text in every language
 if HAS_CONTENT and 'en' in texts and 'de' in texts:
     for key in sorted(used_keys):
-        for code_ in ('en', 'de'):
+        for code_ in sorted(texts):
             if key not in texts[code_]:
                 errors.append('layout text key %s has no %s text' % (key, code_))
     layout_keys = set(key for key in texts['en'] if key.startswith('layout.'))
@@ -347,4 +358,4 @@ for error in errors:
 if errors:
     sys.exit(1)
 print('OK: %d test cases, languages %s with %d entries each' % (
-    EXPECTED_CASES, ', '.join(sorted(EXPECTED_LANGUAGES)), EXPECTED_ENTRIES))
+    EXPECTED_CASES, ', '.join(game_languages.codes()), EXPECTED_ENTRIES))

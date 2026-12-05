@@ -29,6 +29,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / 'scripts'))
 import room_packages  # noqa: E402
+import private_tools  # noqa: E402
 
 #: The assets of the spa come from its room package (scripts/room_packages.py); without the package only the code
 #: side is checked
@@ -207,7 +208,8 @@ assert row and all(abs(float(a) - b) < 0.00002 for a, b in zip(row.groups(), (ch
 # extra parts, so the delivered mesh must be that model
 attendant_mesh = (room_file('models/PoolAttendant.mesh')).read_bytes()
 assert b'PoolAttendantMeshy' in attendant_mesh and b'SpaLinen' not in attendant_mesh, 'the approved Meshy attendant'
-assert (root / 'tools/spa-meshes/add_chair_lifebuoy.py').is_file()
+# The mesh tool is private (scripts/private_tools.py)
+assert not private_tools.missing(root, 'check_spa_owner_837', ['tools/spa-meshes/add_chair_lifebuoy.py'])
 
 # ---- 2  The mud looks like hot liquid mud -------------------------------------------------------------------------------
 mud = spa_material[spa_material.index('material SpaMud '):]

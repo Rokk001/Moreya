@@ -33,7 +33,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import hq_check_events as events
+import suite_snapshot as events
 
 # Same locations as scripts/win32/windows-paths.ps1: OD_DEPS_ROOT and OD_VS_PATH override the defaults (OGRE 14 dependency folder, VS 18 build tools)
 DEPS_ROOT = os.environ.get('OD_DEPS_ROOT') or os.path.join(os.path.expanduser('~'), 'build-deps')
@@ -63,7 +63,7 @@ def run_script(repo, rel, extra_args, timeout, env):
     from owned_process import OwnedProcess
     start = time.monotonic()
     child = OwnedProcess([sys.executable, rel] + extra_args, cwd=repo,
-                         env=events.child_environment(env), stdin=subprocess.DEVNULL,
+                         env=env, stdin=subprocess.DEVNULL,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding='utf-8', errors='replace')
     code, output = child.collect(timeout)
@@ -137,12 +137,12 @@ def changed_levels(repo, base, tip):
 # (LOAD_PORT_BASE + batch index), its own --appData folder and private TEMP/TMP folders. StoneKeep, the most timing-sensitive
 # level, runs last and alone.
 LOAD_PARALLEL = 1
-# The parallel value of the HaiveQueen build settings (BUILD_PARALLEL) wins over the default 3
+# The parallel value of the build settings (BUILD_PARALLEL) wins over the default 3
 LOAD_PARALLEL_WITH_PORTS = max(1, int(os.environ.get('BUILD_PARALLEL') or 3))
 LOAD_PORT_BASE = 31411
 # One game instance needs about this much RAM (GB); at least LOAD_FREE_RAM_GB must stay free while the instances run
 LOAD_INSTANCE_RAM_GB = 2.2
-# The minimum free RAM of the HaiveQueen build settings (BUILD_MIN_FREE_RAM_GB) wins over the default 2.0
+# The minimum free RAM of the build settings (BUILD_MIN_FREE_RAM_GB) wins over the default 2.0
 LOAD_FREE_RAM_GB = float(os.environ.get('BUILD_MIN_FREE_RAM_GB') or 2.0)
 
 
@@ -356,9 +356,7 @@ def main():
     checks += ['load:' + level for level in selected]
     if load_required:
         checks += ['deploy-readiness', 'window-close']
-    global LAST_SESSION
     session = events.Session(repo, args.out, checks, events.build_artifacts(Path(repo)))
-    LAST_SESSION = session
     failed_build = False
     for name, status in stages.items():
         details = {'kind':status.get('kind','process-exit')}

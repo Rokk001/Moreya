@@ -40,7 +40,12 @@ Exclusions (each one is a documented limit of the game, not a layout fault, and 
   findings are counted and printed, not hidden.
 
 Captions written as "@<key>" (localization plan R6) are read from the language packages and measured once per language
-(English and German, LANGUAGES): a German text that does not fit its window is a fault like an English one (plan R3.2).
+(every language of the game, LANGUAGES from game_languages.py): a German text that does not fit its window is a fault
+like an English one (plan R3.2), and so is the text of every further language. A language whose texts have characters
+of the wide font file (Chinese, Japanese) is measured with that font file, as the game shows it (Gui::applyLanguageFonts),
+and its captions wrap between their characters as well as at spaces (game_languages.split_line_break_pieces, the rule
+of the game's text parser). The wide font file is measured at the size of game_languages.WIDE_FONT_SIZE_FACTOR, and a
+caption that is a symbol and no language text (game_languages.is_symbol_text) keeps the own font file, as in the game.
 
 Layouts, imagesets, fonts and font files that moved into the content packages are found there
 (scripts/content_packages.py). Without the content only the public layouts are checked: a public layout that imports a
@@ -57,11 +62,13 @@ repo = Path(__file__).resolve().parents[2]
 gui_dir = repo / 'gui'
 sys.path.insert(0, str(repo / 'scripts'))
 import content_packages  # noqa: E402
+sys.path.insert(0, str(repo / 'source/tests'))
+import game_languages  # noqa: E402
 
 WITH_CONTENT = content_packages.has_content(repo)
 
-#: The languages whose layout texts are measured (the language packages en and de, plan D1)
-LANGUAGES = ('en', 'de')
+#: The languages whose layout texts are measured (English first, then every other language of the game)
+LANGUAGES = tuple(['en'] + [code for code in game_languages.codes() if code != 'en'])
 #: The language that the caption of a window is read in while a language is measured
 current_language = [LANGUAGES[0]]
 
@@ -135,6 +142,8 @@ def read_language_texts(code):
 
 
 language_texts = {code: read_language_texts(code) for code in LANGUAGES}
+#: The languages that the game shows with the wide font file
+WIDE_LANGUAGES = set(code for code in LANGUAGES if game_languages.needs_wide_font(language_texts[code]))
 
 
 def caption_of(node):
@@ -163,6 +172,26 @@ for font_file in content_packages.data_glob(repo, 'gui/fonts', '*.font'):
     face = ImageFont.truetype(str(font_path), 1024)
     # points to pixels at 96 dpi on the 800x600 design size, per font unit of the 1024 pixel measurement
     fonts[spec.get('name')] = (face, float(spec.get('size')) * (96.0 / 72.0) / 1024.0)
+#: The fonts of the languages of WIDE_LANGUAGES: every font with the wide font file and its own size
+wide_fonts = {}
+if WIDE_LANGUAGES:
+    wide_path = gui_file('fonts/' + game_languages.WIDE_FONT_FILE)
+    assert wide_path.is_file(), 'the languages %s need the font file %s' % (
+        ', '.join(sorted(WIDE_LANGUAGES)), game_languages.WIDE_FONT_FILE)
+    wide_face = ImageFont.truetype(str(wide_path), 1024)
+    wide_fonts = {name: (wide_face, factor * game_languages.WIDE_FONT_SIZE_FACTOR)
+                  for name, (_, factor) in fonts.items()}
+#: True while a caption that is a symbol is measured (it keeps the own font file)
+measuring_symbol = [False]
+
+
+def face_of(font):
+    """(face, factor) of a font in the language that is measured (the wide font file for a wide language, except
+    for a symbol caption)."""
+    wide = current_language[0] in WIDE_LANGUAGES and not measuring_symbol[0]
+    return (wide_fonts if wide else fonts)[font]
+
+
 DEFAULT_FONT = 'LiberationSans-10'  # the first font of ODSkin.scheme is the CEGUI default font
 assert re.search(r'<Font filename="LiberationSans-10.font"', content_packages.read_text(repo, 'gui/ODSkin.scheme')), \
     'default font moved'
@@ -185,7 +214,7 @@ def font_scale(screen, user):
 
 def text_size(font, text, screen, user):
     """Pixel width and line height of one line of text with the shipped font."""
-    face, factor = fonts[font]
+    face, factor = face_of(font)
     scale = font_scale(screen, user)
     return face.getlength(text) * factor * scale, sum(face.getmetrics()) * factor * scale
 
@@ -442,26 +471,29 @@ def text_area(node, rect, screen, user, s):
 
 
 def wrap_text(font, text, width, screen, user):
-    """Lines of a caption that wraps at spaces (CEGUI word wrap); a word longer than the line stays on its own line."""
+    """Lines of a caption that wraps at spaces (CEGUI word wrap) and between the pieces of Chinese and Japanese text
+    (game_languages.split_line_break_pieces); a word longer than the line stays on its own line."""
     lines = []
     widest_word = 0.0
     for paragraph in text.split(NEWLINE):
         current = ''
-        for word in paragraph.split(' '):
-            trial = word if not current else current + ' ' + word
-            widest_word = max(widest_word, text_size(font, word, screen, user)[0])
-            if current and text_size(font, trial, screen, user)[0] > width + 1e-6:
-                lines.append(current)
-                current = word
-            else:
-                current = trial
+        for index, word in enumerate(paragraph.split(' ')):
+            for number, piece in enumerate(game_languages.split_line_break_pieces(word)):
+                separator = ' ' if (number == 0 and index > 0) else ''
+                trial = piece if not current else current + separator + piece
+                widest_word = max(widest_word, text_size(font, piece, screen, user)[0])
+                if current and text_size(font, trial, screen, user)[0] > width + 1e-6:
+                    lines.append(current)
+                    current = piece
+                else:
+                    current = trial
         lines.append(current)
     return lines, widest_word
 
 
 def ink_extent(font, line, screen, user):
     """Ink of one line relative to its baseline in pixels: (top, bottom), top is negative above the baseline."""
-    face, factor = fonts[font]
+    face, factor = face_of(font)
     left, top, right, bottom = face.getbbox(line if line else 'x', anchor='ls')
     scale = factor * font_scale(screen, user)
     return top * scale, bottom * scale
@@ -469,7 +501,7 @@ def ink_extent(font, line, screen, user):
 
 def font_metrics(font, screen, user):
     """(ascent, descent) in pixels; the line box of CEGUI is ascent + descent high."""
-    face, factor = fonts[font]
+    face, factor = face_of(font)
     ascent, descent = face.getmetrics()
     scale = factor * font_scale(screen, user)
     return ascent * scale, descent * scale
@@ -483,6 +515,15 @@ def check_text(node, rect, screen, user, s, problems):
     caption = caption_of(node)
     if not caption or node.type not in TEXT_TYPES:
         return
+    measuring_symbol[0] = game_languages.is_symbol_text(node.props.get('Text') or '')
+    try:
+        measure_text(node, caption, rect, screen, user, s, problems)
+    finally:
+        measuring_symbol[0] = False
+
+
+def measure_text(node, caption, rect, screen, user, s, problems):
+    """Measures the caption of a window in its text area (check_text)."""
     caption = strip_markup(caption.replace(BACKSLASH_N, NEWLINE))
     if not caption.strip():
         return

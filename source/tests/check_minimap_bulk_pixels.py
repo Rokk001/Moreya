@@ -7,6 +7,7 @@ paths with Ogre's own arithmetic (float32 floatToFixed / fixedToFloat, the A8B8G
 for every byte value and proves equal output bytes, then guards the source contract. No compile, no game.
 """
 from pathlib import Path
+import os
 import random
 import re
 import struct
@@ -69,8 +70,9 @@ for _ in range(20000):
 # The old path would differ for a wrong source format: BGRA order must not pass.
 assert any(old_bytes(r, 0, b, 255) != new_bytes(b, 0, r, 255) for r, b in ((10, 200), (255, 0)))
 
-# Ogre facts the emulation relies on (pinned source / installed headers).
-ogre_src = Path('C:/Users/mario/build-deps/src/ogre/OgreMain')
+# Ogre facts the emulation relies on (pinned source / installed headers). The dependency root is BUILD_DEPS_ROOT, else
+# build-deps in the user folder, as in scripts/win32/windows-paths.ps1.
+ogre_src = Path(os.environ.get('BUILD_DEPS_ROOT') or Path.home() / 'build-deps') / 'src/ogre/OgreMain'
 if ogre_src.exists():
     conv = (ogre_src / 'src/OgrePixelConversions.h').read_text(encoding='utf-8')
     block = conv.split('struct A8B8G8R8toR8G8B8A8', 1)[1].split('};', 1)[0]

@@ -5,6 +5,7 @@
 #include "render/Gui.h"
 #include "render/ODFrameListener.h"
 #include "render/RenderManager.h"
+#include "render/TextRenderer.h"
 #include "utils/LogManager.h"
 #include "utils/Translation.h"
 
@@ -465,6 +466,8 @@ LoadingScreen::LoadingScreen(Ogre::RenderWindow& window, Ogre::OverlaySystem& ov
         font->setTrueTypeSize(128);
         font->setTrueTypeResolution(72);
         font->addCodePointRange(Ogre::Font::CodePointRange(32, 126));
+        // The loading text of every language (umlauts, Cyrillic, Chinese and Japanese characters)
+        TextRenderer::addCodePoints(font, Translation::getKeyCodePoints("ui.loading"));
         font->load();
         Ogre::Pass* fontPass = font->getMaterial()->getTechnique(0)->getPass(0);
         fontPass->setVertexProgram(vertex->getName());
@@ -623,6 +626,8 @@ LoadingScreen::LoadingScreen(CEGUI::Window* existingStatus) : mContinueLoading(f
                 font->setTrueTypeSize(128);
                 font->setTrueTypeResolution(72);
                 font->addCodePointRange(Ogre::Font::CodePointRange(32, 126));
+                // The loading text of every language (umlauts, Cyrillic, Chinese and Japanese characters)
+                TextRenderer::addCodePoints(font, Translation::getKeyCodePoints("ui.loading"));
                 font->load();
             }
             createLoadingText(LOADING_FONT_NAME, "GUI");
