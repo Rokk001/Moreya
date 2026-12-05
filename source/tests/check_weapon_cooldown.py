@@ -208,6 +208,8 @@ EXPECTED_WEAPON_COOLDOWN = {
     'AdventurerSword': 2,
     # the sword of the Knight with the 98 mm grip, its own mesh on the weapon bone (look-only copy of RustySword)
     'KnightSword': 2,
+    # the mace of the Paladin, its own mesh on the weapon bone
+    'PaladinMace': 1,
     'BasicAxeOrc': 2, 'BasicHammerDwarfWarrior': 1, 'StaffLich': 3, 'LizardManStaff': 3, 'SkeletonSword': 2,
     # look-only copies of BasicAxe and Club for the neutral Minotaurus and Zyklop (same values)
     'MinotaurAxe': 3, 'CyclopsClub': 2,
@@ -346,6 +348,10 @@ if WITH_CONTENT:
     assert creatures['Knight']['weapons'] == ['KnightShield', 'KnightSword'], creatures['Knight']['weapons']
     assert equipments['KnightSword']['mesh'] == 'KnightSword.mesh'
     assert equipments['KnightShield']['mesh'] == 'KnightShield.mesh'
+    # the Paladin holds its own mace in the approved fist and wears its own sun shield
+    assert creatures['Paladin']['weapons'] == ['PaladinMace', 'PaladinShield'], creatures['Paladin']['weapons']
+    assert equipments['PaladinMace']['mesh'] == 'PaladinMace.mesh'
+    assert equipments['PaladinShield']['mesh'] == 'PaladinShield.mesh'
     for path, part in (('models/Defender.mesh', b'DefenderWeapon'),
                        ('models/Ziv.skeleton', b'Pick')):
         model = data(path)
