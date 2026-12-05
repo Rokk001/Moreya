@@ -75,7 +75,9 @@ def mesh_exists(name):
 # feature/adventurer-sword-grip; was 218)
 # 221 with KnightShield.mesh and KnightSword.mesh, the kite shield and the sword with the 98 mm grip of the Knight as
 # their own meshes (counted on feature/knight-sword-shield-grip; was 219)
-LISTED = 221
+# 223 with PaladinMace.mesh and PaladinShield.mesh, the mace and the sun shield of the Paladin as their own meshes
+# (counted on feature/paladin-mace-shield-grip; was 221)
+LISTED = 223
 OBJECT_SOURCES = ('source/rooms/', 'source/entities/', 'source/traps/', 'source/spells/', 'source/render/',
                   'source/modes/', 'source/gamemap/', 'source/utils/')
 OBJECT_CONFIGS = ('config/roomAmbience', 'config/creatureSkills', 'config/equipments')
