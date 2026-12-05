@@ -207,8 +207,9 @@ EXPECTED_WEAPON_COOLDOWN = {
     # own entries of the heroes (look only): the cooldown of the entry each one copies
     'AdventurerSword': 2, 'KnightSword': 2, 'DarkElfDagger': 1, 'WizardStaff': 3, 'PriestessStaff': 3,
     'RunelordHammer': 1,
-    # the monk's own fighting staff, a look-only copy of Staff (2026-11-29)
-    'MonkStaff': 3,
+    # the monk's own fighting staff, a copy of Staff (2026-11-29) with 2 turns so the monk keeps striking every 2 turns
+    # (owner decision 2026-11-30)
+    'MonkStaff': 2,
     # own weapons of the creatures (plan 11.3, 2026-11-30), neutral until Mario decides: 1 turn for the creatures that
     # fought without a weapon (melee keeps the larger cooldown of skill and weapon), the cooldown of the replaced
     # weapon for the Goblin (Knife) and the Defender (DefenderWeapon)
@@ -234,8 +235,8 @@ EXPECTED_COOLDOWN = {
     ('Butcher', 'Melee'): 4, ('Goblin', 'Melee'): 1, ('PitDemon', 'Melee'): 4,
     ('Ghoul', 'Melee'): 2, ('Troll', 'Melee'): 2, ('Cultist', 'Melee'): 2, ('CaveHornet', 'Melee'): 2,
     ('Skeleton', 'Melee'): 2, ('Adventurer', 'Melee'): 2,
-    # the monk holds his fighting staff (a copy of Staff, 3 turns) since 2026-11-29
-    ('Monk', 'Melee'): 3, ('Hunter', 'Melee'): 2, ('DwarfWarrior', 'Melee'): 2, ('Knight', 'Melee'): 2,
+    # the monk holds his fighting staff since 2026-11-29; it strikes every 2 turns as before (owner decision 2026-11-30)
+    ('Monk', 'Melee'): 2, ('Hunter', 'Melee'): 2, ('DwarfWarrior', 'Melee'): 2, ('Knight', 'Melee'): 2,
     ('RunelordDwarf', 'Melee'): 2, ('Paladin', 'Melee'): 4, ('Defender', 'Melee'): 4, ('Werewolf', 'Melee'): 2,
     ('DarkElf', 'Melee'): 2, ('CrystalGolem', 'Melee'): 2, ('Cyclops', 'Melee'): 2, ('Dragon', 'Melee'): 4,
     ('Minotaur', 'Melee'): 3, ('ShadowLord', 'Melee'): 6,

@@ -9927,6 +9927,8 @@ void RenderManager::rrSetCreatureModelVisible(Creature& creature, bool visible)
 }
 
 //! \brief Matches the material stored in the mesh, so seat colour and outline copies of the material do not matter.
+//! The part may also be a weapon carried on a weapon bone (Weapon_L/Weapon_R): its standard mesh names the material
+//! itself, its quality meshes name the material with the suffix _common, _rare or _epic.
 void RenderManager::rrSetCreatureSubMeshVisible(Creature& creature, const std::string& meshMaterial, bool visible)
 {
     const std::string entityName = creature.getOgreNamePrefix() + creature.getName();
@@ -9939,6 +9941,27 @@ void RenderManager::rrSetCreatureSubMeshVisible(Creature& creature, const std::s
         Ogre::SubEntity* sub = entity->getSubEntity(index);
         if(sub->getSubMesh()->getMaterialName() == meshMaterial)
             sub->setVisible(visible);
+    }
+
+    static const std::array<std::string, 2> HANDS = {{"L", "R"}};
+    static const std::array<std::string, 4> SUFFIXES = {{"", "_common", "_rare", "_epic"}};
+    for(const std::string& hand : HANDS)
+    {
+        const std::string weaponName = "Weapon_" + hand + "_" + creature.getName();
+        if(!mSceneManager->hasEntity(weaponName))
+            continue;
+
+        Ogre::Entity* weapon = mSceneManager->getEntity(weaponName);
+        for(unsigned int index = 0; index < weapon->getNumSubEntities(); ++index)
+        {
+            Ogre::SubEntity* sub = weapon->getSubEntity(index);
+            const std::string& material = sub->getSubMesh()->getMaterialName();
+            for(const std::string& suffix : SUFFIXES)
+            {
+                if(material == meshMaterial + suffix)
+                    sub->setVisible(visible);
+            }
+        }
     }
 }
 

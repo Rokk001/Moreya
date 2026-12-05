@@ -270,6 +270,16 @@ public:
     virtual void updateClientPose(double timeSinceLastFrame)
     {}
 
+    //! \brief Only the clients: a clip has just been started on screen (an archer starts its shot at the release)
+    virtual void onClientClipStarted()
+    {}
+
+    //! \brief Only the clients: lets the entity run its clip itself this frame (the draw cycle of an archer).
+    //! clipSeconds is the clip time of the frame at the normal rate, gameSeconds the game time. Returns true when it
+    //! did; the clip is then neither advanced nor ended here.
+    virtual bool advanceClientClip(double clipSeconds, double gameSeconds)
+    { return false; }
+
     //! \brief Updates the entity path, movement, and direction. Note that entities
     //! are not expected to remove themselves or other entities from the gamemap
     //! in the update function. If they do, it might lead to crashes as the gamemap

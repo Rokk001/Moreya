@@ -241,12 +241,17 @@ def check_equipment(equipment):
                       'ElementDamage', 'ElementDamageMin', 'PhysicalDefense', 'MagicalDefense', 'ElementDefense'):
             assert float(equipment[name][field]) == 0, (name, field)
     # The copies differ from their originals (or the former values of a removed original) only in Name, MeshName
-    # and the name the player reads (DisplayName, plan INGAME-QS-11 K6), which every equipment has
+    # and the name the player reads (DisplayName, plan INGAME-QS-11 K6), which every equipment has; the monk's staff
+    # also strikes every 2 turns instead of the 3 of Staff, so the monk keeps his melee rhythm (owner decision
+    # 2026-11-30)
+    OWN_COOLDOWN = {'MonkStaff': '2'}
     for name, original in (('BasicAxeOrc', 'HandAxe'), ('BasicHammerDwarfWarrior', 'BasicHammer'), ('StaffLich', 'Staff'),
                            ('MinotaurAxe', 'BasicAxe'), ('CyclopsClub', 'Club'),
                            ('LizardManStaff', 'Staff'), ('SkeletonSword', 'BasicSword'), ('MonkStaff', 'Staff'),
                            ('OrcShield', 'RustyShield')):
         expected = dict(reference_values(equipment, original), Name=name, MeshName=name + '.mesh')
+        if name in OWN_COOLDOWN:
+            expected['CooldownNbTurns'] = OWN_COOLDOWN[name]
         copy = dict(equipment[name])
         copy.pop('DisplayName', None)
         assert copy == expected, (name, copy, expected)

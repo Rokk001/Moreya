@@ -324,6 +324,8 @@ void MovableGameEntity::startAnimationClip()
         return;
 
     RenderManager::getSingleton().rrSetObjectAnimationState(this, mPrevAnimationState, mPrevAnimationStateLoop);
+    if(!getIsOnServerMap())
+        onClientClipStarted();
 
     // The reactions of the creatures (cheering winners) look at what the creatures do
     if(CreatureReactions::getSingletonPtr() != nullptr)
@@ -471,8 +473,11 @@ void MovableGameEntity::update(Ogre::Real timeSinceLastFrame)
         !((getObjectType() == GameEntityType::creature) &&
           RenderManager::getSingleton().rrIsCreatureSleeping(static_cast<Creature*>(this))))
     {
+        // An archer runs its draw clip itself (the draw cycle of BowStringVisuals)
+        if(advanceClientClip(addedTime, static_cast<double>(timeSinceLastFrame) * gameSpeedFactor))
+            updateClientPose(static_cast<double>(timeSinceLastFrame));
         // If the animation has stopped we set it to idle if we have to
-        if(mDestinationPlayIdleWhenAnimationEnds && getAnimationState()->hasEnded())
+        else if(mDestinationPlayIdleWhenAnimationEnds && getAnimationState()->hasEnded())
             RenderManager::getSingleton().rrSetObjectAnimationState(this, EntityAnimation::idle_anim, true);
         else
         {
