@@ -94,12 +94,14 @@ def main():
         # The skeletons of Skelett and Lich (with their Die clips) and the bone heap are content: their rows stand in the
         # CREDITS of the content repository; without the content they are not checked
         assert entry in credits or not content, 'CREDITS has no entry ' + entry
-    # The bone heap keeps the skeleton material of the original project, whose texture stays public with its row
-    assert 'materials/textures/undead_color.png' in credits, 'CREDITS has no entry materials/textures/undead_color.png'
+    # The bone heap is the own Meshy undead pile (remake list); the skeleton material of the first game and its
+    # texture are deleted
+    assert 'materials/textures/undead_color.png' not in credits, 'CREDITS still names materials/textures/undead_color.png'
+    assert not (ROOT / 'materials/textures/undead_color.png').exists(), 'materials/textures/undead_color.png is still there'
 
     if content:
         pile = data_path('models/Pile_Skeleton.mesh').read_bytes()
-        assert b'undead' in pile, 'models/Pile_Skeleton.mesh must use the skeleton material'
+        assert b'PileUndeadMeshy' in pile, 'models/Pile_Skeleton.mesh must use the material of the Meshy undead pile'
 
     spec = importlib.util.spec_from_file_location('undead_skeleton_chunks',
                                                   ROOT / 'tools/blender-assets/splice_animation_chunks.py')
