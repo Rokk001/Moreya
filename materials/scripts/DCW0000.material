@@ -61,11 +61,11 @@ material DCW0000 //: RTSS/NormalMapping_MultiPass
         
             texture_unit decalmap
             {
-                texture DungeonClaimedWall0000.png
+                texture DungeonClaimedWall.png
             }
             texture_unit normalmap
             {
-                texture DungeonClaimedWall0000Normal.png
+                texture DungeonClaimedWallNormal.png
             }
             texture_unit crossmap
             {
