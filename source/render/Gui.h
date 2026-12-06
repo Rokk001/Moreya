@@ -349,7 +349,8 @@ private:
     //! container, inside the screen at the current UI scale; 1 if it fits already.
     float getWindowFitFactor(const CEGUI::Window* window) const;
 
-    //! \brief Scales one window from its stored unscaled layout and keeps it inside the screen.
+    //! \brief Scales one window from its stored unscaled layout and keeps it inside the screen. The maximum size of a
+    //! window with the user string ScreenPixelMaxSize stays in screen pixels and is not scaled.
     //! \param layoutScale Scale from display size and user scale, before the fit to the screen.
     void applyScaleToWindow(CEGUI::Window* window, const WindowScaleData& data, float layoutScale);
 

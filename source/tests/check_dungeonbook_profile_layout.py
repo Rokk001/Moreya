@@ -675,6 +675,119 @@ for screen_w, screen_h in ((640, 480), (1024, 768), (1920, 1200), (7680, 4320)):
             ', '.join('%s %s %.0f%%' % (p.replace('Page', ''), tightest[p][1].split('/')[-1], tightest[p][0] * 100)
                       for p in ('HomePage', 'Header', 'FeedPage', 'ProfilePage', 'ValuesPage', 'InventoryPage', 'NavBar')
                       if p in tightest)))
+# Passport frames (plan PROFILE-AND-LOADING-IMAGES P8): every book page that shows the profile picture shows it in an
+# upright frame of the picture's 8:9 format (the frame itself 8:9 through AspectMode Shrink, never stretched), and at
+# 2560x1440 and 3840x2160 with UI scale 100 % the picture is at most its own 320x360 pixels, so it is never enlarged
+# there. The 13 list and feed rows frame the picture with PortraitFrame and show it in the sibling Portrait; the profile
+# and inventory pages show it in Portrait/Clip/Image, the clip inset by the same share on every side so it keeps 8:9.
+# Their frames keep the size of the former portraits on small screens (readable down to 640x480) and are limited by a
+# MaxSize in screen pixels that Gui::applyScaleToWindow does not scale (user string ScreenPixelMaxSize).
+# The values page keeps its round ring (DungeonbookFrame/Ring) with the centred square of the picture: it is only
+# measured here not to enlarge the picture. Expected screen pixel sizes (frame, picture) counted once on 2026-12-06.
+PASSPORT_RATIO = 8.0 / 9.0
+PASSPORT_PICTURE = (320.0, 360.0)
+PASSPORT_EXPECTED = {
+    (2560, 1440): {'list row': ((87, 98), (81, 91)), 'start feed row': ((89, 100), (81, 91)),
+                   'feed row': ((84, 94), (77, 87)), 'profile page': ((333, 375), (320, 360)),
+                   'inventory page': ((333, 375), (320, 360)), 'values ring': (208, 208)},
+    (3840, 2160): {'list row': ((131, 148), (122, 137)), 'start feed row': ((133, 150), (122, 137)),
+                   'feed row': ((126, 142), (116, 130)), 'profile page': ((333, 375), (320, 360)),
+                   'inventory page': ((333, 375), (320, 360)), 'values ring': (312, 312)},
+}
+PASSPORT_ROWS = (('list row', ['HomePage/ListRows/Row%d' % i for i in range(7)]),
+                 ('start feed row', ['HomePage/FeedRows/Row%d' % i for i in range(3)]),
+                 ('feed row', ['FeedPage/FeedRows/Row%d' % i for i in range(3)]))
+PASSPORT_PAGES = (('profile page', 'ProfilePage'), ('inventory page', 'InventoryPage'))
+#: Largest page frame in screen pixels: the clip takes 96 % of it, so the picture stays within 320x360
+PASSPORT_FRAME_MAX = (333.0, 375.0)
+assert ('if(window->isUserStringDefined(SCREEN_PIXEL_MAX_SIZE_STRING))' + chr(10) +
+        '        window->setMaxSize(data.maxSize);') in gui.replace(chr(13), '')
+assert 'const char* const SCREEN_PIXEL_MAX_SIZE_STRING = "ScreenPixelMaxSize";' in gui
+
+
+def area_fractions(element):
+    """The four relative values of the Area property of a layout window (no offsets, see collect_boxes)."""
+    value = element.find("Property[@name='Area']").get('value')
+    return [float(a) for a, _ in re.findall(r'\{(-?[0-9.]+),(-?[0-9.]+)\}', value)]
+
+
+def shrunk_box(name, client_w, client_h, scale):
+    """Design pixel box (x0, y0, x1, y1) of a window with AspectMode Shrink 8:9, placed at the top left of its area.
+
+    As in CEGUI the size is first limited by the MaxSize (kept in screen pixels by the user string ScreenPixelMaxSize,
+    scaled with the layout otherwise) and then shrunk to 8:9."""
+    box, element = boxes[name]
+    assert element.find("Property[@name='AspectMode']").get('value') == 'Shrink', name + ' keeps 8:9 (AspectMode)'
+    assert element.find("Property[@name='AspectRatio']").get('value') == '0.888889', name + ' keeps 8:9 (AspectRatio)'
+    width, height = (box[2] - box[0]) * client_w, (box[3] - box[1]) * client_h
+    limit = element.find("Property[@name='MaxSize']")
+    if limit is not None:
+        values = [float(v) for pair in re.findall(r'\{(-?[0-9.]+),(-?[0-9.]+)\}', limit.get('value')) for v in pair]
+        assert values[0] == 0 and values[2] == 0, name + ': MaxSize in pixels'
+        pixels = element.find("UserString[@name='ScreenPixelMaxSize']") is not None
+        width = min(width, values[1] / scale if pixels else values[1])
+        height = min(height, values[3] / scale if pixels else values[3])
+    if width > height * PASSPORT_RATIO:
+        width = height * PASSPORT_RATIO
+    else:
+        height = width / PASSPORT_RATIO
+    return (box[0] * client_w, box[1] * client_h, box[0] * client_w + width, box[1] * client_h + height)
+
+
+def screen_size(box, scale):
+    """Width and height of a design pixel box in screen pixels."""
+    return ((box[2] - box[0]) * scale, (box[3] - box[1]) * scale)
+
+
+passport_lines = []
+for (screen_w, screen_h), expected in sorted(PASSPORT_EXPECTED.items()):
+    scale = min(screen_w / 1024.0, screen_h / 768.0)
+    assert min(1.0, screen_w / (book_w * scale), screen_h / (book_h * scale)) == 1.0, 'the book is not shrunk here'
+    client_w = book_w - 2 * FRAME_SIDE
+    client_h = book_h - (0.75 * FRAME_TOP + TITLE_LINE + 4.0 / scale) - FRAME_BOTTOM
+    measured = {}
+    for group, rows in PASSPORT_ROWS:
+        sizes = set()
+        for row in rows:
+            frame = shrunk_box(row + '/PortraitFrame', client_w, client_h, scale)
+            picture = shrunk_box(row + '/Portrait', client_w, client_h, scale)
+            assert boxes[row + '/Portrait'][1].get('type') == 'OD/StaticImage', row
+            assert frame[0] <= picture[0] and frame[1] <= picture[1] and picture[2] <= frame[2] and \
+                picture[3] <= frame[3], (row, 'the picture lies inside its passport frame')
+            sizes.add((tuple(round(v) for v in screen_size(frame, scale)),
+                       tuple(round(v) for v in screen_size(picture, scale))))
+            width, height = screen_size(picture, scale)
+            assert width <= PASSPORT_PICTURE[0] + 1e-6 and height <= PASSPORT_PICTURE[1] + 1e-6, (row, width, height)
+        assert len(sizes) == 1, (group, 'every row of the group has the same frame', sizes)
+        measured[group] = sizes.pop()
+    for group, page in PASSPORT_PAGES:
+        frame = shrunk_box(page + '/Portrait', client_w, client_h, scale)
+        assert boxes[page + '/Portrait'][1].get('type') == 'OD/StaticText', page
+        element = boxes[page + '/Portrait'][1]
+        assert element.find("UserString[@name='ScreenPixelMaxSize']").get('value') == 'true', page
+        assert element.find("Property[@name='MaxSize']").get('value') == '{{0,%g},{0,%g}}' % PASSPORT_FRAME_MAX, page
+        cx0, cy0, cx1, cy1 = area_fractions(boxes[page + '/Portrait/Clip'][1])
+        assert abs(cx0 - cy0) < 1e-9 and abs((1.0 - cx1) - cy0) < 1e-9 and abs((1.0 - cy1) - cy0) < 1e-9, \
+            (page, 'the clip is inset by the same share on every side, so it keeps 8:9')
+        fw, fh = frame[2] - frame[0], frame[3] - frame[1]
+        clip = (frame[0] + cx0 * fw, frame[1] + cy0 * fh, frame[0] + cx1 * fw, frame[1] + cy1 * fh)
+        image = boxes[page + '/Portrait/Clip/Image'][1]
+        assert area_fractions(image) == [0.0, 0.0, 1.0, 1.0], page + ': the picture fills the clip'
+        assert image.find("Property[@name='AspectRatio']").get('value') == '0.888889', page + ': 8:9 picture'
+        assert abs((clip[2] - clip[0]) / (clip[3] - clip[1]) - PASSPORT_RATIO) < 1e-6, page + ': 8:9 clip'
+        width, height = screen_size(clip, scale)
+        assert width <= PASSPORT_PICTURE[0] + 1e-6 and height <= PASSPORT_PICTURE[1] + 1e-6, (page, width, height)
+        measured[group] = (tuple(round(v) for v in screen_size(frame, scale)), (round(width), round(height)))
+    ring = boxes['ValuesPage/Portrait/Image']
+    ring_side = min((ring[0][2] - ring[0][0]) * client_w, (ring[0][3] - ring[0][1]) * client_h) * scale
+    assert ring_side <= min(PASSPORT_PICTURE) + 1e-6, ('the ring enlarges the centred square', ring_side)
+    measured['values ring'] = (round(ring_side), round(ring_side))
+    assert measured == expected, ((screen_w, screen_h), measured)
+    passport_lines.append('%dx%d UI 100%%: %s' % (screen_w, screen_h, ', '.join(
+        '%s %dx%d in %dx%d' % ((g,) + measured[g][1] + measured[g][0]) for g in
+        ('list row', 'start feed row', 'feed row', 'profile page', 'inventory page')) +
+        ', values ring %dx%d' % measured['values ring']))
+
 print('Dungeonbook pages verified: start page, head with back/previous/next arrows, bottom navigation, feed, profile, '
       'values sheet and 13-slot inventory fit 640x480 to 8K at 80 to 120 percent')
 for line in state_lines:
@@ -685,3 +798,6 @@ print('Full texts (decision 732), most wrapped lines at any size: list name %d, 
           wrapped_lines['HomePage/FeedRows/Row0/Text'], len(WORST_POSTS),
           wrapped_lines['ValuesPage/HitPointsValue'], WORST_NUMBERS[-1],
           max(text_width('MedievalSharp-12', n) for n in WIDEST_NAMES_12)))
+print('Passport frames 8:9, picture at most 320x360 screen pixels (picture in frame):')
+for line in passport_lines:
+    print('  ' + line)
