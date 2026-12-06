@@ -31,8 +31,10 @@ FAILURES = []
 
 # Keys set by the simulation and their values after R3C. GroupAggroMemorySeconds (3) is gone with the tank aggro
 # of raid plan G5, which the aggro list of every creature replaces (combat system A1-A9, check_aggro_rules.py).
+# GroupFormingDistance (20) and GroupDissolveDistance (24) are gone with the keeper groups that formed against a raid,
+# which the permanent groups replace (combat system G1, check_combat_groups.py).
 CONFIG = {
-    "GroupCombat": {"GroupFormingDistance": "20", "GroupDissolveDistance": "24", "GroupRetreatHealthShare": "0.5",
+    "GroupCombat": {"GroupRetreatHealthShare": "0.5",
                     "GroupRetreatMaxSeconds": "30", "GroupRetreatCooldownSeconds": "30", "GroupGatherRadius": "3",
                     "GroupFormationRowSpacing": "1", "GroupFormationRowWidth": "6",
                     "GroupFormationTolerance": "2"},

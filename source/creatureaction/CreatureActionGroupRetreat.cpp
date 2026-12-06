@@ -35,7 +35,8 @@ std::function<bool()> CreatureActionGroupRetreat::action()
     return std::bind(&CreatureActionGroupRetreat::handleGroupRetreat, std::ref(mCreature));
 }
 
-//! \brief Walks to the gathering tile of the group's retreat; pops when the group no longer retreats.
+//! \brief Walks to the gathering tile of the group's retreat, or for an alarm runner to its guard room (combat system
+//! G7a); pops when the group no longer retreats and the creature no longer runs.
 bool CreatureActionGroupRetreat::handleGroupRetreat(Creature& creature)
 {
     CombatGroupManager& groups = creature.getGameMap()->getCombatGroups();

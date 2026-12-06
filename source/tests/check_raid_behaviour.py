@@ -5,8 +5,8 @@ fleeing and fight again (RA8b, Q20.33), escaped members count as defeated and th
 individual flight inside a combat group but outside it (G10), the raid group retreats towards the gate (G7),
 unconscious is not fallen and a leader without further members never flees (RA8, Q20.12), the carry amount of a small
 member is 1 treasury tile and of a large one 2 tiles (RA7), the raid loots the items fallen keeper creatures drop and a
-fallen member drops its own (RA12), the saving and loading of the new state (C3), and the dissolving (G8) and the
-holding leader (G9) of the keeper groups.
+fallen member drops its own (RA12), the saving and loading of the new state (C3), and the permanent keeper groups
+that replace the dissolving (G8) and lead their search after an alarm instead of holding (G9, combat system G1, G7).
 
 Every rule is checked twice: a Python model written from the rule computes fixed scenarios whose expected results are
 written in this file, and the C++ sources are checked for the statements that implement the same rule. Nothing is
@@ -288,7 +288,8 @@ check("if(others == 0)\n        return false;" in function(RULES, "bool leaderSh
 
 
 def runs_flee_rules(in_group, fear_flight=False):
-    """Model of Creature::decidePrioritaryAction and handleCombatGroup: (individual flight rules run, flight kept)."""
+    """Model of Creature::decidePrioritaryAction and handleCombatGroup: (individual flight rules run, flight kept). Only
+    a gathered group counts (a raid group always; a keeper's group after an alarm, combat system G9)."""
     may_flee = not in_group
     kept = (not in_group) or fear_flight
     return may_flee, kept
@@ -298,8 +299,9 @@ check(runs_flee_rules(True) == (False, False), "G10: a group member does not fle
 check(runs_flee_rules(False) == (True, True), "G10: outside a group the flight rules stay")
 check(runs_flee_rules(True, True)[1], "G10: a flight from fear goes on in a group")
 may = function(CREATURE, "bool Creature::mayFleeOnItsOwn() const")
-check("return !getGameMap()->getCombatGroups().isGroupMember(getName());" in may and
-      "if(!getIsOnServerMap())\n        return true;" in may, "G10: only a group member may not flee on its own")
+check("return !getGameMap()->getCombatGroups().isInGatheredGroup(getName());" in may and
+      "if(!getIsOnServerMap())\n        return true;" in may,
+      "G10: only a member of a gathered group may not flee on its own")
 decide = function(CREATURE, "void Creature::decidePrioritaryAction()")
 check("const bool mayFlee = mayFleeOnItsOwn();" in decide and
       "if(!mayFlee && (behaviour->getName() == CreatureBehaviourFleeWhenWeak::mNameCreatureBehaviourFleeWhenWeak ||"
@@ -308,7 +310,7 @@ check("const bool mayFlee = mayFleeOnItsOwn();" in decide and
 check("if(creature.mayFleeOnItsOwn() &&" in function(ATTACK, "bool CreatureBehaviourAttackEnemy::processBehaviour("),
       "G10: no flight out of anger inside a group")
 handle_group = function(CREATURE, "void Creature::handleCombatGroup()")
-check(handle_group.index("isGroupMember(getName())") < handle_group.index("bool ownFlight = false;") <
+check(handle_group.index("isInGatheredGroup(getName())") < handle_group.index("bool ownFlight = false;") <
       handle_group.index("groups.isRetreating(*this)"), "G10: a flight of its own ends before the group rules")
 check("!static_cast<const CreatureActionFlee*>(action.get())->isFearFlight()" in handle_group,
       "G10: a flight from fear is kept")
@@ -481,39 +483,38 @@ check("mGateShown = false;" in function(MANAGER, "void RaidManager::clear()"),
       "C3: every loaded game shows the gate again and so restores the running speed")
 
 # ------------------------------------------------------------------------------------------------ G8 / G9
+# Combat system G1 replaces the dissolving of raid plan G8: the groups are permanent, a group ends only when its last
+# member left it (a keeper in manual mode keeps his empty groups); a keeper's group that has gathered after an alarm
+# searches the enemy instead of holding its position (combat system G9).
 
 
-def dissolves(members, raiders, distance):
-    """Model of CombatGroupManager::removeEndedGroups for a keeper group: tiles (x, y), squared distance."""
-    if not members:
-        return True
-    if raiders is None:
-        return True
-    return not any((mx - rx) ** 2 + (my - ry) ** 2 <= distance * distance for mx, my in members for rx, ry in raiders)
+def ends(members, keeper_manual):
+    """Model of CombatGroupManager::removeLeavers: a group without members ends unless a keeper in manual mode made it."""
+    return not members and not keeper_manual
 
 
-if WITH_CONTENT:
-    DISSOLVE = float(block(GLOBAL_CFG, "GroupCombat")["GroupDissolveDistance"][0])
-    check(DISSOLVE == 24.0, "G8: the dissolving distance of this branch is 24")
-    check(dissolves([(0, 0)], None, DISSOLVE), "G8: the group dissolves when its raid group is gone")
-    check(dissolves([(0, 0)], [(25, 0)], DISSOLVE), "G8: ... or no raid member is within the distance")
-    check(not dissolves([(0, 0)], [(24, 0)], DISSOLVE), "G8: a raid member at the distance keeps the group")
-ended = function(GROUPS, "void CombatGroupManager::removeEndedGroups(")
-check('groupConfig("GroupDissolveDistance")' in ended and "raidIt != raid.end()" in ended and
-      "ended = !raidNear;" in ended and "it = mGroups.erase(it);" in ended, "G8: the dissolving in the source")
-check("return !(group->mIsRaid && (group->mLeader == creature.getName()));" in
-      function(GROUPS, "bool CombatGroupManager::shouldKeepFormation("),
-      "G9: the keeper group leader keeps the formation action")
-check("if(place == nullptr)\n        return false; // the leader of a keeper's group holds his position" in FOLLOW,
-      "G9: a keeper group leader without a place holds his position")
+check(ends([], False), "G1: a group whose last member left ends")
+check(not ends([(0, 0)], False), "G1: a group with a member stays, whatever the distance to a raid")
+check(not ends([], True), "G5: the empty group of a keeper in manual mode stays")
+check("removeEndedGroups" not in GROUPS and "GroupDissolveDistance" not in GROUPS,
+      "G1: no dissolving by distance any more")
+leavers = function(GROUPS, "void CombatGroupManager::removeLeavers(")
+check("group.mMembers.empty() && !(keeperGroup && isManualMode(group.mSeatId))" in leavers and
+      "it = mGroups.erase(it);" in leavers, "G1: the ending of a group in the source")
+keep = function(GROUPS, "bool CombatGroupManager::shouldKeepFormation(")
+check("if(!group->mPossessed.empty() || isKeeperGroup(*group))\n        return true;" in keep and
+      "return group->mLeader != creature.getName();" in keep,
+      "G9: the keeper group leader keeps the formation action, the raid leader follows his orders")
+check("place = groups.getLeaderDestination(creature);" in FOLLOW and
+      "if((place == nullptr) || groups.isAtGatheringTile(creature, *place))\n            return false;" in FOLLOW,
+      "G9: a keeper group leader without a place walks to the place of the alarm, else he holds his position")
 check("if(member == leader)\n                continue;" in update_group and
       "CombatGroupRules::placePosition(static_cast<double>(leaderTile->getX())" in update_group,
       "G9: the members gather behind their leader")
 
 if not WITH_CONTENT:
     content_packages.unchecked("check_raid_behaviour", [
-        "RA7 carry amounts and V1 documentation (own rows of config/global.cfg [Raid] and config/rooms.cfg)",
-        "G8 dissolving distance (own rows of config/global.cfg [GroupCombat])"])
+        "RA7 carry amounts and V1 documentation (own rows of config/global.cfg [Raid] and config/rooms.cfg)"])
 elapsed = time.perf_counter() - START
 print('ODP_TEST_PHASE {"name":"behaviour","seconds":%.3f}' % elapsed)
 if FAILURES:

@@ -2401,7 +2401,8 @@ unsigned long int GameMap::doMiscUpkeep(double timeSinceLastTurn)
         // a raid)
         mRaid->update();
 
-        // The combat groups are decided with this turn's vision, before the creatures act (nothing without a raid)
+        // The combat groups are decided with this turn's vision, before the creatures act (the permanent groups of every
+        // faction in every mode, combat system G1)
         mCombatGroups->update();
     }
     // Carry out the upkeep round of all the active objects in the game.

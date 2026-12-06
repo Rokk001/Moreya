@@ -2304,18 +2304,6 @@ public:
     //! creature can use the skill. Nothing is sent for an AI keeper or a creature that is not possessed.
     void sendPossessionSkillBar();
 
-    //! Called on server side. True if the creature follows a possessed leader (possession group)
-    inline bool isInPossessionGroup() const
-    { return !mGroupLeaderName.empty(); }
-
-    //! Called on server side. Puts the creature in the possession group of the given leader.
-    //! It leaves what it was doing and follows the leader until the group is released.
-    void joinPossessionGroup(const std::string& leaderName);
-
-    //! Called on server side. The creature leaves the possession group and goes back to its
-    //! normal behaviour.
-    void leavePossessionGroup();
-
 protected:
     //! \brief Sends initial creature state with admission mood visible only to its keeper.
     virtual void exportToPacket(ODPacket& os, const Seat* seat) const override;
@@ -3066,12 +3054,6 @@ private:
     //! \brief Used on server side. Turns the current possession has lasted (the first seconds are free)
     uint32_t                        mPossessionTurns = 0;
 
-    //! \brief Used on server side. The names of the creatures following this possessed creature
-    std::vector<std::string>        mGroupMemberNames;
-
-    //! \brief Used on server side. The name of the possessed creature this creature follows, empty if none
-    std::string                     mGroupLeaderName;
-
     //! \brief Used on server side. The turn of the last work step of a possessed worker (one step per turn at most)
     int64_t                         mPossessionWorkTurn = -1;
 
@@ -3088,14 +3070,6 @@ private:
     //! same rate, critical roll, gold and experience as a dig step of the dig action. Returns the amount dug.
     double possessedDigStep(Tile& tileDig);
 
-    //! \brief Used on server side by the possession. Picks the nearby fighting creatures of the
-    //! possessor and makes them follow this creature
-    void formPossessionGroup();
-
-    //! \brief Used on server side by the possession group. Makes the creature walk to the leader if
-    //! it is too far away. Returns true if the creature has to wait for the leader (nothing else to do)
-    bool followPossessionLeader();
-
     //! \brief Used on server side by the possession. Searches the enemy in front of the creature
     //! (view direction aim) the given skill can reach. Returns true if one is found.
     bool possessedFindTarget(const Ogre::Vector2& aim, const CreatureSkillData& skillData,
@@ -3105,7 +3079,8 @@ private:
     //! This one checks if there is something prioritary to do (like fighting). If it is the case,
     //! it should empty the action list before adding what to do.
     //! \brief Keeps weak patients lying and preserves configured combat responses when they can rise.
-    //! \brief A raid leader who flees to the Moreya gate runs no behaviour (no fight, no other flight).
+    //! \brief A raid leader who flees to the Moreya gate runs no behaviour (no fight, no other flight), nor does a
+    //! creature that runs to a guard room to raise the alarm (combat system G7a).
     void decidePrioritaryAction();
 
     //! \brief A sub-function called by doTurn()
@@ -3115,11 +3090,13 @@ private:
     //! \brief Sends healthy available defenders to the heart without moving resting patients.
     void handleHeartDefence();
 
-    //! \brief A sub-function called by doUpkeep() on the server. A member of a combat group whose group retreats
-    //! drops what it does (its fight too) and walks to the gathering tile; a member that keeps the formation drops
-    //! its job and keeps its place behind the leader. A flight the member started on its own ends (G10); a flight from
-    //! fear, the heart defence and the infirmary keep their priority, a fight is not interrupted by the formation.
-    //! Does nothing for a creature in no group.
+    //! \brief A sub-function called by doUpkeep() on the server. A creature that runs to a guard room to raise the
+    //! alarm drops what it does and runs there (combat system G7a). A member of a gathered combat group whose group
+    //! retreats drops what it does (its fight too) and walks to the gathering tile; a member that keeps the formation
+    //! (or gathers after an alarm) drops its job and keeps its place behind the leader. A flight the member started on
+    //! its own ends (G10); a flight from fear, the heart defence and the infirmary keep their priority, a fight is not
+    //! interrupted by the formation. Does nothing for a creature in no group, a member of a keeper's group that has not
+    //! gathered (it does its work) and a possessed creature.
     void handleCombatGroup();
 
     //! \brief A sub-function called by doUpkeep() on the server. A raid leader who flees to the Moreya gate, and a

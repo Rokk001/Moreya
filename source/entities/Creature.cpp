@@ -238,14 +238,14 @@ static const Ogre::Real POSSESSION_MIN_AIM_SQUARED_LENGTH = 0.0001f;
 static const uint32_t MOOD_SAVE_MAX_ITEMS = 1000;
 //! \brief Radius in tiles of the hated company check when the room config has no HatedCompanyRadius
 static const double DEFAULT_HATED_COMPANY_RADIUS = 5.0;
-//! \brief Squared distance in tiles (3 tiles) up to which a creature in a possession group stays where it is instead of walking to the leader
-static const int POSSESSION_GROUP_MAX_SQUARED_DISTANCE = 9;
 //! \brief Distance in tiles below which a target is too close for the aim direction check of a possession skill
 static const Ogre::Real POSSESSION_AIM_MIN_DISTANCE = 0.5;
-//! \brief Save block of the running possession of an AI keeper: seat of the keeper, turns, follow group
+//! \brief Save block of the running possession of an AI keeper: seat of the keeper, turns, follow group (always empty
+//! now: the combat group of the creature follows it; older saves list the followers of the old follow group)
 static const std::string POSSESSION_SAVE_OPEN = "[Possession]";
 static const std::string POSSESSION_SAVE_CLOSE = "[/Possession]";
-//! \brief Save block of a creature that follows the possessed creature of an AI keeper: name of the leader
+//! \brief Save block of a creature that follows the possessed creature of an AI keeper: name of the leader. Only older
+//! saves have it (the old follow group); it is read and dropped
 static const std::string POSSESSION_GROUP_SAVE_OPEN = "[PossessionGroup]";
 static const std::string POSSESSION_GROUP_SAVE_CLOSE = "[/PossessionGroup]";
 //! \brief Largest number of follow group members read from a save
@@ -1485,21 +1485,15 @@ void Creature::exportToStream(std::ostream& os) const
     if(mPlagueSick)
         os << "\t[Plague] " << mPlagueSeatId << " [/Plague]";
     // The running possession of an AI keeper: the seat of the keeper, the turns it has lasted (free period and drain
-    // follow from them) and the follow group. A human keeper cannot save while possessing. Missing in old saves.
+    // follow from them) and no follower: the group that follows the creature is its combat group, saved with the
+    // combat groups (combat system A10); older saves list the followers of the old follow group here. A human keeper
+    // cannot save while possessing. Missing in old saves.
     if((mPossessor != nullptr) && !mPossessor->getIsHuman() && (mPossessor->getSeat() != nullptr))
     {
+        const uint32_t nbFollowers = 0;
         os << "\t" << POSSESSION_SAVE_OPEN << " " << mPossessor->getSeat()->getId() << " " << mPossessionTurns << " "
-           << mGroupMemberNames.size();
-        for(const std::string& memberName : mGroupMemberNames)
-            os << " " << memberName;
+           << nbFollowers;
         os << " " << POSSESSION_SAVE_CLOSE;
-    }
-    // A creature of the follow group of a creature an AI keeper possesses. Missing in old saves.
-    if(!mGroupLeaderName.empty())
-    {
-        Creature* leader = getGameMap()->getCreature(mGroupLeaderName);
-        if((leader != nullptr) && (leader->mPossessor != nullptr) && !leader->mPossessor->getIsHuman())
-            os << "\t" << POSSESSION_GROUP_SAVE_OPEN << " " << mGroupLeaderName << " " << POSSESSION_GROUP_SAVE_CLOSE;
     }
     // The aggro list with the current target and the seconds without an enemy in sight, so that a fight goes on after
     // a load. Missing in old saves and when the list is empty.
@@ -1642,27 +1636,25 @@ bool Creature::importFromStream(std::istream& is)
         }
         if(appearanceToken == POSSESSION_SAVE_OPEN)
         {
-            // The possessor is a player, who is known only when the game starts: restoreSavedPossession binds it
+            // The possessor is a player, who is known only when the game starts: restoreSavedPossession binds it. The
+            // followers an older save lists (the old follow group) are read and dropped: the combat group follows now
             int32_t possessorSeatId = -1;
             uint32_t possessionTurns = 0;
             uint32_t nbMembers = 0;
             if(!(is >> possessorSeatId >> possessionTurns >> nbMembers) || (possessorSeatId < 0) ||
                (nbMembers > POSSESSION_SAVE_MAX_GROUP))
                 return false;
-            std::vector<std::string> memberNames;
             for(uint32_t ii = 0; ii < nbMembers; ++ii)
             {
                 std::string memberName;
                 if(!(is >> memberName))
                     return false;
-                memberNames.push_back(memberName);
             }
             std::string close;
             if(!(is >> close) || (close != POSSESSION_SAVE_CLOSE))
                 return false;
             mSavedPossessorSeatId = possessorSeatId;
             mPossessionTurns = possessionTurns;
-            mGroupMemberNames = memberNames;
             continue;
         }
         if(appearanceToken == AGGRO_SAVE_OPEN)
@@ -1692,11 +1684,11 @@ bool Creature::importFromStream(std::istream& is)
         }
         if(appearanceToken == POSSESSION_GROUP_SAVE_OPEN)
         {
+            // A follower of the old follow group of an older save: read and dropped, the combat group follows now
             std::string leaderName;
             std::string close;
             if(!(is >> leaderName >> close) || (close != POSSESSION_GROUP_SAVE_CLOSE))
                 return false;
-            mGroupLeaderName = leaderName;
             continue;
         }
         if(appearanceToken.compare(0, CORPSE_CARRIER_SAVE_LABEL.size(), CORPSE_CARRIER_SAVE_LABEL) == 0)
@@ -4024,11 +4016,14 @@ void Creature::doUpkeep()
 }
 
 //! \brief Runs the behaviours (fight, flight, ...) of the creature. A raid leader who flees to the Moreya gate, and a
-//! member that follows him, runs there and starts neither a fight nor another flight. A member of a combat group skips
-//! the individual flight rules (G10).
+//! member that follows him, runs there and starts neither a fight nor another flight; so does a creature that runs to a
+//! guard room to raise the alarm (combat system G7a). A member of a gathered combat group skips the individual flight
+//! rules (G10).
 void Creature::decidePrioritaryAction()
 {
     if(getIsOnServerMap() && getGameMap()->getRaid().isEscaping(getName()))
+        return;
+    if(getIsOnServerMap() && getGameMap()->getCombatGroups().isAlarmRunner(getName()))
         return;
 
     const bool patient = isActionInList(CreatureActionType::infirmaryRest);
@@ -4166,11 +4161,6 @@ bool Creature::handleIdleAction()
         handleChampionIdle();
         return false;
     }
-
-    // A creature in the group of a possessed creature follows it. Fights are handled by the
-    // prioritary actions as usual
-    if(isInPossessionGroup() && followPossessionLeader())
-        return false;
 
     // We check if we are looking for our fee
     if(!mDefinition->isWorker() &&
@@ -14084,13 +14074,14 @@ void Creature::flee()
     fireCreatureVoice(CreatureVoice::Flee);
 }
 
-//! \brief A creature in a combat group does not flee on its own (G10); everywhere else the flight rules apply.
+//! \brief A creature in a gathered combat group does not flee on its own (G10, combat system G9); a member of a keeper's
+//! group that does its work and every other creature follow the flight rules.
 bool Creature::mayFleeOnItsOwn() const
 {
     if(!getIsOnServerMap())
         return true;
 
-    return !getGameMap()->getCombatGroups().isGroupMember(getName());
+    return !getGameMap()->getCombatGroups().isInGatheredGroup(getName());
 }
 
 //! \brief Starts fear flight, optionally playing the ghost flinch before moving, with the flee sound of the class.
@@ -14374,8 +14365,8 @@ void Creature::startPossession(Player& player)
     clearDestinations(EntityAnimation::idle_anim, true, true);
     pushAction(Utils::make_unique<CreatureActionPossessed>(*this));
 
-    // Nearby fighting creatures of the player follow the possessed one
-    formPossessionGroup();
+    // The own combat group of the creature follows it (combat system A10); the group manager sees the possession at
+    // its next update
 
     if(!player.getIsHuman())
         return;
@@ -14390,8 +14381,9 @@ void Creature::startPossession(Player& player)
     sendPossessionSkillBar();
 }
 
-//! \brief Puts back the saved possession of an AI keeper after loading: the turns and the follow group were read with
-//! the creature, the keeper is bound here because players are only known when the game starts.
+//! \brief Puts back the saved possession of an AI keeper after loading: the turns were read with the creature, the
+//! keeper is bound here because players are only known when the game starts. The group that follows the creature is its
+//! combat group, saved with the combat groups (combat system A10).
 void Creature::restoreSavedPossession()
 {
     if(!getIsOnServerMap() || (mSavedPossessorSeatId < 0))
@@ -14406,13 +14398,6 @@ void Creature::restoreSavedPossession()
     {
         OD_LOG_WRN("The saved possession of " + getName() + " by seat " + Helper::toString(seatId)
             + " cannot go on and is dropped");
-        for(const std::string& memberName : mGroupMemberNames)
-        {
-            Creature* member = getGameMap()->getCreature(memberName);
-            if((member != nullptr) && (member->mGroupLeaderName == getName()))
-                member->leavePossessionGroup();
-        }
-        mGroupMemberNames.clear();
         mPossessionTurns = 0;
         return;
     }
@@ -14425,18 +14410,8 @@ void Creature::restoreSavedPossession()
     addParticleEffect(POSSESSION_AURA_SCRIPT, -1);
     mNeedFireRefresh = true;
 
-    // Only the creatures that still follow this leader stay in the group
-    std::vector<std::string> memberNames;
-    for(const std::string& memberName : mGroupMemberNames)
-    {
-        Creature* member = getGameMap()->getCreature(memberName);
-        if((member != nullptr) && (member->mGroupLeaderName == getName()))
-            memberNames.push_back(memberName);
-    }
-    mGroupMemberNames = memberNames;
     OD_LOG_INF("Restored the possession of " + getName() + " by seat " + Helper::toString(seatId) + " after "
-        + Helper::toString(mPossessionTurns) + " turns with " + Helper::toString(mGroupMemberNames.size())
-        + " followers");
+        + Helper::toString(mPossessionTurns) + " turns");
 }
 
 bool Creature::handleChampionUpkeep()
@@ -14622,14 +14597,8 @@ void Creature::endPossession()
     mNeedFireRefresh = true;
     fireCreatureRefreshIfNeeded();
 
-    // The group does not follow anymore and goes back to its normal behaviour
-    for(const std::string& memberName : mGroupMemberNames)
-    {
-        Creature* member = getGameMap()->getCreature(memberName);
-        if((member != nullptr) && (member->mGroupLeaderName == getName()))
-            member->leavePossessionGroup();
-    }
-    mGroupMemberNames.clear();
+    // The own combat group does not follow anymore and goes back to its normal behaviour at the next update of the
+    // group manager (combat system A10)
 
     for(std::vector<std::unique_ptr<CreatureAction>>::iterator it = mActions.begin(); it != mActions.end();)
     {
@@ -14651,60 +14620,30 @@ void Creature::endPossession()
     ODServer::getSingleton().queueServerNotification(serverNotification);
 }
 
-void Creature::formPossessionGroup()
-{
-    mGroupMemberNames.clear();
-
-    uint32_t maxSize = ConfigManager::getSingleton().getSpellConfigUInt32("PossessGroupSize");
-    int32_t radius = ConfigManager::getSingleton().getSpellConfigInt32("PossessGroupRadiusTiles");
-    int32_t radiusSquared = radius * radius;
-    Tile* myTile = getPositionTile();
-    if((maxSize == 0) || (myTile == nullptr))
-        return;
-
-    std::vector<std::pair<int, Creature*>> candidates;
-    for(Creature* creature : getGameMap()->getCreaturesBySeat(getSeat()))
-    {
-        if((creature == this) || creature->getDefinition()->isWorker() || !creature->isAlive() ||
-           creature->isKo() || !creature->getIsOnMap() || creature->isInPrison() ||
-           creature->isPossessed() || creature->isInPossessionGroup())
-        {
-            continue;
-        }
-
-        Tile* tile = creature->getPositionTile();
-        if(tile == nullptr)
-            continue;
-
-        int distance = Pathfinding::squaredDistanceTile(*tile, *myTile);
-        if(distance > radiusSquared)
-            continue;
-
-        candidates.push_back(std::make_pair(distance, creature));
-    }
-
-    std::sort(candidates.begin(), candidates.end());
-    for(const std::pair<int, Creature*>& candidate : candidates)
-    {
-        if(mGroupMemberNames.size() >= maxSize)
-            break;
-
-        candidate.second->joinPossessionGroup(getName());
-        mGroupMemberNames.push_back(candidate.second->getName());
-    }
-}
-
-//! \brief Puts a member of a combat group into the retreat of its group or into its place in the formation (see the
-//! header). The checks run in this order: a flight of its own ends (G10), then the retreat (only a flight from fear,
-//! the heart defence and the infirmary keep their priority), then the formation (a fight and a need that is being
-//! served come first).
+//! \brief Puts a member of a gathered combat group into the retreat of its group or into its place in the formation
+//! (see the header). An alarm runner runs to its guard room first (combat system G7a). The checks run in this order: a
+//! flight of its own ends (G10), then the retreat (only a flight from fear, the heart defence and the infirmary keep
+//! their priority), then the formation (a fight and a need that is being served come first). A member of a keeper's
+//! group that has not gathered does its work, and the keeper controls a possessed creature.
 void Creature::handleCombatGroup()
 {
     if(!getIsOnServerMap())
         return;
 
     CombatGroupManager& groups = getGameMap()->getCombatGroups();
-    if(!groups.isGroupMember(getName()))
+    // G7a: the creature that met enemies runs to the guard room without fighting and raises the alarm there
+    if(groups.isAlarmRunner(getName()))
+    {
+        if(isActionInList(CreatureActionType::groupRetreat))
+            return;
+
+        stopWalking();
+        clearActionQueue();
+        pushAction(Utils::make_unique<CreatureActionGroupRetreat>(*this));
+        return;
+    }
+
+    if(!groups.isInGatheredGroup(getName()) || isPossessed())
         return;
 
     // G10: a member does not flee on its own; a flight it started before it joined the group ends here. A flight from
@@ -14772,53 +14711,6 @@ void Creature::handleRaidEscape()
 
     stopWalking();
     clearActionQueue();
-}
-
-void Creature::joinPossessionGroup(const std::string& leaderName)
-{
-    mGroupLeaderName = leaderName;
-
-    // The creature leaves what it was doing. The group behaviour is handled when it is idle
-    clearDestinations(EntityAnimation::idle_anim, true, true);
-    clearActionQueue();
-}
-
-void Creature::leavePossessionGroup()
-{
-    mGroupLeaderName.clear();
-}
-
-bool Creature::followPossessionLeader()
-{
-    Creature* leader = getGameMap()->getCreature(mGroupLeaderName);
-    if((leader == nullptr) || !leader->isPossessed() || !leader->getIsOnMap())
-    {
-        leavePossessionGroup();
-        return false;
-    }
-
-    Tile* myTile = getPositionTile();
-    Tile* leaderTile = leader->getPositionTile();
-    if((myTile == nullptr) || (leaderTile == nullptr))
-        return true;
-
-    // The creature stays around the leader. If it is further than 3 tiles, it walks to him
-    if(Pathfinding::squaredDistanceTile(*myTile, *leaderTile) <= POSSESSION_GROUP_MAX_SQUARED_DISTANCE)
-        return true;
-
-    if(!getGameMap()->pathExists(this, myTile, leaderTile))
-        return true;
-
-    std::list<Tile*> tempPath = getGameMap()->path(this, leaderTile);
-    // The group does not stand on the leader
-    for(int i = 0; (i < 2) && (tempPath.size() > 1); ++i)
-        tempPath.pop_back();
-
-    std::vector<Ogre::Vector2> path;
-    tileToVector2(tempPath, path, true, 0.0);
-    setWalkPath(EntityAnimation::walk_anim, EntityAnimation::idle_anim, true, true, path, true);
-    pushAction(Utils::make_unique<CreatureActionGoCallToWar>(*this));
-    return true;
 }
 
 void Creature::possessedMove(const Ogre::Vector2& direction)

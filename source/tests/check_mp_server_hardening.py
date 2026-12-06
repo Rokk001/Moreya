@@ -74,8 +74,8 @@ check('clientSocket->setState("ready");' in SERVER, "setNick still sets the read
 enum_body = re.search(r"enum class ClientNotificationType\s*\{(.*?)\};", NOTIFICATION_H, re.S).group(1)
 enum_names = [re.sub(r"//.*", "", line).strip().rstrip(",") for line in enum_body.split("\n")]
 enum_names = [name for name in enum_names if name]
-check(enum_names[-1] == "askOpenRaidGate", "last ClientNotificationType is " + enum_names[-1])
-check("LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askOpenRaidGate;" in GUARDS,
+check(enum_names[-1] == "askCombatGroupEdit", "last ClientNotificationType is " + enum_names[-1])
+check("LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askCombatGroupEdit;" in GUARDS,
       "LAST_CLIENT_NOTIFICATION_TYPE is the last ClientNotificationType")
 mode_body = re.search(r"enum class ServerMode\s*\{(.*?)\};", SERVER_MODE_H, re.S).group(1)
 mode_names = [name.strip() for name in mode_body.split(",") if name.strip()]

@@ -73,6 +73,17 @@ class ODClient: public Ogre::Singleton<ODClient>,
     //! \brief Sends a complete proposed worker settings record to the server.
     void sendWorkerJobSettings(const WorkerJobSettings& settings);
 
+    //! \brief Group window (combat system K3): asks the server to set the whole dungeon to manual or automatic mode.
+    void sendCombatGroupMode(bool manual);
+    //! \brief Group window: asks the server to move a fighter into a group, or with group 0 out of its group.
+    void sendCombatGroupMove(const std::string& creatureName, uint32_t groupId);
+    //! \brief Group window: asks the server to create an empty group.
+    void sendCombatGroupCreate();
+    //! \brief Group window: asks the server to remove a group; its members become unassigned.
+    void sendCombatGroupRemove(uint32_t groupId);
+    //! \brief Group window: asks the server to name a member of a group as its leader.
+    void sendCombatGroupLeader(uint32_t groupId, const std::string& creatureName);
+
     //! \brief Asks the server to change the nickname of the local player. Does nothing if the nickname is
     //! unchanged, if not playing on a server, or if the server does not support live nickname changes.
     void requestNicknameChange(const std::string& nickname);

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Non-compiling check of the wiring of the shared group combat (raid plan R1: G1 forming, workers, AI keepers, no
-groups without a raid, fixed templates of raid members, saving and loading, config keys V1/C5). The [GroupCombat] block
-also holds the aggro values of every creature (combat system V1; their rules are checked by check_aggro_rules.py).
+"""Non-compiling check of the wiring of the group combat: the permanent groups of every faction in every mode (combat
+system G1 and K-D1, replacing the forming against a raid of raid plan R1 G1, FQ 9 and G8), workers and the Shadow Lord in
+no group, AI keepers, fixed templates of raid members, saving and loading (modes, alarm runners, chosen leaders and the
+alarm state of the groups), config keys V1/C5. The [GroupCombat] block also holds the aggro values of every creature
+(combat system V1; their rules are checked by check_aggro_rules.py); the rules of the permanent groups are checked by
+check_combat_groups.py.
 
-A Python model written from the rules computes fixed scenarios (forming on approach, the seats that form, the round
-trip of a running group fight through the [CombatGroups] section) and the C++ sources are checked for the statements
-that implement them: CombatGroupManager, Creature, GameMap, MapHandler, the level script and config/global.cfg.
-Nothing is compiled and the game is not started; the integration build compiles and runs the code.
+A Python model written from the rules computes fixed scenarios (who is a group member, the round trip of a running
+group fight through the [CombatGroups] section) and the C++ sources are checked for the statements that implement them:
+CombatGroupManager, Creature, GameMap, MapHandler, the level script and config/global.cfg. Nothing is compiled and the
+game is not started; the integration build compiles and runs the code.
 
 Usage: python -I source/tests/check_group_combat_wiring.py
 Exit 0 and "group combat wiring ok" when every item holds.
@@ -68,15 +71,18 @@ CMAKE = read("CMakeLists.txt")
 # ------------------------------------------------------------------------------------------------ V1 / C5 config
 # The keys of the [GroupCombat] block counted once for this branch: value and whether the simulation still sets it.
 # The tank aggro keys GroupAggroAdjacentTiles and GroupAggroMemorySeconds are gone with the tank aggro (raid plan G5,
-# replaced by the aggro list of every creature); the Aggro keys are that list's values (first estimates of the campaign
-# world simulation, the switch shares the owner's), read by Creature.
+# replaced by the aggro list of every creature); the forming and dissolving distances GroupFormingDistance and
+# GroupDissolveDistance are gone with the groups that formed against a raid (replaced by the permanent groups, combat
+# system G1). GroupAlarmGatherMaxSeconds and GroupNeutralDistance are first estimates of the campaign world
+# simulation (K4); the Aggro keys are the aggro list's values (first estimates, the switch shares the owner's), read by
+# Creature; AggroFightEndSeconds also ends the search of a group after an alarm.
 EXPECTED_KEYS = {
-    "GroupFormingDistance": ("20", False),
-    "GroupDissolveDistance": ("24", False),
     "GroupRetreatHealthShare": ("0.5", False),
     "GroupRetreatMaxSeconds": ("30", False),
     "GroupRetreatCooldownSeconds": ("30", False),
     "GroupGatherRadius": ("3", False),
+    "GroupAlarmGatherMaxSeconds": ("30", False),
+    "GroupNeutralDistance": ("5", False),
     "GroupFormationRowSpacing": ("1", False),
     "GroupFormationRowWidth": ("6", False),
     "GroupFormationTolerance": ("2", False),
@@ -94,6 +100,10 @@ EXPECTED_KEYS = {
     "AggroFightEndSeconds": ("10", False),
 }
 PLACEHOLDER = "PLACEHOLDER: set by simulation R3"
+#: The keys whose documentation line marks them as first estimates of the campaign world simulation (K4)
+K4_ESTIMATES = {"GroupAlarmGatherMaxSeconds", "GroupNeutralDistance", "AggroPerDamage", "AggroPerHeal",
+                "AggroCriticalFactor", "AggroTauntBonus", "AggroPerAction", "AggroFightEndSeconds"}
+K4_MARK = "Set by the campaign world simulation (K4); first estimate"
 
 if CONTENT:
     block = GLOBAL_CFG.split("[GroupCombat]")[1].split("[/GroupCombat]")[0]
@@ -109,6 +119,7 @@ if CONTENT:
         check(len(lines) == 1, "V1: one documentation line for " + key)
         if lines:
             check((PLACEHOLDER in lines[0]) == placeholder, "V1: placeholder mark of " + key)
+            check((K4_MARK in lines[0]) == (key in K4_ESTIMATES), "V1: first estimate mark of " + key)
 else:
     # Without the content the [GroupCombat] rows are not there: the models run with the expected values
     values = {key: value for key, (value, _) in EXPECTED_KEYS.items()}
@@ -119,7 +130,8 @@ read_keys = set(re.findall(r'groupConfig\("(\w+)"\)', MANAGER)) | \
     set(re.findall(r'getGroupCombatConfigWords\("(\w+)"\)', MANAGER)) | \
     set(re.findall(r'getGroupCombatConfigDouble\("(\w+)"\)', CREATURE))
 check(read_keys == set(EXPECTED_KEYS), "V1: the code reads exactly the configured keys " + repr(sorted(read_keys)))
-# No fixed number in the code of the manager: only 0, 1, -1 (no value) and 17 (digits of a saved double)
+# No fixed number in the code of the manager: only 0, 1, -1 (no value) and 17 (digits of a saved double); the group
+# size and the places of 1-1-3 are named constants of CombatGroupRules
 CODE_ONLY = re.sub(r'"[^"\n]*"', '""', re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", MANAGER, flags=re.S)))
 numbers = set(re.findall(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.])", CODE_ONLY))
 check(numbers <= {"0", "1", "0.0", "1.0", "17"}, "C5: fixed numbers in CombatGroupManager.cpp " + repr(numbers))
@@ -129,8 +141,7 @@ for source in ("game/CombatGroupManager.cpp", "game/CombatGroupRules.cpp", "crea
                "creatureaction/CreatureActionGroupRetreat.cpp"):
     check("${SRC}/" + source in CMAKE, "the build lists " + source)
 
-# ------------------------------------------------------------------------------------------------ G1 forming
-FORMING = float(values["GroupFormingDistance"])
+# ------------------------------------------------------------------------------------------------ G1 members
 
 
 def is_keeper_seat(seat):
@@ -138,86 +149,71 @@ def is_keeper_seat(seat):
     return seat["id"] != 0 and seat["faction"] != "Hero"
 
 
-def forms(creature, raider, seats):
-    """Model of the forming test of CombatGroupManager::updateKeeperGroups for one keeper creature and one raider."""
-    own = seats[creature["seat"]]
-    if creature["worker"] or not creature["alive"] or creature["raid"] or not is_keeper_seat(own):
+def can_be_member(creature, seats):
+    """Model of CombatGroupManager::isGroupFighter with canStayInKeeperGroup / canStayInOtherGroup: every living
+    fighter of every seat, no worker and no Shadow Lord; a keeper's creature in the hand stays a member, a hero or
+    neutral creature only on the map."""
+    if creature["worker"] or creature["champion"] or not creature["alive"] or creature["raid"]:
         return False
-    if seats[raider["seat"]]["team"] == own["team"]:
-        return False
-    dx = creature["x"] - raider["x"]
-    dy = creature["y"] - raider["y"]
-    return dx * dx + dy * dy <= FORMING * FORMING
+    return is_keeper_seat(seats[creature["seat"]]) or creature["on_map"]
 
 
 SEATS = {
+    0: {"id": 0, "faction": "Rogue", "team": 0, "player": ""},
     1: {"id": 1, "faction": "Keeper", "team": 1, "player": "Human"},
     2: {"id": 2, "faction": "Keeper", "team": 2, "player": "AI"},
     3: {"id": 3, "faction": "Hero", "team": 3, "player": "AI"},
-    4: {"id": 4, "faction": "Hero", "team": 4, "player": "AI"},
 }
 
 
-def creature(seat, x, worker=False, raid=False):
-    """A creature of the scenarios at x, 0."""
-    return {"seat": seat, "x": x, "y": 0, "worker": worker, "alive": True, "raid": raid}
+def creature(seat, worker=False, champion=False, on_map=True):
+    """A creature of the scenarios."""
+    return {"seat": seat, "worker": worker, "champion": champion, "alive": True, "raid": False, "on_map": on_map}
 
 
-RAIDER = creature(4, 0, raid=True)
-check(forms(creature(1, int(FORMING)), RAIDER, SEATS), "G1: a keeper fighter at the forming distance forms")
-check(not forms(creature(1, int(FORMING) + 1), RAIDER, SEATS), "G1: beyond the forming distance nothing forms")
-check(forms(creature(2, 1), RAIDER, SEATS), "C4: the fighters of an AI keeper form groups against a raid")
-check(not forms(creature(1, 1, worker=True), RAIDER, SEATS), "G1: workers are never group members")
-check(not forms(creature(3, 1), RAIDER, SEATS), "G1: phase-1 heroes form no group")
+check(can_be_member(creature(1), SEATS), "G1: a keeper's fighter is in a group without any raid (K-D1)")
+check(can_be_member(creature(2), SEATS), "G1/C4: the fighters of an AI keeper are in groups too")
+check(can_be_member(creature(3), SEATS), "H2: heroes are in groups")
+check(can_be_member(creature(0), SEATS), "N1: neutral creatures are in groups")
+check(not can_be_member(creature(1, worker=True), SEATS), "G1: workers are never group members")
+check(not can_be_member(creature(1, champion=True), SEATS), "K-D18: the Shadow Lord is in no group")
+check(can_be_member(creature(1, on_map=False), SEATS), "G1: a keeper's creature in the hand stays in its group")
 
-
-def formed_groups(creatures):
-    """Model of the forming of one update: the seats that form a keeper group (only raid members trigger it)."""
-    raiders = [c for c in creatures if c["raid"]]
-    return sorted({c["seat"] for c in creatures for r in raiders if forms(c, r, SEATS)})
-
-
-# A skirmish or multiplayer fight: two keepers and a hero wave next to each other, no raid member: no group
-SKIRMISH = [creature(1, 0), creature(1, 1, worker=True), creature(2, 1), creature(3, 2)]
-check(formed_groups(SKIRMISH) == [], "G1/C8: without a raid no group forms (skirmish and multiplayer unchanged)")
-# A raid comes near: the human keeper and the AI keeper form, the phase-1 heroes and the workers do not
-RAID_FIGHT = SKIRMISH + [creature(4, 3, raid=True)]
-check(formed_groups(RAID_FIGHT) == [1, 2], "G1/C4: keeper groups form against the raid, AI keepers included")
-
-keeper_groups = function(MANAGER, "void CombatGroupManager::updateKeeperGroups(")
-check("Pathfinding::squaredDistanceTile(*tile, *raiderTile)) <= formingSquared" in keeper_groups,
-      "G1: forming on approach within GroupFormingDistance of a raid member")
-check("for(Creature* raider : it->second)" in keeper_groups and "const std::map<uint32_t, std::vector<Creature*> >& raid"
-      in keeper_groups, "G1: only members of a raid group make keeper groups form")
-check("isKeeperSeat(creature->getSeat())" in keeper_groups and "areEnemies(*creature, *raider)" in keeper_groups,
-      "G1: only keeper fighters of enemy seats form")
 stay = function(MANAGER, "bool CombatGroupManager::canStayInKeeperGroup(")
-check("isWorker()" in stay and "return false;" in stay, "G1: no worker in a keeper group")
+check("isGroupFighter(creature)" in stay and "return false;" in stay and "isInHand" not in stay and
+      "isPossessed" not in stay, "G1/A10: no worker and no Shadow Lord; the hand and the possession keep the member")
+fighter = function(MANAGER, "bool CombatGroupManager::isGroupFighter(")
+check("isWorker()" in fighter and "isChampion()" in fighter, "G1/K-D18: workers and the Shadow Lord are no fighters")
+other = function(MANAGER, "bool CombatGroupManager::canStayInOtherGroup(")
+check("isGroupFighter(creature)" in other and "isKeeperSeat(creature->getSeat())" not in other and
+      "isKeeperSeat(creature.getSeat())" in other, "H2/N1: heroes and neutral creatures of their own seat")
 active = function(MANAGER, "bool CombatGroupManager::isActiveRaidMember(")
-check("isWorker()" in active, "G1: no worker in a raid group")
+check("isGroupFighter(creature)" in active, "G1: no worker and no Shadow Lord in a raid group")
 keeper_seat = function(MANAGER, "bool CombatGroupManager::isKeeperSeat(")
 check('getFaction() != "Hero"' in keeper_seat and "isRogueSeat()" in keeper_seat, "G1: keeper seats")
+keeper_groups = function(MANAGER, "void CombatGroupManager::updateKeeperGroups(")
 for body, name in ((keeper_groups, "updateKeeperGroups"), (stay, "canStayInKeeperGroup"), (keeper_seat, "isKeeperSeat")):
     check("getIsHuman" not in body and "getPlayer" not in body, "C4: " + name + " treats AI and human keepers alike")
-raid_groups = function(MANAGER, "void CombatGroupManager::updateRaidGroups(")
-check("newGroup.mIsRaid = true;" in raid_groups and "Distance" not in raid_groups,
-      "G1: a raid group is always a group (no distance condition)")
-ended = function(MANAGER, "void CombatGroupManager::removeEndedGroups(")
-check("GroupDissolveDistance" in ended and "mMembers.empty()" in ended, "G1: groups end with their raid or members")
+for removed in ("removeEndedGroups", "GroupFormingDistance", "GroupDissolveDistance", "formingSquared"):
+    check(removed not in MANAGER, "G1 (K-D1) replaces the forming and dissolving against a raid: no " + removed)
 
-# ------------------------------------------------------------------------------------------------ no raid, no group
+# ------------------------------------------------------------------------------------------------ every mode
 update = function(MANAGER, "void CombatGroupManager::update()")
-check(re.search(r"\{\s*if\(isEmpty\(\)\)\s*return;", update) is not None, "C8: without a raid update does nothing")
-check("raid[it->second.mRaidGroupId].push_back(creature);" in update, "C8: the raid comes only from the registry")
-# The manager gives no aggro and no target: the aggro list of every creature works with and without groups
+check(re.search(r"\{\s*if\(isEmpty\(\)\)\s*return;", update) is None, "K-D1: the groups are updated in every mode")
+check("raid[it->second.mRaidGroupId].push_back(creature);" in update, "G10: the raid comes only from the registry")
+for call in ("removeLeavers(byName, raid);", "updateRaidGroups(raid);", "updateKeeperGroups(creatures);",
+             "updateOtherGroups(creatures);", "updateAlarmRunners(creatures, byName);"):
+    check(call in update, "G1: the update runs " + call)
+# The manager gives no aggro and no target: the aggro list of every creature works in and out of groups
 check("notifyAttacked" not in MANAGER and "getFightTarget" not in MANAGER, "C8: no aggro and no target from the groups")
 check("mMembersInFight.find(creatureName) != mMembersInFight.end()" in
-      function(MANAGER, "bool CombatGroupManager::isInFight("), "C8: without groups no creature is in a group fight")
+      function(MANAGER, "bool CombatGroupManager::isInFight("), "a creature is in a group fight only by its group")
 handle_group = function(CREATURE, "void Creature::handleCombatGroup()")
-check(handle_group.index("isGroupMember(getName())") < handle_group.index("clearActionQueue();"),
-      "C8: a creature in no group keeps its actions")
-check(re.search(r"\{\s*if\(isEmpty\(\)\)\s*return;", function(MANAGER, "void CombatGroupManager::exportToStream("))
-      is not None, "C8: a game without raid writes no [CombatGroups] section")
+check(handle_group.index("isInGatheredGroup(getName())") < handle_group.index("CreatureActionGroupFollow"),
+      "G7/G8: a member of a keeper's group that has not gathered keeps its actions (does its work)")
+export_body = function(MANAGER, "void CombatGroupManager::exportToStream(")
+check("if(!hasRegistry && (!isGameSave || isEmpty()))" in export_body,
+      "C8: a level file without raid writes no [CombatGroups] section; a saved game writes the running groups")
 misc = function(GAME_MAP, "unsigned long int GameMap::doMiscUpkeep(")
 server = misc[misc.index("if(isServerGameMap())\n    {\n        for(Seat* seat : mSeats)"):]
 check("mCombatGroups->update();" in server[:server.index("ge->doUpkeep()")], "the server updates the groups per turn")
@@ -229,8 +225,7 @@ for folder in ("levels/skirmish", "levels/multiplayer"):
         with open(os.path.join(directory, name), encoding="utf-8", errors="replace") as handle:
             text = handle.read()
         check("[CombatGroups]" not in text and "raidmember" not in text and "raidleader" not in text,
-              "C8: " + folder + "/" + name + " has no raid, so skirmish and multiplayer stay as they are")
-
+              "C8: " + folder + "/" + name + " has no raid and no saved groups (the groups form when the game runs)")
 # ------------------------------------------------------------------------------------------------ fixed templates
 apply = function(MANAGER, "void CombatGroupManager::applyFixedTemplates(")
 check("getSkillTemplateName() == it->second.mTemplate" in apply and "setFixedSkillTemplate(it->second.mTemplate)" in apply,
@@ -300,6 +295,29 @@ check(written == read_back, "C3: the Group line is read in the order it is writt
 check(written == ["Id", "IsRaid", "SeatId", "RaidGroupId", "Leader", "Target", "FacingX", "FacingY", "LastLeaderX",
                   "LastLeaderY", "Retreating", "RetreatX", "RetreatY", "RetreatSeconds", "RetreatCooldown", "Members"],
       "C3: every state of a group is saved " + repr(written))
+# K2: the chosen leader and the alarm follow the members, so that the Group lines of older saves still load
+alarm_writer = export[export.index('os << "\\t" << nameOrDash(group.mChosenLeader)'):]
+alarm_writer = alarm_writer[:alarm_writer.index(";")]
+alarm_reader = load[load.index("line >> alarm >> group.mGatherX"):]
+alarm_reader = alarm_reader[:alarm_reader.index("))")]
+alarm_written = written_fields(alarm_writer.replace("static_cast<uint32_t>(group.mAlarm)", "group.mAlarm"))
+alarm_read = ["ChosenLeader"] + read_fields(alarm_reader, {"alarm": "Alarm"})
+check(alarm_written == alarm_read == ["ChosenLeader", "Alarm", "GatherX", "GatherY", "SearchX", "SearchY",
+                                      "AlarmSeconds", "AlarmQuietSeconds"],
+      "C3/K2: the alarm fields of the Group line are read in the order they are written " +
+      repr((alarm_written, alarm_read)))
+check("if(line >> chosenLeader)" in load and "group.mChosenLeader = dashToEmpty(chosenLeader);" in load and
+      "group.mAlarm = static_cast<GroupAlarm>(alarm);" in load and
+      "alarm > static_cast<uint32_t>(GroupAlarm::searching)" in load,
+      "C3/K2: the alarm fields are optional, an unknown alarm refuses the line")
+for writer, reader in (('os << "Mode\\t" << seatId << "\\t" << MODE_MANUAL', "line >> seatId >> mode"),
+                       ('os << "AlarmRunner\\t" << it->first << "\\t" << it->second.mName',
+                        "line >> seatId >> runner.mName >> runner.mRoomX >> runner.mRoomY >> runner.mEnemyX >> "
+                        "runner.mEnemyY")):
+    check(writer in export and reader in load, "C3/K2: line written and read alike: " + reader)
+check(export.index("if(isGameSave)") < export.index('"Mode\\t"') and
+      export.index("if(isGameSave)") < export.index('"AlarmRunner\\t"'),
+      "C3/K2: the modes and the alarm runners are written in saved games only")
 for assignment in ("group.mIsRaid = (isRaid != 0);", "group.mRetreating = (retreating != 0);",
                    "group.mLeader = dashToEmpty(leader);", "group.mTarget = dashToEmpty(target);",
                    "group.mMembers.push_back(member);"):
@@ -329,27 +347,38 @@ check("def read_combat_groups(s):" in read("source/tests/check_save_games_load.p
       "C3: the saved game model reads the section")
 
 
-def export_model(state):
-    """Model of exportToStream for a saved game."""
+def export_model(state, older=False):
+    """Model of exportToStream for a saved game; older=True writes the lines of a save before K2 (no modes, no
+    alarm runners, Group lines without the alarm fields)."""
     lines = ["[CombatGroups]"]
     for raid_id, leader in sorted(state["leaders"].items()):
         lines.append("RaidGroup\t%d\t%s" % (raid_id, leader or "-"))
     for name, (raid_id, template) in sorted(state["members"].items()):
         lines.append("RaidMember\t%s\t%d\t%s" % (name, raid_id, template or "-"))
     lines.append("NextGroupId\t%d" % state["next"])
+    if not older:
+        for seat in sorted(state["manual"]):
+            lines.append("Mode\t%d\tmanual" % seat)
+        for seat, runner in sorted(state["runners"].items()):
+            lines.append("\t".join(["AlarmRunner", str(seat), runner[0]] + [str(value) for value in runner[1:]]))
     for g in state["groups"]:
-        lines.append("\t".join(["Group", str(g["id"]), "1" if g["raid"] else "0", str(g["seat"]), str(g["raidGroup"]),
-                                g["leader"] or "-", g["target"] or "-", repr(g["facing"][0]), repr(g["facing"][1]),
-                                str(g["last"][0]), str(g["last"][1]), "1" if g["retreating"] else "0",
-                                str(g["retreat"][0]), str(g["retreat"][1]), repr(g["seconds"]), repr(g["cooldown"]),
-                                str(len(g["members"]))] + g["members"]))
+        fields = ["Group", str(g["id"]), "1" if g["raid"] else "0", str(g["seat"]), str(g["raidGroup"]),
+                  g["leader"] or "-", g["target"] or "-", repr(g["facing"][0]), repr(g["facing"][1]),
+                  str(g["last"][0]), str(g["last"][1]), "1" if g["retreating"] else "0",
+                  str(g["retreat"][0]), str(g["retreat"][1]), repr(g["seconds"]), repr(g["cooldown"]),
+                  str(len(g["members"]))] + g["members"]
+        if not older:
+            fields += [g["chosen"] or "-", str(g["alarm"]), str(g["gather"][0]), str(g["gather"][1]),
+                       str(g["search"][0]), str(g["search"][1]), repr(g["alarmSeconds"]), repr(g["quietSeconds"])]
+        lines.append("\t".join(fields))
     lines.append("[/CombatGroups]")
     return "\n".join(lines) + "\n"
 
 
 def import_model(text):
-    """Model of importFromStream: the Aggro lines of older saves are read and dropped."""
-    state = {"leaders": {}, "members": {}, "next": 1, "groups": []}
+    """Model of importFromStream: the Aggro lines of older saves are read and dropped; a Group line without the alarm
+    fields gets no chosen leader and no alarm."""
+    state = {"leaders": {}, "members": {}, "next": 1, "manual": set(), "runners": {}, "groups": []}
     for line in text.splitlines()[1:]:
         f = line.split()
         if f[0] == "[/CombatGroups]":
@@ -361,36 +390,70 @@ def import_model(text):
             state["members"][f[1]] = (int(f[2]), "" if f[3] == "-" else f[3])
         elif f[0] == "NextGroupId":
             state["next"] = max(state["next"], int(f[1]))
+        elif f[0] == "Mode":
+            if f[2] not in ("manual", "automatic"):
+                raise AssertionError("invalid Mode line")
+            if f[2] == "manual":
+                state["manual"].add(int(f[1]))
+        elif f[0] == "AlarmRunner":
+            state["runners"][int(f[1])] = (f[2], int(f[3]), int(f[4]), int(f[5]), int(f[6]))
         elif f[0] == "Group":
             count = int(f[16])
-            state["groups"].append({"id": int(f[1]), "raid": f[2] != "0", "seat": int(f[3]), "raidGroup": int(f[4]),
-                                    "leader": "" if f[5] == "-" else f[5], "target": "" if f[6] == "-" else f[6],
-                                    "facing": (float(f[7]), float(f[8])), "last": (int(f[9]), int(f[10])),
-                                    "retreating": f[11] != "0", "retreat": (int(f[12]), int(f[13])),
-                                    "seconds": float(f[14]), "cooldown": float(f[15]), "members": f[17:17 + count]})
+            group = {"id": int(f[1]), "raid": f[2] != "0", "seat": int(f[3]), "raidGroup": int(f[4]),
+                     "leader": "" if f[5] == "-" else f[5], "target": "" if f[6] == "-" else f[6],
+                     "facing": (float(f[7]), float(f[8])), "last": (int(f[9]), int(f[10])),
+                     "retreating": f[11] != "0", "retreat": (int(f[12]), int(f[13])),
+                     "seconds": float(f[14]), "cooldown": float(f[15]), "members": f[17:17 + count],
+                     "chosen": "", "alarm": 0, "gather": (0, 0), "search": (0, 0), "alarmSeconds": 0.0,
+                     "quietSeconds": 0.0}
+            alarm = f[17 + count:]
+            if alarm:
+                if len(alarm) != 8 or int(alarm[1]) > 2:
+                    raise AssertionError("invalid alarm fields")
+                group.update({"chosen": "" if alarm[0] == "-" else alarm[0], "alarm": int(alarm[1]),
+                              "gather": (int(alarm[2]), int(alarm[3])), "search": (int(alarm[4]), int(alarm[5])),
+                              "alarmSeconds": float(alarm[6]), "quietSeconds": float(alarm[7])})
+            state["groups"].append(group)
         elif f[0] == "Aggro":
             if len(f) != 4:
                 raise AssertionError("invalid Aggro line")
     raise AssertionError("no end tag")
 
 
-# A running group fight: the raid group 1 with its leader and a fixed template, the keeper's group retreating
+# A running group fight: a group of five of the raid group 1 with its leader and a fixed template, the keeper's
+# group retreating, a second keeper's group searching after a guard room alarm with the leader the keeper chose in
+# manual mode, the alarm runner of keeper 2
 RUNNING = {
     "leaders": {1: "Castellan"},
     "members": {"Castellan": (1, "Guardian"), "Knight7": (1, ""), "Priest2": (1, "Healer")},
-    "next": 3,
+    "next": 4,
+    "manual": {1},
+    "runners": {2: ("Imp5", 12, 7, 20, 9)},
     "groups": [
         {"id": 1, "raid": True, "seat": 4, "raidGroup": 1, "leader": "Castellan", "target": "Troll3",
          "facing": (-0.7071067811865476, 0.7071067811865476), "last": (40, 12), "retreating": False, "retreat": (0, 0),
-         "seconds": 0.0, "cooldown": 12.857142857142858, "members": ["Castellan", "Knight7", "Priest2"]},
-        {"id": 2, "raid": False, "seat": 1, "raidGroup": 1, "leader": "Troll3", "target": "", "facing": (1.0, 0.0),
+         "seconds": 0.0, "cooldown": 12.857142857142858, "members": ["Castellan", "Knight7", "Priest2"],
+         "chosen": "", "alarm": 0, "gather": (0, 0), "search": (0, 0), "alarmSeconds": 0.0, "quietSeconds": 0.0},
+        {"id": 2, "raid": False, "seat": 1, "raidGroup": 0, "leader": "Troll3", "target": "", "facing": (1.0, 0.0),
          "last": (30, 20), "retreating": True, "retreat": (22, 20), "seconds": 3.5714285714285716, "cooldown": 0.0,
-         "members": ["Orc4", "Troll3", "Wizard9"]},
+         "members": ["Orc4", "Troll3", "Wizard9"], "chosen": "", "alarm": 0, "gather": (0, 0), "search": (0, 0),
+         "alarmSeconds": 0.0, "quietSeconds": 0.0},
+        {"id": 3, "raid": False, "seat": 1, "raidGroup": 0, "leader": "Ogre1", "target": "", "facing": (0.0, 1.0),
+         "last": (14, 8), "retreating": False, "retreat": (0, 0), "seconds": 0.0, "cooldown": 0.0,
+         "members": ["Ogre1", "Shaman2"], "chosen": "Ogre1", "alarm": 2, "gather": (12, 7), "search": (20, 9),
+         "alarmSeconds": 4.2857142857142856, "quietSeconds": 1.4285714285714286},
     ],
 }
 check(import_model(export_model(RUNNING)) == RUNNING, "C3: a running group fight is saved and loaded one to one")
 OLDER = export_model(RUNNING).replace("[/CombatGroups]", "Aggro\tOrc4\tCastellan\t6\n[/CombatGroups]")
 check(import_model(OLDER) == RUNNING, "C3: an older save with an Aggro line loads and drops it")
+# A save written before K2: no modes, no runners, Group lines without the alarm fields: every group loads without
+# chosen leader and without alarm, every seat in automatic mode
+BEFORE_K2 = import_model(export_model(RUNNING, older=True))
+check(BEFORE_K2["manual"] == set() and BEFORE_K2["runners"] == {} and
+      [(g["id"], g["members"], g["chosen"], g["alarm"]) for g in BEFORE_K2["groups"]] ==
+      [(1, ["Castellan", "Knight7", "Priest2"], "", 0), (2, ["Orc4", "Troll3", "Wizard9"], "", 0),
+       (3, ["Ogre1", "Shaman2"], "", 0)], "C3/K2: a save before K2 loads without modes and alarms")
 
 elapsed = time.perf_counter() - START
 print('ODP_TEST_PHASE {"name":"wiring","seconds":%.3f}' % elapsed)
