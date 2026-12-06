@@ -305,7 +305,7 @@ if args.loading_screens:
     label->setInheritsAlpha(false);
     label->setAlpha(1.0f);
     renderer.setFrameControlExecutionEnabled(false);
-    Ogre::MaterialPtr loading = createLoadingMaterial("loading_01.jpg");
+    Ogre::MaterialPtr loading = createLoadingMaterial("loading_03.jpg");
     Ogre::Rectangle2D rectangle(Ogre::String("LoadingPreview"), true);
     rectangle.setMaterial(loading);
     rectangle.setBoundingBox(Ogre::AxisAlignedBox::BOX_INFINITE);

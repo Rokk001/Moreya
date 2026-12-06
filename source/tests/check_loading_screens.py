@@ -43,8 +43,9 @@ def main():
     source = (root / "source/render/LoadingScreen.cpp").read_text(encoding="utf-8")
     table = source.split("const char* const LOADING_TEXTURES[] = {", 1)[1].split("};", 1)[0]
     names = re.findall(r'"(loading_\d{2}\.jpg)"', table)
-    expected = [f"loading_{number:02d}.jpg" for number in range(1, 26)]
-    assert names == expected, "selector must reference exactly the 25 loading pictures"
+    # the seven older pictures that still fit the game and the 43 new dungeon pictures (50 in all, counted 2026-12-06)
+    expected = [f"loading_{number:02d}.jpg" for number in (3, 6, 7, 13, 14, 23, 25, *range(26, 69))]
+    assert names == expected, "selector must reference exactly the 50 loading pictures"
     # the pictures of the public folder and of the content packages
     pictures = {path.name: path for path in content_packages.data_glob(root, "materials/textures/loading", "*.jpg")}
     with_pictures = bool(pictures) or content_packages.has_content(root)
@@ -55,9 +56,10 @@ def main():
             path = pictures[name]
             assert jpeg_dimensions(path) == (1920, 1080), f"wrong dimensions: {name}"
             total += path.stat().st_size
-        assert total < 25_000_000, f"loading picture set exceeds 25 MB: {total}"
+        # 30 MB for the 50 pictures (Mario 2026-12-06; was 25 MB for 25 pictures)
+        assert total < 30_000_000, f"loading picture set exceeds 30 MB: {total}"
     else:
-        content_packages.unchecked("check_loading_screens", ["the 25 loading pictures of materials/textures/loading"])
+        content_packages.unchecked("check_loading_screens", ["the 50 loading pictures of materials/textures/loading"])
     resources = (root / "cmake/config/resources.cfg.in").read_text(encoding="utf-8")
     assert "FileSystem=materials/textures/loading" in resources, "loading images must be discoverable by Ogre"
     application = (root / "source/ODApplication.cpp").read_text(encoding="utf-8")
@@ -186,7 +188,7 @@ def main():
     later = source.split("LoadingScreen::LoadingScreen(CEGUI::Window* existingStatus)", 1)[1].split("catch(...)", 1)[0]
     assert "update();" in later and "getRenderWindow()->update();" in later, "every later load path must show its text at once"
     assert "statusOverride != nullptr ? statusOverride : findLoadingText(root);" in source, "the text must come from the override or the sheet before the fallback"
-    print(f"OK: 25 referenced loading pictures, 1920x1080, {total} bytes; startup order and cleanup; {sum(sites.values())} load paths show their text")
+    print(f"OK: 50 referenced loading pictures, 1920x1080, {total} bytes; startup order and cleanup; {sum(sites.values())} load paths show their text")
 
 
 if __name__ == "__main__":

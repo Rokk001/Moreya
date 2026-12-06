@@ -53,13 +53,19 @@
 
 namespace
 {
-//! The complete loading-picture set; this generator is independent of gameplay randomness.
+//! The complete loading-picture set (seven older pictures and the 43 dungeon pictures of 2026-12-06); this generator
+//! is independent of gameplay randomness.
 const char* const LOADING_TEXTURES[] = {
-    "loading_01.jpg", "loading_02.jpg", "loading_03.jpg", "loading_04.jpg", "loading_05.jpg",
-    "loading_06.jpg", "loading_07.jpg", "loading_08.jpg", "loading_09.jpg", "loading_10.jpg",
-    "loading_11.jpg", "loading_12.jpg", "loading_13.jpg", "loading_14.jpg", "loading_15.jpg",
-    "loading_16.jpg", "loading_17.jpg", "loading_18.jpg", "loading_19.jpg", "loading_20.jpg",
-    "loading_21.jpg", "loading_22.jpg", "loading_23.jpg", "loading_24.jpg", "loading_25.jpg"
+    "loading_03.jpg", "loading_06.jpg", "loading_07.jpg", "loading_13.jpg", "loading_14.jpg",
+    "loading_23.jpg", "loading_25.jpg", "loading_26.jpg", "loading_27.jpg", "loading_28.jpg",
+    "loading_29.jpg", "loading_30.jpg", "loading_31.jpg", "loading_32.jpg", "loading_33.jpg",
+    "loading_34.jpg", "loading_35.jpg", "loading_36.jpg", "loading_37.jpg", "loading_38.jpg",
+    "loading_39.jpg", "loading_40.jpg", "loading_41.jpg", "loading_42.jpg", "loading_43.jpg",
+    "loading_44.jpg", "loading_45.jpg", "loading_46.jpg", "loading_47.jpg", "loading_48.jpg",
+    "loading_49.jpg", "loading_50.jpg", "loading_51.jpg", "loading_52.jpg", "loading_53.jpg",
+    "loading_54.jpg", "loading_55.jpg", "loading_56.jpg", "loading_57.jpg", "loading_58.jpg",
+    "loading_59.jpg", "loading_60.jpg", "loading_61.jpg", "loading_62.jpg", "loading_63.jpg",
+    "loading_64.jpg", "loading_65.jpg", "loading_66.jpg", "loading_67.jpg", "loading_68.jpg"
 };
 Ogre::Rectangle2D* loadingRectangle = nullptr;
 Ogre::SceneManager* startupScene = nullptr;
