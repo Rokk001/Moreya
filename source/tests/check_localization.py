@@ -51,8 +51,9 @@ EXPECTED_ENTRIES = 9472
 EXPECTED_SERVER_KEYS = 105
 # Text keys of the layouts (prefix "layout.") in each language, counted once for this branch
 # (630: the label of the removed keeper voice selection left the settings layout; 634: the labels of the four new
-# volume sliders of the Audio tab came to the settings layout)
-EXPECTED_LAYOUT_KEYS = 634
+# volume sliders of the Audio tab came to the settings layout; 648: the 13 texts of the group window and the tooltip of
+# its HUD button came to the layouts, combat system K3)
+EXPECTED_LAYOUT_KEYS = 648
 # The literal Text/TooltipText values with letters (two or more ASCII letters) that stay in the layouts, counted once
 # for this branch and named by the three rules below. All other values are "@<key>" or have no letters.
 EXPECTED_LAYOUT_LITERALS = {

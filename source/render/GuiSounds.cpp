@@ -30,6 +30,7 @@ const std::string GAME_TAB_BUTTON_TYPE = "OD/GameTabButton";
 
 //! \brief The game windows that sound when they open and close (the names of their layouts).
 const char* const SOUNDING_WINDOWS[] = {"ObjectivesWindow", "SkillTreeWindow", "SocialWindow", "WorkersWindow",
+    "GroupsWindow",
     "RoomManagerWindow", "MapWindow", "StatsWindow", "GameHelpWindow", "GameOptionsWindow", "ConsoleWindow",
     "SettingsWindow", "UserCamerasWindow", "SandboxWindow"};
 

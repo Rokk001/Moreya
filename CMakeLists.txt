@@ -600,6 +600,7 @@ set(OD_SOURCEFILES
     ${SRC}/render/CreaturePanel.cpp
     ${SRC}/render/SocialWindow.cpp
     ${SRC}/render/WorkersWindow.cpp
+    ${SRC}/render/GroupsWindow.cpp
     ${SRC}/render/LooseGoldMesh.cpp
     ${SRC}/render/MovableTextOverlay.cpp
     ${SRC}/render/RoomAmbience.cpp
