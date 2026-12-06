@@ -1,6 +1,17 @@
 param(
-    [string]$TextureDirectory = (Join-Path $PSScriptRoot '..\..\materials\textures')
+    [string]$TextureDirectory = ''
 )
+
+# The badge rings lie in the core-models package of the content repository (MOREYA_CONTENT_DIR, else the sibling
+# folder Moreya-Content); a directory given on the command line wins
+if (-not $TextureDirectory) {
+    $content = if ($env:MOREYA_CONTENT_DIR) { $env:MOREYA_CONTENT_DIR } else { Join-Path $PSScriptRoot '..\..\..\Moreya-Content\packages' }
+    $TextureDirectory = Join-Path $content 'core-models\materials\textures'
+}
+if (-not (Test-Path (Join-Path $TextureDirectory 'CreatureOverlay0.png'))) {
+    Write-Output "check_health_segment_transparency: content not present, not checked: the badge rings ($TextureDirectory)"
+    exit 0
+}
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing

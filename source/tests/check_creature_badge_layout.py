@@ -1,10 +1,17 @@
 """Check badge segment stages and textures without compiling or starting the game."""
 from pathlib import Path
 import re
+import sys
 from PIL import Image
 
 root = Path(__file__).resolve().parents[2]
-textures = root / 'materials/textures'
+sys.path.insert(0, str(root / 'scripts'))
+import content_packages  # noqa: E402
+
+# The badge rings lie in the core-models package of the content repository; without the content their pixels are
+# named as not checked
+ring = content_packages.data_file(root, 'materials/textures/CreatureOverlay0.png')
+textures = ring.parent if ring is not None else None
 source = (root / 'source/render/CreatureOverlayStatus.cpp').read_text(encoding='utf-8')
 creature = (root / 'source/entities/Creature.cpp').read_text(encoding='utf-8')
 material = (root / 'materials/scripts/CreatureOverlay.material').read_text(encoding='utf-8')
@@ -44,7 +51,9 @@ for i in range(6):
         assert stage(threshold + 1e-9) == i
     assert stage(threshold - 1e-9) == i + 1
 
-for stage_index in range(8):
+if textures is None:
+    content_packages.unchecked('check_creature_badge_layout', ['pixels of the badge rings CreatureOverlay*.png'])
+for stage_index in (range(8) if textures is not None else []):
     original = Image.open(textures / f'CreatureOverlay{stage_index}.png').convert('RGBA')
     outer = Image.open(textures / f'CreatureOverlayHealthStage{stage_index}.png').convert('RGBA')
     inner = Image.open(textures / f'CreatureOverlayManaStage{stage_index}.png').convert('RGBA')

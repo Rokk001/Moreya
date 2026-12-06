@@ -266,8 +266,14 @@ assert 'removeLiftedGoldMaterials();' in editor
 assert '"LiftedGold"' not in render and 'remove("LiftedGold"' not in editor
 credits = read('CREDITS')
 lines = credits.splitlines()
-gold_line = [i for i, line in enumerate(lines) if line.startswith('-> Gold{,Normal}.png')]
-assert len(gold_line) == 1
+# Gold.png and GoldNormal.png moved into the terrain package of the content repository with their CREDITS row; the
+# public CREDITS names them no more
+assert not [line for line in lines if line.startswith('-> Gold{,Normal}.png')]
+if content_packages.has_content(ROOT):
+    gold_rows = [line for line in room_packages.credits_text(ROOT).splitlines()
+                 if line.startswith('materials/textures/Gold.png, materials/textures/GoldNormal.png')]
+    assert len(gold_rows) == 1, gold_rows
+    assert 'tools/dungeon-palette/generate_claimed_gold.py' in gold_rows[0], gold_rows[0]
 # The row of the density textures moved with them into the CREDITS of the content repository, where it names the
 # textures by their path (in the public CREDITS it was "-> Gold{50,150}{,Normal}.png" below the row of Gold.png)
 if not content_packages.has_content(ROOT):
@@ -280,21 +286,26 @@ else:
     assert 'OD Team' in density_rows[0] and room_packages.licence_ok(ROOT, density_rows[0], 'CC0'), density_rows[0]
     assert 'tools/dungeon-palette/generate_claimed_gold.py' in density_rows[0]
 
-result = subprocess.run([sys.executable, str(ROOT / 'tools' / 'dungeon-palette' / 'generate_claimed_gold.py'), '--check'],
-                        cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
-                        timeout=TIMEOUT_SECONDS)
-assert result.returncode == 0, result.stdout
-assert 'UNCHANGED Gold.png' in result.stdout and 'UNCHANGED GoldNormal.png' in result.stdout, result.stdout
-expected_shares = {50: (0.127, 0.0031), 100: (0.262, 0.0067), 150: (0.368, 0.0168)}
-SHARE_TOLERANCE = 0.005
-for density, (cover, glint) in expected_shares.items():
-    found = re.search(r'density %d cover ([\d.]+) glint ([\d.]+)' % density, result.stdout)
-    assert found is not None, result.stdout
-    assert abs(float(found.group(1)) - cover) <= SHARE_TOLERANCE, (density, found.group(1))
-    assert abs(float(found.group(2)) - glint) <= SHARE_TOLERANCE, (density, found.group(2))
-status = subprocess.run(['git', '--no-pager', 'status', '--porcelain', '--', 'materials/textures'], cwd=str(ROOT),
-                        stdout=subprocess.PIPE, universal_newlines=True)
-assert 'materials/textures/Gold.png' not in status.stdout        # the check wrote nothing into the repository folder
+# The generator compares its output with Gold.png and GoldNormal.png and reads ClaimedMask.png, which lie in the
+# terrain package of the content repository; without the content this part is named as not checked
+if WITH_CONTENT:
+    result = subprocess.run([sys.executable, str(ROOT / 'tools' / 'dungeon-palette' / 'generate_claimed_gold.py'), '--check'],
+                            cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
+                            timeout=TIMEOUT_SECONDS)
+    assert result.returncode == 0, result.stdout
+    assert 'UNCHANGED Gold.png' in result.stdout and 'UNCHANGED GoldNormal.png' in result.stdout, result.stdout
+    expected_shares = {50: (0.127, 0.0031), 100: (0.262, 0.0067), 150: (0.368, 0.0168)}
+    SHARE_TOLERANCE = 0.005
+    for density, (cover, glint) in expected_shares.items():
+        found = re.search(r'density %d cover ([\d.]+) glint ([\d.]+)' % density, result.stdout)
+        assert found is not None, result.stdout
+        assert abs(float(found.group(1)) - cover) <= SHARE_TOLERANCE, (density, found.group(1))
+        assert abs(float(found.group(2)) - glint) <= SHARE_TOLERANCE, (density, found.group(2))
+    status = subprocess.run(['git', '--no-pager', 'status', '--porcelain', '--', 'materials/textures'], cwd=str(ROOT),
+                            stdout=subprocess.PIPE, universal_newlines=True)
+    assert 'materials/textures/Gold.png' not in status.stdout        # the check wrote nothing into the repository folder
+else:
+    content_packages.unchecked('check_world_balance_gold', ['generate_claimed_gold.py --check (Gold.png, GoldNormal.png, ClaimedMask.png)'])
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Gold in the levels (9): the tool recomputes every level at its base commit and compares the gold lines with the files

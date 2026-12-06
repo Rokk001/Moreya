@@ -35,8 +35,19 @@ import numpy as np
 from PIL import Image
 
 N = 512
-COMMITTED_TEXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'materials', 'textures')
-MASK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'materials', 'textures', 'ClaimedMask.png')
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+sys.path.insert(0, os.path.join(REPO, 'scripts'))
+import content_packages  # noqa: E402
+
+
+def committed_texture(name):
+    """Path of a committed texture: the public tree or, since the own terrain textures moved, the terrain package of
+    the content repository (None when neither has it)."""
+    found = content_packages.data_file(REPO, 'materials/textures/' + name)
+    return str(found) if found is not None else None
+
+
+MASK_PATH = committed_texture('ClaimedMask.png')
 
 # Target tones (8 bit) and the claimed floor tone. The gold ore follows the style guide gold ore colour (about
 # 150,120,30): a muted ore in dark rock, no saturated yellow.
@@ -226,7 +237,11 @@ def main():
             cover, glint = shares[GOLD_NAMES[density]]
             print('density %d cover %.4f glint %.4f' % (density, cover, glint))
         for fname in ('Gold.png', 'GoldNormal.png'):
-            same = filecmp.cmp(os.path.join(out, fname), os.path.join(COMMITTED_TEXTURES, fname), shallow=False)
+            committed = committed_texture(fname)
+            if committed is None:
+                print('MISSING %s' % fname)
+                continue
+            same = filecmp.cmp(os.path.join(out, fname), committed, shallow=False)
             print('%s %s' % ('UNCHANGED' if same else 'CHANGED', fname))
         shutil.rmtree(out, ignore_errors=True)
 
