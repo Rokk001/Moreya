@@ -19,6 +19,7 @@
 
 #include "entities/Tile.h"
 #include "entities/TrapEntity.h"
+#include "game/CombatGroupManager.h"
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "game/SkillManager.h"
@@ -135,7 +136,8 @@ double TrapAlarm::getResearchedReloadTime() const
     return SkillManager::getResearchValue(getSeat(), SkillType::trapAlarm, mReloadTime, ResearchEffect::Reload);
 }
 
-//! \brief Warns the owner when an enemy is within the alarm radius.
+//! \brief Warns the owner when an enemy is within the alarm radius and raises the alarm in his dungeon: every group of
+//! the owner gathers at its leader and then searches the enemy at the trap (combat system G7, G7a).
 bool TrapAlarm::shoot(Tile* tile)
 {
     double radius = ConfigManager::getSingleton().getTrapConfigDouble("AlarmRadius");
@@ -151,9 +153,10 @@ bool TrapAlarm::shoot(Tile* tile)
     if(enemyCreatures.empty() && !mForcedTrigger)
         return false;
 
-    // The alarm only warns the owner: the "we are under attack" voice line and the zoomable fight event
-    // at the trap tile. The owner's creatures are not called.
+    // The alarm warns the owner: the "we are under attack" voice line and the zoomable fight event at the trap tile.
+    // It also calls the owner's groups: they gather and set out to the trap (combat system G7)
     getGameMap()->playerIsFighting(getSeat()->getPlayer(), tile);
+    getGameMap()->getCombatGroups().raiseAlarm(getSeat()->getId(), nullptr, *tile);
     return true;
 }
 

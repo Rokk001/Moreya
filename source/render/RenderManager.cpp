@@ -5540,7 +5540,8 @@ bool RenderManager::getWeaponMount(const Ogre::Skeleton* skeleton, const std::st
     return skeleton->hasBone(mount.mBoneName);
 }
 
-//! \brief Attaches the spawn mesh or quality variant and tints every quality without changing mounts or combat values.
+//! \brief Attaches the spawn mesh or the quality model of the worn weapon item, the Poor model while that quality
+//! model is not in the resources, without tint and without changing mounts or combat values.
 void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapon, const std::string& hand)
 {
     // A weapon with the mesh name "none" is already part of the creature model, so nothing is attached
@@ -5566,40 +5567,31 @@ void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapo
     const std::string qualitySuffix = QUALITY_SUFFIXES.at(static_cast<size_t>(quality));
     if(quality != Quality::poor)
     {
-        std::string baseName = meshName.substr(0, meshName.find_last_of('.'));
-        if(curWeapon->getName() == "RustySword")
-            baseName = "RustySword";
-        meshName = baseName + "_" + qualitySuffix + ".mesh";
+        const std::string baseName = meshName.substr(0, meshName.find_last_of('.'));
+        // A worn weapon item shows the wearer's own weapon model for the tree and quality of the item
+        // "<PoorMesh>_<Path>_<quality>.mesh"; the champion and shields show "<PoorMesh>_<quality>.mesh", as does a
+        // weapon whose tree model is not delivered yet. While neither model is in the resources the Poor model stays,
+        // so a missing quality model never asks Ogre for a mesh that does not exist
+        const ItemDefinition* definition = curCreature->getGameMap()->getItemDefinition(item->mDefinitionId);
+        const CreatureSkillTree::TypeInfo type = curCreature->getSkillTypeInfo();
+        const std::vector<std::string> candidates = ItemAdvantages::wornMeshNames(baseName, quality,
+            definition == nullptr ? std::string() : definition->getSlot(),
+            definition == nullptr ? std::string() : definition->getPath(), !type.mGroup.empty() || !type.mFamily.empty());
+        for(const std::string& candidate : candidates)
+        {
+            if(Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(candidate + ".mesh"))
+            {
+                meshName = candidate + ".mesh";
+                break;
+            }
+        }
     }
     Ogre::Entity* weaponEntity = mSceneManager->createEntity(curWeapon->getOgreNamePrefix()
                                 + hand + "_" + curCreature->getName(),
                                 meshName);
 
-    {
-        static const std::array<Ogre::ColourValue, 4> QUALITY_TINTS = {{
-            Ogre::ColourValue(138.0f / 255.0f, 138.0f / 255.0f, 138.0f / 255.0f), Ogre::ColourValue::White,
-            Ogre::ColourValue(62.0f / 255.0f, 123.0f / 255.0f, 1.0f),
-            Ogre::ColourValue(166.0f / 255.0f, 77.0f / 255.0f, 1.0f)}};
-        const Ogre::ColourValue tint = QUALITY_TINTS.at(static_cast<size_t>(quality));
-        const std::string suffix = "_" + qualitySuffix;
-        for(unsigned int index = 0; index < weaponEntity->getNumSubEntities(); ++index)
-        {
-            Ogre::SubEntity* sub = weaponEntity->getSubEntity(index);
-            Ogre::MaterialPtr original = sub->getMaterial();
-            const std::string originalName = original->getName();
-            if(originalName.size() >= suffix.size() && originalName.compare(originalName.size() - suffix.size(), suffix.size(), suffix) == 0)
-                continue;
-            const std::string materialName = originalName + suffix;
-            Ogre::MaterialPtr material = Ogre::MaterialManager::getSingleton().getByName(materialName);
-            if(material.isNull())
-            {
-                material = original->clone(materialName);
-                material->setDiffuse(tint);
-                material->setAmbient(tint);
-            }
-            sub->setMaterial(material);
-        }
-    }
+    // The model shows its quality only by its make: no tint, no glow and no rim (plan DROP-ITEMS-ROSTER 11.8); the
+    // quality colour is shown by the interface
 
     ent->attachObjectToBone(weaponBone->getName(), weaponEntity,
                             mount.mRotation, mount.mOffset);
@@ -5626,7 +5618,7 @@ void RenderManager::rrRefreshItemBagAppearance(RenderedMovableEntity* bag, Quali
         return;
     Ogre::Entity* entity = mSceneManager->getEntity(name);
     static const std::array<Ogre::ColourValue, 4> TINTS = {{
-        Ogre::ColourValue(138.0f/255.0f, 138.0f/255.0f, 138.0f/255.0f), Ogre::ColourValue::White,
+        Ogre::ColourValue(138.0f/255.0f, 138.0f/255.0f, 138.0f/255.0f), Ogre::ColourValue(100.0f/255.0f, 230.0f/255.0f, 100.0f/255.0f),
         Ogre::ColourValue(62.0f/255.0f, 123.0f/255.0f, 1.0f), Ogre::ColourValue(166.0f/255.0f, 77.0f/255.0f, 1.0f)}};
     for(unsigned int index = 0; index < entity->getNumSubEntities(); ++index)
     {
@@ -9935,6 +9927,8 @@ void RenderManager::rrSetCreatureModelVisible(Creature& creature, bool visible)
 }
 
 //! \brief Matches the material stored in the mesh, so seat colour and outline copies of the material do not matter.
+//! The part may also be a weapon carried on a weapon bone (Weapon_L/Weapon_R): its standard mesh names the material
+//! itself, its quality meshes name the material with the suffix _common, _rare or _epic.
 void RenderManager::rrSetCreatureSubMeshVisible(Creature& creature, const std::string& meshMaterial, bool visible)
 {
     const std::string entityName = creature.getOgreNamePrefix() + creature.getName();
@@ -9947,6 +9941,27 @@ void RenderManager::rrSetCreatureSubMeshVisible(Creature& creature, const std::s
         Ogre::SubEntity* sub = entity->getSubEntity(index);
         if(sub->getSubMesh()->getMaterialName() == meshMaterial)
             sub->setVisible(visible);
+    }
+
+    static const std::array<std::string, 2> HANDS = {{"L", "R"}};
+    static const std::array<std::string, 4> SUFFIXES = {{"", "_common", "_rare", "_epic"}};
+    for(const std::string& hand : HANDS)
+    {
+        const std::string weaponName = "Weapon_" + hand + "_" + creature.getName();
+        if(!mSceneManager->hasEntity(weaponName))
+            continue;
+
+        Ogre::Entity* weapon = mSceneManager->getEntity(weaponName);
+        for(unsigned int index = 0; index < weapon->getNumSubEntities(); ++index)
+        {
+            Ogre::SubEntity* sub = weapon->getSubEntity(index);
+            const std::string& material = sub->getSubMesh()->getMaterialName();
+            for(const std::string& suffix : SUFFIXES)
+            {
+                if(material == meshMaterial + suffix)
+                    sub->setVisible(visible);
+            }
+        }
     }
 }
 

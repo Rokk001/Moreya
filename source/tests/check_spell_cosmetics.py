@@ -127,7 +127,9 @@ spell_possess = read("source", "spells", "SpellPossess.cpp")
 if not re.search(r"addParticleEffect\(Creature::POSSESSION_AURA_SCRIPT,\s*-1\)", spell_possess):
     problems.append("the possession aura must last until the possession ends")
 creature = read("source", "entities", "Creature.cpp")
-end_possession = creature[creature.index("void Creature::endPossession"):creature.index("void Creature::formPossessionGroup")]
+# The body of endPossession up to its closing brace (the old follow group function after it is gone, combat system A10)
+end_possession = creature[creature.index("void Creature::endPossession"):]
+end_possession = end_possession[:end_possession.index("\n}\n")]
 if "endParticleEffectsByScript(POSSESSION_AURA_SCRIPT)" not in end_possession:
     problems.append("the server does not end the possession aura")
 # The aura is permanent on the clients, a refresh never removes a missing effect and the turn deletes the ended effect

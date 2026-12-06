@@ -78,7 +78,7 @@ bool CreatureSkillSlow::canBeUsedBy(const Creature* creature) const
 
 //! \brief Puts the effect on the attacked creature; a skill of the skill tree tags it with its id. Rank properties:
 //! AREA slows every enemy within its radius of the target, LONGER multiplies the turns, HOLD also holds the target in
-//! place for its first number of turns.
+//! place for its first number of turns. Every slowed enemy gets the action aggro of the caster (A4).
 //! Plays the sound Combat/SlowHit at the slowed target.
 bool CreatureSkillSlow::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -109,6 +109,8 @@ bool CreatureSkillSlow::tryUseFight(GameMap& gameMap, Creature* creature, float 
         CreatureEffectSpeedChange* effect = new CreatureEffectSpeedChange(duration, mEffectValue, "SpellCreatureSlow");
         tagEffect(effect);
         target->addCreatureEffect(effect);
+        // A4: slowing is an action of the caster against the target
+        target->addActionAggro(*creature);
     }
 
     if(hasProperty("HOLD") && !attackedCreature->isControlImmune())

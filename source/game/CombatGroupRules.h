@@ -21,14 +21,24 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
-//! \brief The decisions of the group combat: the role of a member, the leader, the shared target, the aggro of the
-//! enemy tanks, the places of the formation and the choice of the retreat. The engine side (CombatGroupManager)
-//! collects the facts of the game and applies the results. This file only depends on the standard library so that
-//! its rules can be checked on their own.
+//! \brief The decisions of the group combat: the role of a member, the automatic assignment of the permanent groups of
+//! five, the leader, the places of the formation, the choice of the retreat and the end of an alarm; the target choice is
+//! the aggro of every creature (AggroRules). The engine side (CombatGroupManager) collects the facts of the game and
+//! applies the results. This file only depends on the standard library so that its rules can be checked on their own.
 namespace CombatGroupRules
 {
+//! \brief The largest number of members of a group (combat system K-D12): one tank, one healer, three damage dealers.
+const uint32_t GROUP_SIZE = 5;
+//! \brief The tank places of a complete group.
+const uint32_t TANK_PLACES = 1;
+//! \brief The healer places of a complete group.
+const uint32_t HEALER_PLACES = 1;
+//! \brief The damage places of a complete group (melee, supporter and ranged members).
+const uint32_t DAMAGE_PLACES = 3;
+
 //! \brief The role of a group member. The order of the values is the order of the formation from the front: tanks,
 //! melee fighters, supporters (in the middle of the group, so that their auras reach everyone), ranged fighters and
 //! casters, healers.
@@ -88,48 +98,6 @@ struct LeaderCandidate
 //! the first name in alphabetical order.
 //! \return The index of the leader in the candidates, -1 when there is none.
 int32_t chooseLeader(const std::vector<LeaderCandidate>& candidates, const std::string& namedLeader);
-
-//! \brief An enemy creature the leader can choose as the shared target.
-struct TargetCandidate
-{
-    //! \brief Creates a melee candidate at distance 0.
-    TargetCandidate() :
-        mRole(Role::melee),
-        mSquaredDistance(0)
-    {}
-
-    std::string mName;
-    Role mRole;
-    //! \brief Squared distance in tiles from the leader.
-    int32_t mSquaredDistance;
-};
-
-//! \brief Chooses the shared target of a group: the enemy healers first, then any other enemy; among equals the one
-//! nearest to the leader, then the first name. The current target is kept while it is a candidate of the same
-//! priority as the best one, so that the group does not switch between equal targets.
-//! \return The index of the target in the candidates, -1 when there is none.
-int32_t chooseSharedTarget(const std::vector<TargetCandidate>& candidates, const std::string& currentTarget);
-
-//! \brief An enemy tank near a member.
-struct AggroCandidate
-{
-    //! \brief Creates a candidate at distance 0.
-    AggroCandidate() :
-        mDistance(0)
-    {}
-
-    std::string mName;
-    //! \brief Distance in tiles from the member (the largest of the x and y distance).
-    int32_t mDistance;
-};
-
-//! \brief The aggro of the enemy tanks: a member that was hit by an enemy tank attacks that tank; otherwise a member
-//! that stands next to enemy tanks (at most adjacentTiles away) attacks the nearest of them, then the first name.
-//! \param attackingTank The living enemy tank that hit the member within the aggro memory, empty for none.
-//! \param nearTanks The living enemy tanks around the member.
-//! \return The name of the tank the member attacks, empty when the member follows the shared target.
-std::string chooseAggroTank(const std::string& attackingTank, const std::vector<AggroCandidate>& nearTanks,
-    int32_t adjacentTiles);
 
 //! \brief A member that gets a place in the formation (the leader gets none, he stands in front).
 struct FormationMember
@@ -200,8 +168,74 @@ struct RetreatOption
 std::vector<size_t> orderRetreatOptions(const std::vector<RetreatOption>& options, int32_t groupToEnemySquared);
 
 //! \brief True when the retreat is over: every present member has arrived at the gathering tile or the retreat lasted
-//! the configured maximum.
+//! the configured maximum. The gathering after an alarm ends by the same rule.
 bool retreatFinished(uint32_t arrivedMembers, uint32_t presentMembers, double elapsedSeconds, double maxSeconds);
+
+//! \brief The place a role takes in a group of five (K-D12): a tank place, a healer place or one of the three damage
+//! places (melee fighters, supporters and ranged fighters).
+enum class Place
+{
+    tank = 0,
+    healer = 1,
+    damage = 2
+};
+
+//! \brief Returns the place of a role: tanks and healers their own place, every other role a damage place.
+Place placeOf(Role role);
+
+//! \brief Returns the name of a place ("tank", "healer", "damage").
+const char* placeName(Place place);
+
+//! \brief A creature the automatic assignment puts into a group.
+struct AssignCandidate
+{
+    //! \brief Creates a melee candidate of level 0 without experience.
+    AssignCandidate() :
+        mRole(Role::melee),
+        mLevel(0),
+        mExperience(0.0)
+    {}
+
+    std::string mName;
+    Role mRole;
+    uint32_t mLevel;
+    //! \brief Experience gathered towards the next level.
+    double mExperience;
+};
+
+//! \brief The automatic assignment of the groups of five (G2, G3, G4, K-D12, K-D14, K-D23). The candidates of each
+//! place are ordered from the strongest (higher level, then more experience, then the first name). Group after group
+//! is filled up to GROUP_SIZE before the next one starts: the strongest tank, the strongest healer and the three
+//! strongest damage dealers left; a place whose role is missing is filled with another role so that the group reaches
+//! GROUP_SIZE (damage dealers first, then healers, then tanks, each the strongest left). The creatures left over form
+//! the last, incomplete group.
+//! \return The groups, each a list of candidate names in the order they were put in.
+std::vector<std::vector<std::string> > assignGroups(const std::vector<AssignCandidate>& candidates);
+
+//! \brief The places a group misses against the complete composition 1-1-3 (K-D23), the tank place first, then the
+//! healer place, then each missing damage place. A complete group of other roles (for example two tanks) still misses
+//! the place of the role it lacks.
+std::vector<Place> missingPlaces(const std::vector<Role>& roles);
+
+//! \brief Gives each wanted group the existing group it continues, so that groups keep their ids when their members
+//! change: wanted groups in their order take the unused existing group with which they share the most members (on
+//! equal share the one listed first); a wanted group that shares no member with an unused existing group takes the
+//! first unused existing group, if any.
+//! \return Per wanted group the index of its existing group, -1 for a new group.
+std::vector<int32_t> matchGroups(const std::vector<std::vector<std::string> >& wanted,
+    const std::vector<std::vector<std::string> >& existing);
+
+//! \brief Splits creatures into the clusters of creatures standing near each other (N1, H1): two creatures are in the
+//! same cluster when a chain of creatures leads from one to the other in which each one stands at most maxDistance
+//! tiles (straight line) from the next.
+//! \return The clusters, each a list of indices into the positions in increasing order; the clusters are ordered by
+//! their first index.
+std::vector<std::vector<size_t> > clusterByDistance(const std::vector<std::pair<double, double> >& positions,
+    double maxDistance);
+
+//! \brief True when the search of a group after an alarm is over (G7): its leader has reached the place the alarm
+//! came from and no member has had an enemy in sight for the end-of-fight time (V1).
+bool alarmSearchEnded(bool leaderArrived, double quietSeconds, double fightEndSeconds);
 }
 
 #endif // COMBATGROUPRULES_H

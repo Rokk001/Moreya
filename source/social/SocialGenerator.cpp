@@ -235,20 +235,40 @@ CreatureProfile SocialGenerator::makeProfile(const SocialData& data, const std::
     for(std::size_t i = 0; i < candidates.size(); ++i)
     {
         bio = renderText(candidates[(bioStart + i) % candidates.size()], slots);
-        if(bio.size() <= MAX_BIO_LENGTH)
+        if(countCharacters(bio) <= MAX_BIO_LENGTH)
             break;
     }
-    if(bio.size() > MAX_BIO_LENGTH)
-    {
-        // The cut must not split a UTF-8 character of a translated text: step back to the start of one
-        std::size_t cut = MAX_BIO_LENGTH;
-        while((cut > 0) && ((static_cast<unsigned char>(bio[cut]) & 0xC0) == 0x80))
-            --cut;
-        bio.erase(cut);
-    }
-    profile.mBio = bio;
+    // The limit counts characters, so the cut never splits a UTF-8 character of a translated text
+    profile.mBio = cutCharacters(bio, MAX_BIO_LENGTH);
 
     return profile;
+}
+
+//! \brief Counts the bytes that start a character (every byte but the continuation bytes 10xxxxxx).
+std::size_t SocialGenerator::countCharacters(const std::string& text)
+{
+    std::size_t count = 0;
+    for(char c : text)
+    {
+        if((static_cast<unsigned char>(c) & 0xC0) != 0x80)
+            ++count;
+    }
+    return count;
+}
+
+//! \brief Cuts before the start byte of the character after the first count characters.
+std::string SocialGenerator::cutCharacters(const std::string& text, std::size_t count)
+{
+    std::size_t characters = 0;
+    for(std::string::size_type i = 0; i < text.size(); ++i)
+    {
+        if((static_cast<unsigned char>(text[i]) & 0xC0) == 0x80)
+            continue;
+        if(characters == count)
+            return text.substr(0, i);
+        ++characters;
+    }
+    return text;
 }
 
 std::string SocialGenerator::displayClassName(const SocialData& data, const std::string& className)

@@ -229,8 +229,8 @@ if WITH_CONTENT:
     assert '{{0,210},{0,-3.5},{0,405},{0,28.5}}' in density_window            # FullnessDisplay x (5) + 205
     assert 'Gold density (G): 100%' in density_window
     # The three windows right of it are moved by the same 205 px so that nothing overlaps
-    assert '{{0,415},{0,0},{0,615},{0,25}}' in layout and '{{0,635},{0,0},{0,765},{0,25}}' in layout
-    assert '{{0,775},{0,0},{0,1005},{0,25}}' in layout
+    assert '{{0,415},{0,0},{0,615},{0,27}}' in layout and '{{0,635},{0,0},{0,765},{0,27}}' in layout
+    assert '{{0,775},{0,0},{0,1005},{0,27}}' in layout
 
 
 def next_density(density):

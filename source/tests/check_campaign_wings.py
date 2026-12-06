@@ -199,7 +199,8 @@ check("room.addGoods(item, table)" in stock and "it = mCampaignMerchantGoods.era
       "a sold-in item leaves the queue, so it is offered once per map")
 check(stock.index("room.addGoods(item, table)") < stock.rindex("it = mCampaignMerchantGoods.erase(it);"),
       "the item leaves the queue only after it was put on a table")
-check("isEpicRegistered(it->mItemId)" in stock, "an Epic stays unique in the map")
+# An Epic may exist several times in a map (plan DROP-ITEMS-ROSTER 11.3f): an unlocked Epic waits for no other one
+check("isEpicRegistered" not in stock, "an unlocked Epic is sold although another one of its line exists")
 check("mCampaignMerchantGoods.clear();" in body(game_map, "void GameMap::clearItemDefinitions("),
       "a new map starts with an empty merchant queue")
 check("getGameMap()->stockCampaignMerchantGoods(*this);" in body(read("source/rooms/RoomMerchant.cpp"),

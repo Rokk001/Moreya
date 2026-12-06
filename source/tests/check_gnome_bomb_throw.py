@@ -20,8 +20,11 @@ repo = Path(__file__).resolve().parents[2]
 # SHA-256 of the body of CreatureSkillExplosion::tryUseFight on origin/main (before the throw was added): with the
 # bomb launch taken out, the body must be exactly this, so damage, crit, area, effects and turn stay as they are.
 # Since the own missing sounds (package P6) the body also plays the sound Combat/Explosion before the launch; the
-# value is counted once with that line (before it: 783b9c44573a41eb6689ba76fdbc5fd8ad81f1597ccc471e1ab79444d038e192)
-TRY_USE_FIGHT_MAIN_SHA256 = '9b0f761c408dfb1dd5003bb2deaa620af1a2da8020b6ce78e0563fae981095ef'
+# value is counted once with that line (before it: 783b9c44573a41eb6689ba76fdbc5fd8ad81f1597ccc471e1ab79444d038e192).
+# Since the aggro of every creature (combat system A1/A5) the blast names its caster and whether it was critical
+# (effect->setAttacker), so that its damage generates the caster's aggro; the value is counted once with that line
+# (before it: 9b0f761c408dfb1dd5003bb2deaa620af1a2da8020b6ce78e0563fae981095ef)
+TRY_USE_FIGHT_MAIN_SHA256 = 'cbcbb1834d6903747ee558d73d80c82023c874e5726e845ab54dbcf1735abdf2'
 # The lines the branch adds at the end of the successful path of tryUseFight
 BOMB_LAUNCH_BLOCK = ('\n'
                      '    // Look only: a creature type with the key ThrownBomb throws its bomb at the target; the hit above'
@@ -40,7 +43,7 @@ BOMB_HAIL_RANGE = 6
 BOMB_HAIL_BASELINE = 'Explosion 40 2 6 12 1 30.75 20.5'
 GNOME_ROW = 'ThrownBomb\tGnomeBomb.mesh\tGnomeBombFuse\tGnomeBombMeshy'
 GNOME_OWN_BLOCK = 510
-CONTENT_FILES = ['creatures/models/GnomeBomb.mesh', 'effects/particles/GnomeBombFuse.particle',
+CONTENT_FILES = ['creatures/models/GnomeBomb.mesh', 'equipment/models/GnomeHandBomb.mesh', 'effects/particles/GnomeBombFuse.particle',
                  'effects/materials/scripts/GnomeBombFuse.material']
 
 failures = []
@@ -206,6 +209,8 @@ render = read('source/render/RenderManager.cpp')
 sub_mesh = function(render, 'void RenderManager::rrSetCreatureSubMeshVisible(')
 check('sub->getSubMesh()->getMaterialName() == meshMaterial' in sub_mesh,
       'the hidden part is matched by the material named in the mesh')
+check('"Weapon_" + hand + "_" + creature.getName()' in sub_mesh and 'material == meshMaterial + suffix' in sub_mesh,
+      'the hidden part may be the weapon on a weapon bone, in every quality')
 
 # --- Probe: stream round trip, turn limit and speed rule on the real methods -------------------------------------
 rename = ('MissileBomb::', 'ProbeBomb::')
@@ -355,7 +360,11 @@ else:
         check(package in roots and (Path(roots[package]) / rest).is_file(), 'content file %s' % relative)
     if 'creatures' in roots:
         gnome = Path(roots['creatures']) / 'models/Gnome.mesh'
-        check(gnome.is_file() and b'GnomeBombMeshy' in gnome.read_bytes(), 'Gnome.mesh has the part GnomeBombMeshy')
+        check(gnome.is_file() and b'GnomeBombMeshy' not in gnome.read_bytes(), 'Gnome.mesh holds no bomb part any more')
+    if 'equipment' in roots:
+        hand_bomb = Path(roots['equipment']) / 'models/GnomeHandBomb.mesh'
+        check(hand_bomb.is_file() and b'GnomeHandBomb' in hand_bomb.read_bytes(),
+              'GnomeHandBomb.mesh has the material GnomeHandBomb')
         skeleton = Path(roots['creatures']) / 'models/Gnome.skeleton'
         check(skeleton.is_file() and HAND_BONE.encode('ascii') in skeleton.read_bytes(),
               'the Gnome skeleton has the hand bone %s' % HAND_BONE)

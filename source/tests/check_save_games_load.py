@@ -218,8 +218,10 @@ def read_relationship_states(s):
 def read_combat_groups(s):
     """Mirror of CombatGroupManager::importFromStream, read after the [CombatGroups] tag.
 
-    Each line is a kind token and its fields up to [/CombatGroups]: RaidGroup, RaidMember, NextGroupId, Group and
-    Aggro. Any other kind, a missing field or a raid group 0 refuses the save, as the loader does."""
+    Each line is a kind token and its fields up to [/CombatGroups]: RaidGroup, RaidMember, NextGroupId, Mode,
+    AlarmRunner, Group and Aggro. A Group line may end after its members (older saves) or carry the chosen leader and
+    the alarm fields. Any other kind, a missing field, an unknown mode or alarm or a raid group 0 refuses the save, as
+    the loader does."""
     while True:
         t = s.tok()
         if t is None:
@@ -234,10 +236,18 @@ def read_combat_groups(s):
             ok = len(f) >= 3 and is_int(f[1]) and int(f[1]) > 0
         elif t == "NextGroupId":
             ok = len(f) >= 1 and is_int(f[0]) and int(f[0]) >= 0
+        elif t == "Mode":
+            ok = len(f) >= 2 and is_int(f[0]) and f[1] in ("manual", "automatic")
+        elif t == "AlarmRunner":
+            ok = len(f) >= 6 and is_int(f[0]) and all(is_int(x) for x in f[2:6])
         elif t == "Group":
             ok = len(f) >= 16 and is_int(f[0]) and is_int(f[1]) and is_int(f[2]) and is_int(f[3]) \
                 and is_num(f[6]) and is_num(f[7]) and all(is_int(x) for x in f[8:13]) and is_num(f[13]) \
                 and is_num(f[14]) and is_int(f[15]) and int(f[15]) >= 0 and len(f) >= 16 + int(f[15])
+            alarm = f[16 + int(f[15]):] if ok else []
+            if alarm:
+                ok = len(alarm) >= 8 and is_int(alarm[1]) and 0 <= int(alarm[1]) <= 2 \
+                    and all(is_int(x) for x in alarm[2:6]) and is_num(alarm[6]) and is_num(alarm[7])
         elif t == "Aggro":
             ok = len(f) >= 3 and is_int(f[2])
         else:

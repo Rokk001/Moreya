@@ -33,6 +33,8 @@ namespace
 static const int32_t DEFAULT_MERCHANT_MARGIN = 10;
 static const int32_t LAB_MODE_AUTOMATIC = 0;
 static const int32_t LAB_MODE_COMBAT = 2;
+//! \brief Largest number of groups, members, missing places or unassigned fighters read from one group view
+static const uint32_t COMBAT_GROUPS_VIEW_MAX_ENTRIES = 10000;
 }
 
 //! \brief Creates seat data with the specified shared room-setting defaults.
@@ -136,6 +138,88 @@ void SeatData::writeWorkerJobSettings(ODPacket& packet, const WorkerJobSettings&
     packet << settings.goldFirst;
 }
 
+//! \brief Reads one member view: name, class, role, level, hit points and maximum hit points.
+static bool readCombatGroupMemberView(ODPacket& packet, CombatGroupMemberView& member)
+{
+    return static_cast<bool>(packet >> member.mName >> member.mClassName >> member.mRole >> member.mLevel >> member.mHp
+        >> member.mMaxHp);
+}
+
+//! \brief Writes one member view in the order readCombatGroupMemberView reads it.
+static void writeCombatGroupMemberView(ODPacket& packet, const CombatGroupMemberView& member)
+{
+    packet << member.mName << member.mClassName << member.mRole << member.mLevel << member.mHp << member.mMaxHp;
+}
+
+//! \brief Reads the mode, the groups and the unassigned fighters; a count above the limit refuses the record.
+bool SeatData::readCombatGroupsView(ODPacket& packet, CombatGroupsView& view)
+{
+    uint32_t nbGroups = 0;
+    if(!(packet >> view.mManual >> nbGroups) || (nbGroups > COMBAT_GROUPS_VIEW_MAX_ENTRIES))
+        return false;
+
+    view.mGroups.clear();
+    for(uint32_t i = 0; i < nbGroups; ++i)
+    {
+        CombatGroupView group;
+        uint32_t nbMembers = 0;
+        if(!(packet >> group.mId >> group.mLeader >> group.mGathered >> nbMembers) ||
+           (nbMembers > COMBAT_GROUPS_VIEW_MAX_ENTRIES))
+            return false;
+
+        for(uint32_t j = 0; j < nbMembers; ++j)
+        {
+            CombatGroupMemberView member;
+            if(!readCombatGroupMemberView(packet, member))
+                return false;
+            group.mMembers.push_back(member);
+        }
+
+        uint32_t nbMissing = 0;
+        if(!(packet >> nbMissing) || (nbMissing > COMBAT_GROUPS_VIEW_MAX_ENTRIES))
+            return false;
+        for(uint32_t j = 0; j < nbMissing; ++j)
+        {
+            uint32_t place = 0;
+            if(!(packet >> place))
+                return false;
+            group.mMissingPlaces.push_back(place);
+        }
+        view.mGroups.push_back(group);
+    }
+
+    uint32_t nbUnassigned = 0;
+    if(!(packet >> nbUnassigned) || (nbUnassigned > COMBAT_GROUPS_VIEW_MAX_ENTRIES))
+        return false;
+    view.mUnassigned.clear();
+    for(uint32_t i = 0; i < nbUnassigned; ++i)
+    {
+        CombatGroupMemberView member;
+        if(!readCombatGroupMemberView(packet, member))
+            return false;
+        view.mUnassigned.push_back(member);
+    }
+    return true;
+}
+
+//! \brief Writes the mode, every group (id, leader, gathered, members, missing places) and the unassigned fighters.
+void SeatData::writeCombatGroupsView(ODPacket& packet, const CombatGroupsView& view)
+{
+    packet << view.mManual << static_cast<uint32_t>(view.mGroups.size());
+    for(const CombatGroupView& group : view.mGroups)
+    {
+        packet << group.mId << group.mLeader << group.mGathered << static_cast<uint32_t>(group.mMembers.size());
+        for(const CombatGroupMemberView& member : group.mMembers)
+            writeCombatGroupMemberView(packet, member);
+        packet << static_cast<uint32_t>(group.mMissingPlaces.size());
+        for(uint32_t place : group.mMissingPlaces)
+            packet << place;
+    }
+    packet << static_cast<uint32_t>(view.mUnassigned.size());
+    for(const CombatGroupMemberView& member : view.mUnassigned)
+        writeCombatGroupMemberView(packet, member);
+}
+
 //! \brief Reads changing seat data and the infirmary and ghost settings.
 //! \brief Receives changing seat data, shared room settings and the complete owner room status snapshot.
 bool SeatData::importFromPacketForUpdate(ODPacket& is)
@@ -215,6 +299,10 @@ bool SeatData::importFromPacketForUpdate(ODPacket& is)
         entry.dot = static_cast<RoomManagerDot>(dot);
     }
     mRoomManagerEntries = roomEntries;
+    CombatGroupsView groupsView;
+    if(!readCombatGroupsView(is, groupsView))
+        return false;
+    mCombatGroupsView = groupsView;
     return true;
 }
 
@@ -252,6 +340,7 @@ void SeatData::exportToPacketForUpdate(ODPacket& os) const
     os << mFreeWorkers;
     for(uint32_t value : mWorkerJobCounts) os << value;
     for(const RoomManagerEntry& entry : mRoomManagerEntries) os << entry.count << static_cast<uint32_t>(entry.dot);
+    writeCombatGroupsView(os, mCombatGroupsView);
 }
 
 //! \brief Sends full seat data (the forbidden and the withheld free skills included) followed by shared room settings.

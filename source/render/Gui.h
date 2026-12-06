@@ -34,6 +34,7 @@
 #include <map>
 #include <initializer_list>
 
+class Creature;
 class GameMap;
 class ItemInstance;
 class SoundEffectsManager;
@@ -97,7 +98,9 @@ public:
     //! dark box with a thick frame in the colour of the item's quality (plan INGAME-QS-11 K6), the name large and the
     //! quality in colour, the price after a gold coin and the values as a short left-aligned list. The default tooltip
     //! takes that look while it shows this window and goes right of and below the hand, never over the window (K11).
-    static void setItemTooltip(CEGUI::Window* window, const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon);
+    //! The weapon advantages of the item are listed active or greyed out for the wearer (nullptr: no wearer, all greyed).
+    static void setItemTooltip(CEGUI::Window* window, const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon,
+        const Creature* wearer = nullptr);
 
     //! \brief Shows the item card of setItemTooltip for an item in the 3D world, which has no window to hover: the same
     //! content, look and place (right of and below the hand cursor) as the tooltip of an item in the Dungeonbook, at once.
@@ -108,7 +111,12 @@ public:
     void hideItemTooltipAtCursor();
 
     //! \brief The text of the item card of setItemTooltip, with the gold coin as high as a line of its values.
-    static std::string describeItemTooltip(const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon);
+    //! The weapon advantages are listed active or greyed out for the wearer (nullptr: no wearer, all greyed).
+    static std::string describeItemTooltip(const ItemInstance& item, const GameMap* map, const Weapon* heldWeapon,
+        const Creature* wearer = nullptr);
+    //! \brief The ItemImages entry of an item: its own picture (ItemInstance::getImageName) when the atlas has it, else
+    //! the fallback picture (ItemInstance::getFallbackImageName), both with the "ItemImages/" prefix.
+    static std::string itemImage(const ItemInstance& item, const Weapon* heldWeapon);
 
     //! \brief Marks the window as showing an item card: the look OD/ItemTooltip with its frame in the quality colour
     //! (ARGB hex, ItemInstance::getQualityColour). itemArea is the box of the item on the screen as "left top right
@@ -152,8 +160,8 @@ public:
     //! \brief The text of the key in the chosen language as a CEGUI text (Translation::tr and toCeguiText).
     static CEGUI::String trCegui(const std::string& key);
 
-    //! \brief Shows the texts of every gui sheet and of the windows on them in the chosen language again; called when
-    //! the language changes.
+    //! \brief Shows the texts of every gui sheet and of the windows on them in the chosen language again, with the
+    //! fonts of that language (applyLanguageFonts); called when the language changes.
     void translateAll();
 
     //! \brief Creates a fixed size information window with a text area named "TextDisplay" from
@@ -348,6 +356,34 @@ private:
     //! \brief Sets resource native resolutions from user scale while preserving atlas design sizes. Fonts are
     //! only rescaled when the display size or a font's scaling settings changed since the last call.
     void updateResourceScaling(const CEGUI::Sizef& displaySize);
+
+    //! \brief The own font file of every interface font (by font name), as its font definition names it; recorded the
+    //! first time applyLanguageFonts sees the font.
+    std::map<CEGUI::String, CEGUI::String> mOwnFontFiles;
+    //! \brief The own point size of every interface font (by font name), recorded with its own font file.
+    std::map<CEGUI::String, float> mOwnFontSizes;
+    //! \brief True while the interface fonts use Translation::WIDE_FONT_FILE.
+    bool mWideFontsActive;
+    //! \brief The windows whose layout text is a symbol and no language text (no letters, for example the dot of the
+    //! room manager button), with the font they set themselves (nullptr: inherited). They keep the own font file while
+    //! the wide font file is used (applySymbolFont).
+    std::map<CEGUI::Window*, const CEGUI::Font*> mSymbolWindows;
+
+    //! \brief Gives every interface font the font file that shows every character of the chosen language: its own
+    //! font file at its own size, or Translation::WIDE_FONT_FILE at the size of Translation::WIDE_FONT_SIZE_FACTOR (the
+    //! same line height) while a language with characters that the own file lacks is chosen
+    //! (Translation::needsWideFont). A changed font is rebuilt and every window that uses it formats its text again.
+    //! The symbol windows (mSymbolWindows) keep the own font file. Without the wide font file the own files stay and
+    //! an error is logged.
+    void applyLanguageFonts();
+
+    //! \brief Gives a symbol window of mSymbolWindows the copy of its font with the own font file while the wide font
+    //! file is used (getOwnFontCopy), else its own font again.
+    void applySymbolFont(CEGUI::Window* window);
+
+    //! \brief The copy of an interface font that always uses its own font file and own size ("<name>-own"); it is
+    //! created the first time it is asked for.
+    CEGUI::Font* getOwnFontCopy(const CEGUI::Font& font);
 };
 
 #endif // GUI_H_

@@ -60,7 +60,7 @@ RunelordDwarf 106.5 .080931 0 143 48 18.43 24.52 0 0 0 0 block
 Paladin 184.5 .140204 0 75 25 0 0 0 0 32.2 43.4 block
 Defender 184.5 .140204 0 264 88 36.86 49.76 0 0 0 0 parry
 Werewolf 61.5 .046735 0 391 130 0 0 6.85 9.42 0 0 dodge
-Gnoll 61.5 .046735 0 391 130 0 0 0 0 9.68 12.91 dodge
+Gnoll 61.5 .046735 0 391 130 9.68 12.91 0 0 0 0 dodge
 Gnome 35.5 .026977 0 529 176 0 0 0 0 6.75 8.99 dodge
 CrystalGolem 61.5 .046735 0 455 152 0 0 8.88 11.85 0 0 none
 Cyclops 61.5 .046735 0 452 151 0 0 9.21 11.52 0 0 none
@@ -206,9 +206,10 @@ def check_sources():
         assert re.search(r"^\s*" + key + r"\s+" + value + r"\s*$", read("config/global.cfg"), re.M), key
     defence = function(creature, "DefenceChance::Outcome Creature::rollMeleeDefence(")
     for needle in ("getMeleeDodgeParry()", "getIsOnServerMap()", "isKo()", "mIsInHand", "mIsBeingDragged", "isPossessed()",
-                   "CreatureDefinition::Avoidance::dodge", "CreatureDefinition::Avoidance::parry", "CreatureDefinition::Avoidance::block && hasShield",
-                   "missile && avoidance == CreatureDefinition::Avoidance::parry"):
+                   "DefenceChance::avoidanceKind(hasShield,", "missile && kind == DefenceChance::parried"):
         assert needle in defence, needle
+    # The avoidance kind follows the equipment, not the avoidance field of creatures.cfg (plan DROP-ITEMS-ROSTER 11.6)
+    assert "getAvoidance()" not in defence
     assert defence.count("Random::Double(0.0, 100.0)") == 1
     melee = function(read("source/creatureskill/CreatureSkillMeleeFight.cpp"), "bool CreatureSkillMeleeFight::tryUseFight(")
     assert melee.index("rollAttackHit(") < melee.index("rollMeleeDefence(false)") < melee.index("CombatDamage::roll(") < melee.index("takeDamage(")

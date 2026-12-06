@@ -108,7 +108,7 @@ public:
     inline const std::string& getMeshName() const
     { return mMeshName; }
 
-    //! \brief Returns the explicit equipment type, deriving the legacy kind from the mesh when absent.
+    //! \brief Returns the configured equipment type (WeaponType), empty when the equipment has none.
     std::string getWeaponType() const;
 
     //! \brief Returns the number of occupied hands; legacy equipment occupies one hand.

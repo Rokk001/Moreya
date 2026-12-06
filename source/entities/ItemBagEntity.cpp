@@ -83,11 +83,9 @@ ItemBagEntity::ItemBagEntity(GameMap* map, std::unique_ptr<ItemInstance> item) :
 //! \brief Creates an empty bag for a complete saved or network record.
 ItemBagEntity::ItemBagEntity(GameMap* map) : RenderedMovableEntity(map), mIdleTurns(0), mResearchBookShelved(false) {}
 
-//! \brief Unregisters only items that were not transferred to another holder.
+//! \brief Releases the bag; its item goes with it.
 ItemBagEntity::~ItemBagEntity()
 {
-    if(mItem.get() != nullptr && getIsOnServerMap())
-        getGameMap()->unregisterEpic(*mItem);
 }
 
 //! \brief Returns the appended entity type.

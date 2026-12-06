@@ -182,6 +182,46 @@ void ODClient::sendWorkerJobSettings(const WorkerJobSettings& settings)
     queueClientNotification(notification);
 }
 
+//! \brief Sends askCombatGroupEdit setMode with the wanted mode.
+void ODClient::sendCombatGroupMode(bool manual)
+{
+    ClientNotification* notification = new ClientNotification(ClientNotificationType::askCombatGroupEdit);
+    notification->mPacket << static_cast<uint32_t>(CombatGroupOperation::setMode) << manual;
+    queueClientNotification(notification);
+}
+
+//! \brief Sends askCombatGroupEdit moveMember with the creature and the target group.
+void ODClient::sendCombatGroupMove(const std::string& creatureName, uint32_t groupId)
+{
+    ClientNotification* notification = new ClientNotification(ClientNotificationType::askCombatGroupEdit);
+    notification->mPacket << static_cast<uint32_t>(CombatGroupOperation::moveMember) << creatureName << groupId;
+    queueClientNotification(notification);
+}
+
+//! \brief Sends askCombatGroupEdit createGroup.
+void ODClient::sendCombatGroupCreate()
+{
+    ClientNotification* notification = new ClientNotification(ClientNotificationType::askCombatGroupEdit);
+    notification->mPacket << static_cast<uint32_t>(CombatGroupOperation::createGroup);
+    queueClientNotification(notification);
+}
+
+//! \brief Sends askCombatGroupEdit removeGroup with the group.
+void ODClient::sendCombatGroupRemove(uint32_t groupId)
+{
+    ClientNotification* notification = new ClientNotification(ClientNotificationType::askCombatGroupEdit);
+    notification->mPacket << static_cast<uint32_t>(CombatGroupOperation::removeGroup) << groupId;
+    queueClientNotification(notification);
+}
+
+//! \brief Sends askCombatGroupEdit setLeader with the group and the creature.
+void ODClient::sendCombatGroupLeader(uint32_t groupId, const std::string& creatureName)
+{
+    ClientNotification* notification = new ClientNotification(ClientNotificationType::askCombatGroupEdit);
+    notification->mPacket << static_cast<uint32_t>(CombatGroupOperation::setLeader) << groupId << creatureName;
+    queueClientNotification(notification);
+}
+
 //! \brief Creates a client without time limit, wave countdown and raid countdown.
 ODClient::ODClient() :
     ODSocketClient(),

@@ -66,6 +66,7 @@
 #include "render/RoomAmbience.h"
 #include "render/SocialWindow.h"
 #include "render/WorkersWindow.h"
+#include "render/GroupsWindow.h"
 #include "render/TextRenderer.h"
 #include "social/PostLog.h"
 #include "social/CreatureProfile.h"
@@ -972,6 +973,8 @@ GameMode::GameMode(ModeManager *modeManager):
     mSocialWindow.reset(new SocialWindow(mRootWindow, *mGameMap));
     // Workers window: fixed workers per job, mode, priority and carry order
     mWorkersWindow.reset(new WorkersWindow(mRootWindow, *mGameMap));
+    // Group window: groups, members, unassigned fighters, automatic or manual mode and the manual editing
+    mGroupsWindow.reset(new GroupsWindow(mRootWindow, *mGameMap));
 
     addEventConnection(mRootWindow->getChild("RoomManagerWindow/Pages/AlchemyPage/ModeButton")->subscribeEvent(
         CEGUI::PushButton::EventClicked, CEGUI::Event::Subscriber(&GameMode::cycleLabMode, this)));
@@ -1057,6 +1060,8 @@ void GameMode::activate()
     guiSheet->getChild("RoomManagerWindow/Pages/InfirmaryPage")->hide();
     mWorkersWindow->hide();
     guiSheet->getChild("WorkersButton")->hide();
+    mGroupsWindow->hide();
+    guiSheet->getChild("GroupsButton")->hide();
     guiSheet->getChild("RoomManagerWindow/Pages/TavernPage")->hide();
     guiSheet->getChild("RoomManagerWindow/Pages/SpaPage")->hide();
     hideMerchantWindow();
@@ -2071,6 +2076,9 @@ bool GameMode::keyPressedNormal(const OIS::KeyEvent &arg)
     case OIS::KC_J:
         mWorkersWindow->toggle();
         break;
+    case OIS::KC_U:
+        mGroupsWindow->toggle();
+        break;
     case OIS::KC_B:
         toggleSocialWindow();
         break;
@@ -2738,6 +2746,7 @@ void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
     mCreaturePanel->update();
     mSocialWindow->update(evt.timeSinceLastFrame);
     mWorkersWindow->update();
+    mGroupsWindow->update();
 
     HeartHealthRing::BadgeState& heartBadge = ODClient::getSingleton().getHeartBadge();
     heartBadge.update(evt.timeSinceLastFrame);
@@ -4336,6 +4345,12 @@ static const float EVENT_PANEL_BOTTOM_OFFSET = 193.0f;
 //! \brief Design pixels of frame inset and scrollbar subtracted from the message width when wrapping.
 static const float EVENT_PANEL_TEXT_INSET = 44.0f;
 
+//! \brief The width of a UTF-8 text of an event message in the font of the message window.
+static float measureEventText(const CEGUI::Font* font, const std::string& text)
+{
+    return font->getTextExtent(reinterpret_cast<const CEGUI::utf8*>(text.c_str()));
+}
+
 //! \brief Sets the height of the event panel so that it fits the wrapped message text plus the button row.
 //! \param gui The gui, used for the layout scale and to store the design area.
 //! \param panel The GameEventText window.
@@ -4350,31 +4365,10 @@ static void fitEventPanelToText(Gui& gui, CEGUI::Window* panel, const std::strin
     const CEGUI::Font* font = text->getFont();
     const float lineHeight = font->getLineSpacing();
 
-    // Greedy word wrap with the real font extents, one line at least
-    size_t lines = 1;
-    std::istringstream paragraphs(message);
-    std::string paragraph;
-    bool first = true;
-    while(std::getline(paragraphs, paragraph))
-    {
-        if(!first)
-            ++lines;
-        first = false;
-        std::istringstream words(paragraph);
-        std::string word;
-        std::string current;
-        while(words >> word)
-        {
-            const std::string candidate = current.empty() ? word : current + " " + word;
-            if(!current.empty() && font->getTextExtent(reinterpret_cast<const CEGUI::utf8*>(candidate.c_str())) > availableWidth)
-            {
-                ++lines;
-                current = word;
-            }
-            else
-                current = candidate;
-        }
-    }
+    // Greedy word wrap with the real font extents, one line at least; Chinese and Japanese text breaks between its
+    // characters, as CEGUI wraps it with the text parser of the game (Translation::countWrappedLines)
+    const std::function<float(const std::string&)> measure = std::bind(&measureEventText, font, std::placeholders::_1);
+    const size_t lines = Translation::countWrappedLines(message, availableWidth, measure);
 
     const float textHeight = std::min(static_cast<float>(lines) * lineHeight, display.d_height / 3.0f);
     const float height = textHeight + 8.0f * lineHeight;

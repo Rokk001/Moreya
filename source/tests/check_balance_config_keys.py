@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import content_packages  # noqa: E402
 
-# Item, config file, entity, key, shipped value, original reader anchor.
+# Item, config file, entity, key, shipped value, original reader anchor. Items 12 and 13 (SupportTargetDistanceFactor,
+# TargetThreatFactorMax, TargetThreatFactorMin) are gone: the target choice follows the aggro list of every creature
+# and no longer weights by combat class or threat (combat system A6, check_aggro_rules.py).
 SETTINGS = [
     (1, 'config/global.cfg', '-', 'AuraAllyMinAllies', '2', 'source/creatureskill/CreatureSkillAuraAlly.cpp'),
     (2, 'config/global.cfg', '-', 'SkeletonArmyRadius', '2', 'source/creatureskill/CreatureSkillSkeletonArmy.cpp'),
@@ -34,9 +36,6 @@ SETTINGS = [
     (9, 'config/global.cfg', '-', 'SkillTier4MinSpent', '20', 'source/creatureskill/CreatureSkillTree.cpp'),
     (10, 'config/global.cfg', '-', 'SlapJobCooldownFactor', '0.8', 'source/entities/Creature.cpp'),
     (11, 'config/global.cfg', '-', 'SlapMemoryMax', '10', 'source/entities/Creature.cpp'),
-    (12, 'config/global.cfg', '-', 'SupportTargetDistanceFactor', '0.5', 'source/entities/Creature.cpp'),
-    (13, 'config/global.cfg', '-', 'TargetThreatFactorMax', '2', 'source/entities/Creature.cpp'),
-    (13, 'config/global.cfg', '-', 'TargetThreatFactorMin', '0.5', 'source/entities/Creature.cpp'),
     (14, 'config/global.cfg', '-', 'ThreatPercentByLevel', '100 125 150 175 200 225 250 300 400 500', 'source/entities/Creature.cpp'),
     (15, 'config/global.cfg', '-', 'WeakFleeChancePercent', '20', 'source/creaturebehaviour/CreatureBehaviourFleeWhenWeak.cpp'),
     (17, 'config/global.cfg', '-', 'SandboxHeroLevelMax', '10', 'source/gamemap/SandboxMode.cpp'),
@@ -141,8 +140,6 @@ OLD_EXPRESSIONS = {
     9: r'const uint32_t TIER_(?:TWO_UNLOCK_RANKS|THREE_UNLOCK_RANKS|FOUR_MIN_SPENT)\s*=',
     10: r'static_cast<float>\(val\)\s*\*\s*0\.8f',
     11: r'mSlapTurns\.size\(\)\s*>\s*10\b',
-    12: r'const double COMBAT_CLASS_SUPPORT_TARGET_FACTOR\s*=',
-    13: r'std::max\(0\.5,\s*std::min\(2\.0,\s*threatFactor\)\)',
     14: r'static const double THREAT_PERCENT_BY_LEVEL\[',
     15: r'Random::Uint\(0,\s*100\)\s*<\s*20\b',
     17: r'const uint32_t SandboxMode::MAX_HERO_LEVEL\s*=',
@@ -225,6 +222,10 @@ def main():
     for key in ("WorkerCarryFirstMaxShare", "WorkerClaimWallFirstMinShare"):
         if key in global_cfg or key in read("source/utils/ConfigManager.cpp"):
             problems.append(f"Removed worker share {key} is still configured")
+    # The weighting of the target choice by combat class and threat is gone (combat system A6)
+    for key in ("SupportTargetDistanceFactor", "TargetThreatFactorMax", "TargetThreatFactorMin"):
+        if key in global_cfg or key in read("source/utils/ConfigManager.cpp"):
+            problems.append(f"Removed target weighting {key} is still configured")
     if lacks_own_rows(global_cfg):
         unchecked.append("config/global.cfg own rows without the removed worker shares")
     manager = read("source/utils/ConfigManager.cpp")

@@ -21,15 +21,27 @@ Static part, always:
   * the settings have no keeper voice: no KeeperVoice in the settings layout, the settings window, the config and
     the default user config.
 With the content present:
-  * the language packages lang-de and lang-en hold, for every family, exactly the files <moment>_1.ogg to
+  * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it, lang-es,
+    lang-pt-br, lang-zh-hans, lang-zh-hant, lang-ja, lang-ko, lang-tr, lang-hr, lang-cs, lang-uk) hold, for every
+    family, exactly the files <moment>_1.ogg to
     <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
+    lang-zh-hans and lang-zh-hant hold the same Mandarin recordings, byte for byte (the voice lookup goes from the
+    chosen language straight to English);
+  * every language of the game (source/tests/game_languages.py) is one of KEEPER_LANGUAGES, so the keeper speaks
+    every language of the game;
   * the CREDITS of the content repository has one row per family and language, marked "AI-generated with ElevenLabs"
     and "All rights reserved";
-  * the overview table KEEPER-LINES.md next to the English files names every file exactly once with the state
-    "approved", and no file that does not exist.
+  * the overview table KEEPER-LINES.md next to the English files names every file exactly once with the German and
+    English text and their state, then a text and a state column for every language of TABLE_LANGUAGES in that
+    order (one Mandarin Chinese column for zh-Hans and zh-Hant; the columns are named Russian, French, Polish,
+    Italian, Spanish, Brazilian Portuguese, Mandarin Chinese, Japanese, Korean, Turkish, Croatian, Czech and
+    Ukrainian, each followed by its state column), every state "approved", and no file that does not
+    exist.
 
 Fixed expected values, counted once for this branch: the 60 moments K01 to K60 with their families and line counts
-(3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language), EXPECTED_CASES test cases
+(3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language, in German, English,
+Russian, French, Polish, Italian, Spanish, Brazilian Portuguese, Mandarin Chinese (zh-Hans and zh-Hant),
+Japanese, Korean, Turkish, Croatian, Czech and Ukrainian), EXPECTED_CASES test cases
 with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine, EXPECTED_COMBINED_SITES calls of
 fireKeeperLines.
 
@@ -47,12 +59,23 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import content_packages  # noqa: E402
+sys.path.insert(0, str(ROOT / 'source/tests'))
+import game_languages  # noqa: E402
 import campaign_packages  # noqa: E402
 
 START = time.monotonic()
 EXPECTED_CASES = 9
 EXPECTED_KEEPER_LINE_SITES = 41
 EXPECTED_COMBINED_SITES = 2
+#: The languages with their own keeper recordings: every language of the game
+KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'zh-Hant', 'ja',
+                    'ko', 'tr', 'hr', 'cs', 'uk')
+#: Languages that hold the same recordings as another language: (language, language with the same files)
+SHARED_RECORDINGS = (('zh-Hant', 'zh-Hans'),)
+#: The languages with a text and a state column in the overview table after German and English, in column order
+#: (zh-Hans stands for the Mandarin recordings of zh-Hans and zh-Hant; the columns of ko, tr, hr, cs and uk are named
+#: Korean, Turkish, Croatian, Czech and Ukrainian)
+TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'ja', 'ko', 'tr', 'hr', 'cs', 'uk')
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
@@ -298,24 +321,35 @@ def check_content():
     """The recordings of the language packages, their CREDITS rows and the overview table."""
     started = time.monotonic()
     found = content_packages.packages(ROOT)
-    if 'lang-de' not in found or 'lang-en' not in found:
+    if any(game_languages.package_name(language) not in found for language in KEEPER_LANGUAGES):
         content_packages.unchecked('check_keeper_lines', ['keeper recordings, CREDITS rows and overview table'])
         return
     expected_files = set()
-    for language in ('de', 'en'):
-        package = Path(found['lang-' + language])
+    for language in game_languages.codes():
+        check(language in KEEPER_LANGUAGES, '%s has keeper recordings (KEEPER_LANGUAGES)' % language)
+    for language, original in SHARED_RECORDINGS:
+        shared = Path(found[game_languages.package_name(language)])
+        source = Path(found[game_languages.package_name(original)])
+        names = ['%s/%s/%s_%d.ogg' % (KEEPER_FOLDER, family, moment, index)
+                 for moment, family, count in MOMENTS for index in range(1, count + 1)]
+        same = all((shared / name).is_file() and (source / name).is_file()
+                   and (shared / name).read_bytes() == (source / name).read_bytes() for name in names)
+        check(same, '%s holds the same keeper recordings as %s' % (game_languages.package_name(language),
+                                                                    game_languages.package_name(original)))
+    for language in KEEPER_LANGUAGES:
+        package = Path(found[game_languages.package_name(language)])
         recordings = sorted(path.relative_to(package).as_posix() for path in (package / 'sounds').rglob('*.ogg'))
         wanted = sorted('%s/%s/%s_%d.ogg' % (KEEPER_FOLDER, family, moment, index)
                         for moment, family, count in MOMENTS for index in range(1, count + 1))
-        check(recordings == wanted, 'lang-%s: %d recordings, expected the %d files of MOMENTS'
-              % (language, len(recordings), len(wanted)))
+        check(recordings == wanted, '%s: %d recordings, expected the %d files of MOMENTS'
+              % (game_languages.package_name(language), len(recordings), len(wanted)))
         expected_files.update(Path(name).name for name in wanted)
 
     credits_path = Path(campaign_packages.content_folder(ROOT)).parent / 'CREDITS'
     credits = credits_path.read_text(encoding='utf-8') if credits_path.is_file() else ''
     check(credits != '', 'the CREDITS of the content repository is found')
-    for language in ('de', 'en'):
-        section = credits[credits.find('packages/lang-%s/ (' % language):]
+    for language in KEEPER_LANGUAGES:
+        section = credits[credits.find('packages/%s/ (' % game_languages.package_name(language)):]
         for moment, family, _ in MOMENTS:
             row = re.search(r'^%s/%s/%s_\*\.ogg\s+(.*)$' % (re.escape(KEEPER_FOLDER), family, moment), section, re.M)
             check(row is not None and 'AI-generated with ElevenLabs' in row.group(1)
@@ -326,13 +360,22 @@ def check_content():
     table_path = Path(found['lang-en']) / KEEPER_FOLDER / TABLE_NAME
     check(table_path.is_file(), 'the overview table lies next to the English keeper files')
     if table_path.is_file():
-        rows = re.findall(r'^\| (K\d\d_\d\.ogg) \| (.+?) \| (.+?) \| (\w[\w ]*) \|$', table_path.read_text(encoding='utf-8'),
-                          re.M)
+        # Columns: file, German, English, state, then text and state of every language of TABLE_LANGUAGES
+        columns = 4 + 2 * len(TABLE_LANGUAGES)
+        rows = [[cell.strip() for cell in line.strip()[1:-1].split('|')]
+                for line in table_path.read_text(encoding='utf-8').splitlines()
+                if re.match(r'^\| K\d\d_\d\.ogg \|', line)]
+        check(all(len(row) == columns for row in rows),
+              'every row of the overview table has %d columns (German, English and %d further languages)'
+              % (columns, len(TABLE_LANGUAGES)))
+        rows = [row for row in rows if len(row) == columns]
         names = [row[0] for row in rows]
         check(sorted(names) == sorted(expected_files) and len(names) == len(set(names)),
               'the overview table names every keeper file exactly once (%d rows)' % len(names))
-        check(all(row[3] == 'approved' for row in rows), 'every line of the overview table is approved')
-        check(all(row[1].strip() and row[2].strip() for row in rows), 'every row has the German and the English text')
+        check(all(row[index] == 'approved' for row in rows for index in range(3, columns, 2)),
+              'every line of the overview table is approved in every language')
+        check(all(row[index] for row in rows for index in [1, 2] + list(range(4, columns, 2))),
+              'every row has the text of every language')
     phase('content', started)
 
 

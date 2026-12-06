@@ -20,6 +20,8 @@
 
 #include "creatureeffect/CreatureEffect.h"
 
+//! \brief Heals the creature every turn. A heal of a creature names its caster: it can be critical and generates the
+//! heal aggro of the caster; a keeper spell names none.
 class CreatureEffectHeal : public CreatureEffect
 {
 public:
@@ -38,6 +40,11 @@ public:
 
     virtual const std::string& getEffectName() const override;
 
+    //! \brief Names the creature that cast the heal (empty for none).
+    inline void setCasterName(const std::string& casterName)
+    { mCasterName = casterName; }
+
+    //! \brief Writes the effect and, when there is one, the caster after the marker Caster.
     virtual void exportToStream(std::ostream& os) const override;
     virtual bool importFromStream(std::istream& is) override;
 
@@ -48,6 +55,8 @@ protected:
 
 private:
     double mEffectValue;
+    //! \brief The creature that cast the heal, empty for none
+    std::string mCasterName;
 };
 
 #endif // CREATUREEFFECTHEAL_H

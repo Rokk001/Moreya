@@ -51,7 +51,7 @@ const std::string& CreatureSkillHealInstant::getSkillName() const
 }
 
 //! \brief Heals the own creature within the range with the lowest health share below SkillHealAllyBelow at once and
-//! adds the protections of its rank properties.
+//! adds the protections of its rank properties. The heal can be critical and generates the heal aggro of the caster.
 bool CreatureSkillHealInstant::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -62,7 +62,8 @@ bool CreatureSkillHealInstant::tryUseSupport(GameMap& gameMap, Creature* creatur
         return false;
 
     creature->waiveSkillManaWhenLow(*weakest);
-    weakest->heal(mValue / 100.0 * creature->getHealBase());
+    // The heal can be critical by the critical chance of the caster and generates its heal aggro
+    weakest->healFromCreature(creature, mValue / 100.0 * creature->getHealBase(), true);
     if(hasProperty("CLEANSE") || hasProperty("CLEANSE_ALL"))
         weakest->cleanseDamageOverTime(hasProperty("CLEANSE_ALL"));
     if(hasProperty("LESS_DAMAGE_TAKEN"))

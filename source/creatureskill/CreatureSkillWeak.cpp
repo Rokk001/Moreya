@@ -77,7 +77,7 @@ bool CreatureSkillWeak::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Puts the effect on the attacked creature; a skill of the skill tree tags it with its id. The rank
-//! properties SPREAD, SLOW and SPREAD_DOT widen it.
+//! properties SPREAD, SLOW and SPREAD_DOT widen it. Every weakened enemy gets the action aggro of the caster (A4).
 //! Plays the sound Combat/WeakHit at the weakened target.
 bool CreatureSkillWeak::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -116,6 +116,8 @@ bool CreatureSkillWeak::tryUseFight(GameMap& gameMap, Creature* creature, float 
             tagEffect(slow);
             target->addCreatureEffect(slow);
         }
+        // A4: weakening is an action of the caster against the target
+        target->addActionAggro(*creature);
     }
 
     // Rank property SPREAD_DOT: the damage over time of the caster on the target spreads to the enemies near it

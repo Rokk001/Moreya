@@ -63,7 +63,6 @@ bool CreatureActionLeaveDungeon::handleLeaveDungeon(Creature& creature)
 
             // Remove the creature from the game map and into the deletion queue, it will be deleted
             // when it is safe, i.e. all other pointers to it have been wiped from the program.
-            creature.unregisterHeldEpics();
             creature.removeFromGameMap();
             creature.deleteYourself();
             return false;

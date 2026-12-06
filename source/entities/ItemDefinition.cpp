@@ -4,6 +4,7 @@
 #include "utils/Translation.h"
 #include "utils/DisplayText.h"
 
+#include <map>
 #include <memory>
 #include <sstream>
 
@@ -68,6 +69,13 @@ bool readItemQuality(std::stringstream& stream, Quality& quality, ItemQuality& r
                 return false;
             result.mEffects.push_back(effect);
         }
+        else if(key == "TreeBonus")
+        {
+            std::pair<std::string, double> bonus("", 0.0);
+            if(!(row >> bonus.first >> bonus.second) || bonus.second < 0.0)
+                return false;
+            result.mTreeBonuses.push_back(bonus);
+        }
         else
             return false;
     }
@@ -87,6 +95,25 @@ std::string qualityDisplayName(Quality quality)
     static const std::array<std::string, 4> KEYS = {{"ui.quality.poor", "ui.quality.common", "ui.quality.rare",
         "ui.quality.epic"}};
     return Translation::tr(KEYS.at(static_cast<size_t>(quality)));
+}
+
+//! \brief Looks the language entry of the bonus kind up in the table of the configured kinds.
+std::string itemBonusName(const std::string& kind)
+{
+    static const std::map<std::string, std::string> KEYS = {
+        {"Damage%", "ui.itembonus.damage"}, {"MaxHP%", "ui.itembonus.maxhp"}, {"CritChance", "ui.itembonus.critchance"},
+        {"Defense%", "ui.itembonus.defense"}, {"AttackRating%", "ui.itembonus.attackrating"},
+        {"DefenseRating%", "ui.itembonus.defenserating"}, {"MoveSpeed%", "ui.itembonus.movespeed"},
+        {"Avoid", "ui.itembonus.avoid"}, {"Cooldown%", "ui.itembonus.cooldown"},
+        {"DamageAttribute", "ui.itembonus.damageattribute"}, {"Life", "ui.itembonus.life"},
+        {"Mana", "ui.itembonus.mana"}, {"ManaCost%", "ui.itembonus.manacost"},
+        {"Wakefulness%", "ui.itembonus.wakefulness"}, {"Dig%", "ui.itembonus.dig"},
+        {"Claim%", "ui.itembonus.claim"}, {"Carry%", "ui.itembonus.carry"}, {"MaxMana%", "ui.itembonus.maxmana"}
+    };
+    std::map<std::string, std::string>::const_iterator found = KEYS.find(kind);
+    if(found == KEYS.end())
+        return kind;
+    return Translation::tr(found->second);
 }
 
 //! \brief Parses the four quality spellings from definition files.
@@ -159,6 +186,18 @@ ItemDefinition* ItemDefinition::load(std::stringstream& stream)
             row >> definition->mWeaponClass;
         else if(key == "PoorEquipment")
             row >> definition->mPoorEquipment;
+        else if(key == "Creature")
+        {
+            row >> definition->mCreature;
+            // "none" marks an item line that belongs to no creature
+            if(definition->mCreature == "none")
+                definition->mCreature.clear();
+        }
+        else if(key == "CreatureBonus")
+        {
+            if(!(row >> definition->mCreatureBonus.first >> definition->mCreatureBonus.second))
+                return nullptr;
+        }
         else
             return nullptr;
     }
@@ -188,6 +227,10 @@ void ItemDefinition::exportToStream(std::ostream& stream) const
 {
     stream << "[Item]\nId " << mId << "\nSlot " << mSlot << "\nPath " << mPath << "\nGroup " << mGroup
         << "\nWeaponClass " << mWeaponClass << "\nPoorEquipment " << mPoorEquipment << '\n';
+    if(!mCreature.empty())
+        stream << "Creature\t" << mCreature << '\n';
+    if(!mCreatureBonus.first.empty())
+        stream << "CreatureBonus " << mCreatureBonus.first << ' ' << mCreatureBonus.second << '\n';
     for(size_t index = 0; index < mQualities.size(); ++index)
     {
         const ItemQuality& quality = mQualities[index];
@@ -200,6 +243,8 @@ void ItemDefinition::exportToStream(std::ostream& stream) const
             stream << "Bonus " << bonus.mKind << ' ' << bonus.mMinimum << ' ' << bonus.mMaximum << '\n';
         for(const std::pair<std::string, double>& effect : quality.mEffects)
             stream << "Effect " << effect.first << ' ' << effect.second << '\n';
+        for(const std::pair<std::string, double>& bonus : quality.mTreeBonuses)
+            stream << "TreeBonus " << bonus.first << ' ' << bonus.second << '\n';
         stream << "[/Quality]\n";
     }
     stream << "[/Item]\n";

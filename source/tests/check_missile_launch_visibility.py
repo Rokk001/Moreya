@@ -73,6 +73,8 @@ struct Weapon {
 // Creature type data read by the launch method: the SkillDamageFactor of the type (1 = unchanged) and whether a skill
 // is the first attack line (the spell attack of a type without bow).
 struct CreatureDefinition {double getSkillDamageFactor()const{return 1.0;}double getMinHp()const{return 1.0;}bool isFirstAttackSkill(const void*)const{return true;}};
+// The uses of the weapon power that the actual damage scaling names (plan DROP-ITEMS-ROSTER 11.3f).
+namespace ItemAdvantages { enum class WeaponPowerUse { attack, damageSkill, heal, work }; }
 // Creature launch state used by the actual skill method.
 struct Creature {
  CreatureDefinition definition;
@@ -87,6 +89,8 @@ struct Creature {
  double getModifierStrength()const{return 1.0;}
  // Damage passives, bow carrying and attribute level read by the shared scaler and the launch method.
  double getSkillPassive(const std::string&)const{return 0.0;}
+ // Without a weapon item the visibility probe keeps the line damage unchanged.
+ double getWeaponPowerFor(ItemAdvantages::WeaponPowerUse)const{return 1.0;}
  bool carriesBow()const{return false;}
  // Critical chance the launch method snapshots into the shot.
  double getCritChance()const{return 0.0;}

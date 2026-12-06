@@ -18,6 +18,7 @@
 #include "rooms/RoomPortalWave.h"
 
 #include "entities/Creature.h"
+#include "game/CombatGroupManager.h"
 #include "game/ItemDrops.h"
 #include "entities/CreatureDefinition.h"
 #include "entities/GameEntityType.h"
@@ -379,7 +380,8 @@ void RoomPortalWave::handleChooseTarget()
     }
 }
 
-//! \brief Spawns a wave with configured hero item rolls and the existing target/name bookkeeping.
+//! \brief Spawns a wave with configured hero item rolls and the existing target/name bookkeeping. The creatures of the
+//! wave are registered as one hero wave, so that they form their own groups of five (combat system H1).
 void RoomPortalWave::spawnWave(RoomPortalWaveData* roomPortalWaveData, uint32_t maxCreaturesToSpawn,
     std::vector<std::string>* spawnedNames)
 {
@@ -396,6 +398,7 @@ void RoomPortalWave::spawnWave(RoomPortalWaveData* roomPortalWaveData, uint32_t 
 
     // Create the wave
     uint32_t nbSpawned = 0;
+    std::vector<std::string> waveNames;
     for(const std::pair<std::string, uint32_t>& p : roomPortalWaveData->mSpawnCreatureClassName)
     {
         if(maxCreaturesToSpawn <= 0)
@@ -424,10 +427,14 @@ void RoomPortalWave::spawnWave(RoomPortalWaveData* roomPortalWaveData, uint32_t 
 
         if(spawnedNames != nullptr)
             spawnedNames->push_back(newCreature->getName());
+        waveNames.push_back(newCreature->getName());
 
         --maxCreaturesToSpawn;
         ++nbSpawned;
     }
+
+    // H1: the wave forms its own groups of five
+    getGameMap()->getCombatGroups().registerWave(waveNames);
 
     // The sandbox (spawnedNames given) announces its own wave, one message is enough
     if((nbSpawned > 0) && (spawnedNames == nullptr))

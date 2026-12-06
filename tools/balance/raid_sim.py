@@ -17,7 +17,7 @@ fixed random seed and writes one line per turn (raid and keeper state). This scr
 
 Usage (from the repository root, after building the game, e.g. in build/r3):
   python tools/balance/raid_sim.py run --exe build/r3/Release/moreya.exe --work out/raid-sim \
-      --size 10 --hero-level 4 --keeper-count 10 --keeper-level 4 --seeds 1-8 --set GroupCombat.GroupFormingDistance=8
+      --size 10 --hero-level 4 --keeper-count 10 --keeper-level 4 --seeds 1-8 --set GroupCombat.GroupRetreatHealthShare=0.4
   python tools/balance/raid_sim.py run --exe build/r3b/moreya.exe --work out/raid-sim/w --level Brackenford \
       --keeper-ai --countdown 100000 --seconds 2400 --seeds 1-8     (phase 1 of a story level played by the keeper AI)
   python tools/balance/raid_sim.py sweep --exe ... --work ... --level Tinmoor --keeper-ai --countdown 600 \

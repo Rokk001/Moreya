@@ -369,35 +369,20 @@ std::string::size_type utf8Prefix(const std::string& text, std::string::size_typ
     return end;
 }
 
+//! \brief The width of a UTF-8 text in the given font.
+float measureFontText(const CEGUI::Font* font, const std::string& text)
+{
+    return font->getTextExtent(Gui::toCeguiText(text));
+}
+
 //! \brief Lines of the text when it wraps at spaces to the given width in the given font, as CEGUI word wrap does: a
-//! word that is wider than the line stays on a line of its own. Line breaks of the text start a new line.
+//! word that is wider than the line is cut after its last character that fits, and Chinese and Japanese text breaks
+//! between its characters (the text parser of the game, Translation::countWrappedLines). Line breaks of the text start
+//! a new line.
 std::size_t countWrappedTextLines(const CEGUI::Font& font, const std::string& text, float width)
 {
-    std::size_t lines = 0;
-    std::string::size_type start = 0;
-    while(true)
-    {
-        const std::string::size_type end = text.find('\n', start);
-        const std::string paragraph = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
-        std::string current;
-        std::istringstream words(paragraph);
-        std::string word;
-        ++lines;
-        while(words >> word)
-        {
-            const std::string trial = current.empty() ? word : current + " " + word;
-            if(!current.empty() && font.getTextExtent(Gui::toCeguiText(trial)) > width)
-            {
-                ++lines;
-                current = word;
-            }
-            else
-                current = trial;
-        }
-        if(end == std::string::npos)
-            return lines;
-        start = end + 1;
-    }
+    const std::function<float(const std::string&)> measure = std::bind(&measureFontText, &font, std::placeholders::_1);
+    return Translation::countWrappedLines(text, width, measure);
 }
 
 //! \brief True when the plain text fits the box of the window in its font: on one line, or, for a wrapped window,
@@ -412,12 +397,17 @@ bool textFitsWindow(const CEGUI::Window* window, const std::string& text, bool w
     if(!wrapped)
         return text.find('\n') == std::string::npos && font->getTextExtent(Gui::toCeguiText(text)) <= size.d_width;
 
+    // A word may not be wider than the box; Chinese and Japanese text may break between any two of its characters
     std::istringstream words(text);
     std::string word;
     while(words >> word)
     {
-        if(font->getTextExtent(Gui::toCeguiText(word)) > size.d_width)
-            return false;
+        const std::vector<std::string> pieces = Translation::splitLineBreakPieces(word);
+        for(const std::string& piece : pieces)
+        {
+            if(font->getTextExtent(Gui::toCeguiText(piece)) > size.d_width)
+                return false;
+        }
     }
     const std::size_t lines = std::max<std::size_t>(1, static_cast<std::size_t>(size.d_height / font->getLineSpacing()));
     return countWrappedTextLines(*font, text, size.d_width) <= lines;
@@ -1800,13 +1790,20 @@ void SocialWindow::refreshValues(const social::DungeonbookEntry& entry)
     // "none" and the names of the template and of the skills are text references
     const std::string tileValues[] = {resolveValueParts(entry.equipment, " / "), resolveValueParts(entry.path, ", "),
         resolveValueParts(entry.skills, ", ")};
+    // The weapon advantages that act now (plan DROP-ITEMS-ROSTER 11.3b), a line of the equipment tile; the creature
+    // copy of this client knows its worn items and skill ranks
+    const Creature* creature = known ? mGameMap.getCreature(entry.name) : nullptr;
+    const std::string advantages = creature == nullptr ? std::string() : creature->describeWeaponAdvantages();
     for(std::size_t i = 0; i < 3; ++i)
     {
         const std::string value = (known && !tileValues[i].empty()) ? tileValues[i] : std::string("-");
         std::map<std::string, std::string> tileText;
         tileText["tile"] = Translation::tr(tileKeys[i]);
         tileText["value"] = value;
-        const CEGUI::String tooltip = Gui::toCeguiText(Translation::tr("ui.dungeonbook.values.tiletooltip", tileText));
+        std::string tooltipText = Translation::tr("ui.dungeonbook.values.tiletooltip", tileText);
+        if(i == 0 && !advantages.empty())
+            tooltipText += "\n" + trWith("ui.dungeonbook.values.weaponadvantages", "value", advantages);
+        const CEGUI::String tooltip = Gui::toCeguiText(tooltipText);
         page->getChild(std::string(tiles[i]) + "Tile")->setTooltipText(tooltip);
         page->getChild(std::string(tiles[i]) + "Icon")->setTooltipText(tooltip);
         page->getChild(std::string(tiles[i]) + "Title")->setTooltipText(tooltip);

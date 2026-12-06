@@ -462,6 +462,7 @@ set(OD_SOURCEFILES
     ${SRC}/entities/TrapEntity.cpp
     ${SRC}/entities/TreasuryObject.cpp
     ${SRC}/entities/Weapon.cpp
+    ${SRC}/entities/ItemAdvantages.cpp
     ${SRC}/entities/ItemDefinition.cpp
     ${SRC}/entities/ItemInstance.cpp
     ${SRC}/entities/ItemBagEntity.cpp
@@ -474,6 +475,7 @@ set(OD_SOURCEFILES
 	${SRC}/eventsystem/EventHandler.cpp		
 	${SRC}/eventsystem/Subject.cpp		
 	
+    ${SRC}/game/AggroRules.cpp
     ${SRC}/game/Campaign.cpp
     ${SRC}/game/CampaignPackages.cpp
     ${SRC}/game/CampaignWorld.cpp
@@ -579,6 +581,7 @@ set(OD_SOURCEFILES
     ${SRC}/render/CreatureReactions.cpp
     ${SRC}/render/CreatureCombatReactions.cpp
     ${SRC}/render/CreatureWeaponVisuals.cpp
+    ${SRC}/render/BowStringVisuals.cpp
     ${SRC}/render/WeaponTrail.cpp
     ${SRC}/render/WorkerReactions.cpp
     ${SRC}/render/WorkerExtras.cpp
@@ -597,6 +600,7 @@ set(OD_SOURCEFILES
     ${SRC}/render/CreaturePanel.cpp
     ${SRC}/render/SocialWindow.cpp
     ${SRC}/render/WorkersWindow.cpp
+    ${SRC}/render/GroupsWindow.cpp
     ${SRC}/render/LooseGoldMesh.cpp
     ${SRC}/render/MovableTextOverlay.cpp
     ${SRC}/render/RoomAmbience.cpp

@@ -358,20 +358,21 @@ public:
     const ItemDefinition* getItemDefinition(const std::string& id) const;
     //! \brief Returns all item definitions in their catalogue order.
     const std::vector<const ItemDefinition*>& getItemDefinitions() const { return mItemDefinitions; }
+    //! \brief Returns the first weapon item line of a creature class (the line that names the class as its Creature),
+    //! nullptr when the class has none; it carries the creature advantage of the class's own weapon.
+    const ItemDefinition* getCreatureWeaponItem(const std::string& className) const;
     //! \brief Releases client definitions and resets the map-wide Epic registry and the campaign items waiting for
     //! the merchant.
     void clearItemDefinitions();
-    //! \brief Rolls a matching item, excluding registered Epics and falling back to Rare when exhausted.
+    //! \brief Rolls a matching item uniformly among the lines of the quality; an Epic may exist several times.
+    //! A creature class name limits the roll to the weapon item lines of that creature.
     std::unique_ptr<ItemInstance> rollItem(Quality quality, const std::string& slot = std::string(),
-        const std::string& weaponClass = std::string(), const std::string& path = std::string());
-    //! \brief Registers a loaded Epic and advances the serial without storing a second registry in saves.
+        const std::string& weaponClass = std::string(), const std::string& path = std::string(),
+        const std::string& creature = std::string());
+    //! \brief Advances the running Epic serial past a loaded Epic; an Epic line may exist several times in a map.
     void registerEpic(const ItemInstance& item);
-    //! \brief Releases an Epic id when its instance permanently leaves this map.
-    void unregisterEpic(const ItemInstance& item);
     //! \brief Allocates the serial of a server-created fixed Epic line.
     uint32_t allocateEpicSerial() { return mNextEpicSerial++; }
-    //! \brief Returns whether an Epic of an item line already exists anywhere in the map.
-    bool isEpicRegistered(const std::string& id) const { return mEpicRegistry.count(id) != 0; }
     //! \brief Campaign: an item unlocked by a bonus level is put up for sale once at the merchant of the seat in
     //! this map, as soon as the seat's merchant has a free table.
     void addCampaignMerchantGood(int seatId, Quality quality, const std::string& itemId);
@@ -1117,7 +1118,11 @@ private:
     std::vector<std::pair<const Weapon*,Weapon*> > mWeapons;
     //! \brief Catalogue lines and ephemeral ownership records for the item system.
     std::vector<const ItemDefinition*> mItemDefinitions;
-    std::set<std::string> mEpicRegistry;
+    //! \brief The item lines by id (the first line of an id), kept with mItemDefinitions.
+    std::map<std::string, const ItemDefinition*> mItemDefinitionIndex;
+    //! \brief The weapon item line found per creature class by getCreatureWeaponItem (nullptr: the class has none);
+    //! emptied whenever the catalogue changes.
+    mutable std::map<std::string, const ItemDefinition*> mCreatureWeaponItems;
     uint32_t mNextEpicSerial = 1;
     //! \brief Campaign items unlocked by bonus levels that wait for a merchant table (saved in the Info block)
     std::vector<CampaignMerchantGood> mCampaignMerchantGoods;

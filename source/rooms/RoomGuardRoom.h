@@ -31,7 +31,10 @@ enum class TileVisual;
 //! \brief A room where fighters stand guard. Each guard keeps to its own tile of the room
 //! and only leaves it when it is hungry, sleepy, has to get its fee or has to fight. Enemies
 //! seen by a guard are attacked through the normal creature behaviour. After a while on duty a
-//! guard patrols to a watch banner of its keeper and stays there for some time.
+//! guard patrols to a watch banner of its keeper and stays there for some time. A creature of the
+//! keeper that meets enemies runs to the nearest guard room and raises the alarm there; then every
+//! group of the keeper gathers in that guard room and sets out from it (combat system G7a, run by
+//! CombatGroupManager).
 class RoomGuardRoom: public Room
 {
 public:

@@ -61,7 +61,7 @@ bool CreatureSkillHealAlly::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Heals the own creature within the range with the lowest health share when that share is below the
-//! limit of the config (SkillHealAllyBelow).
+//! limit of the config (SkillHealAllyBelow). The heal can be critical and generates the heal aggro of the caster.
 bool CreatureSkillHealAlly::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -90,7 +90,8 @@ bool CreatureSkillHealAlly::tryUseSupport(GameMap& gameMap, Creature* creature) 
     // Rank properties: FREE_ON_LOW of the caster waives the mana for a badly hurt ally, CLEANSE and CLEANSE_ALL
     // remove damage over time from the healed creature
     creature->waiveSkillManaWhenLow(*weakest);
-    weakest->heal(mHealPercent / 100.0 * creature->getHealBase());
+    // The heal can be critical by the critical chance of the caster and generates its heal aggro
+    weakest->healFromCreature(creature, mHealPercent / 100.0 * creature->getHealBase(), true);
     if(hasProperty("CLEANSE") || hasProperty("CLEANSE_ALL"))
         weakest->cleanseDamageOverTime(hasProperty("CLEANSE_ALL"));
     for(Tile* tile : weakest->getCoveredTiles())

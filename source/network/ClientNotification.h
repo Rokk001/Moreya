@@ -144,7 +144,27 @@ enum class ClientNotificationType
     //! \brief Subscribes to the allied Dungeonbook roster while its window is open.
     askDungeonbookRoster,
     //! \brief The attacked keeper opens the Moreya gate before the countdown of the raid ends, without further fields.
-    askOpenRaidGate
+    askOpenRaidGate,
+    //! \brief A command of the keeper's group window (combat system K2/K3): uint32_t operation (CombatGroupOperation),
+    //! then setMode: bool manual; moveMember: std::string creature, uint32_t groupId (0 = out of its group);
+    //! createGroup: nothing; removeGroup: uint32_t groupId; setLeader: uint32_t groupId, std::string creature. The
+    //! groups come back with the next seat update.
+    askCombatGroupEdit
+};
+
+//! \brief What an askCombatGroupEdit message asks the server to do with the groups of the keeper's seat.
+enum class CombatGroupOperation
+{
+    //! Switch the whole dungeon between automatic and manual mode.
+    setMode,
+    //! Move a fighter into a group or out of its group (manual mode).
+    moveMember,
+    //! Create an empty group (manual mode).
+    createGroup,
+    //! Remove a group; its members become unassigned (manual mode).
+    removeGroup,
+    //! Name the leader of a group (manual mode).
+    setLeader
 };
 
 //! \brief What an editorRegionEdit message asks the server to do with the region markers of the level script.

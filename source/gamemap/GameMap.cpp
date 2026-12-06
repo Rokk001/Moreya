@@ -41,6 +41,7 @@
 #include "entities/ItemInstance.h"
 #include "game/Campaign.h"
 #include "game/CombatGroupManager.h"
+#include "game/ItemDrops.h"
 #include "game/RaidManager.h"
 #include "game/CreatureRelationships.h"
 #include "game/Player.h"
@@ -695,17 +696,38 @@ void GameMap::clearWeapons()
 void GameMap::addItemDefinition(const ItemDefinition* definition)
 {
     mItemDefinitions.push_back(definition);
+    // The first line of an id stays the one found, as the catalogue order gives it
+    mItemDefinitionIndex.insert(std::make_pair(definition->getId(), definition));
+    mCreatureWeaponItems.clear();
+}
+
+//! \brief Looks the first item line with the creature class as its Creature up once per class.
+const ItemDefinition* GameMap::getCreatureWeaponItem(const std::string& className) const
+{
+    std::map<std::string, const ItemDefinition*>::const_iterator cached = mCreatureWeaponItems.find(className);
+    if(cached != mCreatureWeaponItems.end())
+        return cached->second;
+    const ItemDefinition* found = nullptr;
+    for(const ItemDefinition* definition : mItemDefinitions)
+    {
+        if(!className.empty() && definition->getSlot() == "weapon" && definition->getCreature() == className)
+        {
+            found = definition;
+            break;
+        }
+    }
+    mCreatureWeaponItems[className] = found;
+    return found;
 }
 
 //! \brief Looks up an item line in this map's authoritative catalogue; an item of an older file is found under its
 //! current id.
 const ItemDefinition* GameMap::getItemDefinition(const std::string& id) const
 {
-    for(const ItemDefinition* definition : mItemDefinitions)
-    {
-        if(definition->getId() == id)
-            return definition;
-    }
+    // The index finds the line at once: the weapon advantages look the worn lines up for every bonus of a creature
+    std::map<std::string, const ItemDefinition*>::const_iterator found = mItemDefinitionIndex.find(id);
+    if(found != mItemDefinitionIndex.end())
+        return found->second;
     // An item line of an older file under its former id
     const std::string current = NameAliases::resolve(id);
     if(current != id)
@@ -723,7 +745,8 @@ void GameMap::clearItemDefinitions()
             delete definition;
     }
     mItemDefinitions.clear();
-    mEpicRegistry.clear();
+    mItemDefinitionIndex.clear();
+    mCreatureWeaponItems.clear();
     mNextEpicSerial = 1;
     mItemAuraGivers.clear();
     mCampaignMerchantGoods.clear();
@@ -767,13 +790,6 @@ void GameMap::stockCampaignMerchantGoods(RoomMerchant& room)
             continue;
         }
 
-        // An Epic exists once per map: it waits while another instance of its line is in the map
-        if((it->mQuality == Quality::epic) && isEpicRegistered(it->mItemId))
-        {
-            ++it;
-            continue;
-        }
-
         Tile* table = room.getFreeTable();
         if(table == nullptr)
             return;
@@ -793,11 +809,7 @@ void GameMap::stockCampaignMerchantGoods(RoomMerchant& room)
         }
 
         if(!room.addGoods(item, table))
-        {
-            if(item.get() != nullptr)
-                unregisterEpic(*item);
             return;
-        }
 
         OD_LOG_INF("Campaign item put up for sale: item=" + it->mItemId + ", quality=" + qualityName(it->mQuality)
             + ", seat=" + Helper::toString(seat->getId()));
@@ -836,27 +848,23 @@ void GameMap::exportCampaignMerchantInfo(std::ostream& os) const
         os << "CampaignMerchant\t" << good.mSeatId << " " << qualityName(good.mQuality) << " " << good.mItemId << "\n";
 }
 
-//! \brief Selects uniformly among matching free lines, registers each Epic and logs its unique serial.
+//! \brief Selects uniformly among matching lines, gives each Epic its serial and logs it; a creature class
+//! name keeps only the weapon item lines of that creature.
 std::unique_ptr<ItemInstance> GameMap::rollItem(Quality quality, const std::string& slot,
-    const std::string& weaponClass, const std::string& path)
+    const std::string& weaponClass, const std::string& path, const std::string& creature)
 {
     std::vector<const ItemDefinition*> candidates;
     for(const ItemDefinition* definition : mItemDefinitions)
     {
         if((!slot.empty() && definition->getSlot() != slot) ||
             (!weaponClass.empty() && definition->getWeaponClass() != weaponClass) ||
-            (!path.empty() && definition->getPath() != path) || !definition->getQuality(quality).mAvailable)
-            continue;
-        if(quality == Quality::epic && isEpicRegistered(definition->getId()))
+            (!path.empty() && definition->getPath() != path) ||
+            (!creature.empty() && definition->getCreature() != creature) || !definition->getQuality(quality).mAvailable)
             continue;
         candidates.push_back(definition);
     }
     if(candidates.empty())
-    {
-        if(quality == Quality::epic)
-            return rollItem(Quality::rare, slot, weaponClass, path);
         return std::unique_ptr<ItemInstance>();
-    }
     const uint32_t index = Random::Uint(0, static_cast<uint32_t>(candidates.size() - 1));
     std::unique_ptr<ItemInstance> item = ItemInstance::create(*candidates[index], quality);
     if(item.get() != nullptr && quality == Quality::epic)
@@ -868,20 +876,13 @@ std::unique_ptr<ItemInstance> GameMap::rollItem(Quality quality, const std::stri
     return item;
 }
 
-//! \brief Rebuilds Epic ownership incrementally as saved holders load their instances.
+//! \brief Keeps the running Epic serial above every loaded Epic; Epics are not unique per map (plan
+//! DROP-ITEMS-ROSTER 11.3f).
 void GameMap::registerEpic(const ItemInstance& item)
 {
     if(item.mQuality != Quality::epic)
         return;
-    mEpicRegistry.insert(item.mDefinitionId);
     mNextEpicSerial = std::max(mNextEpicSerial, item.mEpicSerial + 1);
-}
-
-//! \brief Frees the Epic line when its only instance permanently leaves the map.
-void GameMap::unregisterEpic(const ItemInstance& item)
-{
-    if(item.mQuality == Quality::epic)
-        mEpicRegistry.erase(item.mDefinitionId);
 }
 
 //! \brief Collects living same-seat aura sources once per turn.
@@ -1603,6 +1604,17 @@ void GameMap::createAllEntities()
             creature->setPosition(creature->getPosition());
             //Doesn't do anything currently.
             //creature->restoreInitialEntityState();
+        }
+
+        // The neutral creatures are on the map from the start of a level: a level that was never played outfits them
+        // by the outfit rule of the heroes (plan DROP-ITEMS-ROSTER 11.3d point 9); a saved game keeps their items
+        if(!isInEditorMode() && getSavedTurnNumber() == 0)
+        {
+            for(Creature* creature : mCreatures)
+            {
+                if(creature->getSeat() != nullptr && creature->getSeat()->isRogueSeat())
+                    ItemDrops::outfit(*creature, "neutral");
+            }
         }
 
         // The definitions are set up now, so the saved relationship states of the creatures can be restored
@@ -2389,7 +2401,8 @@ unsigned long int GameMap::doMiscUpkeep(double timeSinceLastTurn)
         // a raid)
         mRaid->update();
 
-        // The combat groups are decided with this turn's vision, before the creatures act (nothing without a raid)
+        // The combat groups are decided with this turn's vision, before the creatures act (the permanent groups of every
+        // faction in every mode, combat system G1)
         mCombatGroups->update();
     }
     // Carry out the upkeep round of all the active objects in the game.

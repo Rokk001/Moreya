@@ -56,6 +56,7 @@ class MiniMapDrawnFull;
 class MenuModeLoad;
 class SocialWindow;
 class WorkersWindow;
+class GroupsWindow;
 class ODPacket;
 
 enum class SpellType;
@@ -513,6 +514,8 @@ private:
     std::unique_ptr<SocialWindow> mSocialWindow;
     //! The Workers window of the keeper (key J and the HUD button)
     std::unique_ptr<WorkersWindow> mWorkersWindow;
+    //! The group window of the keeper (key U and the HUD button)
+    std::unique_ptr<GroupsWindow> mGroupsWindow;
     std::vector<CEGUI::Window*> mHeldCreatureIcons;
     //! \brief The crossed-out hand over the hovered creature while the hand cooldown runs (K5), created on first use.
     CEGUI::Window* mHandCooldownIcon = nullptr;

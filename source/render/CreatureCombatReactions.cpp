@@ -154,18 +154,20 @@ bool contains(const std::string& text, const std::string& part)
     return text.find(part) != std::string::npos;
 }
 
-//! What the weapon is used for: Shield, Bow, Axe, Hammer, Spear, Dagger, Staff or Sword
-//! \brief Maps equipment types to the client's existing reaction kinds.
+//! What the weapon is used for: Shield, Bow, Bomb, Axe, Hammer, Spear, Dagger, Staff or Sword
+//! \brief Maps equipment types to the client's existing reaction kinds; a fist weapon (claws worn on the body) strikes
+//! like a dagger, a bomb is thrown like a spell (the existing bomb throw) and has no melee strike of its own.
 std::string weaponKind(const Weapon* weapon)
 {
     const std::string type = weapon->getWeaponType();
     if(type == "shield") return "Shield";
     if(type == "bow") return "Bow";
+    if(type == "bomb") return "Bomb";
     if(type == "axe") return "Axe";
-    if(type == "club" || type == "mace" || type == "hammer" || type == "scepter") return "Hammer";
-    if(type == "spear" || type == "polearm" || type == "javelin") return "Spear";
-    if(type == "dagger" || type == "throwing" || type == "claw") return "Dagger";
-    if(type == "staff" || type == "orb") return "Staff";
+    if(type == "club" || type == "mace" || type == "hammer") return "Hammer";
+    if(type == "spear") return "Spear";
+    if(type == "dagger" || type == "fist") return "Dagger";
+    if(type == "staff") return "Staff";
     return "Sword";
 }
 

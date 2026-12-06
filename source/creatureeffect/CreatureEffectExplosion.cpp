@@ -21,6 +21,7 @@
 
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
+#include "gamemap/GameMap.h"
 #include "utils/LogManager.h"
 
 static const std::string CreatureEffectExplosionName = "Explosion";
@@ -47,14 +48,19 @@ const std::string& CreatureEffectExplosion::getEffectName() const
     return CreatureEffectExplosionName;
 }
 
+//! \brief Deals a fresh damage roll of the turn, counted for the creature that cast the explosion.
 void CreatureEffectExplosion::applyEffect(Creature& creature)
 {
     if(!creature.isAlive())
         return;
 
     Tile* posTile = creature.getPositionTile();
+    // The damage counts for the creature that cast the explosion (aggro); a keeper spell names none
+    Creature* attacker = mAttackerName.empty() ? nullptr : creature.getGameMap()->getCreature(mAttackerName);
+    if((attacker != nullptr) && mCritical)
+        creature.markIncomingCritical();
     // In the last turn of the effect only the fraction of the turn that was left counts
-    creature.takeDamage(nullptr, 0.0, 0.0, Random::Double(mEffectValueMin, mEffectValue) * getTurnFraction(),
+    creature.takeDamage(attacker, 0.0, 0.0, Random::Double(mEffectValueMin, mEffectValue) * getTurnFraction(),
         0.0, posTile, false);
 }
 
@@ -65,13 +71,18 @@ CreatureEffectExplosion* CreatureEffectExplosion::load(std::istream& is)
     return effect;
 }
 
+//! \brief Writes the damage endpoints and, for an explosion cast by a creature, the marker Attacker with its name and
+//! whether the cast was critical.
 void CreatureEffectExplosion::exportToStream(std::ostream& os) const
 {
     CreatureEffect::exportToStream(os);
     os << "\t" << mEffectValue;
     os << "\tDamageRangeMin\t" << mEffectValueMin;
+    if(!mAttackerName.empty())
+        os << "\tAttacker\t" << mAttackerName << "\t" << (mCritical ? 1 : 0);
 }
 
+//! \brief Reads the damage endpoints and the optional attacker that exportToStream wrote.
 bool CreatureEffectExplosion::importFromStream(std::istream& is)
 {
     if(!CreatureEffect::importFromStream(is))
@@ -81,6 +92,15 @@ bool CreatureEffectExplosion::importFromStream(std::istream& is)
     mEffectValueMin = mEffectValue;
     if(!CombatDamage::readEffectMinimum(is, mEffectValueMin))
         return false;
+
+    // The attacker is optional (missing for a keeper spell and in older saves)
+    if(readOptionalMarker(is, "Attacker"))
+    {
+        int32_t critical = 0;
+        if(!(is >> mAttackerName >> critical))
+            return false;
+        mCritical = (critical != 0);
+    }
 
     return true;
 }

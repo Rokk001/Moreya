@@ -21,7 +21,8 @@
 #include "Trap.h"
 #include "traps/TrapType.h"
 
-//! \brief A trap that warns its owner when an enemy creature comes near. It does no damage.
+//! \brief A trap that warns its owner when an enemy creature comes near and raises the alarm in his dungeon, so that
+//! his groups gather and search the enemy (combat system G7). It does no damage.
 class TrapAlarm : public Trap
 {
 public:
@@ -32,7 +33,7 @@ public:
     virtual const TrapType getType() const override
     { return TrapType::alarm; }
 
-    //! \brief Warns the owner when an enemy creature is within the alarm radius of the given tile.
+    //! \brief Warns the owner and raises the alarm when an enemy creature is within the alarm radius of the given tile.
     //! \return True if the alarm went off, false if no enemy was near.
     virtual bool shoot(Tile* tile) override;
     //! \brief The alarm cannot be attacked.

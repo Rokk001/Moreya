@@ -630,15 +630,6 @@ public:
     //! \brief Returns the configured SlapMemoryMax value.
     double getSlapMemoryMax() const { return mSlapMemoryMax; }
 
-    //! \brief Returns the configured SupportTargetDistanceFactor value.
-    double getSupportTargetDistanceFactor() const { return mSupportTargetDistanceFactor; }
-
-    //! \brief Returns the configured TargetThreatFactorMax value.
-    double getTargetThreatFactorMax() const { return mTargetThreatFactorMax; }
-
-    //! \brief Returns the configured TargetThreatFactorMin value.
-    double getTargetThreatFactorMin() const { return mTargetThreatFactorMin; }
-
     //! \brief Returns the configured WeakFleeChancePercent value.
     double getWeakFleeChancePercent() const { return mWeakFleeChancePercent; }
 
@@ -1169,9 +1160,6 @@ private:
     double mSkillTier4MinSpent;
     double mSlapJobCooldownFactor;
     double mSlapMemoryMax;
-    double mSupportTargetDistanceFactor;
-    double mTargetThreatFactorMax;
-    double mTargetThreatFactorMin;
     double mWeakFleeChancePercent;
     int32_t mSandboxHeroLevelMax;
     int32_t mSandboxHeroLevelMin;

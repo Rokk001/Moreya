@@ -76,11 +76,23 @@ inline bool isShieldType(const std::string& type)
     return type == "shield";
 }
 
-//! \brief Identifies the equipment types eligible for configured weapon parry.
+//! \brief Identifies the equipment types eligible for configured weapon parry: the melee weapon types of the roster
+//! (sword, axe, club, mace, hammer, spear, dagger); staffs, fist weapons, bombs, bows and tools do not parry.
 inline bool isParryWeaponType(const std::string& type)
 {
     return type == "sword" || type == "axe" || type == "dagger" || type == "club" || type == "mace" ||
-        type == "hammer" || type == "scepter" || type == "spear" || type == "polearm";
+        type == "hammer" || type == "spear";
+}
+
+//! \brief The avoidance kind follows the equipment (plan DROP-ITEMS-ROSTER 11.6): a creature carrying a shield blocks,
+//! one carrying a parry weapon parries, every other dodges.
+inline Outcome avoidanceKind(bool hasShield, bool hasParryWeapon)
+{
+    if(hasShield)
+        return shieldBlocked;
+    if(hasParryWeapon)
+        return parried;
+    return dodged;
 }
 } // namespace DefenceChance
 

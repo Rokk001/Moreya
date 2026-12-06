@@ -78,7 +78,8 @@ bool CreatureSkillWhirlwind::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Pushes the target through traversable tiles, reduced by its Brace equipment effect. The rank properties
-//! PULL, STUN, KNOCK_DOWN, LOSE_TARGET, AREA and LARGER_RADIUS widen it.
+//! PULL, STUN, KNOCK_DOWN, LOSE_TARGET, AREA and LARGER_RADIUS widen it. Every pushed or pulled enemy gets the action
+//! aggro of the caster (A4) before LOSE_TARGET drops its current target to 0 (K-D22).
 //! Plays the sound Combat/Whirlwind at the spinning creature.
 bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -123,10 +124,12 @@ bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, f
 
     // Creatures cannot act while the wind blows them; STUN and KNOCK_DOWN of the rank lengthen it, a creature that is
     // immune to control (CONTROL_IMMUNE) is not stunned
-    const double stunTurns = std::max(static_cast<double>(mStunTurns), std::max(getPropertyValue("STUN", 0, 0.0),
+    const double stunTurns = std::max(mStunTurns, std::max(getPropertyValue("STUN", 0, 0.0),
         getPropertyValue("KNOCK_DOWN", 0, 0.0)));
     if(!attackedCreature->isControlImmune())
-        attackedCreature->stun(static_cast<int32_t>(stunTurns));
+        attackedCreature->stun(stunTurns);
+    // A4: the push is an action of the caster against the target
+    attackedCreature->addActionAggro(*creature);
     if(hasProperty("LOSE_TARGET"))
         attackedCreature->loseSkillFightTarget();
 
@@ -145,6 +148,8 @@ bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, f
                 creature->pushSkillTarget(*enemy, static_cast<double>(mPushTiles), false);
             if(!enemy->isControlImmune())
                 enemy->stun(static_cast<int32_t>(stunTurns));
+            // A4: the push is an action of the caster against every enemy it blows
+            enemy->addActionAggro(*creature);
             if(hasProperty("LOSE_TARGET"))
                 enemy->loseSkillFightTarget();
         }

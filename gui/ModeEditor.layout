@@ -82,7 +82,7 @@
             <Property name="VerticalAlignment" value="Center" />
             <Window type="OD/StaticText" name="FullnessDisplay" >
                 <Property name="AlwaysOnTop" value="True" />
-                <Property name="Area" value="{{0,5},{0,0},{0,200},{0,25}}" />
+                <Property name="Area" value="{{0,5},{0,0},{0,200},{0,27}}" />
                 <Property name="Text" value="@layout.mode_editor.editorgui.horizontal_pipe.fullness_display.text" />
                 <Property name="MaxSize" value="{{1,0},{1,0}}" />
                 <Property name="TooltipText" value="@layout.mode_editor.editorgui.horizontal_pipe.fullness_display.tooltip" />

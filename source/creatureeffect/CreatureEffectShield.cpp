@@ -19,6 +19,7 @@
 
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
+#include "gamemap/GameMap.h"
 
 #include <algorithm>
 #include <istream>
@@ -50,7 +51,8 @@ const std::string& CreatureEffectShield::getEffectName() const
     return CreatureEffectShieldName;
 }
 
-//! \brief Takes the damage up to the hit points left; a used up shield ends and heals by its heal on break.
+//! \brief Takes the damage up to the hit points left; a used up shield ends and heals by its heal on break. The heal
+//! on break of a caster can be critical and generates its heal aggro (CR1, A3); without a caster it is a plain heal.
 double CreatureEffectShield::absorbDamage(Creature& creature, double damage, double& absorbed)
 {
     absorbed = 0.0;
@@ -64,26 +66,38 @@ double CreatureEffectShield::absorbDamage(Creature& creature, double damage, dou
         // The shield is broken: it ends after this turn
         mNbTurnsEffect = 0.0;
         if(mHealOnBreak > 0.0 && creature.isAlive())
-            creature.heal(mHealOnBreak);
+        {
+            Creature* caster = (mCasterName.empty() || creature.getGameMap() == nullptr) ? nullptr :
+                creature.getGameMap()->getCreature(mCasterName);
+            creature.healFromCreature(caster, mHealOnBreak, true);
+        }
     }
     return damage - absorbed;
 }
 
-//! \brief Writes the remaining turns and hit points, the reflect share and the heal on break.
+//! \brief Writes the remaining turns and hit points, the reflect share, the heal on break and, when there is one,
+//! the marker Caster with the caster.
 void CreatureEffectShield::exportToStream(std::ostream& os) const
 {
     CreatureEffect::exportToStream(os);
     os << "\t" << mAbsorb;
     os << "\t" << mReflectShare;
     os << "\t" << mHealOnBreak;
+    if(!mCasterName.empty())
+        os << "\tCaster\t" << mCasterName;
 }
 
-//! \brief Reads what exportToStream wrote.
+//! \brief Reads what exportToStream wrote; the caster is optional.
 bool CreatureEffectShield::importFromStream(std::istream& is)
 {
     if(!CreatureEffect::importFromStream(is))
         return false;
     if(!(is >> mAbsorb >> mReflectShare >> mHealOnBreak))
         return false;
+
+    // The caster is optional (missing in older saves)
+    if(readOptionalMarker(is, "Caster") && !(is >> mCasterName))
+        return false;
+
     return true;
 }

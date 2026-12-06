@@ -134,7 +134,10 @@ bool MissileOneHit::rollIgnoreDodge() const
     return chance > 0.0 && Random::Double(0.0, 100.0) < chance;
 }
 
-//! \brief Resolves shot accuracy, damage and equipment effects after a landed impact.
+//! \brief Resolves shot accuracy, damage and equipment effects after a landed impact. Every hit on a creature, the
+//! hits of a blast included, may be critical by the critical chance of the shooter; a critical hit generates the
+//! critical aggro, a hit blocked by BLOCK is never critical, and an avoided shot gives the defender the aggro of an
+//! action on the list of the shooter.
 void MissileOneHit::hurt(Tile* tile, GameEntity* entity)
 {
     if(entity->getObjectType() == GameEntityType::creature && isCreatureShot() && usesCreatureHitRoll())
@@ -153,13 +156,16 @@ void MissileOneHit::hurt(Tile* tile, GameEntity* entity)
         if(defence != DefenceChance::none)
         {
             target->fireHitDefended(mShooterName, defence, true);
+            Creature* defendedShooter = getGameMap()->getCreature(mShooterName);
+            if(defendedShooter != nullptr)
+                defendedShooter->addActionAggro(*target);
             return;
         }
     }
     // The shot is critical when its roll succeeds (rolled here, after the hit roll and the avoidance above): every
     // damage value is multiplied before the defense of the target is subtracted
     Creature* shooter = getGameMap()->getCreature(mShooterName);
-    const bool critical = CombatDamage::rollCriticalChance(mShotCritChance);
+    bool critical = CombatDamage::rollCriticalChance(mShotCritChance);
     const double executioner = shooter == nullptr ? 0.0 : shooter->getItemEffect("Executioner");
     const double criticalFactor = critical ? ConfigManager::getSingleton().getCritDamageMultiplier() + executioner : 1.0;
     const double itemFactor = shooter == nullptr ? 1.0 : ItemEffects::targetDamageFactor(*shooter, *entity);
@@ -181,13 +187,22 @@ void MissileOneHit::hurt(Tile* tile, GameEntity* entity)
         const double damage = CombatDamage::roll(*static_cast<Creature*>(entity),
             phyMin, phyMax, magMin, magMax, eleMin, eleMax, &rawDamage) * mCreatureStrength;
         rawDamage *= mCreatureStrength;
+        if(critical)
+            static_cast<Creature*>(entity)->markIncomingCritical();
         damageDone = entity->takeDamage(this, damage, 0.0, 0.0, 0.0, tile, getKoEnemyCreature());
     }
     else
+    {
+        if(critical && (entity->getObjectType() == GameEntityType::creature))
+            static_cast<Creature*>(entity)->markIncomingCritical();
         damageDone = entity->takeDamage(this, 0.0, mPhysicalDamage * criticalFactor * itemFactor,
             mMagicalDamage * criticalFactor * itemFactor, mElementDamage * criticalFactor * itemFactor,
             tile, getKoEnemyCreature());
+    }
     mHasHit = true;
+    // A shot blocked completely by the BLOCK of the target is never critical
+    if((entity->getObjectType() == GameEntityType::creature) && static_cast<Creature*>(entity)->consumeSkillBlocked())
+        critical = false;
 
     if(shooter != nullptr && entity->getObjectType() == GameEntityType::creature)
         ItemEffects::onHit(*shooter, *static_cast<Creature*>(entity), damageDone, false, 0.0);
@@ -197,6 +212,12 @@ void MissileOneHit::hurt(Tile* tile, GameEntity* entity)
     {
         Creature* creature = static_cast<Creature*>(entity);
         creature->fireHitResult(mShooterName, damageDone, rawDamage, true, critical);
+    }
+    else if((entity->getObjectType() == GameEntityType::creature) && critical && (damageDone > 0.0) &&
+        !mShooterName.empty())
+    {
+        // A critical hit of a blast on a creature: the creature shows the critical hit
+        static_cast<Creature*>(entity)->fireCriticalSpell(mShooterName);
     }
     else if(entity->getObjectType() != GameEntityType::creature && critical && (damageDone > 0.0)
         && (tile != nullptr) && !mShooterName.empty())
