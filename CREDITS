@@ -70,7 +70,6 @@ Name                                   Author                  License          
 gui/OD.looknfeel                       OD Team                 MIT                     CEGUI file based on the TaharezLook gui sample - http://cegui.org.uk
 gui/ODSkin.scheme                      OD Team                 MIT                     CEGUI file based on the TaharezLook gui sample - http://cegui.org.uk
 global_config/config.cfg               OD Team                 GPLv3+
-materials/textures/undead_color.png    hwoarangmy              CC-BY-SA 3.0
 meta/gui/moreya.desktop                Pavel Rojtberg          GPLv3+                  Desktop entry of the original project, renamed and rewritten
 
 
