@@ -22,7 +22,8 @@ Static part, always:
     the default user config.
 With the content present:
   * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it, lang-es,
-    lang-pt-br, lang-zh-hans, lang-zh-hant, lang-ja) hold, for every family, exactly the files <moment>_1.ogg to
+    lang-pt-br, lang-zh-hans, lang-zh-hant, lang-ja, lang-ko, lang-tr, lang-hr, lang-cs, lang-uk) hold, for every
+    family, exactly the files <moment>_1.ogg to
     <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
     lang-zh-hans and lang-zh-hant hold the same Mandarin recordings, byte for byte (the voice lookup goes from the
     chosen language straight to English);
@@ -32,13 +33,15 @@ With the content present:
     and "All rights reserved";
   * the overview table KEEPER-LINES.md next to the English files names every file exactly once with the German and
     English text and their state, then a text and a state column for every language of TABLE_LANGUAGES in that
-    order (one Mandarin Chinese column for zh-Hans and zh-Hant), every state "approved", and no file that does not
+    order (one Mandarin Chinese column for zh-Hans and zh-Hant; the columns are named Russian, French, Polish,
+    Italian, Spanish, Brazilian Portuguese, Mandarin Chinese, Japanese, Korean, Turkish, Croatian, Czech and
+    Ukrainian, each followed by its state column), every state "approved", and no file that does not
     exist.
 
 Fixed expected values, counted once for this branch: the 60 moments K01 to K60 with their families and line counts
 (3 lines per moment, 4 for the ten moments that had a voice line before: 190 per language, in German, English,
-Russian, French, Polish, Italian, Spanish, Brazilian Portuguese, Mandarin Chinese (zh-Hans and zh-Hant) and
-Japanese), EXPECTED_CASES test cases
+Russian, French, Polish, Italian, Spanish, Brazilian Portuguese, Mandarin Chinese (zh-Hans and zh-Hant),
+Japanese, Korean, Turkish, Croatian, Czech and Ukrainian), EXPECTED_CASES test cases
 with 0 failures, EXPECTED_KEEPER_LINE_SITES calls of fireKeeperLine, EXPECTED_COMBINED_SITES calls of
 fireKeeperLines.
 
@@ -65,12 +68,14 @@ EXPECTED_CASES = 9
 EXPECTED_KEEPER_LINE_SITES = 41
 EXPECTED_COMBINED_SITES = 2
 #: The languages with their own keeper recordings: every language of the game
-KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'zh-Hant', 'ja')
+KEEPER_LANGUAGES = ('de', 'en', 'ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'zh-Hant', 'ja',
+                    'ko', 'tr', 'hr', 'cs', 'uk')
 #: Languages that hold the same recordings as another language: (language, language with the same files)
 SHARED_RECORDINGS = (('zh-Hant', 'zh-Hans'),)
 #: The languages with a text and a state column in the overview table after German and English, in column order
-#: (zh-Hans stands for the Mandarin recordings of zh-Hans and zh-Hant)
-TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'ja')
+#: (zh-Hans stands for the Mandarin recordings of zh-Hans and zh-Hant; the columns of ko, tr, hr, cs and uk are named
+#: Korean, Turkish, Croatian, Czech and Ukrainian)
+TABLE_LANGUAGES = ('ru', 'fr', 'pl', 'it', 'es', 'pt-BR', 'zh-Hans', 'ja', 'ko', 'tr', 'hr', 'cs', 'uk')
 #: The moments of the keeper: (moment, family, number of lines)
 MOMENTS = (
     ('K01', 'HeartCritical', 3), ('K02', 'HeartUnderAttack', 3), ('K03', 'WeAreUnderAttack', 4),
