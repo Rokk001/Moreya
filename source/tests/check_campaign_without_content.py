@@ -90,7 +90,9 @@ entries = campaign_packages.entries(ROOT)
 check([Path(entry["File"]).stem for entry in entries] == list(campaign_packages.PUBLIC_LEVELS) == [],
       "without content the public tree must have no campaign level")
 check(campaign_packages.packages(ROOT) == [], "the public tree must hold no wing package")
-check(not any(path.name.startswith("wing") for path in (ROOT / campaign_packages.PUBLIC_FOLDER).iterdir()),
+# levels/campaign/ of the public tree may be missing altogether (no level is left in it)
+public_folder = ROOT / campaign_packages.PUBLIC_FOLDER
+check(not any(path.name.startswith("wing") for path in (public_folder.iterdir() if public_folder.is_dir() else [])),
       "no wing folder may be left in levels/campaign/ of the public tree")
 check(campaign_packages.missing_wings(ROOT) == [1, 2, 3, 4, 5, 6], "without content wings 1 to 6 must be missing")
 if wing1:

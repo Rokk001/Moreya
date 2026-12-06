@@ -271,7 +271,8 @@ STAT_KEYS = ('Strength', 'Dexterity', 'Life', 'Mana', 'StrengthPerLevel', 'Dexte
 CHAMPION_CRIT_BONUS = 15.0
 # Level-file creature classes use the values of the type whose mesh they use
 # (the VeteranScarab of RuinsOfTheConfluent was removed; its four creatures are plain Priestesses, Mario 2026-11-27)
-LEVEL_FILE_CLASSES = {'DragonBoss': 'Dragon', 'BossDragon': 'Dragon'}
+# (the BossDragon class lay only in a deleted map of the first game)
+LEVEL_FILE_CLASSES = {'DragonBoss': 'Dragon'}
 HEART_HP = 15100.0
 HEART_HEAL_PER_SECOND = 3.775
 LEGACY_HEART_HEALTH_SCALE = 10000.0
@@ -564,7 +565,7 @@ def check_mana_part_b():
     assert second_line_types == {'Dragon'}, second_line_types
     assert bow_types == {'Elf'}, bow_types
     # A level-file Dragon lists the shot before the melee line: the cost follows its skill group, not the line order
-    for level_name in ('levels/campaign/Bonus1.level', 'levels/skirmish/TestSingleplayerSmall.level'):
+    for level_name in ('levels/skirmish/TestCleaning.level', 'levels/skirmish/TestTavern.level'):
         for block in config_blocks(text(level_name), 'Creature'):
             if first_value(block, 'Name') == 'DragonBoss':
                 names = [name for name in skill_names(block) if name in ('Melee', 'MissileLaunch')]

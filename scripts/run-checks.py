@@ -134,8 +134,9 @@ def changed_levels(repo, base, tip):
 
 # Load test: LOAD_PARALLEL game instances at once without port support (= one after the other). With a run-level-test.py that
 # knows --port (checked in the worktree), up to LOAD_PARALLEL_WITH_PORTS instances run at once, each with its own server port
-# (LOAD_PORT_BASE + batch index), its own --appData folder and private TEMP/TMP folders. StoneKeep, the most timing-sensitive
-# level, runs last and alone.
+# (LOAD_PORT_BASE + batch index), its own --appData folder and private TEMP/TMP folders. The levels named in SOLO_LEVELS run
+# last and alone (none since the timing-sensitive map of the first game was deleted).
+SOLO_LEVELS = ()
 LOAD_PARALLEL = 1
 # The parallel value of the build settings (BUILD_PARALLEL) wins over the default 3
 LOAD_PARALLEL_WITH_PORTS = max(1, int(os.environ.get('BUILD_PARALLEL') or 3))
@@ -188,7 +189,7 @@ def plan_load_calls(repo, load_test, executable, level_files, free_gb=None):
     if free_gb is None:
         free_gb = free_ram_gb()
     count = max(1, min(count, int((free_gb - LOAD_FREE_RAM_GB) / LOAD_INSTANCE_RAM_GB)))
-    solo = [n for n in level_files if os.path.basename(n) == 'StoneKeep.level']
+    solo = [n for n in level_files if os.path.basename(n) in SOLO_LEVELS]
     rest = [n for n in level_files if n not in solo]
     batches = [rest[i::count] for i in range(count)]
     batches = [b for b in batches if b]

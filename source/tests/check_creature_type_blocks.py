@@ -102,7 +102,7 @@ expected_blocked = 20 if campaign_packages.has_content(repo) else 0
 if not campaign_packages.has_content(repo):
     content_packages.unchecked("check_creature_type_blocks", ["Block lines of the campaign levels"])
 expect(blocked_levels >= expected_blocked, "expected the campaign levels to carry blocks, found %d" % blocked_levels)
-expect("Block" not in text("levels/skirmish/TestLegacy.level"), "legacy level changed")
+expect("Block" not in text("levels/skirmish/TestLevelScripting.level"), "level without blocks changed")
 
 # Runtime round trip through the compiled script test
 if shutil.which("cl") is None:

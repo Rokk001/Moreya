@@ -78,7 +78,7 @@ namespace OfficialLevels
     bool getOfficialKey(const std::string& filePath, const std::string& levelsRoot, std::string& key);
 
     //! \brief Tells whether a shipped level is only a fixture of the checks: it stays in the repository, but no
-    //! list of the game offers it. The key is the path below levels/ with '/', e.g. "skirmish/StoneKeep.level".
+    //! list of the game offers it. The key is the path below levels/ with '/', e.g. "multiplayer/aa.level".
     //! On Windows the key is compared without regard to case, as the file system does.
     bool isHiddenFixtureKey(const std::string& key);
 

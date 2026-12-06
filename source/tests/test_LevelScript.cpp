@@ -1016,7 +1016,7 @@ BOOST_AUTO_TEST_CASE(test_discover_action)
         "Name\tbonus\n"
         "Mode\tonce\n"
         "Cond\ttime\t60\n"
-        "Action\tdiscover\tcampaign/Bonus1.level\n"
+        "Action\tdiscover\tcampaign/Mossgate.level\n"
         "[/Trigger]\n"
         "[/Triggers]\n";
     LevelScript script;
@@ -1025,7 +1025,7 @@ BOOST_AUTO_TEST_CASE(test_discover_action)
     const LevelScriptTrigger& trigger = script.getTriggers()[0];
     BOOST_REQUIRE_EQUAL(trigger.mActions.size(), 1u);
     BOOST_CHECK(trigger.mActions[0].mType == LevelScriptActionType::discoverLevel);
-    BOOST_CHECK_EQUAL(trigger.mActions[0].mText, "campaign/Bonus1.level");
+    BOOST_CHECK_EQUAL(trigger.mActions[0].mText, "campaign/Mossgate.level");
 
     std::ostringstream os;
     script.exportToStream(os);

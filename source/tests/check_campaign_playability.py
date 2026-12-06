@@ -8,7 +8,7 @@ once triggers gated solely by elapsed time are included; other script conditions
 are never presumed satisfied.
 
 The public tree holds no wing: the 24 campaign levels and the seven dropped maps come with the content packages
-(scripts/campaign_packages.py, scripts/content_packages.py); only the four legacy maps of levels/campaign/ stay public.
+(scripts/campaign_packages.py, scripts/content_packages.py); the maps of the first game in levels/campaign/ are deleted.
 Without content the level parts, the self-test and the goal inventories are named as not checked; with the content
 present every level, the self-test and both goal inventories (public levels and content levels, both kept in the
 content repository) are checked.
@@ -27,10 +27,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 GROUP_KINDS = {"mainobjectiveid", "optionalobjectiveid", "conditionalobjectiveid"}
-# Reviewed goal groups: the four public legacy maps in the fixture; the levels of wings 1 to 6 and the seven dropped
-# maps in the content repository (checks/campaign_goal_groups.json)
-GROUP_REVIEW = json.loads((ROOT / "source/tests/fixtures/campaign_goal_groups.json").read_text(encoding="utf-8"))
-GROUP_REVIEW.update(campaign_packages.content_data(ROOT, "campaign_goal_groups") or {})
+# Reviewed goal groups: the levels of wings 1 to 6 and the seven dropped maps in the content repository
+# (checks/campaign_goal_groups.json); the public tree has no campaign level
+GROUP_REVIEW = dict(campaign_packages.content_data(ROOT, "campaign_goal_groups") or {})
 # The campaign lists 18 story levels and 6 bonus levels (6 wings of Moreya); the public tree alone has no wing.
 CONFIGURED_LEVELS = 24 if campaign_packages.has_content(ROOT) else 0
 #: The approved wording of the message that announces a found mission stone, and its first sentence: campaign text of
@@ -87,9 +86,6 @@ OBJECTIVE_TRIGGERS = {'Ashcombe': [None,
               None],
  'Bellwick': [('keeperHeartDown',), None, None, ('transept',)],
  'BoulderCourse': [('courseDone',)],
- 'Campaign1': [('goalClassicComplete',)],
- 'Campaign2': [('goalClassicComplete',)],
- 'Campaign3': [('goalClassicComplete',)],
  'Cinderhollow': [('goalHeartSafe1BeforeRivalHeartDown', 'goalHeartSafe1BeforeRivalHeartFalls'),
                   ('goalBothFiniteSeamsMined',),
                   None,
@@ -147,18 +143,6 @@ OBJECTIVE_REVIEW = {'bellwick-o02': ('naveGatesKills, naveGatesLate',
                   'Neither checks the end of the faithful attacks; later waves continue.',
                   'Use the existing gate-opening milestone only if holding the nave is meant to end there; '
                   'should that milestone complete this text?'),
- 'campaign1-o01': ('none',
-                   'All existing triggers are time hints, not goal completion.',
-                   'Add a presentation-only completion trigger using the existing KillAllEnemies goal; may '
-                   'this additional trigger be added without altering any existing condition?'),
- 'campaign2-o01': ('none',
-                   'All existing triggers are time hints, not goal completion.',
-                   'Add a presentation-only completion trigger using the existing KillAllEnemies goal; may '
-                   'this additional trigger be added without altering any existing condition?'),
- 'campaign3-o01': ('none',
-                   'All existing triggers are time hints, not goal completion.',
-                   'Add a presentation-only completion trigger using the existing KillAllEnemies goal; may '
-                   'this additional trigger be added without altering any existing condition?'),
  'cinderhollow-o02': ('GoldHollow, WestRoad',
                       'The named western and southern seams have no exact required extents or mined '
                       'quantity, while the first wave starts at420 seconds.',
@@ -227,9 +211,6 @@ OBJECTIVE_CONDITIONS = {'Ashcombe/goalBasinCrossed': '07cc99cab3bb82610d65c2aa32
  'Bellwick/naveGatesLate': '19a266ae96382f14cdc2629ae7b76df0f1c0af1308564afef74ad5f564e4da11',
  'Bellwick/transept': 'b8dd598cef221a526a3e14566cc0c21315e63d25e9dcf7159ffc5ae473d12f9e',
  'BoulderCourse/courseDone': '1568e1b864d5e350c0ccf8d87fdba7f79a0d3c1bfe09b6b32ba50ea38f830ece',
- 'Campaign1/goalClassicComplete': '96473efcffb5efb40af72300b603f80aa89d0b62b4c4954fa2a7546f63e5581c',
- 'Campaign2/goalClassicComplete': '96473efcffb5efb40af72300b603f80aa89d0b62b4c4954fa2a7546f63e5581c',
- 'Campaign3/goalClassicComplete': '96473efcffb5efb40af72300b603f80aa89d0b62b4c4954fa2a7546f63e5581c',
  'Cinderhollow/goalBothFiniteSeamsMined': 'e62a2ec0adbe02d135469b88e1deb7dd4b92295ec84231fb8055c4f7eddc87e3',
  'Cinderhollow/goalCraterAfterBridge': '21fdcb397f1ea56cea9e66f4b260c7383dc924ec44f362220a6fcd2acd9cc678',
  'Cinderhollow/goalDawnBridge': '31bfa776f2fabb75b9c400e4c14449f2a23ae0ccb9c090599b354d62c37237b5',
@@ -1202,7 +1183,7 @@ def cell(value):
 def inventory(root, paths, base):
     entries = {entry["File"]: entry for entry in campaign_entries(root)}
     result = ["# Campaign goal inventory", "", "Generated by source/tests/check_campaign_playability.py --write-inventory.", "",
-              "This lists exact registered goals and script instructions, including the four legacy files and the seven dropped maps outside Campaign.cfg.",
+              "This lists exact registered goals and script instructions, including the seven dropped maps outside Campaign.cfg.",
               "Every goal-bearing briefing sentence is reproduced verbatim. Match yes means its gameplay requirement is checked by a registered goal or script; no identifies the exact unchecked clause, including mixed sentences. Narrative context is omitted. Route/order instructions are not treated as satisfied merely because enemies are eliminated.", "",
               "Static reachability is a necessary condition, not a combat or script-solvability proof. Only once triggers whose sole conditions are elapsed time may open terrain for this analysis; flags, kills and other conditions are never assumed fulfilled.", ""]
     for path in sorted(paths, key=lambda level: level.name):
@@ -1518,8 +1499,6 @@ def self_test(root):
     # The advisory hint line stays (its text belongs to the content package, so its fixed SHA-256 is compared)
     assert any(hashlib.sha256(line.encode("utf-8")).hexdigest() == "018d287445837138811473b22d9b228e4b566e418017c24d4f76b795c5330471"
                for line in bellwick.replace("\r", "").split("\n"))
-    legacy = campaign_packages.read_level(root, "Campaign1")
-    assert not objective_errors(legacy, "Campaign1"), "broadcast declarations must keep matching status seats"
     kingsfall = campaign_packages.read_level(root, "Kingsfall")
     assert not objective_errors(kingsfall, "Kingsfall"), "army goal must use its exact temple location"
     assert "Cond\tcreaturesatheart\t1\t>=\t12" in kingsfall
@@ -1779,46 +1758,6 @@ def self_test(root):
             ("Cond\tregion\t1\tWestTower3", "Cond\tregion\t1\tWestTower1")):
         assert needle in hollow
         assert grouped_goal_errors(hollow.replace(needle, replacement), "HollowmarkCitadel"), "Hollowmark exact task must reject weakening: " + needle
-    legacy_first = campaign_packages.read_level(root, "Campaign1")
-    assert not grouped_goal_errors(legacy_first, "Campaign1")
-    for needle, replacement in (
-            ("Cond\tgoalmet\t1\tProtectDungeonTemple", "Cond\ttime\t0"),
-            ("Cond\tgoalmet\t1\tKillAllEnemies", "Cond\tcreatures\t2\t<=\t0"),
-            ("Cond\tmined\t1\t>=\t500", "Cond\ttime\t500")):
-        assert needle in legacy_first
-        assert grouped_goal_errors(legacy_first.replace(needle, replacement), "Campaign1"), "Legacy Campaign1 must retain exact classic goals and mining: " + needle
-    for legacy_name in ("Campaign2", "Campaign3"):
-        legacy = campaign_packages.read_level(root, legacy_name)
-        assert not grouped_goal_errors(legacy, legacy_name)
-        for seat in (1, 2):
-            other = 3 - seat
-            candidate = parse_level(legacy, seat)
-            assert candidate["human"] == seat
-            for source, replacement in (
-                    ("Cond\tgoalmet\t%d\tProtectDungeonTemple" % seat, "Cond\tgoalmet\t%d\tProtectDungeonTemple" % other),
-                    ("Cond\tgoalmet\t%d\tKillAllEnemies" % seat, "Cond\tgoalmet\t%d\tKillAllEnemies" % other),
-                    ("Cond\tmined\t%d\t>=\t1000" % seat, "Cond\tmined\t%d\t>=\t1000" % other),
-                    ("Action\tobjectivestate\t%d\t%s-main-heart-s%d\treached" % (seat, legacy_name.lower(), seat),
-                     "Action\tobjectivestate\t%d\t%s-main-heart-s%d\treached" % (other, legacy_name.lower(), seat))):
-                assert source in legacy
-                assert grouped_goal_errors(legacy.replace(source, replacement), legacy_name), "Legacy progress must remain bound to its own seat"
-        try:
-            parse_level(legacy, 0)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("inactive seat must not become a selectable analysis start")
-    cellar = campaign_packages.read_level(root, "Bonus1")
-    assert not grouped_goal_errors(cellar, "Bonus1")
-    for seat in (1, 3, 4):
-        for source, replacement in (
-                ("Cond\tgoalmet\t%d\tClaimNTiles\t60" % seat, "Cond\tgoalmet\t%d\tClaimNTiles\t40" % seat),
-                ("Cond\tgoalmet\t%d\tMineNGold\t100" % seat, "Cond\tgoalmet\t%d\tMineNGold\t20" % seat),
-                ("Cond\tclaimed\t%d\tMainCellar\t100" % seat, "Cond\tclaimed\t%d\tMainCellar\t60" % seat),
-                ("Cond\tgoalmet\t%d\tKillAllEnemies" % seat, "Cond\tgoalmet\t2\tKillAllEnemies")):
-            assert source in cellar
-            assert grouped_goal_errors(cellar.replace(source, replacement), "Bonus1"), "Bonus1 must retain every exact chain and correct seat"
-    assert grouped_goal_errors(cellar.replace("ClaimNTiles\t60", "ClaimNTiles\t50"), "Bonus1")
     # Only the right physical key, dropped on real death, may satisfy an existing delivery consumer.
     for map_name, owner, identity, target in (
             ("Ebonrook", "SabineRook", "rook-key", "1\t36\t93"),
@@ -1889,7 +1828,7 @@ def self_test(root):
     print("campaign playability self-test passed")
 
 
-# The file of a level name (campaign, dropped or legacy map) in the public tree or a content or wing package, or None
+# The file of a level name (campaign or dropped map) in the public tree or a content or wing package, or None
 # when it is not present (no content).
 def present_level(name):
     path = campaign_packages.level_path(ROOT, name)
@@ -1911,7 +1850,7 @@ def main():
             return 0
         self_test(ROOT)
         return 0
-    # Both inventories lie in the content repository: that of the public levels (the legacy maps of the public tree)
+    # Both inventories lie in the content repository: that of the public levels (none since the maps of the first game were deleted)
     # and that of the levels of the content packages (the wings and the dropped maps), so no paid text is written into
     # the public tree; without content they are not checked
     inventories = []

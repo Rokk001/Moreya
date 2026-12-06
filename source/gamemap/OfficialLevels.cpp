@@ -33,30 +33,11 @@ namespace
 //! \brief The shipped level folders below levels/.
 const char* const OFFICIAL_FOLDERS[] = {"skirmish", "multiplayer", "campaign"};
 
-//! \brief The shipped levels that only the checks use (maps of the first game): the game offers none of them in
-//! the skirmish, multiplayer, campaign or editor lists.
+//! \brief The shipped levels that only the checks use (the maps of the integration tests aa-* and ab-*): the game
+//! offers none of them in the skirmish, multiplayer, campaign or editor lists. The maps of the first game are deleted.
 const char* const HIDDEN_FIXTURES[] = {
-    "skirmish/DuelToDeath.level",
-    "skirmish/FallingKeeper.level",
-    "skirmish/ForgottenTreasures.level",
-    "skirmish/StoneKeep.level",
-    "skirmish/TestLegacy.level",
-    "skirmish/TestLegacyNoScripts.level",
-    "skirmish/TestSingleplayerSmall.level",
-    "skirmish/TestSingleplayerSmallEmpty.level",
-    "multiplayer/Angel.level",
-    "multiplayer/GreedOrMight.level",
-    "multiplayer/RuinsOfTheConfluent.level",
-    "multiplayer/ScreamInTheDark.level",
-    "multiplayer/TheBridge.level",
-    "multiplayer/TestMultiplayerSmallAlliance.level",
-    "multiplayer/TestMultiplayerSmallFreeForAll.level",
     "multiplayer/aa.level",
-    "multiplayer/ab.level",
-    "campaign/Bonus1.level",
-    "campaign/Campaign1.level",
-    "campaign/Campaign2.level",
-    "campaign/Campaign3.level"
+    "multiplayer/ab.level"
 };
 
 //! \brief Round constants of SHA-256 (FIPS 180-4).

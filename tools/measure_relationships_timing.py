@@ -12,7 +12,7 @@ Exit code 0: the difference of the average is within the noise or below --tolera
 
 Usage:
     python tools/measure_relationships_timing.py --exe build/windows/Release/moreya.exe
-        [--level levels/skirmish/DuelToDeath.level] [--seconds 60] [--runs 3] [--tolerance 5]
+        [--level levels/skirmish/TestRaid.level] [--seconds 60] [--runs 3] [--tolerance 5]
 """
 
 import argparse
@@ -76,7 +76,7 @@ def mean(values):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--exe", required=True, help="current build")
-    parser.add_argument("--level", default=os.path.join(REPO, "levels", "skirmish", "DuelToDeath.level"))
+    parser.add_argument("--level", default=os.path.join(REPO, "levels", "skirmish", "TestRaid.level"))
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--runs", type=int, default=3, help="runs per setting (default 3)")
     parser.add_argument("--tolerance", type=float, default=5.0, help="accepted difference of the averages in percent")

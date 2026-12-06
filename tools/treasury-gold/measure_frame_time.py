@@ -9,7 +9,7 @@ its own temporary user data folder; nothing is started unless a person calls thi
 
 Usage:
     python tools/treasury-gold/measure_frame_time.py --exe-before <old exe> --exe-after <new exe>
-        [--level levels/skirmish/StoneKeep.level] [--seconds 60] [--runs 3] [--details full reduced off]
+        [--level levels/skirmish/TestRaid.level] [--seconds 60] [--runs 3] [--details full reduced off]
         [--config <user config.cfg to take the video settings from>]
 
 The level should show a large, well filled treasury in view of the camera at the start (the piles only
@@ -25,7 +25,7 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_LEVEL = os.path.join(REPO, 'levels', 'skirmish', 'StoneKeep.level')
+DEFAULT_LEVEL = os.path.join(REPO, 'levels', 'skirmish', 'TestRaid.level')
 
 
 def load_level_test():

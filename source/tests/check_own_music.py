@@ -53,7 +53,8 @@ TRACKS = ('menu.ogg', 'calm-1.ogg', 'calm-2.ogg', 'calm-3.ogg', 'calm-4.ogg', 'c
 EXPECTED_TRACKS = 20
 OLD_TRACKS = ('MainTheme_pZi.ogg', 'Searching_yd.ogg', 'TheDarkAmulet_MP.ogg')
 EXPECTED_PROBE_CHECKS = 46
-EXPECTED_CODE_LEVELS = 33
+# 14 level files in the code repository, counted once after the 19 maps of the first game were deleted
+EXPECTED_CODE_LEVELS = 14
 EXPECTED_CONTENT_LEVELS = 44
 MUSIC_PACKAGE = 'core-sounds'
 

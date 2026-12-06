@@ -60,21 +60,12 @@ Vampire 400 64 184.5 MissileLaunch 0 0 45.53 58.91 0 0 1.0934
 # multiplier that was applied to every damage column of every Melee and MissileLaunch line of the class. The classes
 # follow the Dragon, whose mesh they use: its SkillDamageFactor 0.4871 and the multiplier 2.1890 x 0.4871 / 0.6029 =
 # 1.7686 (rounded to 4 decimals), the first-estimate damage factor of the Dragon on top of the earlier 2.1890.
-LEVEL_CLASSES = (
-    ("levels/campaign/Bonus1.level", "DragonBoss", "153.8", "0", "0", "0.4871", "1.7686"),
-    ("levels/skirmish/TestSingleplayerSmall.level", "DragonBoss", "153.8", "0", "0", "0.4871", "1.7686"),
-    ("levels/multiplayer/GreedOrMight.level", "BossDragon", "107.6", "0", "0", "0.4871", "1.7686"),
-)
+# The rebalanced level-file classes lay in the maps of the first game, which are deleted; none is left to check.
+LEVEL_CLASSES = ()
 
 # Six damage columns (min/max pairs) of the Melee and MissileLaunch lines of the level-file classes before the
 # change, in line order; the check recomputes the new values from them (rounded half up to 2 decimals).
-LEVEL_OLD_RANGES = {
-    ("levels/campaign/Bonus1.level", "DragonBoss"): (
-        ("MissileLaunch", "3.42 5.13 3.42 5.13 2.05 3.08"), ("Melee", "16.68 25.01 0 0 0 0")),
-    ("levels/skirmish/TestSingleplayerSmall.level", "DragonBoss"): (
-        ("MissileLaunch", "3.42 5.13 3.42 5.13 2.05 3.08"), ("Melee", "16.68 25.01 0 0 0 0")),
-    ("levels/multiplayer/GreedOrMight.level", "BossDragon"): (("Melee", "19.14 28.7 9.57 14.35 0 0"),),
-}
+LEVEL_OLD_RANGES = {}
 
 # Level-file classes: MinHP before the change (the new value is MinHP x 1.5 rounded half up to 1 decimal).
 LEVEL_OLD_MINHP = {"DragonBoss": "102.5", "BossDragon": "71.75"}
