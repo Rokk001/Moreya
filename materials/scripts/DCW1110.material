@@ -60,11 +60,11 @@ material DCW1110 //: RTSS/NormalMapping_MultiPass
             // We use blending, so that we can see the underlying texture.
             texture_unit decalmap
             {
-                texture DungeonClaimedWall1110.png
+                texture DungeonClaimedWall.png
             }
             texture_unit normalmap
             {
-                texture DungeonClaimedWall1110Normal.png
+                texture DungeonClaimedWallNormal.png
             }
             texture_unit crossmap
             {
