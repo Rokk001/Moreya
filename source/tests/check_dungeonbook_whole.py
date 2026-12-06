@@ -37,13 +37,21 @@ def fail(message):
     errors.append(message)
 
 
-# Compare the 64 horizontal luminance gradients used by the standard difference hash.
+#: Side of the difference hash grid: 16x16 = 256 gradients. Passport photos of one class share pose, framing and
+#: background, so the 64-gradient hash of the old square portraits called different individuals alike (Mario
+#: 2026-12-06 night: measure finer at the same share of bits).
+HASH_SIDE = 16
+#: Most differing bits of two look-alike pictures: 20 of 256, the same share as the former 5 of 64
+NEAR_DUPLICATE_BITS = 20
+
+
+# Compare the 256 horizontal luminance gradients of the difference hash.
 def difference_hash(image):
-    pixels = list(image.convert('L').resize((9, 8), Image.Resampling.LANCZOS).getdata())
+    pixels = list(image.convert('L').resize((HASH_SIDE + 1, HASH_SIDE), Image.Resampling.LANCZOS).getdata())
     value = 0
-    for row in range(8):
-        for column in range(8):
-            value = (value << 1) | (pixels[row * 9 + column] > pixels[row * 9 + column + 1])
+    for row in range(HASH_SIDE):
+        for column in range(HASH_SIDE):
+            value = (value << 1) | (pixels[row * (HASH_SIDE + 1) + column] > pixels[row * (HASH_SIDE + 1) + column + 1])
     return value
 
 
@@ -139,10 +147,10 @@ if not missing_content:
                 decode_seconds += time.perf_counter() - decode_started
         for (first, a), (second, b) in combinations(hashes, 2):
             distance = (a ^ b).bit_count()
-            if distance <= 5:
+            if distance <= NEAR_DUPLICATE_BITS:
                 near_duplicates.setdefault(catalog, []).append("%s/%s:%d" % (first, second, distance))
-                fail('%s: near-identical images %s and %s (64-bit dHash distance %d <= 5)'
-                     % (catalog, first, second, distance))
+                fail('%s: near-identical images %s and %s (256-bit dHash distance %d <= %d)'
+                     % (catalog, first, second, distance, NEAR_DUPLICATE_BITS))
 
     portrait_seconds = time.perf_counter() - portrait_started
     print('ODP_TEST_PHASE ' + json.dumps({'name': 'jpeg-decode-and-exact-hash', 'seconds': decode_seconds}))
