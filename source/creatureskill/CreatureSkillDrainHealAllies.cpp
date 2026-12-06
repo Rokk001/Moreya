@@ -62,7 +62,9 @@ double CreatureSkillDrainHealAllies::getRangeMax(const Creature* creature, GameE
 }
 
 //! \brief Drains Value percent of the full health of the target and spreads it evenly over the hurt own creatures
-//! within the radius (the caster included); the caster keeps it when none is hurt.
+//! within the radius (the caster included); the caster keeps it when none is hurt. The drain can be critical like every
+//! other damage (CR1: critical chance and multiplier of the caster, critical aggro; a blocked drain is not critical),
+//! and every share is a heal of the caster that can be critical and generates heal aggro (A3).
 //! Plays the sound Combat/DrainLife at the drained target.
 bool CreatureSkillDrainHealAllies::tryUseFight(GameMap& gameMap, Creature* creature, float range,
     GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -71,9 +73,21 @@ bool CreatureSkillDrainHealAllies::tryUseFight(GameMap& gameMap, Creature* creat
         return false;
 
     Creature* target = static_cast<Creature*>(attackedObject);
-    const double drained = target->getMaxHp() * mValue / 100.0 * ItemEffects::targetDamageFactor(*creature, *target)
+    double drained = target->getMaxHp() * mValue / 100.0 * ItemEffects::targetDamageFactor(*creature, *target)
         * creature->getSkillTargetDamageFactor(*target, this);
+    // A critical drain multiplies the drained health and generates the critical aggro on the list of the target
+    bool critical = creature->rollCritical();
+    if(critical)
+    {
+        drained *= ItemEffects::criticalMultiplier(*creature);
+        target->markIncomingCritical();
+    }
     const double damageDone = target->takeDamage(creature, drained, 0.0, 0.0, 0.0, attackedTile, ko);
+    // A drain blocked completely by the BLOCK of the target is never critical
+    if(target->consumeSkillBlocked())
+        critical = false;
+    if(critical && (damageDone > 0.0))
+        target->fireCriticalSpell(creature->getName());
     creature->drainSkillMana(*target, damageDone, *this);
     if(damageDone > 0.0)
     {
@@ -89,7 +103,7 @@ bool CreatureSkillDrainHealAllies::tryUseFight(GameMap& gameMap, Creature* creat
         const double share = damageDone / static_cast<double>(hurt.size());
         for(Creature* ally : hurt)
         {
-            ally->heal(share);
+            ally->healFromCreature(creature, share, true);
             for(Tile* tile : ally->getCoveredTiles())
             {
                 Spell::fireSpellEffect(*tile, "Heal", "HealCast");

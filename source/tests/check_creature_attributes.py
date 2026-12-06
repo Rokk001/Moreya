@@ -701,10 +701,12 @@ def check_part_e():
     assert 'mPhysicalDamage * criticalFactor' in hurt, 'building damage of a shot x multiplier'
     assert 'setShotCritChance(creature->getCritChance())' in launch, 'the shot carries the chance of its shooter'
 
-    # ---- 8.4 sources roll, the excluded sources do not
+    # ---- 8.4 sources roll, the excluded sources do not. Combat system CR1 (K-D10: everything can be critical) moved
+    # the life drains (Drain, DrainHealAllies) from the excluded percent sources to the sources that roll
     sources = {'source/creatureskill/CreatureSkillMeleeFight.cpp', 'source/creatureskill/CreatureSkillExplosion.cpp',
                'source/creatureeffect/CreatureEffectAreaDamage.cpp', 'source/creatureaction/CreatureActionDigTile.cpp',
-               'source/creatureaction/CreatureActionTunnel.cpp', 'source/entities/MissileOneHit.cpp'}
+               'source/creatureaction/CreatureActionTunnel.cpp', 'source/entities/MissileOneHit.cpp',
+               'source/creatureskill/CreatureSkillDrain.cpp', 'source/creatureskill/CreatureSkillDrainHealAllies.cpp'}
     users = set()
     for path in (root / 'source').rglob('*.cpp'):
         if 'tests' in path.parts:
@@ -714,7 +716,7 @@ def check_part_e():
             users.add(path.relative_to(root).as_posix())
     users.discard('source/entities/Creature.cpp')
     assert sources <= users, sources - users
-    excluded = ('source/creatureskill/CreatureSkillDrain.cpp', 'source/creatureeffect/CreatureEffectSlap.cpp',
+    excluded = ('source/creatureeffect/CreatureEffectSlap.cpp',
                 'source/creatureeffect/CreatureEffectBurn.cpp', 'source/creatureeffect/CreatureEffectFrozen.cpp',
                 'source/creatureeffect/CreatureEffectHeal.cpp', 'source/creatureskill/CreatureSkillHealSelf.cpp',
                 'source/rooms/RoomTorture.cpp', 'source/rooms/RoomPrison.cpp', 'source/spells/SpellLightning.cpp',

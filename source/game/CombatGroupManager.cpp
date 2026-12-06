@@ -138,7 +138,7 @@ std::string joinNames(const std::vector<std::string>& names)
 }
 
 //! \brief Creates an empty keeper group of no seat that faces +x and neither retreats nor waits for a retreat, without
-//! alarm and without a chosen leader.
+//! alarm, without a chosen leader and of no hero wave.
 CombatGroup::CombatGroup() :
     mId(0),
     mIsRaid(false),
@@ -159,19 +159,21 @@ CombatGroup::CombatGroup() :
     mSearchX(0),
     mSearchY(0),
     mAlarmSeconds(0.0),
-    mAlarmQuietSeconds(0.0)
+    mAlarmQuietSeconds(0.0),
+    mWaveId(0)
 {
 }
 
-//! \brief Creates an empty manager for the map; the first group gets the id 1.
+//! \brief Creates an empty manager for the map; the first group and the first hero wave get the id 1.
 CombatGroupManager::CombatGroupManager(GameMap& gameMap) :
     mGameMap(gameMap),
-    mNextGroupId(1)
+    mNextGroupId(1),
+    mNextWaveId(1)
 {
 }
 
-//! \brief Forgets the raid registry, the groups, the modes, the alarm runners, the detached raid members and the
-//! transient state.
+//! \brief Forgets the raid registry, the groups, the modes, the alarm runners, the detached raid members, the
+//! registered hero waves and the transient state.
 void CombatGroupManager::clear()
 {
     mRaidMembers.clear();
@@ -186,6 +188,8 @@ void CombatGroupManager::clear()
     mMembersInFight.clear();
     mTemplateFailures.clear();
     mDetachedRaidMembers.clear();
+    mWaveOf.clear();
+    mNextWaveId = 1;
 }
 
 //! \brief Adds or changes the entry of a raid member; a raid group id of 0 is refused.
@@ -271,6 +275,18 @@ bool CombatGroupManager::hasFixedSkillTemplate(const std::string& creatureName) 
     return (it != mRaidMembers.end()) && !it->second.mTemplate.empty();
 }
 
+//! \brief Gives the creatures the next wave id; an empty list registers nothing.
+void CombatGroupManager::registerWave(const std::vector<std::string>& creatureNames)
+{
+    if(creatureNames.empty())
+        return;
+
+    const uint32_t waveId = mNextWaveId++;
+    for(const std::string& name : creatureNames)
+        mWaveOf[name] = waveId;
+    OD_LOG_INF("Hero wave " + std::to_string(waveId) + " registered: " + joinNames(creatureNames));
+}
+
 //! \brief Finds the group of a member through the member index.
 const CombatGroup* CombatGroupManager::getGroupOf(const std::string& creatureName) const
 {
@@ -333,16 +349,18 @@ CombatGroup* CombatGroupManager::findGroup(uint32_t groupId)
 }
 
 //! \brief Appends a new group and gives it the next id.
-size_t CombatGroupManager::addGroup(int32_t seatId, bool isRaid, uint32_t raidGroupId)
+size_t CombatGroupManager::addGroup(int32_t seatId, bool isRaid, uint32_t raidGroupId, uint32_t waveId)
 {
     CombatGroup group;
     group.mId = mNextGroupId++;
     group.mIsRaid = isRaid;
     group.mSeatId = seatId;
     group.mRaidGroupId = raidGroupId;
+    group.mWaveId = waveId;
     mGroups.push_back(group);
     OD_LOG_INF("Combat group " + std::to_string(group.mId) + " forms, seat=" + std::to_string(seatId)
-        + (isRaid ? ", raidGroup=" + std::to_string(raidGroupId) : std::string()));
+        + (isRaid ? ", raidGroup=" + std::to_string(raidGroupId) : std::string())
+        + ((waveId != 0) ? ", wave=" + std::to_string(waveId) : std::string()));
     return mGroups.size() - 1;
 }
 
@@ -538,10 +556,10 @@ void CombatGroupManager::removeLeavers(const std::map<std::string, Creature*>& b
 }
 
 //! \brief Assigns every cluster by CombatGroupRules::assignGroups, lets the wanted groups continue the reused groups
-//! (CombatGroupRules::matchGroups), creates the groups that continue none and ends the reused groups that no wanted
-//! group continues.
+//! (CombatGroupRules::matchGroups), creates the groups that continue none (of the hero wave waveId) and ends the reused
+//! groups that no wanted group continues.
 void CombatGroupManager::assignPool(int32_t seatId, bool isRaid, uint32_t raidGroupId,
-    const std::vector<std::vector<Creature*> >& clusters, const std::vector<size_t>& reused)
+    const std::vector<std::vector<Creature*> >& clusters, const std::vector<size_t>& reused, uint32_t waveId)
 {
     std::vector<std::vector<std::string> > wanted;
     for(const std::vector<Creature*>& cluster : clusters)
@@ -573,7 +591,7 @@ void CombatGroupManager::assignPool(int32_t seatId, bool isRaid, uint32_t raidGr
         if(match[i] >= 0)
             group = findGroup(reusedIds[static_cast<size_t>(match[i])]);
         if(group == nullptr)
-            group = &mGroups[addGroup(seatId, isRaid, raidGroupId)];
+            group = &mGroups[addGroup(seatId, isRaid, raidGroupId, waveId)];
 
         continued.insert(group->mId);
         if(group->mMembers == members)
@@ -649,7 +667,7 @@ void CombatGroupManager::updateRaidGroups(const std::map<uint32_t, std::vector<C
         }
 
         OD_LOG_INF("Raid group " + std::to_string(it->first) + " forms groups of five, seat=" + std::to_string(seatId));
-        assignPool(seatId, true, it->first, std::vector<std::vector<Creature*> >(1, pool), reused);
+        assignPool(seatId, true, it->first, std::vector<std::vector<Creature*> >(1, pool), reused, 0);
     }
 }
 
@@ -689,25 +707,62 @@ void CombatGroupManager::updateKeeperGroups(const std::vector<Creature*>& creatu
             if((group.mSeatId == it->first) && isKeeperGroup(group) && !isGathered(group))
                 reused.push_back(index);
         }
-        assignPool(it->first, false, 0, std::vector<std::vector<Creature*> >(1, pool), reused);
+        assignPool(it->first, false, 0, std::vector<std::vector<Creature*> >(1, pool), reused, 0);
     }
 }
 
-//! \brief H1, N1: the heroes and neutral creatures in no group yet (a hero wave, a script spawn, the neutral creatures
-//! of a level) and the members of the incomplete groups of their seat are split into clusters of creatures standing
-//! near each other (GroupNeutralDistance); every cluster is assigned into groups of five. Nothing changes while no new
-//! creature comes.
+//! \brief H1: the heroes of a registered hero wave in no group yet and the members of the incomplete groups of the
+//! same wave are assigned into groups of five, 1-1-3 as far as the wave allows, without looking at the distance and
+//! without other waves. N1: the other heroes and the neutral creatures in no group yet (the neutral creatures and
+//! heroes of a level) and the members of the incomplete groups of their seat that belong to no wave are split into
+//! clusters of creatures standing near each other (GroupNeutralDistance); every cluster is assigned into groups of five.
+//! Nothing changes while no new creature comes. The wave entries of creatures that are grouped, gone, dead or of a
+//! keeper's or the neutral seat are dropped.
 void CombatGroupManager::updateOtherGroups(const std::vector<Creature*>& creatures)
 {
     std::map<int32_t, std::vector<Creature*> > arrivals;
+    // The heroes of a registered wave by seat and wave
+    std::map<std::pair<int32_t, uint32_t>, std::vector<Creature*> > waves;
     for(Creature* creature : creatures)
     {
         if((creature->getSeat() == nullptr) || isKeeperSeat(creature->getSeat()) || isGroupMember(creature->getName()))
             continue;
 
         const int32_t seatId = creature->getSeat()->getId();
-        if(canStayInOtherGroup(*creature, seatId) && (creature->getPositionTile() != nullptr))
+        if(!canStayInOtherGroup(*creature, seatId) || (creature->getPositionTile() == nullptr))
+            continue;
+
+        std::map<std::string, uint32_t>::const_iterator wave = mWaveOf.find(creature->getName());
+        if((wave != mWaveOf.end()) && !creature->getSeat()->isRogueSeat())
+            waves[std::make_pair(seatId, wave->second)].push_back(creature);
+        else
             arrivals[seatId].push_back(creature);
+    }
+
+    for(std::map<std::pair<int32_t, uint32_t>, std::vector<Creature*> >::const_iterator it = waves.begin();
+        it != waves.end(); ++it)
+    {
+        const int32_t seatId = it->first.first;
+        const uint32_t waveId = it->first.second;
+        std::vector<Creature*> pool = it->second;
+        std::vector<size_t> reused;
+        for(size_t index = 0; index < mGroups.size(); ++index)
+        {
+            const CombatGroup& group = mGroups[index];
+            if(group.mIsRaid || (group.mSeatId != seatId) || (group.mWaveId != waveId) ||
+               (group.mMembers.size() >= CombatGroupRules::GROUP_SIZE))
+                continue;
+
+            std::vector<Creature*> members;
+            if(!collectStandingMembers(group, members))
+                continue;
+
+            reused.push_back(index);
+            pool.insert(pool.end(), members.begin(), members.end());
+        }
+
+        OD_LOG_INF("Hero wave " + std::to_string(waveId) + " forms groups of five, seat=" + std::to_string(seatId));
+        assignPool(seatId, false, 0, std::vector<std::vector<Creature*> >(1, pool), reused, waveId);
     }
 
     const double distance = groupConfig("GroupNeutralDistance");
@@ -718,18 +773,14 @@ void CombatGroupManager::updateOtherGroups(const std::vector<Creature*>& creatur
         for(size_t index = 0; index < mGroups.size(); ++index)
         {
             const CombatGroup& group = mGroups[index];
-            if(group.mIsRaid || (group.mSeatId != it->first) || (group.mMembers.size() >= CombatGroupRules::GROUP_SIZE))
+            // A group of a hero wave takes no creature from outside its wave (H1)
+            if(group.mIsRaid || (group.mSeatId != it->first) || (group.mWaveId != 0) ||
+               (group.mMembers.size() >= CombatGroupRules::GROUP_SIZE))
                 continue;
 
             // Only a group whose members all stand on the map is assigned anew
             std::vector<Creature*> members;
-            for(const std::string& member : group.mMembers)
-            {
-                Creature* creature = mGameMap.getCreature(member);
-                if((creature != nullptr) && (creature->getPositionTile() != nullptr))
-                    members.push_back(creature);
-            }
-            if(members.size() != group.mMembers.size())
+            if(!collectStandingMembers(group, members))
                 continue;
 
             reused.push_back(index);
@@ -751,8 +802,37 @@ void CombatGroupManager::updateOtherGroups(const std::vector<Creature*>& creatur
                 cluster.push_back(pool[index]);
             clusters.push_back(cluster);
         }
-        assignPool(it->first, false, 0, clusters, reused);
+        assignPool(it->first, false, 0, clusters, reused, 0);
     }
+
+    // The wave entry is only needed until the creature is in a group of its wave
+    std::map<std::string, uint32_t>::iterator entry = mWaveOf.begin();
+    while(entry != mWaveOf.end())
+    {
+        Creature* creature = mGameMap.getCreature(entry->first);
+        if((creature == nullptr) || !creature->isAlive() || isGroupMember(entry->first) ||
+           (creature->getSeat() == nullptr) || isKeeperSeat(creature->getSeat()) || creature->getSeat()->isRogueSeat())
+        {
+            entry = mWaveOf.erase(entry);
+            continue;
+        }
+        ++entry;
+    }
+}
+
+//! \brief Fills members with the creatures of the group; false when one of them does not stand on the map.
+bool CombatGroupManager::collectStandingMembers(const CombatGroup& group, std::vector<Creature*>& members) const
+{
+    members.clear();
+    for(const std::string& member : group.mMembers)
+    {
+        Creature* creature = mGameMap.getCreature(member);
+        if((creature == nullptr) || (creature->getPositionTile() == nullptr))
+            return false;
+
+        members.push_back(creature);
+    }
+    return true;
 }
 
 //! \brief Runs the group rules once per turn (see the header). A detached raid member is left out of its raid group.
@@ -1649,7 +1729,7 @@ uint32_t CombatGroupManager::createGroup(int32_t seatId)
         return 0;
     }
 
-    return mGroups[addGroup(seatId, false, 0)].mId;
+    return mGroups[addGroup(seatId, false, 0, 0)].mId;
 }
 
 //! \brief Removes a group of the seat (manual mode); its members become unassigned.
@@ -1759,7 +1839,7 @@ std::string CombatGroupManager::getStreamFormat()
         "Mode SeatId manual|automatic | AlarmRunner SeatId CreatureName RoomX RoomY EnemyX EnemyY | "
         "Group Id IsRaid SeatId RaidGroupId Leader Target FacingX FacingY LastLeaderX LastLeaderY Retreating RetreatX "
         "RetreatY RetreatSeconds RetreatCooldown NbMembers Member... ChosenLeader Alarm GatherX GatherY SearchX SearchY "
-        "AlarmSeconds AlarmQuietSeconds";
+        "AlarmSeconds AlarmQuietSeconds WaveId";
 }
 
 //! \brief Writes the raid registry, and in a saved game the modes, the alarm runners and the groups, as tab separated
@@ -1804,6 +1884,8 @@ void CombatGroupManager::exportToStream(std::ostream& os, bool isGameSave) const
             os << "\t" << nameOrDash(group.mChosenLeader) << "\t" << static_cast<uint32_t>(group.mAlarm) << "\t"
                 << group.mGatherX << "\t" << group.mGatherY << "\t" << group.mSearchX << "\t" << group.mSearchY << "\t"
                 << group.mAlarmSeconds << "\t" << group.mAlarmQuietSeconds;
+            // The hero wave follows the alarm fields, so that a Group line of an older save (without it) still loads
+            os << "\t" << group.mWaveId;
             os << "\n";
         }
     }
@@ -1814,7 +1896,8 @@ void CombatGroupManager::exportToStream(std::ostream& os, bool isGameSave) const
 
 //! \brief Reads the lines written by exportToStream; an unknown or broken line refuses the section. The Aggro lines of
 //! older saves (the aggro of the enemy tanks, replaced by the aggro list of every creature) are read and dropped; a
-//! Group line of an older save without the alarm fields gets no chosen leader and no alarm.
+//! Group line of an older save without the alarm fields gets no chosen leader and no alarm, one without the hero wave
+//! belongs to no wave. The next wave id follows the highest wave id of the groups.
 bool CombatGroupManager::importFromStream(std::istream& is)
 {
     std::string token;
@@ -1938,6 +2021,10 @@ bool CombatGroupManager::importFromStream(std::istream& is)
                 }
                 group.mChosenLeader = dashToEmpty(chosenLeader);
                 group.mAlarm = static_cast<GroupAlarm>(alarm);
+                // The hero wave is optional (older saves): a group without it belongs to no wave
+                uint32_t waveId = 0;
+                if(line >> waveId)
+                    group.mWaveId = waveId;
             }
             group.mIsRaid = (isRaid != 0);
             group.mRetreating = (retreating != 0);
@@ -1945,6 +2032,8 @@ bool CombatGroupManager::importFromStream(std::istream& is)
             group.mTarget = dashToEmpty(target);
             if(group.mId >= mNextGroupId)
                 mNextGroupId = group.mId + 1;
+            if(group.mWaveId >= mNextWaveId)
+                mNextWaveId = group.mWaveId + 1;
             mGroups.push_back(group);
             continue;
         }

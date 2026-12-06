@@ -829,7 +829,8 @@ void sendMessage(GameMap& gameMap, int32_t seatId, const std::string& text)
 }
 
 //! \brief Spawns the existing group unchanged and optionally observes actual instances for a goal condition.
-//! Announces each class only after its first successful arrival for the receiving human seat.
+//! Announces each class only after its first successful arrival for the receiving human seat. The creatures of one
+//! spawn action are registered as one hero wave (combat system H1: heroes form their own groups of five).
 void spawnCreatures(GameMap& gameMap, const LevelScriptAction& action,
     const std::string& sourceTrigger = "", int64_t sourceAction = -1)
 {
@@ -851,6 +852,7 @@ void spawnCreatures(GameMap& gameMap, const LevelScriptAction& action,
     uint32_t maxCreatures = ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute();
     uint32_t numCreatures = seat->getNumCreaturesFighters();
     // Same rule as the wave portals: only the absolute creature limit counts
+    std::vector<std::string> waveNames;
     for(std::size_t index = 0; index < action.mCreatures.size(); ++index)
     {
         const std::pair<std::string, uint32_t>& p = action.mCreatures[index];
@@ -888,8 +890,11 @@ void spawnCreatures(GameMap& gameMap, const LevelScriptAction& action,
         newCreature->createMesh();
         newCreature->setPosition(newCreature->getPosition());
         seat->notifyCreatureArrival(classToSpawn->getClassName());
+        waveNames.push_back(newCreature->getName());
         ++numCreatures;
     }
+    // H1: the creatures of the action form their own groups of five (only heroes; the manager ignores the others)
+    gameMap.getCombatGroups().registerWave(waveNames);
 
     if(action.mTargetSeatId < 0)
         return;

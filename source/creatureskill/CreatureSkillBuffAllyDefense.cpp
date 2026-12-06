@@ -52,7 +52,8 @@ const std::string& CreatureSkillBuffAllyDefense::getSkillName() const
 }
 
 //! \brief Raises the defence of the fighting ally within the range with the lowest health share that has no running
-//! buff of this skill (ALLIES_NEAR: also of the own creatures near that ally).
+//! buff of this skill (ALLIES_NEAR: also of the own creatures near that ally). Every strengthened ally is noted for the
+//! action aggro of the cast (A3).
 bool CreatureSkillBuffAllyDefense::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -81,6 +82,8 @@ bool CreatureSkillBuffAllyDefense::tryUseSupport(GameMap& gameMap, Creature* cre
             "SpellCreatureDefense");
         tagEffect(effect);
         target->addCreatureEffect(effect);
+        // A3: the enemies in the fight of the strengthened ally get the action aggro of the cast too
+        creature->noteSupportActionAlly(*target);
         for(Tile* tile : target->getCoveredTiles())
         {
             Spell::fireSpellEffect(*tile, "Defense", "DefenseCast");

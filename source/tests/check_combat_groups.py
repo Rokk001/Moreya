@@ -441,7 +441,80 @@ check('groupConfig("GroupNeutralDistance")' in other_update and
       "CombatGroupRules::clusterByDistance(positions, distance)" in other_update and
       "isKeeperSeat(creature->getSeat())" in other_update, "H1/N1: heroes and neutral creatures group by distance")
 check("group.mMembers.size() >= CombatGroupRules::GROUP_SIZE" in other_update,
-      "H1: a new wave fills the incomplete groups of its side first")
+      "H1/N1: new creatures fill the incomplete groups of their side first")
+
+
+def form_other_groups(arrivals, existing, wave_of, distance):
+    """Model of CombatGroupManager::updateOtherGroups for one hero seat: arrivals are (name, role, position); existing
+    groups are (members, wave); the heroes of a wave are assigned with the incomplete groups of the same wave only,
+    the others by distance with the incomplete groups of no wave; a group whose wave (or no wave) has no arrival stays
+    as it is. Returns the groups as (members, wave)."""
+    roles = {name: role for name, role, _ in arrivals}
+    positions = {name: position for name, _, position in arrivals}
+    for members, _ in existing:
+        for name, role, position in members:
+            roles[name], positions[name] = role, position
+    waves = sorted(set(wave_of[name] for name, _, _ in arrivals if name in wave_of))
+    assigned = set(waves) | ({0} if any(name not in wave_of for name, _, _ in arrivals) else set())
+    result = [(sorted(n for n, _, _ in members), wave) for members, wave in existing
+              if len(members) >= GROUP_SIZE or wave not in assigned]
+    for wave in waves:
+        pool = [name for name, _, _ in arrivals if wave_of.get(name) == wave]
+        for members, group_wave in existing:
+            if group_wave == wave and len(members) < GROUP_SIZE:
+                pool += [n for n, _, _ in members]
+        for group in assign_groups([fighter(name, roles[name], 4) for name in pool]):
+            result.append((sorted(group), wave))
+    pool = [name for name, _, _ in arrivals if name not in wave_of]
+    if not pool:
+        return sorted(result)
+    for members, group_wave in existing:
+        if group_wave == 0 and len(members) < GROUP_SIZE:
+            pool += [n for n, _, _ in members]
+    for cluster in cluster_by_distance([positions[name] for name in pool], distance):
+        for group in assign_groups([fighter(pool[index], roles[pool[index]], 4) for index in cluster]):
+            result.append((sorted(group), 0))
+    return sorted(result)
+
+
+# Two waves of the same portal (one tile) and a hero of the level next to it: wave 1 brings 1 tank, 1 healer and
+# 5 fighters, wave 2 three fighters; the incomplete group of wave 1 takes nobody of wave 2 or of the level
+PORTAL = (10.0, 10.0)
+WAVE_ONE = [("A_T", TANK, PORTAL), ("A_H", HEALER, PORTAL)] + [("A_M%d" % i, MELEE, PORTAL) for i in range(5)]
+WAVE_TWO = [("B_M%d" % i, MELEE, PORTAL) for i in range(3)]
+LEVEL_HERO = [("L_M0", MELEE, (11.0, 10.0))]
+WAVES = {name: 1 for name, _, _ in WAVE_ONE}
+WAVES.update({name: 2 for name, _, _ in WAVE_TWO})
+check(form_other_groups(WAVE_ONE + WAVE_TWO + LEVEL_HERO, [], WAVES, NEAR) ==
+      [(["A_H", "A_M0", "A_M1", "A_M2", "A_T"], 1), (["A_M3", "A_M4"], 1), (["B_M0", "B_M1", "B_M2"], 2),
+       (["L_M0"], 0)], "H1: every wave forms its own groups of five 1-1-3, not mixed by distance")
+# A later wave at the same portal does not fill the incomplete group of an earlier wave
+LATER = [("C_T", TANK, PORTAL), ("C_M0", MELEE, PORTAL)]
+check(form_other_groups(LATER, [([("A_M3", MELEE, PORTAL), ("A_M4", MELEE, PORTAL)], 1)], {"C_T": 3, "C_M0": 3}, NEAR)
+      == [(["A_M3", "A_M4"], 1), (["C_M0", "C_T"], 3)], "H1: a later wave does not join an earlier wave's group")
+# Neutral creatures keep grouping by distance (N1): the old example
+check(form_other_groups([("N%d" % i, MELEE, position) for i, position in enumerate(NEUTRAL)], [], {}, NEAR) ==
+      [(["N0", "N2", "N3"], 0), (["N1", "N4"], 0)], "N1: neutral creatures still group by distance")
+check("std::map<std::pair<int32_t, uint32_t>, std::vector<Creature*> > waves;" in other_update and
+      "!creature->getSeat()->isRogueSeat()" in other_update and
+      "(group.mWaveId != waveId)" in other_update and "(group.mWaveId != 0)" in other_update and
+      "reused, waveId);" in other_update and "assignPool(it->first, false, 0, clusters, reused, 0);" in other_update,
+      "H1/N1: hero waves form their own groups; neutral creatures and heroes without wave group by distance")
+check("mWaveOf.erase(entry)" in other_update, "H1: the wave entry is dropped once the hero is grouped or gone")
+check("group.mWaveId = waveId;" in function(MANAGER, "size_t CombatGroupManager::addGroup("),
+      "H1: a new group keeps the wave it was formed of")
+register = function(MANAGER, "void CombatGroupManager::registerWave(")
+check("const uint32_t waveId = mNextWaveId++;" in register and "mWaveOf[name] = waveId;" in register,
+      "H1: one id per registered wave")
+check(read("source/rooms/RoomPortalWave.cpp").count("getCombatGroups().registerWave(waveNames);") == 1,
+      "H1: a portal wave is registered as one wave")
+check(read("source/gamemap/LevelScriptRunner.cpp").count("gameMap.getCombatGroups().registerWave(waveNames);") == 1,
+      "H1: a script spawn action is registered as one wave")
+save_writer = function(MANAGER, "void CombatGroupManager::exportToStream(")
+save_reader = function(MANAGER, "bool CombatGroupManager::importFromStream(")
+check('os << "\\t" << group.mWaveId;' in save_writer and "if(line >> waveId)" in save_reader and
+      "mNextWaveId = group.mWaveId + 1;" in save_reader and "AlarmQuietSeconds WaveId" in MANAGER,
+      "H1: the wave of a group is saved after the alarm fields (optional for older saves)")
 
 # ------------------------------------------------------------------------------------------------ G11 hand limit
 check("CombatGroup" not in HAND_LIMIT and "HandLimit" not in MANAGER, "G11: the hand limit rules stay as they are")

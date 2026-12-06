@@ -58,7 +58,8 @@ double CreatureSkillMark::getRangeMax(const Creature* creature, GameEntity* enti
     return getRangeOnCreature(creature, entityAttack, "Mark");
 }
 
-//! \brief Marks the attacked creature (and the enemies of EXTRA_TARGETS near it).
+//! \brief Marks the attacked creature (and the enemies of EXTRA_TARGETS near it). Every marked enemy gets the action
+//! aggro of the caster (A4).
 //! Plays the sound Combat/Mark at the tile of the marked target.
 bool CreatureSkillMark::tryUseFight(GameMap& gameMap, Creature* creature, float range,
     GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -74,6 +75,8 @@ bool CreatureSkillMark::tryUseFight(GameMap& gameMap, Creature* creature, float 
         CreatureEffectMark* effect = new CreatureEffectMark(getEffectDuration(), mValue, focusSeat);
         tagEffect(effect);
         target->addCreatureEffect(effect);
+        // A4: marking is an action of the caster against the target
+        target->addActionAggro(*creature);
     }
     SoundEvents::fireAtTile(*attackedTile, "Combat/Mark");
     return true;

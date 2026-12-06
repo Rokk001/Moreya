@@ -936,12 +936,18 @@ public:
     //! \brief Server: an action of the creature on the ally (a heal, a shield, a strengthening, a self buff) adds the
     //! amount of aggro for this creature on the list of every enemy in the fight (getEnemiesInFight).
     void addAggroOnEnemiesInFight(const Creature& ally, double amount);
-    //! \brief Server: the enemy creatures in the fight of this creature and the ally: living, not knocked out enemies
-    //! on the map that see this creature or the ally, or that have the ally on their aggro list.
+    //! \brief Server: the enemy creatures in the fight of this creature and the ally (combat system A3, K-D4): living,
+    //! not knocked out enemies on the map that are engaged with the side of the caster, that is the caster, the ally
+    //! and every member of their groups: the enemy has one of them on its aggro list or as its current target, sees
+    //! one of them (the sight of the whole group, as at the end of a fight), or is on the aggro list of one of them.
     std::vector<Creature*> getEnemiesInFight(const Creature& ally) const;
-    //! \brief Server: the flat aggro of an action without an amount (AggroPerAction) on the lists of the enemies in the
-    //! fight; called after a support skill of the creature was used.
+    //! \brief Server: the flat aggro of an action without an amount (AggroPerAction) once on the list of every enemy in
+    //! the fight of the creature and of every ally its support skill protected or strengthened
+    //! (noteSupportActionAlly); called after a support skill of the creature was used. Forgets the noted allies.
     void addSupportActionAggro();
+    //! \brief Server: a support skill of the creature put a shield, a heal over time or a strengthening on the ally; the
+    //! enemies in the fight of that ally get the action aggro too (addSupportActionAggro).
+    void noteSupportActionAlly(const Creature& ally);
     //! \brief Server: a heal of the caster on this creature. When canCrit is true the heal rolls the critical chance of
     //! the caster and a critical heal is multiplied by CritDamageMultiplier; the hit points healed generate heal aggro
     //! for the caster on the lists of the enemies in the fight. Without a caster (a keeper spell, a potion) it is a
@@ -2970,6 +2976,9 @@ private:
     bool mIncomingCritical = false;
     //! \brief True when the last hit was blocked completely by the BLOCK property of the creature
     bool mSkillBlockedHit = false;
+    //! \brief Server, transient: the allies the support skill used now protected or strengthened (names; read and
+    //! cleared by addSupportActionAggro)
+    std::vector<std::string> mSupportActionAllies;
 
     //! \brief Server: drops the entry of this creature on the aggro list of every creature (knocked out or dead).
     void removeFromAggroLists();

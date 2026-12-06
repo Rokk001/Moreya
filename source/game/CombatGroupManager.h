@@ -45,8 +45,8 @@ enum class GroupAlarm : uint32_t
 };
 
 //! \brief One permanent group of five (combat system G1): the group of a keeper's fighters, a group of five of a raid
-//! group, or a group of heroes or neutral creatures that stand near each other. Members are kept by creature name so
-//! that the group can be saved and loaded one to one.
+//! group, the group of a hero wave (H1), or a group of heroes or neutral creatures that stand near each other. Members
+//! are kept by creature name so that the group can be saved and loaded one to one.
 struct CombatGroup
 {
     //! \brief Creates an empty keeper group that faces +x, neither retreats nor has an alarm and has no chosen leader.
@@ -98,6 +98,9 @@ struct CombatGroup
     double mAlarmQuietSeconds;
     //! \brief Transient: the member the keeper possesses, empty for none (A10, set at every update).
     std::string mPossessed;
+    //! \brief The hero wave (one portal wave or one script spawn action, H1) the group was formed of, 0 for every
+    //! other group. A group of a wave is filled only with creatures of its own wave, never by distance.
+    uint32_t mWaveId;
 };
 
 //! \brief The registered raid member: its raid group and the fixed skill template it follows.
@@ -138,9 +141,9 @@ struct AlarmRunner
 //! \brief Server side. The permanent groups of five of every faction in every mode (combat system G1-G11, H1, H2, N1):
 //! the keepers' groups (automatic or manual per keeper seat), the groups of five of the raid groups (raid registry: which
 //! creature belongs to which raid group, its named leader and fixed skill templates, set by the level data and the level
-//! script), the groups of heroes and of neutral creatures that stand near each other, the leader, the formation, the
-//! retreat, the alarm (alarm trap or guard room) that makes the keepers' groups gather and search the enemy, and the
-//! commands of the keeper's group window. Every member chooses its target itself by its own aggro list (Creature,
+//! script), the groups of five of every hero wave (H1), the groups of heroes and of neutral creatures that stand near
+//! each other, the leader, the formation, the retreat, the alarm (alarm trap or guard room) that makes the keepers'
+//! groups gather and search the enemy, and the commands of the keeper's group window. Every member chooses its target itself by its own aggro list (Creature,
 //! AggroRules). Workers and the Shadow Lord (a lone fighter, K-D18) are in no group.
 class CombatGroupManager
 {
@@ -174,6 +177,12 @@ public:
 
     //! \brief Returns the raid group of a registered raid member, 0 for any other creature.
     uint32_t getRaidGroupId(const std::string& creatureName) const;
+
+    //! \brief Registers the creatures spawned together by one hero portal wave or one level script spawn action as
+    //! one hero wave (H1, K-D17): heroes of a wave form their own groups of five, 1-1-3 as far as the wave allows
+    //! (K-D23), and are not mixed by distance with other waves or groups. Creatures of a keeper's seat or of the
+    //! neutral seat (N1: grouped by distance) are ignored when the groups are formed.
+    void registerWave(const std::vector<std::string>& creatureNames);
 
     //! \brief Returns the named leader of a raid group, empty when it has none.
     std::string getRaidLeaderName(uint32_t raidGroupId) const;
@@ -330,16 +339,18 @@ private:
     //! \brief Optimizes the groups of every keeper's seat in automatic mode (G2-G4); in manual mode nothing changes (G5).
     void updateKeeperGroups(const std::vector<Creature*>& creatures);
 
-    //! \brief Puts the heroes and neutral creatures that are in no group yet into groups with those standing near them
-    //! (H1, N1).
+    //! \brief Puts the heroes of a registered wave that are in no group yet into the groups of five of their wave
+    //! (H1), and the other heroes and the neutral creatures that are in no group yet into groups with those standing
+    //! near them (N1).
     void updateOtherGroups(const std::vector<Creature*>& creatures);
 
     //! \brief Fills groups from a pool: the pool's creatures and the members of the given incomplete groups are
     //! assigned anew (CombatGroupRules::assignGroups per cluster); the groups keep their ids where they continue.
     //! \param clusters The pool split into clusters, each assigned on its own.
     //! \param reused The indices in mGroups of the groups whose members are in the pool.
+    //! \param waveId The hero wave of the pool (H1), 0 for none; new groups get it.
     void assignPool(int32_t seatId, bool isRaid, uint32_t raidGroupId,
-        const std::vector<std::vector<Creature*> >& clusters, const std::vector<size_t>& reused);
+        const std::vector<std::vector<Creature*> >& clusters, const std::vector<size_t>& reused, uint32_t waveId);
 
     //! \brief Ends the alarm runners that cannot run on, raises the alarm of a runner that reached its guard room and
     //! chooses a new runner per keeper's seat that has a guard room (G7a).
@@ -359,6 +370,10 @@ private:
     //! \brief Chooses the gathering tile of the retreat of a raid group: towards the Moreya gate (Q20.3), the gate tile
     //! or a walkable tile next to it that the leader can reach. False when there is none.
     bool findRaidRetreatTile(Creature& leader, int32_t& x, int32_t& y) const;
+
+    //! \brief Collects the creatures of the group into members; false when one of them does not stand on the map
+    //! (such a group is not assigned anew).
+    bool collectStandingMembers(const CombatGroup& group, std::vector<Creature*>& members) const;
 
     //! \brief A walkable tile at or around the given position, nullptr when there is none.
     Tile* findStandingTile(double x, double y) const;
@@ -386,8 +401,8 @@ private:
     //! \brief Returns the group with that id, nullptr when there is none.
     CombatGroup* findGroup(uint32_t groupId);
 
-    //! \brief Creates a group with the next id and returns its index in mGroups.
-    size_t addGroup(int32_t seatId, bool isRaid, uint32_t raidGroupId);
+    //! \brief Creates a group with the next id (of the hero wave waveId, 0 for none) and returns its index in mGroups.
+    size_t addGroup(int32_t seatId, bool isRaid, uint32_t raidGroupId, uint32_t waveId);
 
     //! \brief Rebuilds the member index from the groups.
     void rebuildMemberIndex();
@@ -419,6 +434,11 @@ private:
     std::set<std::string> mDetachedRaidMembers;
     //! \brief Transient: the role lists of the config, read at every update.
     CombatGroupRules::RoleSettings mRoleSettings;
+    //! \brief The hero wave of every registered creature that is in no group yet (H1), by creature name; an entry
+    //! is dropped when the creature joins a group or leaves the map.
+    std::map<std::string, uint32_t> mWaveOf;
+    //! \brief The id the next registered wave gets (above every wave id of a group).
+    uint32_t mNextWaveId;
 };
 
 #endif // COMBATGROUPMANAGER_H

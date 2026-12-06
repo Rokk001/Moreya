@@ -57,7 +57,7 @@ public:
     virtual const std::string& getEffectName() const override;
 
     //! \brief Takes as much of the damage as the shield still holds. A shield that is used up ends and heals the
-    //! creature by its heal on break.
+    //! creature by its heal on break, a heal of the caster when the shield names one (critical and heal aggro).
     //! \param creature The creature that carries the shield.
     //! \param damage The damage that reaches the creature.
     //! \param absorbed Receives the damage the shield took.
@@ -68,7 +68,13 @@ public:
     inline double getReflectShare() const
     { return mReflectShare; }
 
-    //! \brief Writes the remaining turns and hit points, the reflect share and the heal on break.
+    //! \brief Names the creature that cast the shield (empty for none): its heal on break can be critical and
+    //! generates its heal aggro.
+    inline void setCasterName(const std::string& casterName)
+    { mCasterName = casterName; }
+
+    //! \brief Writes the remaining turns and hit points, the reflect share, the heal on break and, when there is
+    //! one, the marker Caster with the caster.
     virtual void exportToStream(std::ostream& os) const override;
     //! \brief Reads what exportToStream wrote.
     virtual bool importFromStream(std::istream& is) override;
@@ -85,6 +91,8 @@ private:
     double mReflectShare;
     //! \brief Hit points healed when the shield breaks.
     double mHealOnBreak;
+    //! \brief Name of the creature that cast the shield, empty for none (older saves).
+    std::string mCasterName;
 };
 
 #endif // CREATUREEFFECTSHIELD_H

@@ -3888,9 +3888,10 @@ void Creature::doUpkeep()
     }
 
     // Rank properties of the passive skills that act every turn of a fight: REGEN heals the share of the maximum
-    // hit points (percent), DASH and CHASE give speed bursts. A held creature (Hold) stops walking.
+    // hit points (percent), DASH and CHASE give speed bursts. A held creature (Hold) stops walking. REGEN is a self
+    // heal of the creature: it can be critical and generates heal aggro like every other self heal (CR1, A4)
     if(hasSkillProperty("REGEN") && isActionInList(CreatureActionType::fight) && isHurt())
-        heal(getMaxHp() * getSkillPropertyValue("REGEN", 0, 0.0) / 100.0);
+        healFromCreature(this, getMaxHp() * getSkillPropertyValue("REGEN", 0, 0.0) / 100.0, true);
     upkeepSkillMovement();
     if(isRooted() && isMoving())
         clearDestinations(EntityAnimation::idle_anim, true, true);
@@ -6336,7 +6337,8 @@ Creature* Creature::findWeakestHurtAlly(double range, double belowShare) const
     return weakest;
 }
 
-//! \brief Puts the absorb shield (and the defence of DEFENSE) of the skill on the target.
+//! \brief Puts the absorb shield (and the defence of DEFENSE) of the skill on the target; the shield names this
+//! creature as the caster of its heal on break, and the target is noted for the action aggro of the cast.
 void Creature::giveSkillShield(Creature& target, const CreatureSkill& skill, double percent, double duration)
 {
     const double absorb = percent / 100.0 * getHealBase();
@@ -6345,7 +6347,11 @@ void Creature::giveSkillShield(Creature& target, const CreatureSkill& skill, dou
         healOnBreak);
     if(skill.isTreeSkill())
         shield->setSourceId(skill.getTreeSkillId());
+    // The heal on break is a heal of this creature: it can be critical and generates heal aggro (CR1, A3)
+    shield->setCasterName(getName());
     target.addCreatureEffect(shield);
+    // A3: the enemies in the fight of the shielded ally get the action aggro of the cast too
+    noteSupportActionAlly(target);
 
     if(skill.hasProperty("DEFENSE"))
     {
@@ -6363,7 +6369,7 @@ void Creature::giveSkillShield(Creature& target, const CreatureSkill& skill, dou
     }
 }
 
-//! \brief Puts the heal over time of the skill on the target.
+//! \brief Puts the heal over time of the skill on the target; the target is noted for the action aggro of the cast.
 void Creature::giveSkillHealOverTime(Creature& target, const CreatureSkill& skill, double percent, double duration)
 {
     const double turns = std::max(1.0, duration);
@@ -6384,6 +6390,8 @@ void Creature::giveSkillHealOverTime(Creature& target, const CreatureSkill& skil
     if(skill.isTreeSkill())
         effect->setSourceId(skill.getTreeSkillId());
     target.addCreatureEffect(effect);
+    // A3: the enemies in the fight of the healed ally get the action aggro of the cast too
+    noteSupportActionAlly(target);
 
     if(skill.hasProperty("CLEANSE") || skill.hasProperty("CLEANSE_ALL"))
         target.cleanseDamageOverTime(skill.hasProperty("CLEANSE_ALL"));
@@ -6677,38 +6685,109 @@ void Creature::addAggroOnEnemiesInFight(const Creature& ally, double amount)
         enemy->addAggro(*this, amount);
 }
 
-//! \brief The living, not knocked out enemies on the map that see this creature or the ally, or that have the ally on
-//! their aggro list.
+//! \brief The living, not knocked out enemies on the map that are engaged with the side of the caster (this creature,
+//! the ally and the members of their groups): the enemy has a creature of the side on its aggro list or as its
+//! current target, sees one of them, is seen by one of them, or is on the aggro list of one of them.
 std::vector<Creature*> Creature::getEnemiesInFight(const Creature& ally) const
 {
     std::vector<Creature*> enemies;
     if(!getIsOnServerMap() || (getSeat() == nullptr))
         return enemies;
 
-    const GameEntity* self = this;
-    const GameEntity* allyEntity = &ally;
+    // The side of the caster: the fight of a group is one fight (its end looks at the sight of the whole group)
+    std::set<std::string> sideNames;
+    sideNames.insert(getName());
+    sideNames.insert(ally.getName());
+    const CombatGroupManager& groups = getGameMap()->getCombatGroups();
+    const CombatGroup* ownGroup = groups.getGroupOf(getName());
+    if(ownGroup != nullptr)
+        sideNames.insert(ownGroup->mMembers.begin(), ownGroup->mMembers.end());
+    const CombatGroup* allyGroup = groups.getGroupOf(ally.getName());
+    if(allyGroup != nullptr)
+        sideNames.insert(allyGroup->mMembers.begin(), allyGroup->mMembers.end());
+
+    // What the side does: whom it sees and whom it has on its aggro lists
     const std::vector<Creature*>& creatures = getGameMap()->getCreatures();
+    std::set<const GameEntity*> sideEntities;
+    std::set<const GameEntity*> seenBySide;
+    std::set<std::string> onSideLists;
+    for(Creature* creature : creatures)
+    {
+        if((sideNames.count(creature->getName()) == 0) || (creature->getSeat() == nullptr) ||
+           !getSeat()->isAlliedSeat(creature->getSeat()))
+            continue;
+
+        sideEntities.insert(creature);
+        // The enemies it saw in its last upkeep (the const accessor, no new search)
+        const Creature* sideView = creature;
+        const std::vector<GameEntity*>& seen = sideView->getVisibleEnemyObjects();
+        seenBySide.insert(seen.begin(), seen.end());
+        const std::map<std::string, double>& list = creature->getAggroList();
+        for(std::map<std::string, double>::const_iterator it = list.begin(); it != list.end(); ++it)
+        {
+            if(it->second > 0.0)
+                onSideLists.insert(it->first);
+        }
+    }
+
     for(Creature* creature : creatures)
     {
         if((creature == this) || (creature == &ally) || !creature->isAlive() || creature->isKo() ||
            !creature->getIsOnMap() || (creature->getSeat() == nullptr) || getSeat()->isAlliedSeat(creature->getSeat()))
             continue;
 
-        // The enemies it saw in its last upkeep (the const accessor, no new search)
+        bool engaged = (onSideLists.count(creature->getName()) > 0) || (seenBySide.count(creature) > 0) ||
+            (sideNames.count(creature->getAggroTargetName()) > 0);
+        const std::map<std::string, double>& list = creature->getAggroList();
+        for(std::map<std::string, double>::const_iterator it = list.begin(); !engaged && (it != list.end()); ++it)
+        {
+            if((it->second > 0.0) && (sideNames.count(it->first) > 0))
+                engaged = true;
+        }
+        // The creatures of the side it saw in its last upkeep
         const Creature* enemyView = creature;
         const std::vector<GameEntity*>& seen = enemyView->getVisibleEnemyObjects();
-        const bool seesCaster = std::find(seen.begin(), seen.end(), self) != seen.end();
-        const bool seesAlly = std::find(seen.begin(), seen.end(), allyEntity) != seen.end();
-        if(seesCaster || seesAlly || (creature->getAggro(ally.getName()) > 0.0))
+        for(std::vector<GameEntity*>::const_iterator it = seen.begin(); !engaged && (it != seen.end()); ++it)
+        {
+            if(sideEntities.count(*it) > 0)
+                engaged = true;
+        }
+        if(engaged)
             enemies.push_back(creature);
     }
     return enemies;
 }
 
-//! \brief AggroPerAction for this creature on the lists of the enemies in its fight.
+//! \brief AggroPerAction for this creature once on the list of every enemy in its fight and in the fights of the
+//! allies its support skill protected or strengthened; the noted allies are forgotten.
 void Creature::addSupportActionAggro()
 {
-    addAggroOnEnemiesInFight(*this, AggroRules::actionAggro(false, getAggroSettings()));
+    std::vector<Creature*> enemies = getEnemiesInFight(*this);
+    for(const std::string& allyName : mSupportActionAllies)
+    {
+        const Creature* ally = getGameMap()->getCreature(allyName);
+        if((ally == nullptr) || (ally == this))
+            continue;
+
+        const std::vector<Creature*> allyEnemies = getEnemiesInFight(*ally);
+        for(Creature* enemy : allyEnemies)
+        {
+            if(std::find(enemies.begin(), enemies.end(), enemy) == enemies.end())
+                enemies.push_back(enemy);
+        }
+    }
+    mSupportActionAllies.clear();
+
+    const double amount = AggroRules::actionAggro(false, getAggroSettings());
+    for(Creature* enemy : enemies)
+        enemy->addAggro(*this, amount);
+}
+
+//! \brief Notes the ally once for the action aggro of the support skill used now.
+void Creature::noteSupportActionAlly(const Creature& ally)
+{
+    if(std::find(mSupportActionAllies.begin(), mSupportActionAllies.end(), ally.getName()) == mSupportActionAllies.end())
+        mSupportActionAllies.push_back(ally.getName());
 }
 
 //! \brief Rolls the critical heal of the caster, heals and gives the caster the heal aggro of the hit points healed.

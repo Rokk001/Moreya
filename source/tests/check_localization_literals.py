@@ -300,7 +300,7 @@ EXCEPTIONS = {
     ('source/game/CombatGroupManager.cpp', 'RaidGroup RaidGroupId LeaderName | RaidMember CreatureName RaidGroupId Template | NextGroupId Id | '): 'save',
     ('source/game/CombatGroupManager.cpp', 'Mode SeatId manual|automatic | AlarmRunner SeatId CreatureName RoomX RoomY EnemyX EnemyY | '): 'save',
     ('source/game/CombatGroupManager.cpp', 'RetreatY RetreatSeconds RetreatCooldown NbMembers Member... ChosenLeader Alarm GatherX GatherY SearchX SearchY '): 'save',
-    ('source/game/CombatGroupManager.cpp', 'AlarmSeconds AlarmQuietSeconds'): 'save',
+    ('source/game/CombatGroupManager.cpp', 'AlarmSeconds AlarmQuietSeconds WaveId'): 'save',
     ('source/game/RaidManager.cpp', 'CreatureName | Loot ItemBagName'): 'save',
     ('source/game/RaidManager.cpp', 'EscapeShare Share|- | Group RaidGroupId LeaderName|- | Member RaidGroupId ClassName Level Name|- Template|- | '): 'save',
     ('source/game/RaidManager.cpp', 'Gate X Y RotationDegrees | Seats RaidSeatId TargetSeatId | Countdown NormalSeconds|- HardSeconds|- '): 'save',

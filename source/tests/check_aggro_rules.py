@@ -232,8 +232,54 @@ heal_from = function(CREATURE, "double Creature::healFromCreature(")
 check("caster->addAggroOnEnemiesInFight(*this, AggroRules::healAggro(healed, critical, getAggroSettings()))" in heal_from,
       "A3: a heal adds the heal aggro of the caster on the lists of the enemies in the fight")
 in_fight = function(CREATURE, "std::vector<Creature*> Creature::getEnemiesInFight(")
-check("seesCaster || seesAlly" in in_fight and "creature->getAggro(ally.getName()) > 0.0" in in_fight,
-      "A3: the enemies in the fight see the caster or the ally, or have the ally on their list")
+check("groups.getGroupOf(getName())" in in_fight and "groups.getGroupOf(ally.getName())" in in_fight and
+      in_fight.count("sideNames.insert(") == 4, "A3: the side of the caster is the caster, the ally and their groups")
+check("onSideLists.count(creature->getName()) > 0" in in_fight and "seenBySide.count(creature) > 0" in in_fight and
+      "sideNames.count(creature->getAggroTargetName()) > 0" in in_fight and
+      "(it->second > 0.0) && (sideNames.count(it->first) > 0)" in in_fight and "sideEntities.count(*it) > 0" in in_fight,
+      "A3: an enemy is in the fight when it is engaged with any creature of the side (list, target, sight)")
+
+
+def enemies_in_fight(caster, ally, groups, enemies):
+    """Model of Creature::getEnemiesInFight: the side is the caster, the ally and the members of their groups; an
+    enemy is in the fight when it has a side creature on its list or as target, sees one, is seen by one, or is on the
+    list of one. groups: name -> members; enemies: name -> (list, target, sees, seen_by)."""
+    side = {caster, ally}
+    for name in (caster, ally):
+        side |= set(groups.get(name, []))
+    found = []
+    for name in sorted(enemies):
+        aggro_list, target, sees, seen_by = enemies[name]
+        if (any(entry in side and value > 0 for entry, value in aggro_list.items()) or target in side or
+                sees & side or seen_by & side):
+            found.append(name)
+    return found
+
+
+# The healer heals the rogue; the orc fights the tank of the healer's group and sees neither healer nor rogue, the
+# goblin is seen by the archer of the group, the troll fights another group, the bat has only the rogue on its list
+GROUP = ["Tank", "Healer", "Rogue", "Archer", "Mage"]
+FIGHT = {"Orc": ({"Tank": 300.0}, "Tank", set(), set()), "Goblin": ({}, "", set(), {"Archer"}),
+         "Troll": ({"Other": 50.0}, "Other", {"Other"}, set()), "Bat": ({"Rogue": 5.0}, "", set(), set())}
+check(enemies_in_fight("Healer", "Rogue", {m: GROUP for m in GROUP}, FIGHT) == ["Bat", "Goblin", "Orc"],
+      "A3: a heal reaches every enemy engaged with the group (Orc by the tank, Goblin by the archer's sight)")
+check(enemies_in_fight("Healer", "Rogue", {}, FIGHT) == ["Bat"],
+      "A3: without groups only the enemies of the caster and the ally")
+heal_allies = read("source/creatureskill/CreatureSkillDrainHealAllies.cpp")
+check("ally->healFromCreature(creature, share, true);" in heal_allies and "->heal(" not in heal_allies,
+      "A3/CR1: the ally heal of DRAIN_HEAL_ALLIES goes through the heal path with heal aggro")
+# Shields and strengthenings: the protected ally is noted, its enemies get the action aggro too
+support_body = function(CREATURE, "void Creature::addSupportActionAggro()")
+check("getEnemiesInFight(*this)" in support_body and "getEnemiesInFight(*ally)" in support_body and
+      "mSupportActionAllies.clear();" in support_body and "enemy->addAggro(*this, amount);" in support_body,
+      "A3: a support cast gives the action aggro once to the enemies of the caster and of every protected ally")
+for name in ("void Creature::giveSkillShield(", "void Creature::giveSkillHealOverTime("):
+    check("noteSupportActionAlly(target);" in function(CREATURE, name), "A3: " + name.split("::")[1] + " notes the ally")
+NOTED = {"source/creatureskill/CreatureSkillBuffAllyDefense.cpp": "creature->noteSupportActionAlly(*target);",
+         "source/creatureskill/CreatureSkillAuraAlly.cpp": "creature->noteSupportActionAlly(*ally);",
+         "source/creatureskill/CreatureSkillAuraAllyDefense.cpp": "creature->noteSupportActionAlly(*ally);"}
+for path, statement in NOTED.items():
+    check(read(path).count(statement) == 1, "A3: " + path + " notes every strengthened ally")
 for path in ("source/creatureskill/CreatureSkillHealAlly.cpp", "source/creatureskill/CreatureSkillHealArea.cpp",
              "source/creatureskill/CreatureSkillHealInstant.cpp"):
     text = read(path)
@@ -279,6 +325,28 @@ check("defendedShooter->addActionAggro(*target);" in MISSILE, "A4: an avoided sh
 check(action_aggro(False) == 10.0, "A4: an action without amount gives AggroPerAction")
 check("melee->tryUseFight(" in function(CREATURE, "void Creature::skillMeleeBlow("),
       "A4: the counter blow is a melee blow (damage aggro)")
+# Every combat skill without damage is an action with aggro on the list of each enemy it affects (K-D19)
+ACTION_SKILLS = {"Weak": ("target->addActionAggro(*creature);", 1), "Slow": ("target->addActionAggro(*creature);", 1),
+                 "Hold": ("target->addActionAggro(*creature);", 1), "Mark": ("target->addActionAggro(*creature);", 1),
+                 "Freeze": ("attackedCreature->addActionAggro(*creature);", 1)}
+for kind, (statement, count) in ACTION_SKILLS.items():
+    body = function(read("source/creatureskill/CreatureSkill" + kind + ".cpp"), "::tryUseFight(")
+    check(body.count(statement) == count and "addCreatureEffect(" in body[:body.index(statement)],
+          "A4: " + kind + " adds the action aggro to every enemy it affects")
+whirl = function(WHIRLWIND, "::tryUseFight(")
+check(whirl.count("addActionAggro(*creature);") == 2 and
+      whirl.index("attackedCreature->addActionAggro(*creature);") < whirl.index("attackedCreature->loseSkillFightTarget();")
+      and whirl.index("enemy->addActionAggro(*creature);") < whirl.index("enemy->loseSkillFightTarget();"),
+      "A4/A9: every pushed enemy gets the action aggro before LOSE_TARGET drops its current target")
+check('healFromCreature(this, getMaxHp() * getSkillPropertyValue("REGEN", 0, 0.0) / 100.0, true);' in upkeep and
+      'heal(getMaxHp() * getSkillPropertyValue("REGEN"' not in upkeep.replace("healFromCreature(this, ", ""),
+      "A4/CR1: the REGEN self heal of the tank generates heal aggro and can be critical")
+# A Weak on 3 enemies (SPREAD) puts AggroPerAction on each of the 3 lists
+weak_targets = [Fighter(name, "blue", "melee") for name in ("Orc", "Troll", "Goblin")]
+mage = Fighter("Mage", "red", "ranged")
+for weak_target in weak_targets:
+    weak_target.add(mage, action_aggro(False))
+check([t.aggro for t in weak_targets] == [{"Mage": 10.0}] * 3, "A4: a Weak with SPREAD gives 10 aggro on 3 lists")
 # No general tank factor: the role is not read by the aggro amounts
 for name in ("double damageAggro(", "double healAggro(", "double actionAggro("):
     check("Role" not in function(RULES, name), "A4: no tank factor in " + name)
@@ -437,6 +505,26 @@ heals = [100.0 * (2.0 if generator.uniform(0.0, 100.0) < chance else 1.0) for _ 
 check(any(h == 200.0 for h in heals) and any(h == 100.0 for h in heals), "CR1: critical heals over many casts")
 check("critical = caster->rollCritical();" in heal_from and "getCritDamageMultiplier()" in heal_from,
       "CR1: a heal rolls the critical chance of the caster and uses the critical multiplier")
+# CR1: the drain heals, the ally heal of DRAIN_HEAL_ALLIES, REGEN and the heal on break of a shield can be critical;
+# the damage of DRAIN and DRAIN_HEAL_ALLIES rolls the critical chance like every other damage (a block is not critical)
+DRAIN = read("source/creatureskill/CreatureSkillDrain.cpp")
+check("creature->healFromCreature(creature, damageDone, true);" in DRAIN and "creature->heal(" not in DRAIN,
+      "CR1: the drain heal of the caster can be critical")
+for text, target, path in ((DRAIN, "attackedCreature", "Drain"), (heal_allies, "target", "DrainHealAllies")):
+    body = function(text, "::tryUseFight(")
+    check("bool critical = creature->rollCritical();" in body and "drained *= ItemEffects::criticalMultiplier(*creature);"
+          in body and target + "->markIncomingCritical();" in body and
+          body.index(target + "->markIncomingCritical();") < body.index(target + "->takeDamage(") <
+          body.index("if(" + target + "->consumeSkillBlocked())") and
+          target + "->fireCriticalSpell(creature->getName());" in body,
+          "CR1/A5: the damage of " + path + " can be critical (aggro, block, display)")
+SHIELD = read("source/creatureeffect/CreatureEffectShield.cpp")
+check("creature.healFromCreature(caster, mHealOnBreak, true);" in SHIELD and "creature.heal(" not in SHIELD,
+      "CR1: the heal on break of a shield is a heal of its caster")
+check('os << "\\tCaster\\t" << mCasterName;' in SHIELD and 'readOptionalMarker(is, "Caster")' in SHIELD,
+      "CR1: the caster of a shield is saved (optional for older saves)")
+check("shield->setCasterName(getName());" in function(CREATURE, "void Creature::giveSkillShield("),
+      "CR1: the shield names its caster")
 # CR2: a block stops the whole hit and is never critical
 check("if(target->consumeSkillBlocked())\n            critical = false;" in MELEE, "CR2: a blocked blow is not critical")
 check("consumeSkillBlocked())\n        critical = false;" in MISSILE, "CR2: a blocked shot is not critical")

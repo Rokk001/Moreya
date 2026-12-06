@@ -73,6 +73,7 @@ bool CreatureSkillFreeze::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Freezes the attacked creature (not one that is immune to control), with the LONGER and SHATTER properties.
+//! The frozen creature gets the action aggro of the caster (A4).
 //! Plays the sound Combat/FreezeHit at the frozen target.
 bool CreatureSkillFreeze::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -93,6 +94,8 @@ bool CreatureSkillFreeze::tryUseFight(GameMap& gameMap, Creature* creature, floa
     const double duration = mEffectDuration * getPropertyValue("LONGER", 0, 1.0);
     CreatureEffectFrozen* effect = new CreatureEffectFrozen(duration);
     attackedCreature->addCreatureEffect(effect);
+    // A4: freezing is an action of the caster against the target
+    attackedCreature->addActionAggro(*creature);
     if(hasProperty("SHATTER"))
     {
         CreatureEffectMark* shatter = new CreatureEffectMark(duration, getPropertyValue("SHATTER", 0, 1.0), -1);
