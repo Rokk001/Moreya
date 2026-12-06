@@ -44,11 +44,18 @@ for folder in ("config", "materials/scripts", "source/render", "source/entities"
 tile = (root / "source/entities/Tile.cpp").read_text(encoding="utf-8")
 check("DIG_MARK_COLOUR(0.65f, 0.45f, 1.0f, 0.5f)" in tile, "the dig mark colour changed")
 
-# The single earth texture is dark.
+# The single earth texture is dark. It lies in the terrain package of the content repository; without the content it
+# is not checked.
 try:
     from PIL import Image, ImageStat
-    mean = ImageStat.Stat(Image.open(root / "materials/textures/Dirt.png").convert("L")).mean[0]
-    check(mean < 45, "Dirt.png is not dark: mean luminance %.1f" % mean)
+    dirt = content_packages.data_file(root, "materials/textures/Dirt.png")
+    if dirt is None and not content_packages.has_content(root):
+        content_packages.unchecked("check_dark_earth_only", ["materials/textures/Dirt.png"])
+    else:
+        check(dirt is not None, "Dirt.png is missing")
+        if dirt is not None:
+            mean = ImageStat.Stat(Image.open(dirt).convert("L")).mean[0]
+            check(mean < 45, "Dirt.png is not dark: mean luminance %.1f" % mean)
 except ImportError:
     pass
 
