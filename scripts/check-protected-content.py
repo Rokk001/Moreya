@@ -65,10 +65,6 @@ BLOCKED_PREFIXES = []
 # packages: the public package of wing 1 lies in levels/campaign/wing1/ (definition, licence and its 4 levels);
 # the packages of wings 2 to 6 are not part of this repository, so their former files are no longer allowed here.
 CAMPAIGN_ALLOW_LIST = [
-    "levels/campaign/Bonus1.level",
-    "levels/campaign/Campaign1.level",
-    "levels/campaign/Campaign2.level",
-    "levels/campaign/Campaign3.level",
     "levels/campaign/Dunmarrow.level",
     "levels/campaign/Wolfscar.level",
     "levels/campaign/Thornreach.level",
@@ -647,7 +643,7 @@ def self_test():
                             "binary content", terms, False)
         one_commit_scenario("ref name", {"a.txt": "fine\n"}, "clean change", terms, True,
                             "ref name", "refs/heads/feature/zzterm-x")
-        one_commit_scenario("allowed level", {"levels/campaign/Campaign1.level": "ok\n"},
+        one_commit_scenario("allowed level", {"levels/campaign/Dunmarrow.level": "ok\n"},
                             "allowed level", terms, False)
         one_commit_scenario("campaign", {"levels/campaign/Other.level": "x\n"},
                             "other level", terms, True, "allow list")

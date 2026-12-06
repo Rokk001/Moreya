@@ -7,8 +7,8 @@ Requirements checked (each reported on its own, expected values are fixed):
       MapHandler::USER_MAP_EXTENSION, which is ".mmap") before it tests whether the file exists (static)
   D3  writeGameMapToFile writes the [Scripts] section the loader reads: the entries live in the GameMap, the loader
       fills them and skips comment lines, the section is written between [HerbBundles] and the level script, and
-      ScriptEntry::format / ScriptEntry::parse (the production header) round-trip the [Scripts] lines of the
-      TestLegacy level (static for the wiring, compiled probe for the line format)
+      ScriptEntry::format / ScriptEntry::parse (the production header) round-trip the fixed [Scripts] section of
+      this check (static for the wiring, compiled probe for the line format)
   D4  the saved time limit is not rebased: a game goes on from its saved turn and the editor level restarts, so
       the limit written by the production block of writeGameMapToFile must stay the one in memory
       (compiled probe on the production block and on LevelScript.cpp)
@@ -131,8 +131,10 @@ check('[Scripts]' in writer and '[/Scripts]' in writer and 'getScriptEntries()' 
 check(before(writer, '[/HerbBundles]', '[Scripts]') and before(writer, '[/Scripts]', 'getLevelScript().isEmpty()'),
       'D3 [Scripts] is written after [HerbBundles] and before the level script, where the loader reads it')
 
-legacy = (repo / 'levels/skirmish/TestLegacy.level').read_text(encoding='utf-8', errors='replace')
-script_lines = legacy.split('[Scripts]', 1)[1].split('[/Scripts]', 1)[0].splitlines()
+# A fixed [Scripts] section with a comment line, blank lines and two entries (no level of the repository carries a
+# [Scripts] section since the maps of the first game were deleted)
+SCRIPTS_SECTION = '[Scripts]\n#EventName  Script  Trigger\n\nClockTick hello3.py 0 10\nClockTick hello4.py 0 15\n\t\n[/Scripts]\n'
+script_lines = SCRIPTS_SECTION.split('[Scripts]', 1)[1].split('[/Scripts]', 1)[0].splitlines()
 cpp_lines = ',\n'.join('"%s"' % l.replace('\\', '\\\\').replace('"', '\\"').replace('\t', '\\t') for l in script_lines)
 D3_PROBE = r'''
 #include "gamemap/ScriptEntry.h"
@@ -174,10 +176,10 @@ int main()
 ok, output = run_probe('d3', D3_PROBE)
 check(ok and 'entries=2' in output and 'entry ClockTick hello3.py 0 10' in output
       and 'entry ClockTick hello4.py 0 15' in output and 'comment=0' in output and 'blank=0' in output,
-      'D3 the [Scripts] lines of TestLegacy round-trip through ScriptEntry (expected 2 entries); got: ' + output[:300])
+      'D3 the fixed [Scripts] lines round-trip through ScriptEntry (expected 2 entries); got: ' + output[:300])
 
 # The production [Scripts] loader block (readGameMapFromFile) and writer block (writeGameMapToFile), compiled together:
-# the section of TestLegacy is read, written, and read again
+# the fixed section is read, written, and read again
 loader_block = function(loader, 'if(nextParam == "[Scripts]")')
 writer_block = function(writer, 'if(!gameMap.getScriptEntries().empty())')
 section_text = '[Scripts]\n' + '\n'.join(script_lines) + '\n[/Scripts]\n'
@@ -271,7 +273,7 @@ D3B_PROBE = D3B_HEAD + loader_block + D3B_MID + writer_block + D3B_MAIN + cpp_se
 ok, output = run_probe('d3b', D3B_PROBE)
 check(ok and 'first=2 second=2 same=1 registered=2' in output and 'entry ClockTick hello3.py 0 10' in output
       and 'entry ClockTick hello4.py 0 15' in output,
-      'D3 the production loader and writer blocks carry the 2 TestLegacy [Scripts] entries through write and read-back; got: '
+      'D3 the production loader and writer blocks carry the 2 fixed [Scripts] entries through write and read-back; got: '
       + output[:400])
 
 # ---------------------------------------------------------------- D4

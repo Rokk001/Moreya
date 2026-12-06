@@ -52,10 +52,10 @@ started = time.monotonic()
 failures = []
 
 WITH_CONTENT = content_packages.has_content(repo)
-# Number of shipped levels of the branch (32 skirmish, 9 multiplayer, 15 campaign), counted once
-ALL_LEVEL_COUNT = 56
-# Number of shipped levels of the public tree (19 skirmish, 9 multiplayer, 4 campaign), counted once
-PUBLIC_LEVEL_COUNT = 32
+# Number of shipped levels of the branch (24 skirmish, 2 multiplayer, 11 campaign), counted once
+ALL_LEVEL_COUNT = 37
+# Number of shipped levels of the public tree (11 skirmish, 2 multiplayer, 0 campaign), counted once
+PUBLIC_LEVEL_COUNT = 13
 EXPECTED_LEVEL_COUNT = ALL_LEVEL_COUNT if WITH_CONTENT else PUBLIC_LEVEL_COUNT
 if not WITH_CONTENT:
     content_packages.unchecked('check_official_level_protection',
@@ -575,23 +575,14 @@ for path in tracked:
 check(not mentions, 'P7 tracked texts (docs, README, layouts, ...) do not mention the hidden options: %s' % mentions)
 
 # ---------------------------------------------------------------- P8 hidden fixtures (static)
-# The maps of the first game that only checks use: kept in the repository, offered by no list of the game.
-# Fixed list, counted once: 8 skirmish, 9 multiplayer, 4 campaign = 21.
-HIDDEN_FIXTURES = [
-    'skirmish/DuelToDeath.level', 'skirmish/FallingKeeper.level', 'skirmish/ForgottenTreasures.level',
-    'skirmish/StoneKeep.level', 'skirmish/TestLegacy.level', 'skirmish/TestLegacyNoScripts.level',
-    'skirmish/TestSingleplayerSmall.level', 'skirmish/TestSingleplayerSmallEmpty.level',
-    'multiplayer/Angel.level', 'multiplayer/GreedOrMight.level', 'multiplayer/RuinsOfTheConfluent.level',
-    'multiplayer/ScreamInTheDark.level', 'multiplayer/TheBridge.level',
-    'multiplayer/TestMultiplayerSmallAlliance.level', 'multiplayer/TestMultiplayerSmallFreeForAll.level',
-    'multiplayer/aa.level', 'multiplayer/ab.level',
-    'campaign/Bonus1.level', 'campaign/Campaign1.level', 'campaign/Campaign2.level', 'campaign/Campaign3.level',
-]
-check(len(HIDDEN_FIXTURES) == 21, 'P8 the list of hidden fixtures has 21 entries')
+# The maps of the integration tests aa-* and ab-* that only checks use: kept in the repository, offered by no list
+# of the game; the maps of the first game are deleted. Fixed list, counted once: 2 multiplayer.
+HIDDEN_FIXTURES = ['multiplayer/aa.level', 'multiplayer/ab.level']
+check(len(HIDDEN_FIXTURES) == 2, 'P8 the list of hidden fixtures has 2 entries')
 check(all(key in expected_keys for key in HIDDEN_FIXTURES),
       'P8 every hidden fixture is still a shipped level of the repository')
 check(all(('"%s"' % key) in official_cpp_raw for key in HIDDEN_FIXTURES),
-      'P8 OfficialLevels.cpp names all 21 hidden fixtures')
+      'P8 OfficialLevels.cpp names both hidden fixtures')
 fill_hidden = function(maphandler, 'bool fillLevelFilesList(')
 check('isHiddenFixtureLevelPath(' in fill_hidden,
       'P8 fillLevelFilesList leaves the hidden fixtures out of the skirmish, multiplayer and editor load lists')

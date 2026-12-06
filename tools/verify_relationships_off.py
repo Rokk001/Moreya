@@ -11,7 +11,7 @@ Exit code 0: no relationship traces. 1: traces found or the state is empty. 2: t
 
 Usage:
     python tools/verify_relationships_off.py --exe CURRENT.exe
-        [--level levels/skirmish/DuelToDeath.level] [--seconds 60] [--seed 12345]
+        [--level levels/skirmish/TestRaid.level] [--seconds 60] [--seed 12345]
 """
 
 import argparse
@@ -72,7 +72,7 @@ def run(exe, level, seconds, seed):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--exe", required=True, help="current build (option switched off in the level)")
-    parser.add_argument("--level", default=os.path.join(REPO, "levels", "skirmish", "DuelToDeath.level"))
+    parser.add_argument("--level", default=os.path.join(REPO, "levels", "skirmish", "TestRaid.level"))
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--seed", type=int, default=12345)
     args = parser.parse_args()

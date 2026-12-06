@@ -390,7 +390,7 @@ BOOST_AUTO_TEST_CASE(test_unreadable_levels_have_no_preview)
 //! a preview with the shape of its map, every dungeon temple of the level shows on its own tiles in the temple
 //! colour of its seat (rooms of the rogue seat in red), and two levels give the same picture only when they share
 //! the same map: the same tiles and owners, with rooms that differ at most in a type of the same colour (fixed list
-//! of 9 pairs, counted once on this branch). The levels of the content packages are found through MOREYA_CONTENT_DIR;
+//! of 5 pairs, counted once on this branch). The levels of the content packages are found through MOREYA_CONTENT_DIR;
 //! without the content the levels of the public tree are checked.
 BOOST_AUTO_TEST_CASE(test_every_official_level_shows_its_own_map)
 {
@@ -401,20 +401,15 @@ BOOST_AUTO_TEST_CASE(test_every_official_level_shows_its_own_map)
     if(contentPackageFolders().empty())
         BOOST_CHECK_MESSAGE(!files.empty(), "content not present, not checked: the levels of the content packages");
     else
-        // 40 skirmish and 22 multiplayer levels were counted on this branch
-        BOOST_REQUIRE_GE(files.size(), 62u);
+        // 24 skirmish and 2 multiplayer levels were counted on this branch
+        BOOST_REQUIRE_GE(files.size(), 26u);
 
     std::set<std::pair<std::string, std::string>> sameMap;
-    sameMap.insert(std::make_pair("multiplayer/TestMultiplayerSmallAlliance.level",
-        "multiplayer/TestMultiplayerSmallFreeForAll.level"));
     sameMap.insert(std::make_pair("skirmish/Sandbox.level", "skirmish/SandboxEverything.level"));
     sameMap.insert(std::make_pair("skirmish/TestCleaning.level", "skirmish/TestTavern.level"));
     sameMap.insert(std::make_pair("skirmish/TestCleaning.level", "skirmish/TestTavernNone.level"));
     sameMap.insert(std::make_pair("skirmish/TestTavern.level", "skirmish/TestTavernNone.level"));
-    sameMap.insert(std::make_pair("skirmish/TestLegacy.level", "skirmish/TestLegacyNoScripts.level"));
     sameMap.insert(std::make_pair("skirmish/TestLevelScripting.level", "skirmish/TestRegionScripting.level"));
-    sameMap.insert(std::make_pair("skirmish/TestLevelScripting.level", "skirmish/TestSingleplayerSmallEmpty.level"));
-    sameMap.insert(std::make_pair("skirmish/TestRegionScripting.level", "skirmish/TestSingleplayerSmallEmpty.level"));
 
     LevelPreview::SeatColourFunction seatColour = levelSeatColour;
     std::map<std::string, std::vector<uint8_t>> pictures;

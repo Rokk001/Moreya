@@ -129,7 +129,10 @@ check([wing for _, wing, _, _ in public] == PUBLIC_WINGS, "the public tree must 
 public_entries = campaign_packages.entries(ROOT, with_content=False)
 check(len(public_entries) == PUBLIC_LEVEL_COUNT, "the public tree must hold %d campaign levels" % PUBLIC_LEVEL_COUNT)
 check(all(entry["_path"].is_file() for entry in public_entries), "every public package level file must exist")
-for folder in sorted((ROOT / campaign_packages.PUBLIC_FOLDER).iterdir()):
+# levels/campaign/ of the public tree may be missing altogether (it holds no level since the maps of the first game
+# were deleted)
+public_folder = ROOT / campaign_packages.PUBLIC_FOLDER
+for folder in sorted(public_folder.iterdir() if public_folder.is_dir() else []):
     if folder.is_dir():
         check((folder / campaign_packages.DEFINITION_FILE).is_file(), "%s is a folder without Package.cfg" % folder)
         package_files(folder)

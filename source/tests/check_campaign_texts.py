@@ -48,10 +48,11 @@ EXPECTED_PUBLIC_REFERENCES = {'Name': 32, 'Description': 32, 'message': 23, 'mai
 EXPECTED_CONTENT_REFERENCES = {'Name': 44, 'Description': 44, 'message': 542, 'mainobjectiveid': 111,
                                'objectiveid': 89, 'optionalobjectiveid': 31, 'conditionalobjectiveid': 1,
                                'objective': 3, 'hint': 6}
-#: Different keys of the areas "campaign." and "level." in each language (campaign 145, levels 942)
-EXPECTED_KEYS = 1087
+#: Different keys of the areas "campaign." and "level." in each language (campaign 145, levels 865; counted once after the
+#: texts of the deleted maps of the first game were removed)
+EXPECTED_KEYS = 1010
 #: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed
-ENGLISH_DIGEST = '9ac256c22118a01dda9510fbf0db65d586cfb4ac7d6e50f0f43b73e192d6d8d8'
+ENGLISH_DIGEST = 'a6f2de322135c7a2efa72f8b600dd26d45198a39c3e9c08d048a775213e57931'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')
 #: Prefix of the texts the campaign code shows itself (end message, missing wing, guild details; area of the world

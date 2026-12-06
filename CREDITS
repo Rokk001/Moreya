@@ -43,29 +43,6 @@ schemas/
 -> Imageset.xsd                        OD Team                 MIT                     CEGUI file based on the TaharezLook gui sample - http://cegui.org.uk
 
 
-=========================
-==   Levels: levels/   ==
-=========================
-
-Name                                   Author                  License                 Source URL
-------------------------------------------------------------------------------------------------------------------------
-multiplayer/
--> Angel.level                         OD Team                 GPLv3+
--> GreedOrMight.level                  OD Team                 GPLv3+
--> RuinsOfTheConfluent.level           OD Team                 GPLv3+
--> ScreamInTheDark.level               OD Team                 GPLv3+
--> TestMultiplayerSmallAlliance.level  OD Team                 GPLv3+
--> TheBridge.level                     OD Team                 GPLv3+
-
-skirmish/
--> DuelToDeath.level                   OD Team                 GPLv3+
--> FallingKeeper.level                 OD Team                 GPLv3+
--> ForgottenTreasures.level            OD Team                 GPLv3+
--> TestLegacy.level                    OD Team                 GPLv3+
--> TestSingleplayerSmall.level         OD Team                 GPLv3+
--> TestSingleplayerSmallEmpty.level    OD Team                 GPLv3+
-
-
 =================================================
 ==  Ogre material files & textures: materials/ ==
 =================================================
@@ -100,15 +77,6 @@ Name                                   Author                  License          
 gui/OD.looknfeel                       OD Team                 MIT                     CEGUI file based on the TaharezLook gui sample - http://cegui.org.uk
 gui/ODSkin.scheme                      OD Team                 MIT                     CEGUI file based on the TaharezLook gui sample - http://cegui.org.uk
 global_config/config.cfg               OD Team                 GPLv3+
-levels/multiplayer/aa.level            hwoarangmy              GPLv3+
-levels/multiplayer/ab.level            OD Team                 GPLv3+
-levels/multiplayer/TestMultiplayerSmallFreeForAll.level  OD Team  GPLv3+
-levels/skirmish/StoneKeep.level        Danimal                 GPLv3+
-levels/skirmish/TestLegacyNoScripts.level  Tomasz Luchowski    GPLv3+
-levels/campaign/Campaign1.level        hwoarangmy              GPLv3+                  levels/skirmish/FallingKeeper.level of the original project, renamed
-levels/campaign/Campaign2.level        hwoarangmy              GPLv3+                  levels/skirmish/ForgottenTreasures.level of the original project, renamed
-levels/campaign/Campaign3.level        hwoarangmy              GPLv3+                  levels/skirmish/DuelToDeath.level of the original project, renamed
-levels/campaign/Bonus1.level           hwoarangmy              GPLv3+                  levels/TestSingleplayerSmall.level of the original project, renamed
 materials/textures/undead_color.png    hwoarangmy              CC-BY-SA 3.0
 meta/gui/moreya.desktop                Pavel Rojtberg          GPLv3+                  Desktop entry of the original project, renamed and rewritten
 
@@ -132,3 +100,4 @@ Name                                   Author                  License          
 dist/hicolor/*/apps/moreya.*           Mario                   GPLv3+                  Moreya icon, AI-generated with Codex
 dist/moreya.ico                        Mario                   GPLv3+                  Moreya icon, AI-generated with Codex
 meta/gui/moreya.png, meta/gui/moreya.svg  Mario                GPLv3+                  Moreya icon, AI-generated with Codex
+levels/multiplayer/aa.level, levels/multiplayer/ab.level  Mario   GPLv3+                  maps of the integration tests aa-* and ab-*, AI-generated with Claude Code, written by a script (Moreya-Internal tools/content-split/original-replacement/make_test_maps.py)
