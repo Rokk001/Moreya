@@ -42,15 +42,15 @@ LANGUAGES = [
 
     ('it', 'Italiano', True),
 
-    ('ko', '한국어', False),
+    ('ko', '한국어', True),
 
-    ('tr', 'Türkçe', False),
+    ('tr', 'Türkçe', True),
 
-    ('hr', 'Hrvatski', False),
+    ('hr', 'Hrvatski', True),
 
-    ('cs', 'Čeština', False),
+    ('cs', 'Čeština', True),
 
-    ('uk', 'Українська', False),
+    ('uk', 'Українська', True),
 ]
 
 #: The own font file of the game (gui/fonts of the public tree)
