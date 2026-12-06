@@ -136,17 +136,16 @@ CombatGroupManager::CombatGroupManager(GameMap& gameMap) :
 {
 }
 
-//! \brief Forgets the raid registry, the groups, the aggro, the detached raid members and the transient state.
+//! \brief Forgets the raid registry, the groups, the detached raid members and the transient state.
 void CombatGroupManager::clear()
 {
     mRaidMembers.clear();
     mRaidLeaders.clear();
     mGroups.clear();
     mNextGroupId = 1;
-    mAggro.clear();
     mMemberGroup.clear();
     mPlaces.clear();
-    mAggroTargets.clear();
+    mMembersInFight.clear();
     mTemplateFailures.clear();
     mDetachedRaidMembers.clear();
 }
@@ -272,7 +271,7 @@ CombatGroup* CombatGroupManager::findGroup(uint32_t groupId)
     return nullptr;
 }
 
-//! \brief Indexes every member by its group and forgets the aggro of creatures that are no members anymore.
+//! \brief Indexes every member by its group.
 void CombatGroupManager::rebuildMemberIndex()
 {
     mMemberGroup.clear();
@@ -280,15 +279,6 @@ void CombatGroupManager::rebuildMemberIndex()
     {
         for(const std::string& member : group.mMembers)
             mMemberGroup[member] = group.mId;
-    }
-
-    std::map<std::string, GroupAggroEntry>::iterator it = mAggro.begin();
-    while(it != mAggro.end())
-    {
-        if(mMemberGroup.find(it->first) == mMemberGroup.end())
-            it = mAggro.erase(it);
-        else
-            ++it;
     }
 }
 
@@ -300,7 +290,25 @@ CombatGroupRules::Role CombatGroupManager::getRole(const Creature& creature) con
     if(definition == nullptr)
         return CombatGroupRules::Role::melee;
 
+    // Without a group the update does not run: the lists are read from the config (every creature needs its role
+    // for the switch share of its aggro)
+    if(mRoleSettings.mTankSkillGroups.empty() && mRoleSettings.mHealerSkillGroups.empty() &&
+       mRoleSettings.mSupporterSkillGroups.empty() && mRoleSettings.mRangedSkillGroups.empty())
+        return CombatGroupRules::roleOf(readRoleSettings(), definition->getSkillGroup());
+
     return CombatGroupRules::roleOf(mRoleSettings, definition->getSkillGroup());
+}
+
+//! \brief Reads GroupTankSkillGroups, GroupHealerSkillGroups, GroupSupporterSkillGroups and GroupRangedSkillGroups.
+CombatGroupRules::RoleSettings CombatGroupManager::readRoleSettings()
+{
+    ConfigManager& config = ConfigManager::getSingleton();
+    CombatGroupRules::RoleSettings settings;
+    settings.mTankSkillGroups = config.getGroupCombatConfigWords("GroupTankSkillGroups");
+    settings.mHealerSkillGroups = config.getGroupCombatConfigWords("GroupHealerSkillGroups");
+    settings.mSupporterSkillGroups = config.getGroupCombatConfigWords("GroupSupporterSkillGroups");
+    settings.mRangedSkillGroups = config.getGroupCombatConfigWords("GroupRangedSkillGroups");
+    return settings;
 }
 
 //! \brief Keeper seats: every seat except the neutral seat and the hero seats.
@@ -572,22 +580,7 @@ void CombatGroupManager::update()
     if(isEmpty())
         return;
 
-    ConfigManager& config = ConfigManager::getSingleton();
-    mRoleSettings.mTankSkillGroups = config.getGroupCombatConfigWords("GroupTankSkillGroups");
-    mRoleSettings.mHealerSkillGroups = config.getGroupCombatConfigWords("GroupHealerSkillGroups");
-    mRoleSettings.mSupporterSkillGroups = config.getGroupCombatConfigWords("GroupSupporterSkillGroups");
-    mRoleSettings.mRangedSkillGroups = config.getGroupCombatConfigWords("GroupRangedSkillGroups");
-
-    // The aggro of a hit fades after its turns
-    std::map<std::string, GroupAggroEntry>::iterator aggroIt = mAggro.begin();
-    while(aggroIt != mAggro.end())
-    {
-        --aggroIt->second.mTurnsLeft;
-        if(aggroIt->second.mTurnsLeft <= 0)
-            aggroIt = mAggro.erase(aggroIt);
-        else
-            ++aggroIt;
-    }
+    mRoleSettings = readRoleSettings();
 
     const std::vector<Creature*>& creatures = mGameMap.getCreatures();
     std::map<std::string, Creature*> byName;
@@ -629,14 +622,14 @@ void CombatGroupManager::update()
     rebuildMemberIndex();
 
     mPlaces.clear();
-    mAggroTargets.clear();
+    mMembersInFight.clear();
     for(CombatGroup& group : mGroups)
-        updateGroup(group, byName, creatures);
+        updateGroup(group, byName);
 }
 
-//! \brief Leader (G2), facing, shared target (G4), retreat (G7), formation places (G6) and aggro (G5) of one group.
-void CombatGroupManager::updateGroup(CombatGroup& group, const std::map<std::string, Creature*>& byName,
-    const std::vector<Creature*>& creatures)
+//! \brief Leader (G2), facing, retreat (G7), formation places (G6) and the fight state of one group. Every member
+//! chooses its target by its own aggro list; the group faces the enemy its leader attacks.
+void CombatGroupManager::updateGroup(CombatGroup& group, const std::map<std::string, Creature*>& byName)
 {
     std::vector<Creature*> present;
     for(const std::string& member : group.mMembers)
@@ -675,24 +668,29 @@ void CombatGroupManager::updateGroup(CombatGroup& group, const std::map<std::str
     }
     Tile* leaderTile = leader->getPositionTile();
 
-    // G4: the leader chooses the shared target among the enemies he sees, else among those a member sees
+    // The enemies the leader sees, else those a member sees
     std::vector<Creature*> enemies = visibleEnemyCreatures(*leader);
     for(size_t i = 0; enemies.empty() && (i < present.size()); ++i)
         enemies = visibleEnemyCreatures(*present[i]);
 
-    std::vector<CombatGroupRules::TargetCandidate> targets;
+    // While an enemy is in sight the fight of the group goes on: the aggro lists of its members stay
+    if(!enemies.empty())
+    {
+        for(Creature* member : present)
+            mMembersInFight.insert(member->getName());
+    }
+
+    // The enemy the leader attacks by his own aggro list, when it is in sight
     double enemyX = 0.0;
     double enemyY = 0.0;
+    Creature* targetCreature = nullptr;
     for(Creature* enemy : enemies)
     {
         Tile* enemyTile = enemy->getPositionTile();
-        CombatGroupRules::TargetCandidate target;
-        target.mName = enemy->getName();
-        target.mRole = getRole(*enemy);
-        target.mSquaredDistance = Pathfinding::squaredDistanceTile(*leaderTile, *enemyTile);
-        targets.push_back(target);
         enemyX += static_cast<double>(enemyTile->getX());
         enemyY += static_cast<double>(enemyTile->getY());
+        if(enemy->getName() == leader->getAggroTargetName())
+            targetCreature = enemy;
     }
     if(!enemies.empty())
     {
@@ -700,22 +698,26 @@ void CombatGroupManager::updateGroup(CombatGroup& group, const std::map<std::str
         enemyY /= static_cast<double>(enemies.size());
     }
 
-    const int32_t targetIndex = CombatGroupRules::chooseSharedTarget(targets, group.mTarget);
-    const std::string target = (targetIndex >= 0) ? targets[static_cast<size_t>(targetIndex)].mName : std::string();
+    const std::string target = (targetCreature != nullptr) ? targetCreature->getName() : std::string();
     if(target != group.mTarget)
     {
-        OD_LOG_INF("Combat group " + std::to_string(group.mId) + " targets " + nameOrDash(target));
+        OD_LOG_INF("Combat group " + std::to_string(group.mId) + " faces " + nameOrDash(target));
         group.mTarget = target;
     }
 
-    // The group faces its target, else the way its leader walks
+    // The group faces the enemy its leader attacks, else the enemies in sight, else the way its leader walks
     double facingX = 0.0;
     double facingY = 0.0;
-    if(targetIndex >= 0)
+    if(targetCreature != nullptr)
     {
-        Tile* targetTile = enemies[static_cast<size_t>(targetIndex)]->getPositionTile();
+        Tile* targetTile = targetCreature->getPositionTile();
         facingX = static_cast<double>(targetTile->getX() - leaderTile->getX());
         facingY = static_cast<double>(targetTile->getY() - leaderTile->getY());
+    }
+    else if(!enemies.empty())
+    {
+        facingX = enemyX - static_cast<double>(leaderTile->getX());
+        facingY = enemyY - static_cast<double>(leaderTile->getY());
     }
     else if(group.mLastLeaderX >= 0)
     {
@@ -825,47 +827,6 @@ void CombatGroupManager::updateGroup(CombatGroup& group, const std::map<std::str
 
             mPlaces[place.mName] = std::make_pair(placeTile->getX(), placeTile->getY());
         }
-    }
-
-    // G5: the enemy tanks draw the aggro of the members that they hit or that stand next to them
-    const int32_t adjacentTiles = static_cast<int32_t>(groupConfig("GroupAggroAdjacentTiles"));
-    std::vector<Creature*> enemyTanks;
-    for(Creature* creature : creatures)
-    {
-        if(!creature->isAlive() || creature->isKo() || !creature->getIsOnMap() ||
-           (creature->getPositionTile() == nullptr) || !areEnemies(*leader, *creature))
-            continue;
-
-        if(getRole(*creature) == CombatGroupRules::Role::tank)
-            enemyTanks.push_back(creature);
-    }
-    for(Creature* member : present)
-    {
-        std::string attackingTank;
-        std::map<std::string, GroupAggroEntry>::const_iterator aggro = mAggro.find(member->getName());
-        if(aggro != mAggro.end())
-        {
-            std::map<std::string, Creature*>::const_iterator tank = byName.find(aggro->second.mTank);
-            if((tank != byName.end()) && tank->second->isAlive() && !tank->second->isKo() &&
-               tank->second->getIsOnMap() && areEnemies(*member, *tank->second))
-                attackingTank = aggro->second.mTank;
-        }
-
-        std::vector<CombatGroupRules::AggroCandidate> nearTanks;
-        for(Creature* tank : enemyTanks)
-        {
-            if(!areEnemies(*member, *tank))
-                continue;
-
-            CombatGroupRules::AggroCandidate candidate;
-            candidate.mName = tank->getName();
-            candidate.mDistance = tileDistance(*member->getPositionTile(), *tank->getPositionTile());
-            nearTanks.push_back(candidate);
-        }
-
-        const std::string aggroTank = CombatGroupRules::chooseAggroTank(attackingTank, nearTanks, adjacentTiles);
-        if(!aggroTank.empty())
-            mAggroTargets[member->getName()] = aggroTank;
     }
 }
 
@@ -1004,48 +965,10 @@ Tile* CombatGroupManager::findStandingTile(double x, double y) const
     return nullptr;
 }
 
-//! \brief Remembers the enemy tank that hit a member (the hit itself was already dealt).
-void CombatGroupManager::notifyAttacked(Creature& victim, Creature& attacker)
+//! \brief True while the creature is a member of a group with an enemy in sight.
+bool CombatGroupManager::isInFight(const std::string& creatureName) const
 {
-    if(mMemberGroup.empty() || (&victim == &attacker) || !isGroupMember(victim.getName()))
-        return;
-
-    if(!areEnemies(victim, attacker) || (getRole(attacker) != CombatGroupRules::Role::tank))
-        return;
-
-    GroupAggroEntry& entry = mAggro[victim.getName()];
-    entry.mTank = attacker.getName();
-    entry.mTurnsLeft = static_cast<int64_t>(std::ceil(groupConfig("GroupAggroMemorySeconds") * ODApplication::turnsPerSecond));
-}
-
-//! \brief The aggro tank first (G5), else the shared target (G4); only a living, attackable enemy.
-GameEntity* CombatGroupManager::getFightTarget(Creature& creature) const
-{
-    if(mMemberGroup.empty())
-        return nullptr;
-
-    const CombatGroup* group = getGroupOf(creature.getName());
-    if((group == nullptr) || group->mRetreating)
-        return nullptr;
-
-    std::string targetName = group->mTarget;
-    std::map<std::string, std::string>::const_iterator aggro = mAggroTargets.find(creature.getName());
-    if(aggro != mAggroTargets.end())
-        targetName = aggro->second;
-
-    if(targetName.empty())
-        return nullptr;
-
-    Creature* target = mGameMap.getCreature(targetName);
-    if((target == nullptr) || !target->isAlive() || target->isKo() || !target->getIsOnMap() ||
-       !areEnemies(creature, *target))
-        return nullptr;
-
-    Tile* targetTile = target->getPositionTile();
-    if((targetTile == nullptr) || !target->isAttackable(targetTile, creature.getSeat()))
-        return nullptr;
-
-    return target;
+    return mMembersInFight.find(creatureName) != mMembersInFight.end();
 }
 
 //! \brief True while the group of the creature retreats.
@@ -1110,10 +1033,11 @@ std::string CombatGroupManager::getStreamFormat()
 {
     return "RaidGroup RaidGroupId LeaderName | RaidMember CreatureName RaidGroupId Template | NextGroupId Id | "
         "Group Id IsRaid SeatId RaidGroupId Leader Target FacingX FacingY LastLeaderX LastLeaderY Retreating RetreatX "
-        "RetreatY RetreatSeconds RetreatCooldown NbMembers Member... | Aggro CreatureName TankName TurnsLeft";
+        "RetreatY RetreatSeconds RetreatCooldown NbMembers Member...";
 }
 
-//! \brief Writes the raid registry, and in a saved game the groups and the aggro, as tab separated lines.
+//! \brief Writes the raid registry, and in a saved game the groups, as tab separated lines. The aggro lists are
+//! saved with every creature.
 void CombatGroupManager::exportToStream(std::ostream& os, bool isGameSave) const
 {
     if(isEmpty())
@@ -1143,16 +1067,14 @@ void CombatGroupManager::exportToStream(std::ostream& os, bool isGameSave) const
                 os << "\t" << member;
             os << "\n";
         }
-
-        for(std::map<std::string, GroupAggroEntry>::const_iterator it = mAggro.begin(); it != mAggro.end(); ++it)
-            os << "Aggro\t" << it->first << "\t" << it->second.mTank << "\t" << it->second.mTurnsLeft << "\n";
     }
 
     os << "[/CombatGroups]\n";
     os.precision(oldPrecision);
 }
 
-//! \brief Reads the lines written by exportToStream; an unknown or broken line refuses the section.
+//! \brief Reads the lines written by exportToStream; an unknown or broken line refuses the section. The Aggro lines of
+//! older saves (the aggro of the enemy tanks, replaced by the aggro list of every creature) are read and dropped.
 bool CombatGroupManager::importFromStream(std::istream& is)
 {
     std::string token;
@@ -1247,13 +1169,13 @@ bool CombatGroupManager::importFromStream(std::istream& is)
         if(token == "Aggro")
         {
             std::string name;
-            GroupAggroEntry entry;
-            if(!(line >> name >> entry.mTank >> entry.mTurnsLeft))
+            std::string tank;
+            int64_t turnsLeft = 0;
+            if(!(line >> name >> tank >> turnsLeft))
             {
                 OD_LOG_ERR("Invalid Aggro line=" + rest);
                 return false;
             }
-            mAggro[name] = entry;
             continue;
         }
 

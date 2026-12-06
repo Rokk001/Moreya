@@ -211,14 +211,23 @@ bool CreatureSkillMeleeFight::tryUseFight(GameMap& gameMap, Creature* creature, 
     double retaliationPercent = 0.0;
     if(attackedObject->getObjectType() == GameEntityType::creature)
     {
-        const Creature* target = static_cast<const Creature*>(attackedObject);
+        Creature* target = static_cast<Creature*>(attackedObject);
         retaliationPercent = target->getItemEffect("Spiked") + target->getItemEffect("Spikes");
+        // A critical blow generates the critical aggro on the list of the target
+        if(critical)
+            target->markIncomingCritical();
     }
     const double damageDone = attackedObject->takeDamage(creature, creatureDamage,
         phyAtk, magAtk, eleAtk, attackedTile, ko);
     if(attackedObject->getObjectType() == GameEntityType::creature)
     {
         Creature* target = static_cast<Creature*>(attackedObject);
+        // A blow blocked completely by the BLOCK of the target is never critical
+        if(target->consumeSkillBlocked())
+            critical = false;
+        // A dodge, parry or shield block of the target is an action of it: its aggro goes on the list of the attacker
+        if(!missed && defence != DefenceChance::none)
+            creature->addActionAggro(*target);
         if(!missed && defence == DefenceChance::none)
             ItemEffects::onHit(*creature, *target, damageDone, true, retaliationPercent);
         // The rank properties that act after the blow: dodges, parry and counter, critical hits, the armed strike

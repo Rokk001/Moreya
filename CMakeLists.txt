@@ -475,6 +475,7 @@ set(OD_SOURCEFILES
 	${SRC}/eventsystem/EventHandler.cpp		
 	${SRC}/eventsystem/Subject.cpp		
 	
+    ${SRC}/game/AggroRules.cpp
     ${SRC}/game/Campaign.cpp
     ${SRC}/game/CampaignPackages.cpp
     ${SRC}/game/CampaignWorld.cpp

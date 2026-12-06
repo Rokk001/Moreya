@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Non-compiling check of the wiring of the shared group combat (raid plan R1: G1 forming, workers, AI keepers, no
-groups without a raid, fixed templates of raid members, saving and loading, config keys V1/C5).
+groups without a raid, fixed templates of raid members, saving and loading, config keys V1/C5). The [GroupCombat] block
+also holds the aggro values of every creature (combat system V1; their rules are checked by check_aggro_rules.py).
 
 A Python model written from the rules computes fixed scenarios (forming on approach, the seats that form, the round
 trip of a running group fight through the [CombatGroups] section) and the C++ sources are checked for the statements
@@ -65,7 +66,10 @@ CONFIG_MANAGER = read("source/utils/ConfigManager.cpp")
 CMAKE = read("CMakeLists.txt")
 
 # ------------------------------------------------------------------------------------------------ V1 / C5 config
-# The keys of the [GroupCombat] block counted once for this branch: value and whether the simulation still sets it
+# The keys of the [GroupCombat] block counted once for this branch: value and whether the simulation still sets it.
+# The tank aggro keys GroupAggroAdjacentTiles and GroupAggroMemorySeconds are gone with the tank aggro (raid plan G5,
+# replaced by the aggro list of every creature); the Aggro keys are that list's values (first estimates of the campaign
+# world simulation, the switch shares the owner's), read by Creature.
 EXPECTED_KEYS = {
     "GroupFormingDistance": ("20", False),
     "GroupDissolveDistance": ("24", False),
@@ -73,8 +77,6 @@ EXPECTED_KEYS = {
     "GroupRetreatMaxSeconds": ("30", False),
     "GroupRetreatCooldownSeconds": ("30", False),
     "GroupGatherRadius": ("3", False),
-    "GroupAggroAdjacentTiles": ("1", False),
-    "GroupAggroMemorySeconds": ("3", False),
     "GroupFormationRowSpacing": ("1", False),
     "GroupFormationRowWidth": ("6", False),
     "GroupFormationTolerance": ("2", False),
@@ -82,6 +84,14 @@ EXPECTED_KEYS = {
     "GroupHealerSkillGroups": ("healer", False),
     "GroupSupporterSkillGroups": ("supporter", False),
     "GroupRangedSkillGroups": ("marksman mage", False),
+    "AggroPerDamage": ("1", False),
+    "AggroPerHeal": ("0.5", False),
+    "AggroCriticalFactor": ("2", False),
+    "AggroTauntBonus": ("1000", False),
+    "AggroPerAction": ("10", False),
+    "AggroSwitchShareMelee": ("1.1", False),
+    "AggroSwitchShareRanged": ("1.3", False),
+    "AggroFightEndSeconds": ("10", False),
 }
 PLACEHOLDER = "PLACEHOLDER: set by simulation R3"
 
@@ -106,7 +116,8 @@ else:
                                                              "of config/global.cfg"])
 
 read_keys = set(re.findall(r'groupConfig\("(\w+)"\)', MANAGER)) | \
-    set(re.findall(r'getGroupCombatConfigWords\("(\w+)"\)', MANAGER))
+    set(re.findall(r'getGroupCombatConfigWords\("(\w+)"\)', MANAGER)) | \
+    set(re.findall(r'getGroupCombatConfigDouble\("(\w+)"\)', CREATURE))
 check(read_keys == set(EXPECTED_KEYS), "V1: the code reads exactly the configured keys " + repr(sorted(read_keys)))
 # No fixed number in the code of the manager: only 0, 1, -1 (no value) and 17 (digits of a saved double)
 CODE_ONLY = re.sub(r'"[^"\n]*"', '""', re.sub(r"//[^\n]*", "", re.sub(r"/\*.*?\*/", "", MANAGER, flags=re.S)))
@@ -198,8 +209,10 @@ check("GroupDissolveDistance" in ended and "mMembers.empty()" in ended, "G1: gro
 update = function(MANAGER, "void CombatGroupManager::update()")
 check(re.search(r"\{\s*if\(isEmpty\(\)\)\s*return;", update) is not None, "C8: without a raid update does nothing")
 check("raid[it->second.mRaidGroupId].push_back(creature);" in update, "C8: the raid comes only from the registry")
-check("mMemberGroup.empty()" in function(MANAGER, "void CombatGroupManager::notifyAttacked("), "C8: no aggro")
-check("mMemberGroup.empty()" in function(MANAGER, "GameEntity* CombatGroupManager::getFightTarget("), "C8: no target")
+# The manager gives no aggro and no target: the aggro list of every creature works with and without groups
+check("notifyAttacked" not in MANAGER and "getFightTarget" not in MANAGER, "C8: no aggro and no target from the groups")
+check("mMembersInFight.find(creatureName) != mMembersInFight.end()" in
+      function(MANAGER, "bool CombatGroupManager::isInFight("), "C8: without groups no creature is in a group fight")
 handle_group = function(CREATURE, "void Creature::handleCombatGroup()")
 check(handle_group.index("isGroupMember(getName())") < handle_group.index("clearActionQueue();"),
       "C8: a creature in no group keeps its actions")
@@ -294,10 +307,11 @@ for assignment in ("group.mIsRaid = (isRaid != 0);", "group.mRetreating = (retre
 for writer, reader in (('os << "RaidGroup\\t" << it->first << "\\t" << nameOrDash(it->second)', "line >> raidGroupId >> leader"),
                        ('os << "RaidMember\\t" << it->first << "\\t" << it->second.mRaidGroupId << "\\t" << nameOrDash(it->second.mTemplate)',
                         "line >> name >> raidGroupId >> templateName"),
-                       ('os << "NextGroupId\\t" << mNextGroupId', "line >> nextId"),
-                       ('os << "Aggro\\t" << it->first << "\\t" << it->second.mTank << "\\t" << it->second.mTurnsLeft',
-                        "line >> name >> entry.mTank >> entry.mTurnsLeft")):
+                       ('os << "NextGroupId\\t" << mNextGroupId', "line >> nextId")):
     check(writer in export and reader in load, "C3: line written and read alike: " + reader)
+# The Aggro lines of the tank aggro are no longer written; an older save that has them still loads and drops them
+check('"Aggro' not in export and 'if(token == "Aggro")' in load and "line >> name >> tank >> turnsLeft" in load,
+      "C3: the Aggro lines of older saves are read and dropped")
 check("if(isGameSave)" in export and export.index("RaidMember") < export.index("if(isGameSave)"),
       "C3: the raid registry is level data, the running state is written in saved games")
 check("os.precision(17)" in export, "C3: the numbers are saved with all their digits")
@@ -329,15 +343,13 @@ def export_model(state):
                                 str(g["last"][0]), str(g["last"][1]), "1" if g["retreating"] else "0",
                                 str(g["retreat"][0]), str(g["retreat"][1]), repr(g["seconds"]), repr(g["cooldown"]),
                                 str(len(g["members"]))] + g["members"]))
-    for name, (tank, turns) in sorted(state["aggro"].items()):
-        lines.append("Aggro\t%s\t%s\t%d" % (name, tank, turns))
     lines.append("[/CombatGroups]")
     return "\n".join(lines) + "\n"
 
 
 def import_model(text):
-    """Model of importFromStream."""
-    state = {"leaders": {}, "members": {}, "next": 1, "groups": [], "aggro": {}}
+    """Model of importFromStream: the Aggro lines of older saves are read and dropped."""
+    state = {"leaders": {}, "members": {}, "next": 1, "groups": []}
     for line in text.splitlines()[1:]:
         f = line.split()
         if f[0] == "[/CombatGroups]":
@@ -357,7 +369,8 @@ def import_model(text):
                                     "retreating": f[11] != "0", "retreat": (int(f[12]), int(f[13])),
                                     "seconds": float(f[14]), "cooldown": float(f[15]), "members": f[17:17 + count]})
         elif f[0] == "Aggro":
-            state["aggro"][f[1]] = (f[2], int(f[3]))
+            if len(f) != 4:
+                raise AssertionError("invalid Aggro line")
     raise AssertionError("no end tag")
 
 
@@ -374,9 +387,10 @@ RUNNING = {
          "last": (30, 20), "retreating": True, "retreat": (22, 20), "seconds": 3.5714285714285716, "cooldown": 0.0,
          "members": ["Orc4", "Troll3", "Wizard9"]},
     ],
-    "aggro": {"Orc4": ("Castellan", 6)},
 }
 check(import_model(export_model(RUNNING)) == RUNNING, "C3: a running group fight is saved and loaded one to one")
+OLDER = export_model(RUNNING).replace("[/CombatGroups]", "Aggro\tOrc4\tCastellan\t6\n[/CombatGroups]")
+check(import_model(OLDER) == RUNNING, "C3: an older save with an Aggro line loads and drops it")
 
 elapsed = time.perf_counter() - START
 print('ODP_TEST_PHASE {"name":"wiring","seconds":%.3f}' % elapsed)

@@ -30,23 +30,6 @@ bool contains(const std::vector<std::string>& words, const std::string& word)
     return std::find(words.begin(), words.end(), word) != words.end();
 }
 
-//! \brief Priority of a target for the shared target: 0 for a healer, 1 for every other role.
-int32_t targetPriority(Role role)
-{
-    return (role == Role::healer) ? 0 : 1;
-}
-
-//! \brief True when the first target candidate is better than the second: higher priority, then nearer to the
-//! leader, then the first name.
-bool isBetterTarget(const TargetCandidate& first, const TargetCandidate& second)
-{
-    if(targetPriority(first.mRole) != targetPriority(second.mRole))
-        return targetPriority(first.mRole) < targetPriority(second.mRole);
-    if(first.mSquaredDistance != second.mSquaredDistance)
-        return first.mSquaredDistance < second.mSquaredDistance;
-    return first.mName < second.mName;
-}
-
 //! \brief True when the first leader candidate leads before the second: higher level, then more experience, then the
 //! first name.
 bool leadsBefore(const LeaderCandidate& first, const LeaderCandidate& second)
@@ -130,50 +113,6 @@ int32_t chooseLeader(const std::vector<LeaderCandidate>& candidates, const std::
             best = static_cast<int32_t>(i);
     }
     return best;
-}
-
-//! \brief Picks the healers first, then the nearest enemy; keeps the current target while it is as good in priority.
-int32_t chooseSharedTarget(const std::vector<TargetCandidate>& candidates, const std::string& currentTarget)
-{
-    int32_t best = -1;
-    int32_t current = -1;
-    for(size_t i = 0; i < candidates.size(); ++i)
-    {
-        if(candidates[i].mName == currentTarget)
-            current = static_cast<int32_t>(i);
-        if((best < 0) || isBetterTarget(candidates[i], candidates[static_cast<size_t>(best)]))
-            best = static_cast<int32_t>(i);
-    }
-
-    if((current >= 0) && (best >= 0) &&
-       (targetPriority(candidates[static_cast<size_t>(current)].mRole) ==
-        targetPriority(candidates[static_cast<size_t>(best)].mRole)))
-        return current;
-
-    return best;
-}
-
-//! \brief The tank that hit the member first, else the nearest enemy tank next to the member.
-std::string chooseAggroTank(const std::string& attackingTank, const std::vector<AggroCandidate>& nearTanks,
-    int32_t adjacentTiles)
-{
-    if(!attackingTank.empty())
-        return attackingTank;
-
-    const AggroCandidate* best = nullptr;
-    for(const AggroCandidate& candidate : nearTanks)
-    {
-        if(candidate.mDistance > adjacentTiles)
-            continue;
-        if((best == nullptr) || (candidate.mDistance < best->mDistance) ||
-           ((candidate.mDistance == best->mDistance) && (candidate.mName < best->mName)))
-            best = &candidate;
-    }
-
-    if(best == nullptr)
-        return std::string();
-
-    return best->mName;
 }
 
 //! \brief Puts the roles one behind the other, each role in rows of rowWidth places centred behind the leader.

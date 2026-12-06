@@ -909,8 +909,54 @@ public:
     //! \brief Moves the target the tiles away from the creature (towards it when towards is true) until something
     //! blocks the way; the Brace effect of the target shortens it. Returns false when there is no direction.
     bool pushSkillTarget(Creature& target, double tiles, bool towards);
-    //! \brief The creature gives up the fight it runs now (LOSE_TARGET).
+    //! \brief The creature gives up the fight it runs now (LOSE_TARGET); the enemy it attacked drops to 0 on its aggro
+    //! list, the other entries stay.
     void loseSkillFightTarget();
+
+    //! \brief Server: the enemy creature source generated the amount of aggro against this creature; it is added to
+    //! the entry of source on the aggro list. Nothing for an allied or the own creature, for a source that is knocked
+    //! out or dead, or for an amount of 0 or less.
+    void addAggro(const Creature& source, double amount);
+    //! \brief Server: the enemy creature source acted against this creature without an amount (it blocked, parried or
+    //! dodged a blow or shot of this creature): AggroPerAction on the entry of source.
+    void addActionAggro(const Creature& source);
+    //! \brief Returns the aggro of the named enemy on the aggro list, 0 when it has no entry.
+    double getAggro(const std::string& creatureName) const;
+    //! \brief Returns the aggro list: the enemy creatures that generated aggro against this creature, by name.
+    inline const std::map<std::string, double>& getAggroList() const
+    { return mAggroList; }
+    //! \brief Returns the name of the enemy the creature attacks by its aggro list, empty when there is none.
+    inline const std::string& getAggroTargetName() const
+    { return mAggroTargetName; }
+    //! \brief Drops the whole aggro list to 0 (the fight is over).
+    void clearAggroList();
+    //! \brief Server: the tank taunts this creature; its entry gets the taunt aggro (AggroRules::tauntAggro), so that
+    //! it leads the list right after the taunt.
+    void addTauntAggro(const Creature& tank);
+    //! \brief Server: an action of the creature on the ally (a heal, a shield, a strengthening, a self buff) adds the
+    //! amount of aggro for this creature on the list of every enemy in the fight (getEnemiesInFight).
+    void addAggroOnEnemiesInFight(const Creature& ally, double amount);
+    //! \brief Server: the enemy creatures in the fight of this creature and the ally: living, not knocked out enemies
+    //! on the map that see this creature or the ally, or that have the ally on their aggro list.
+    std::vector<Creature*> getEnemiesInFight(const Creature& ally) const;
+    //! \brief Server: the flat aggro of an action without an amount (AggroPerAction) on the lists of the enemies in the
+    //! fight; called after a support skill of the creature was used.
+    void addSupportActionAggro();
+    //! \brief Server: a heal of the caster on this creature. When canCrit is true the heal rolls the critical chance of
+    //! the caster and a critical heal is multiplied by CritDamageMultiplier; the hit points healed generate heal aggro
+    //! for the caster on the lists of the enemies in the fight. Without a caster (a keeper spell, a potion) it is a
+    //! plain heal without critical and without aggro.
+    //! \return The hit points healed.
+    double healFromCreature(Creature* caster, double amount, bool canCrit);
+    //! \brief Server: the next damage this creature takes is a critical hit (its aggro gets AggroCriticalFactor). Set by
+    //! the code that rolled the critical hit right before takeDamage, which consumes it.
+    void markIncomingCritical();
+    //! \brief Server: true when the last hit the creature took was blocked completely by its BLOCK property; resets the
+    //! mark. A blocked hit is never critical.
+    bool consumeSkillBlocked();
+    //! \brief True when the creature fights at range (its role is a ranged fighter, a caster or a healer): it switches
+    //! its target at AggroSwitchShareRanged instead of AggroSwitchShareMelee.
+    bool isRangedAttacker() const;
     //! \brief DODGE_AREA of the creature: rolls the melee dodge against an area skill; true when it dodged.
     bool rollAreaDodge() const;
     //! \brief Lets the creature flee from the source for the turns (FEAR); nothing while it is immune to control.
@@ -2924,6 +2970,24 @@ private:
     bool mSkillCriticalBlocked = false;
     //! \brief True while the target choice looks at the taunting or marked creature only
     bool mSearchingForcedTarget = false;
+    //! \brief The aggro list: the aggro every enemy creature generated against this creature, by name (saved)
+    std::map<std::string, double> mAggroList;
+    //! \brief The enemy the creature attacks by its aggro list, empty when none (saved; the switch share compares
+    //! with it)
+    std::string mAggroTargetName;
+    //! \brief Seconds without an enemy in sight of the creature or of its group (saved; the fight ends at
+    //! AggroFightEndSeconds)
+    double mAggroQuietSeconds = 0.0;
+    //! \brief True when the next damage the creature takes is a critical hit (set right before takeDamage)
+    bool mIncomingCritical = false;
+    //! \brief True when the last hit was blocked completely by the BLOCK property of the creature
+    bool mSkillBlockedHit = false;
+
+    //! \brief Server: drops the entry of this creature on the aggro list of every creature (knocked out or dead).
+    void removeFromAggroLists();
+    //! \brief Server, once per turn: counts the seconds without an enemy in sight of the creature or of its group and
+    //! drops the aggro list to 0 when they reach AggroFightEndSeconds.
+    void upkeepAggro();
 
     //! \brief Applies the role skill rules to damage the creature is about to take: the damage factors of the
     //! effects, the block, the absorb shields with their reflect, the rescue from a deadly blow and the heals that

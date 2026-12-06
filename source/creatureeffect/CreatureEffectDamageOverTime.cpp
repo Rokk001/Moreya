@@ -19,6 +19,7 @@
 
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
+#include "entities/ItemEffects.h"
 #include "gamemap/GameMap.h"
 #include "sound/SoundEvents.h"
 
@@ -56,17 +57,21 @@ const std::string& CreatureEffectDamageOverTime::getEffectName() const
     return CreatureEffectDamageOverTimeName;
 }
 
-//! \brief Copies kind, damage, attacker, heal factor, source and remaining turns for another creature.
+//! \brief Copies kind, damage, attacker, heal factor, critical rule, source and remaining turns for another
+//! creature.
 CreatureEffectDamageOverTime* CreatureEffectDamageOverTime::copyForSpread(double spreadRadius) const
 {
     CreatureEffectDamageOverTime* copy = new CreatureEffectDamageOverTime(mNbTurnsEffect, mKind, mDamagePerTurn,
         mAttackerName, mHealFactor, spreadRadius, getParticleEffectScript());
     copy->setSourceId(getSourceId());
+    copy->setCanCrit(mCanCrit);
     return copy;
 }
 
 //! \brief Deals the damage of the turn (only the active fraction in the last turn); tells the attacker of a kill. Every
-//! turn plays the tick sound of the kind (bleeding, poison, burning or curse) at the creature.
+//! turn plays the tick sound of the kind (bleeding, poison, burning or curse) at the creature. Every tick can be
+//! critical by the rule of the other damage (the critical chance of the attacker, the critical multiplier), unless the
+//! skill that put it on cannot be critical at its rank.
 void CreatureEffectDamageOverTime::applyEffect(Creature& creature)
 {
     if(!creature.isAlive() || creature.getPositionTile() == nullptr)
@@ -82,13 +87,21 @@ void CreatureEffectDamageOverTime::applyEffect(Creature& creature)
         SoundEvents::fireAtCreature(creature, "Combat/CurseTick");
 
     Creature* attacker = mAttackerName.empty() ? nullptr : creature.getGameMap()->getCreature(mAttackerName);
-    creature.takeDamage(attacker, mDamagePerTurn * getTurnFraction(), 0.0, 0.0, 0.0, creature.getPositionTile(),
-        false);
+    double damage = mDamagePerTurn * getTurnFraction();
+    const bool critical = mCanCrit && (attacker != nullptr) && creature.getIsOnServerMap() && attacker->rollCritical();
+    if(critical)
+    {
+        damage *= ItemEffects::criticalMultiplier(*attacker);
+        creature.markIncomingCritical();
+    }
+    creature.takeDamage(attacker, damage, 0.0, 0.0, 0.0, creature.getPositionTile(), false);
+    if(critical)
+        creature.fireCriticalSpell(attacker->getName());
     if(!creature.isAlive() && attacker != nullptr)
         attacker->onSkillDamageOverTimeKill();
 }
 
-//! \brief Writes the remaining turns and every part of the effect.
+//! \brief Writes the remaining turns and every part of the effect; NoCrit when the ticks can never be critical.
 void CreatureEffectDamageOverTime::exportToStream(std::ostream& os) const
 {
     CreatureEffect::exportToStream(os);
@@ -97,9 +110,11 @@ void CreatureEffectDamageOverTime::exportToStream(std::ostream& os) const
     os << "\t" << (mAttackerName.empty() ? "none" : mAttackerName);
     os << "\t" << mHealFactor;
     os << "\t" << mSpreadRadius;
+    if(!mCanCrit)
+        os << "\tNoCrit";
 }
 
-//! \brief Reads what exportToStream wrote.
+//! \brief Reads what exportToStream wrote (older saves lack the NoCrit marker).
 bool CreatureEffectDamageOverTime::importFromStream(std::istream& is)
 {
     if(!CreatureEffect::importFromStream(is))
@@ -110,5 +125,6 @@ bool CreatureEffectDamageOverTime::importFromStream(std::istream& is)
         mKind.clear();
     if(mAttackerName == "none")
         mAttackerName.clear();
+    mCanCrit = !readOptionalMarker(is, "NoCrit");
     return true;
 }

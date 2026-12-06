@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Non-compiling check of the rules of the shared group combat (raid plan R1: G2 leader, G3 roles, G4 shared target,
-G5 aggro, G6 formation, G7 retreat).
+"""Non-compiling check of the rules of the shared group combat (raid plan R1: G2 leader, G3 roles, G6 formation, G7
+retreat). The shared target (raid plan G4) and the aggro of the enemy tanks (raid plan G5) are replaced by the aggro list
+of every creature (combat system A1-A9, checked by check_aggro_rules.py); this check makes sure that neither of them
+chooses a target any more.
 
 Every rule is checked twice: a Python model written from the rule computes fixed scenarios whose expected results are
 written in this file, and the C++ source of source/game/CombatGroupRules.cpp and of the engine side
@@ -172,78 +174,27 @@ check("chooseLeader(candidates, namedLeader)" in update_group and "getRaidLeader
       "G2: the leader is chosen at every update among the present members (immediate succession)")
 check("member->getLevel()" in update_group and "member->getExp()" in update_group, "G2: level and experience")
 
-# ------------------------------------------------------------------------------------------------ G4 shared target
-
-
-def choose_target(candidates, current):
-    """Model of CombatGroupRules::chooseSharedTarget on (name, role, squared distance) tuples."""
-    def key(candidate):
-        return (0 if candidate[1] == HEALER else 1, candidate[2], candidate[0])
-    if not candidates:
-        return None
-    best = min(candidates, key=key)
-    for candidate in candidates:
-        if candidate[0] == current and key(candidate)[0] == key(best)[0]:
-            return candidate[0]
-    return best[0]
-
-
-enemies = [("Knight1", TANK, 4), ("Wizard1", RANGED, 9), ("Priest1", HEALER, 64), ("Elf1", RANGED, 1)]
-check(choose_target(enemies, "") == "Priest1", "G4: the leader chooses the enemy healer first, even far away")
-check(choose_target([e for e in enemies if e[1] != HEALER], "") == "Elf1", "G4: without healer the nearest enemy")
-check(choose_target([e for e in enemies if e[1] != HEALER], "Wizard1") == "Wizard1",
-      "G4: the current target of the same priority is kept")
-check(choose_target(enemies, "Wizard1") == "Priest1", "G4: a healer in sight replaces a non-healer target")
-check(choose_target([], "Wizard1") is None, "G4: no enemy, no target")
-
-target_body = function(RULES, "int32_t chooseSharedTarget(")
-check("isBetterTarget" in target_body and "targetPriority" in target_body, "G4: priority and distance decide")
-check("return (role == Role::healer) ? 0 : 1;" in RULES, "G4: healers have the first priority")
-check("visibleEnemyCreatures(*leader)" in update_group, "G4: the leader chooses among the enemies he sees")
-
-# ------------------------------------------------------------------------------------------------ G5 aggro
-
-
-def choose_aggro(attacking, near, adjacent):
-    """Model of CombatGroupRules::chooseAggroTank on (name, distance) tuples."""
-    if attacking:
-        return attacking
-    close = sorted((d, n) for n, d in near if d <= adjacent)
-    return close[0][1] if close else ""
-
-
-if CONTENT:
-    ADJACENT = int(float(group_block_words("GroupAggroAdjacentTiles")[0]))
-    check(ADJACENT == 1, "G5: next to a tank means the eight neighbour tiles (GroupAggroAdjacentTiles 1)")
-    check(choose_aggro("Guard1", [("Guard2", 1)], ADJACENT) == "Guard1", "G5: the tank that hit the member wins")
-    check(choose_aggro("", [("Guard2", 1), ("Guard3", 1)], ADJACENT) == "Guard2", "G5: next to a tank: that tank")
-    check(choose_aggro("", [("Guard2", 2)], ADJACENT) == "", "G5: a tank two tiles away draws no aggro")
-
-
-def fight_target(aggro, shared):
-    """Model of CombatGroupManager::getFightTarget: the aggro tank, else the shared target."""
-    return aggro if aggro else shared
-
-
-check(fight_target("Guard2", "Priest1") == "Guard2", "G5: a member with aggro attacks the tank")
-check(fight_target("", "Priest1") == "Priest1", "G5: all other members follow the shared target")
-
-aggro_body = function(RULES, "std::string chooseAggroTank(")
-check(aggro_body.index("attackingTank") < aggro_body.index("adjacentTiles"), "G5: hit first, then next to")
-fight_target_body = function(MANAGER, "GameEntity* CombatGroupManager::getFightTarget(")
-check(fight_target_body.index("group->mTarget") < fight_target_body.index("mAggroTargets.find"),
-      "G5: the aggro tank replaces the shared target")
-notify = function(MANAGER, "void CombatGroupManager::notifyAttacked(")
-check("CombatGroupRules::Role::tank" in notify and "GroupAggroMemorySeconds" in notify,
-      "G5: only a hit of an enemy tank gives aggro, for GroupAggroMemorySeconds")
+# ------------------------------------------------------------------------------------------------ G4 / G5 replaced
+# The shared target of the leader (healers first) and the aggro of the enemy tanks no longer choose targets: every
+# member attacks by its own aggro list (combat system A6). The rules, the fight action and the manager keep none of it.
+for name in ("chooseSharedTarget", "TargetCandidate", "targetPriority", "chooseAggroTank", "AggroCandidate"):
+    check(name not in RULES and name not in RULES_H and name not in MANAGER, "G4/G5 replaced: no " + name)
+check("return (role == Role::healer) ? 0 : 1;" not in RULES, "G4 replaced: no healers-first priority")
+for name in ("notifyAttacked", "getFightTarget", "GroupAggroEntry", "mAggroTargets", "GroupAggroMemorySeconds",
+             "GroupAggroAdjacentTiles"):
+    check(name not in MANAGER, "G5 replaced: the manager has no " + name)
 take_damage = function(CREATURE, "double Creature::takeDamage(")
-check("getCombatGroups().notifyAttacked(*this, *creatureAttacking)" in take_damage, "G5: hits are reported")
+check("notifyAttacked" not in take_damage, "G5 replaced: hits are not reported to the groups")
 handle_fight = function(FIGHT, "bool CreatureActionFight::handleFight(")
-check("getCombatGroups().getFightTarget(creature)" in handle_fight and "enemyPrioritaryTargets = groupTargets;" in
-      handle_fight, "G4/G5: a member attacks the group target in its fight")
+check("getFightTarget" not in handle_fight and "groupTargets" not in handle_fight,
+      "G4/G5 replaced: a member chooses its target in its fight by its own aggro list")
+check("visibleEnemyCreatures(*leader)" in update_group and "leader->getAggroTargetName()" in update_group,
+      "the group faces the enemy its leader attacks by his aggro list")
+check("mMembersInFight.insert(member->getName());" in update_group,
+      "a group with an enemy in sight keeps the fight of its members going")
 # The aggro is a rule of target choice: no new skill
-for path in ("source/game/CombatGroupRules.cpp", "source/game/CombatGroupManager.cpp"):
-    check("CreatureSkill" not in read(path).replace("CreatureSkillTree", ""), "G5: no skill in " + path)
+for path in ("source/game/CombatGroupRules.cpp", "source/game/CombatGroupManager.cpp", "source/game/AggroRules.cpp"):
+    check("CreatureSkill" not in read(path).replace("CreatureSkillTree", ""), "A4: no skill in " + path)
 # The roster plan (D11, D25) adds one taunt skill: tier 1 of the tank path Ironclad, the pre-skill of every tank. It is
 # the only taunt and lives in the tank group; there is no other aggro skill kind.
 if SKILLS_CFG is not None:
@@ -252,10 +203,10 @@ if SKILLS_CFG is not None:
     check(len(taunt_blocks) == 1 and re.search(r"^Id\s+TNK_A1\s*$", taunt_blocks[0], re.M) and
           re.search(r"^Group\s+tank\s*$", taunt_blocks[0], re.M) and re.search(r"^Path\s+Ironclad\s*$", taunt_blocks[0], re.M)
           and re.search(r"^Tier\s+1\s*$", taunt_blocks[0], re.M),
-          "G5: the only taunt skill is TNK_A1, tier 1 of the tank path Ironclad")
+          "A4: the only taunt skill is TNK_A1, tier 1 of the tank path Ironclad")
     check(not re.search(r"^Kind\s+TAUNT", "\n".join(re.findall(r"^\[TierFour\]\s*$(.*?)^\[/TierFour\]", SKILLS_CFG,
-                                                                  re.M | re.S)), re.M), "G5: no tier 4 taunt")
-    check(not re.search(r"^Kind\s+AGGRO", SKILLS_CFG, re.M), "G5: no aggro skill kind in creatureSkills.cfg")
+                                                                  re.M | re.S)), re.M), "A4: no tier 4 taunt")
+    check(not re.search(r"^Kind\s+AGGRO", SKILLS_CFG, re.M), "A4: no aggro skill kind in creatureSkills.cfg")
 
 # ------------------------------------------------------------------------------------------------ G6 formation
 
@@ -385,7 +336,7 @@ check("retreatFinished(arrived" in update_group and "GroupRetreatCooldownSeconds
 if SKILLS_CFG is None:
     content_packages.unchecked("check_group_combat_rules", ["config/creatureSkills.cfg"])
 if not CONTENT:
-    content_packages.unchecked("check_group_combat_rules", ["G3 roles of the skill groups, G5 aggro distance and G7 "
+    content_packages.unchecked("check_group_combat_rules", ["G3 roles of the skill groups and G7 "
                                                             "retreat share of the [GroupCombat] block of config/global.cfg"])
 elapsed = time.perf_counter() - START
 print('ODP_TEST_PHASE {"name":"rules","seconds":%.3f}' % elapsed)

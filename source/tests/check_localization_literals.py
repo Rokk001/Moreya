@@ -298,7 +298,7 @@ EXCEPTIONS = {
     ('source/game/Campaign.cpp', 'Version '): 'save',
     ('source/game/CombatGroupManager.cpp', 'Group Id IsRaid SeatId RaidGroupId Leader Target FacingX FacingY LastLeaderX LastLeaderY Retreating RetreatX '): 'save',
     ('source/game/CombatGroupManager.cpp', 'RaidGroup RaidGroupId LeaderName | RaidMember CreatureName RaidGroupId Template | NextGroupId Id | '): 'save',
-    ('source/game/CombatGroupManager.cpp', 'RetreatY RetreatSeconds RetreatCooldown NbMembers Member... | Aggro CreatureName TankName TurnsLeft'): 'save',
+    ('source/game/CombatGroupManager.cpp', 'RetreatY RetreatSeconds RetreatCooldown NbMembers Member...'): 'save',
     ('source/game/RaidManager.cpp', 'CreatureName | Loot ItemBagName'): 'save',
     ('source/game/RaidManager.cpp', 'EscapeShare Share|- | Group RaidGroupId LeaderName|- | Member RaidGroupId ClassName Level Name|- Template|- | '): 'save',
     ('source/game/RaidManager.cpp', 'Gate X Y RotationDegrees | Seats RaidSeatId TargetSeatId | Countdown NormalSeconds|- HardSeconds|- '): 'save',

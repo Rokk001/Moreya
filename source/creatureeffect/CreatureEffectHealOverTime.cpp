@@ -58,16 +58,18 @@ void CreatureEffectHealOverTime::notifyHit()
 }
 
 //! \brief Heals the share of the turn (more below the low share, once the burst below the burst share) and tells
-//! the caster of the tick.
+//! the caster of the tick. Every heal of a caster can be critical and generates its heal aggro.
 void CreatureEffectHealOverTime::applyEffect(Creature& creature)
 {
     if(!creature.isAlive() || creature.getMaxHp() <= 0.0)
         return;
 
+    Creature* caster = (mCasterName.empty() || creature.getGameMap() == nullptr) ? nullptr :
+        creature.getGameMap()->getCreature(mCasterName);
     const double share = creature.getHP() / creature.getMaxHp();
     if(mBurstHeal > 0.0 && share < mBurstShare)
     {
-        creature.heal(mBurstHeal);
+        creature.healFromCreature(caster, mBurstHeal, true);
         mBurstHeal = 0.0;
     }
 
@@ -77,11 +79,8 @@ void CreatureEffectHealOverTime::applyEffect(Creature& creature)
     double amount = mHealPerTurn * getTurnFraction();
     if(share < mLowShare)
         amount *= mLowFactor;
-    creature.heal(amount);
+    creature.healFromCreature(caster, amount, true);
 
-    if(mCasterName.empty() || creature.getGameMap() == nullptr)
-        return;
-    Creature* caster = creature.getGameMap()->getCreature(mCasterName);
     if(caster != nullptr)
         caster->onSkillHealTick();
 }

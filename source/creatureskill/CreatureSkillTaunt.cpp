@@ -55,7 +55,8 @@ const std::string& CreatureSkillTaunt::getSkillName() const
 
 //! \brief Taunts the nearest enemy within the range that the creature does not taunt yet (AREA: every enemy within
 //! the AREA radius); used only while the creature fights.
-//! Plays its own sound Combat/Taunt (no longer the heal chime).
+//! Plays its own sound Combat/Taunt (no longer the heal chime). Every taunted enemy gets the taunt aggro of the tank,
+//! so that the tank leads its aggro list.
 bool CreatureSkillTaunt::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || !creature->isActionInList(CreatureActionType::fight))
@@ -74,6 +75,8 @@ bool CreatureSkillTaunt::tryUseSupport(GameMap& gameMap, Creature* creature) con
         CreatureEffectTaunt* effect = new CreatureEffectTaunt(mValue, creature->getName(), damageFactor);
         tagEffect(effect);
         enemy->addCreatureEffect(effect);
+        // The taunt generates extremely much aggro at once: the tank leads the list of the taunted enemy
+        enemy->addTauntAggro(*creature);
         taunted = true;
         if(!area)
             break;

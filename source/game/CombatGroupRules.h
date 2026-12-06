@@ -23,10 +23,10 @@
 #include <string>
 #include <vector>
 
-//! \brief The decisions of the group combat: the role of a member, the leader, the shared target, the aggro of the
-//! enemy tanks, the places of the formation and the choice of the retreat. The engine side (CombatGroupManager)
-//! collects the facts of the game and applies the results. This file only depends on the standard library so that
-//! its rules can be checked on their own.
+//! \brief The decisions of the group combat: the role of a member, the leader, the places of the formation and the
+//! choice of the retreat; the target choice is the aggro of every creature (AggroRules). The engine side
+//! (CombatGroupManager) collects the facts of the game and applies the results. This file only depends on the standard
+//! library so that its rules can be checked on their own.
 namespace CombatGroupRules
 {
 //! \brief The role of a group member. The order of the values is the order of the formation from the front: tanks,
@@ -88,48 +88,6 @@ struct LeaderCandidate
 //! the first name in alphabetical order.
 //! \return The index of the leader in the candidates, -1 when there is none.
 int32_t chooseLeader(const std::vector<LeaderCandidate>& candidates, const std::string& namedLeader);
-
-//! \brief An enemy creature the leader can choose as the shared target.
-struct TargetCandidate
-{
-    //! \brief Creates a melee candidate at distance 0.
-    TargetCandidate() :
-        mRole(Role::melee),
-        mSquaredDistance(0)
-    {}
-
-    std::string mName;
-    Role mRole;
-    //! \brief Squared distance in tiles from the leader.
-    int32_t mSquaredDistance;
-};
-
-//! \brief Chooses the shared target of a group: the enemy healers first, then any other enemy; among equals the one
-//! nearest to the leader, then the first name. The current target is kept while it is a candidate of the same
-//! priority as the best one, so that the group does not switch between equal targets.
-//! \return The index of the target in the candidates, -1 when there is none.
-int32_t chooseSharedTarget(const std::vector<TargetCandidate>& candidates, const std::string& currentTarget);
-
-//! \brief An enemy tank near a member.
-struct AggroCandidate
-{
-    //! \brief Creates a candidate at distance 0.
-    AggroCandidate() :
-        mDistance(0)
-    {}
-
-    std::string mName;
-    //! \brief Distance in tiles from the member (the largest of the x and y distance).
-    int32_t mDistance;
-};
-
-//! \brief The aggro of the enemy tanks: a member that was hit by an enemy tank attacks that tank; otherwise a member
-//! that stands next to enemy tanks (at most adjacentTiles away) attacks the nearest of them, then the first name.
-//! \param attackingTank The living enemy tank that hit the member within the aggro memory, empty for none.
-//! \param nearTanks The living enemy tanks around the member.
-//! \return The name of the tank the member attacks, empty when the member follows the shared target.
-std::string chooseAggroTank(const std::string& attackingTank, const std::vector<AggroCandidate>& nearTanks,
-    int32_t adjacentTiles);
 
 //! \brief A member that gets a place in the formation (the leader gets none, he stands in front).
 struct FormationMember

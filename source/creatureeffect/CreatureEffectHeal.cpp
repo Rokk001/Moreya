@@ -19,6 +19,7 @@
 
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
+#include "gamemap/GameMap.h"
 #include "utils/LogManager.h"
 
 static const std::string CreatureEffectHealName = "Heal";
@@ -45,6 +46,7 @@ const std::string& CreatureEffectHeal::getEffectName() const
     return CreatureEffectHealName;
 }
 
+//! \brief Heals the value of the turn while the creature is hurt; the heal of a caster through it.
 void CreatureEffectHeal::applyEffect(Creature& creature)
 {
     if(!creature.isAlive())
@@ -53,8 +55,13 @@ void CreatureEffectHeal::applyEffect(Creature& creature)
     if(!creature.isHurt())
         return;
 
-    // In the last turn of the effect only the fraction of the turn that was left counts
-    creature.heal(mEffectValue * getTurnFraction());
+    // In the last turn of the effect only the fraction of the turn that was left counts. The heal of a creature can
+    // be critical and generates its heal aggro; a keeper spell heals plainly
+    Creature* caster = mCasterName.empty() ? nullptr : creature.getGameMap()->getCreature(mCasterName);
+    if(caster != nullptr)
+        creature.healFromCreature(caster, mEffectValue * getTurnFraction(), true);
+    else
+        creature.heal(mEffectValue * getTurnFraction());
 }
 
 CreatureEffectHeal* CreatureEffectHeal::load(std::istream& is)
@@ -64,17 +71,25 @@ CreatureEffectHeal* CreatureEffectHeal::load(std::istream& is)
     return effect;
 }
 
+//! \brief Writes the turns, the value and, when there is one, the marker Caster with the caster.
 void CreatureEffectHeal::exportToStream(std::ostream& os) const
 {
     CreatureEffect::exportToStream(os);
     os << "\t" << mEffectValue;
+    if(!mCasterName.empty())
+        os << "\tCaster\t" << mCasterName;
 }
 
+//! \brief Reads what exportToStream wrote; the caster is optional.
 bool CreatureEffectHeal::importFromStream(std::istream& is)
 {
     if(!CreatureEffect::importFromStream(is))
         return false;
     if(!(is >> mEffectValue))
+        return false;
+
+    // The caster is optional (missing for a keeper spell and in older saves)
+    if(readOptionalMarker(is, "Caster") && !(is >> mCasterName))
         return false;
 
     return true;

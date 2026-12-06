@@ -47,6 +47,24 @@ void CreatureEffect::exportToStream(std::ostream& os) const
         os << mParticleEffectScript;
 }
 
+//! \brief Reads the next word; puts the stream back unless it is the marker.
+bool CreatureEffect::readOptionalMarker(std::istream& is, const std::string& marker)
+{
+    const std::streampos position = is.tellg();
+    std::string word;
+    if(!(is >> word))
+    {
+        is.clear();
+        is.seekg(position);
+        return false;
+    }
+    if(word == marker)
+        return true;
+
+    is.seekg(position);
+    return false;
+}
+
 bool CreatureEffect::importFromStream(std::istream& is)
 {
     if(!(is >> mNbTurnsEffect))

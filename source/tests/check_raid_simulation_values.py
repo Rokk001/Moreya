@@ -29,11 +29,12 @@ import content_packages  # noqa: E402
 START = time.perf_counter()
 FAILURES = []
 
-# Keys set by the simulation and their values after R3C
+# Keys set by the simulation and their values after R3C. GroupAggroMemorySeconds (3) is gone with the tank aggro
+# of raid plan G5, which the aggro list of every creature replaces (combat system A1-A9, check_aggro_rules.py).
 CONFIG = {
     "GroupCombat": {"GroupFormingDistance": "20", "GroupDissolveDistance": "24", "GroupRetreatHealthShare": "0.5",
                     "GroupRetreatMaxSeconds": "30", "GroupRetreatCooldownSeconds": "30", "GroupGatherRadius": "3",
-                    "GroupAggroMemorySeconds": "3", "GroupFormationRowSpacing": "1", "GroupFormationRowWidth": "6",
+                    "GroupFormationRowSpacing": "1", "GroupFormationRowWidth": "6",
                     "GroupFormationTolerance": "2"},
     "Raid": {"RaidCountdownSeconds": "3600", "RaidPlunderDetourTiles": "6", "RaidWaveIntervalSeconds": "90", "RaidLeaderEscapeShare": "0.25"},
     "HandLimit": {"HandLimitCooldownSeconds": "60"},

@@ -56,7 +56,8 @@ public:
         mDamagePerTurn(damagePerTurn),
         mAttackerName(attackerName),
         mHealFactor(healFactor),
-        mSpreadRadius(spreadRadius)
+        mSpreadRadius(spreadRadius),
+        mCanCrit(true)
     {}
 
     //! \brief Creates an empty effect to be filled from a stream.
@@ -64,7 +65,8 @@ public:
         CreatureEffectCombat(),
         mDamagePerTurn(0.0),
         mHealFactor(1.0),
-        mSpreadRadius(0.0)
+        mSpreadRadius(0.0),
+        mCanCrit(true)
     {}
 
     //! \brief Destroys the effect.
@@ -90,6 +92,11 @@ public:
     inline double getSpreadRadius() const
     { return mSpreadRadius; }
 
+    //! \brief Sets whether the ticks can be critical: false for the damage over time of a skill that cannot be
+    //! critical at its rank (FLURRY without CAN_CRIT).
+    inline void setCanCrit(bool canCrit)
+    { mCanCrit = canCrit; }
+
     //! \brief Returns a new effect with the same kind, damage, attacker and heal factor for the remaining turns
     //! (used when the effect jumps or spreads to another creature).
     //! \param spreadRadius The jump radius of the copy (0 so that a jumped effect does not jump again).
@@ -101,7 +108,8 @@ public:
     virtual bool importFromStream(std::istream& is) override;
 
 protected:
-    //! \brief Deals the damage of the turn; a kill by the effect is told to the attacker.
+    //! \brief Deals the damage of the turn, critical by the critical chance of the attacker; a kill by the effect is
+    //! told to the attacker.
     virtual void applyEffect(Creature& creature) override;
 
 private:
@@ -115,6 +123,8 @@ private:
     double mHealFactor;
     //! \brief Radius in tiles of the jump on death (0 = no jump).
     double mSpreadRadius;
+    //! \brief False when the ticks can never be critical (saved as the marker NoCrit).
+    bool mCanCrit;
 };
 
 #endif // CREATUREEFFECTDAMAGEOVERTIME_H

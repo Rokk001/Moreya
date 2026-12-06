@@ -61,7 +61,8 @@ bool CreatureSkillHealArea::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Heals every own creature within the radius when enough of them (the creature itself included) are below
-//! the health share of the config (SkillHealAreaBelow, SkillHealAreaMinCreatures).
+//! the health share of the config (SkillHealAreaBelow, SkillHealAreaMinCreatures). Every heal can be critical and
+//! generates the heal aggro of the caster.
 bool CreatureSkillHealArea::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -82,7 +83,8 @@ bool CreatureSkillHealArea::tryUseSupport(GameMap& gameMap, Creature* creature) 
     const double amount = mHealPercent / 100.0 * creature->getHealBase();
     for(Creature* ally : allies)
     {
-        ally->heal(amount);
+        // Every heal can be critical by the critical chance of the caster and generates its heal aggro
+        ally->healFromCreature(creature, amount, true);
         // Rank properties CLEANSE and CLEANSE_ALL remove damage over time from every healed creature
         if(hasProperty("CLEANSE") || hasProperty("CLEANSE_ALL"))
             ally->cleanseDamageOverTime(hasProperty("CLEANSE_ALL"));

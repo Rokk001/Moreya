@@ -54,7 +54,7 @@ struct CombatGroup
     std::vector<std::string> mMembers;
     //! \brief Name of the leader, empty while there is none.
     std::string mLeader;
-    //! \brief Name of the shared target chosen by the leader, empty while there is none.
+    //! \brief Name of the enemy the leader attacks (the group faces it), empty while there is none.
     std::string mTarget;
     //! \brief Direction the group faces (towards the enemy or the way the leader walks).
     double mFacingX;
@@ -87,25 +87,11 @@ struct RaidMemberEntry
     std::string mTemplate;
 };
 
-//! \brief The aggro a member got from an enemy tank that hit it.
-struct GroupAggroEntry
-{
-    //! \brief Creates an entry without tank.
-    GroupAggroEntry() :
-        mTurnsLeft(0)
-    {}
-
-    //! \brief Name of the enemy tank.
-    std::string mTank;
-    //! \brief Turns the member keeps attacking that tank.
-    int64_t mTurnsLeft;
-};
-
 //! \brief Server side. The shared group combat of the raid and of the keepers' creatures: the raid registry (which
 //! creature belongs to which raid group, its named leader and fixed skill templates, set by the level data and the
-//! level script), the forming of the keeper groups against a raid, the leader, the shared target, the aggro of the
-//! enemy tanks, the formation and the retreat. Without a raid nothing happens, so skirmish and multiplayer games stay
-//! as they are.
+//! level script), the forming of the keeper groups against a raid, the leader, the formation and the retreat. Every
+//! member chooses its target itself by its own aggro list (Creature, AggroRules). Without a raid nothing happens, so
+//! skirmish and multiplayer games stay as they are.
 class CombatGroupManager
 {
 public:
@@ -167,18 +153,13 @@ public:
     bool isEmpty() const;
 
     //! \brief Once per turn on the server: fixed templates, raid groups, forming and breaking up of the keeper
-    //! groups, then per group the leader, the facing, the shared target, the retreat, the formation places and the
-    //! aggro of every member. Does nothing while there is no raid member and no group.
+    //! groups, then per group the leader, the facing, the retreat, the formation places and whether the group is in a
+    //! fight. Does nothing while there is no raid member and no group.
     void update();
 
-    //! \brief Called when a creature takes damage from another creature: a member hit by an enemy tank remembers
-    //! that tank for GroupAggroMemorySeconds.
-    void notifyAttacked(Creature& victim, Creature& attacker);
-
-    //! \brief The creature a member of a group attacks in a fight: the enemy tank of its aggro, else the shared
-    //! target of its group. nullptr when the creature is in no group or neither exists, then it chooses its target
-    //! itself.
-    GameEntity* getFightTarget(Creature& creature) const;
+    //! \brief True when the creature is a member of a group in which a member has an enemy in sight: the fight of the
+    //! group goes on, so the aggro lists of its members stay (end of a fight, AggroFightEndSeconds).
+    bool isInFight(const std::string& creatureName) const;
 
     //! \brief True when the group of the creature retreats.
     bool isRetreating(const Creature& creature) const;
@@ -201,13 +182,17 @@ public:
     bool isAtGatheringTile(const Creature& creature, const Tile& gathering) const;
 
     //! \brief The role of a creature from the skill group of its type (rules of CombatGroupRules::roleOf with the
-    //! lists of the [GroupCombat] block of global.cfg, read at every update).
+    //! lists of the [GroupCombat] block of global.cfg, read at every update and, while the manager has nothing to do,
+    //! at every call).
     CombatGroupRules::Role getRole(const Creature& creature) const;
+
+    //! \brief Reads the role lists of the [GroupCombat] block of global.cfg.
+    static CombatGroupRules::RoleSettings readRoleSettings();
 
     //! \brief True when the seat is a keeper's seat (not the neutral seat and not a hero seat).
     static bool isKeeperSeat(const Seat* seat);
 
-    //! \brief Writes the [CombatGroups] section: the raid registry always, the running groups and aggro only in a
+    //! \brief Writes the [CombatGroups] section: the raid registry always, the running groups only in a
     //! saved game. Writes nothing while the manager is empty.
     void exportToStream(std::ostream& os, bool isGameSave) const;
 
@@ -233,9 +218,8 @@ private:
     void removeEndedGroups(const std::map<std::string, Creature*>& byName,
         const std::map<uint32_t, std::vector<Creature*> >& raid);
 
-    //! \brief Leader, facing, shared target, retreat, formation places and aggro of one group.
-    void updateGroup(CombatGroup& group, const std::map<std::string, Creature*>& byName,
-        const std::vector<Creature*>& creatures);
+    //! \brief Leader, facing, retreat, formation places and the fight state of one group.
+    void updateGroup(CombatGroup& group, const std::map<std::string, Creature*>& byName);
 
     //! \brief Chooses the gathering tile of a retreat: behind the next own door, else at the nearest own room
     //! away from the enemy. False when there is none.
@@ -271,14 +255,12 @@ private:
     std::vector<CombatGroup> mGroups;
     //! \brief The id the next new group gets.
     uint32_t mNextGroupId;
-    //! \brief The aggro of the members hit by an enemy tank, by member name.
-    std::map<std::string, GroupAggroEntry> mAggro;
     //! \brief Transient: the group id of every member, rebuilt at every update.
     std::map<std::string, uint32_t> mMemberGroup;
     //! \brief Transient: the formation tile of every member that has a place, rebuilt at every update.
     std::map<std::string, std::pair<int32_t, int32_t> > mPlaces;
-    //! \brief Transient: the enemy tank every member attacks because of its aggro, rebuilt at every update.
-    std::map<std::string, std::string> mAggroTargets;
+    //! \brief Transient: the members of the groups in which a member has an enemy in sight, rebuilt at every update.
+    std::set<std::string> mMembersInFight;
     //! \brief Transient: raid members whose fixed template could not be given (logged once).
     std::set<std::string> mTemplateFailures;
     //! \brief Raid members taken out of their raid group (a fleeing raid leader); the raid sets them again on a load.
