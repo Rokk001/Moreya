@@ -84,15 +84,6 @@ textures/
 -> Gold{,Normal}.png
 -> Treasury*.png
 
-======================
-==  Models: models/ ==
-======================
-
-Name                                   Author                  License                 Source URL
-------------------------------------------------------------------------------------------------------------------------
-Cre_vision_indicator.mesh              Andrew Buck             CC-BY-SA 3.0
-
-
 ================================
 ==  Distribution data: dist/  ==
 ================================
@@ -119,9 +110,7 @@ levels/campaign/Campaign2.level        hwoarangmy              GPLv3+           
 levels/campaign/Campaign3.level        hwoarangmy              GPLv3+                  levels/skirmish/DuelToDeath.level of the original project, renamed
 levels/campaign/Bonus1.level           hwoarangmy              GPLv3+                  levels/TestSingleplayerSmall.level of the original project, renamed
 materials/textures/undead_color.png    hwoarangmy              CC-BY-SA 3.0
-materials/textures/GemNormal.png       Dirt.png's author, Akien                        The former GoldNormal.png of the original project, unchanged
 meta/gui/moreya.desktop                Pavel Rojtberg          GPLv3+                  Desktop entry of the original project, renamed and rewritten
-screenshots/*                          Tomasz Luchowski        GPLv3+                  Screenshots of the original project
 
 
 =============================================================
