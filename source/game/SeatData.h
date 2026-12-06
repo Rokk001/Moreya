@@ -19,6 +19,7 @@
 #define SEATDATA_H
 
 
+#include "game/CombatGroupView.h"
 #include "game/WorkerJobs.h"
 #include "rooms/RoomManagerStatus.h"
 #include "game/WorkerTargets.h"
@@ -86,6 +87,16 @@ public:
     static bool readWorkerJobSettings(ODPacket& packet, WorkerJobSettings& settings);
     //! \brief Writes one worker settings record to a packet.
     static void writeWorkerJobSettings(ODPacket& packet, const WorkerJobSettings& settings);
+    //! \brief Returns the groups of this keeper as the server sent them with the last seat update (combat system K2;
+    //! the group window of K3 shows them).
+    const CombatGroupsView& getCombatGroupsView() const { return mCombatGroupsView; }
+    //! \brief Server side: stores the groups of this keeper that the next seat update sends to its client.
+    void setCombatGroupsView(const CombatGroupsView& view) { mCombatGroupsView = view; }
+    //! \brief Reads one complete group view from a packet.
+    static bool readCombatGroupsView(ODPacket& packet, CombatGroupsView& view);
+    //! \brief Writes one group view to a packet: the mode, every group with its members and missing places, the
+    //! unassigned fighters.
+    static void writeCombatGroupsView(ODPacket& packet, const CombatGroupsView& view);
 
     // Constructors
     //! \brief Creates seat data with the configured default discharge threshold.
@@ -232,6 +243,8 @@ protected:
     double mEctoplasmLevels = 0.0;
     //! \brief Transient owner-only room availability, recomputed every server turn.
     std::array<RoomManagerEntry, 8> mRoomManagerEntries = emptyRoomManagerEntries();
+    //! \brief Owner-only groups of the keeper (combat system K2), recomputed by the server every turn.
+    CombatGroupsView mCombatGroupsView;
     //! A new game starts on the apparatus that makes research points, the ghost press (GHOSTS-PLAN D25, decision 800);
     //! until room research unlocks it, RoomGhostRoom::getChosenApparatus uses the mana still
     GhostProduct mGhostProduct = GhostProduct::research;

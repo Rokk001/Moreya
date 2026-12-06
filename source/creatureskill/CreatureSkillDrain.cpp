@@ -72,7 +72,9 @@ bool CreatureSkillDrain::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Drains the target's health, including the caster's Hero Bane damage bonus; with MANA_DRAIN also its mana.
-//! Plays the sound Combat/DrainLife at the drained target.
+//! The drain can be critical like every other damage (CR1: critical chance and multiplier of the caster, critical aggro;
+//! a blocked drain is not critical), and the health given to the caster is a self heal that can be critical and
+//! generates heal aggro. Plays the sound Combat/DrainLife at the drained target.
 bool CreatureSkillDrain::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -84,11 +86,24 @@ bool CreatureSkillDrain::tryUseFight(GameMap& gameMap, Creature* creature, float
 
     Creature* attackedCreature = static_cast<Creature*>(attackedObject);
     // Removes a percentage of the full health of the target and gives the same amount to the caster
-    const double drained = attackedCreature->getMaxHp() * mDrainPercent / 100.0
+    double drained = attackedCreature->getMaxHp() * mDrainPercent / 100.0
         * ItemEffects::targetDamageFactor(*creature, *attackedCreature);
+    // A critical drain multiplies the drained health and generates the critical aggro on the list of the target
+    bool critical = creature->rollCritical();
+    if(critical)
+    {
+        drained *= ItemEffects::criticalMultiplier(*creature);
+        attackedCreature->markIncomingCritical();
+    }
     const double damageDone = attackedCreature->takeDamage(creature, drained, 0.0, 0.0, 0.0, attackedTile, ko);
+    // A drain blocked completely by the BLOCK of the target is never critical
+    if(attackedCreature->consumeSkillBlocked())
+        critical = false;
+    if(critical && (damageDone > 0.0))
+        attackedCreature->fireCriticalSpell(creature->getName());
+    // The health given to the caster is a heal of the caster: it can be critical and generates heal aggro
     if(damageDone > 0.0)
-        creature->heal(damageDone);
+        creature->healFromCreature(creature, damageDone, true);
     // Rank property MANA_DRAIN: the target also loses mana to the caster
     creature->drainSkillMana(*attackedCreature, damageDone, *this);
     if(notifyPlayerIfHit)

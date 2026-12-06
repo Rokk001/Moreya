@@ -102,6 +102,11 @@ protected:
     //! Share of the current turn the effect is active (see getTurnFraction)
     double mTurnFraction;
 
+    //! \brief Reads an optional marker word that an effect writes after its fixed fields (older saves lack it).
+    //! \return True when the next word is the marker (the stream stands after it); otherwise the stream is put back
+    //! where it was and false is returned.
+    static bool readOptionalMarker(std::istream& is, const std::string& marker);
+
 private:
     std::string mParticleEffectScript;
     //! \brief Id of the skill or spell that made the effect (empty when unknown)

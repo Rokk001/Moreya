@@ -38,6 +38,7 @@
 #include "giftboxes/GiftBoxItem.h"
 #include "game/ItemDrops.h"
 #include "game/Campaign.h"
+#include "game/CombatGroupManager.h"
 #include "game/HeartHealthRing.h"
 #include "giftboxes/GiftBoxBonus.h"
 #include "game/Player.h"
@@ -899,6 +900,8 @@ void ODServer::startNewTurn(double timeSinceLastTurn)
         for(uint32_t fixed : seat->getWorkerJobSettings().fixed) configuredFixed += fixed;
         seat->setWorkerJobCounts(configuredFixed < livingWorkers ? livingWorkers - static_cast<uint32_t>(configuredFixed) : 0, workerCounts);
         seat->setRoomManagerEntries(countRoomManagerEntries(gameMap, seat));
+        // The groups of the keeper go to its client with the seat update (combat system K2, shown by K3)
+        seat->setCombatGroupsView(gameMap->getCombatGroups().buildView(*seat));
         seat->exportToPacketForUpdate(serverNotification->mPacket);
         serverNotification->mPacket << goals;
         ODServer::getSingleton().queueServerNotification(serverNotification);
@@ -2939,6 +2942,78 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                clientSocket->getPlayer()->getSeat() == nullptr)
                 break;
             gameMap->getRaid().openGateEarly(clientSocket->getPlayer()->getSeat()->getId());
+            break;
+        }
+
+        case ClientNotificationType::askCombatGroupEdit:
+        {
+            // A command of the group window: only for the keeper's own seat; the group manager checks the mode, the
+            // creature and the group, and the groups come back with the next seat update
+            if(mServerState != ServerState::StateGame || clientSocket->getPlayer() == nullptr ||
+               clientSocket->getPlayer()->getSeat() == nullptr || clientSocket->getPlayer()->getHasLost())
+                break;
+            const int32_t seatId = clientSocket->getPlayer()->getSeat()->getId();
+            CombatGroupManager& groups = gameMap->getCombatGroups();
+            uint32_t operation = 0;
+            if(!(packetReceived >> operation))
+            {
+                OD_LOG_WRN("Ignored askCombatGroupEdit without an operation");
+                break;
+            }
+            switch(static_cast<CombatGroupOperation>(operation))
+            {
+                case CombatGroupOperation::setMode:
+                {
+                    bool manual = false;
+                    if((packetReceived >> manual) && packetReceived.endOfPacket())
+                        groups.setManualMode(seatId, manual);
+                    else
+                        OD_LOG_WRN("Ignored askCombatGroupEdit setMode with an incomplete message");
+                    break;
+                }
+                case CombatGroupOperation::moveMember:
+                {
+                    std::string creatureName;
+                    uint32_t groupId = 0;
+                    if((packetReceived >> creatureName >> groupId) && packetReceived.endOfPacket() &&
+                       ServerGuards::isNameAllowed(creatureName))
+                        groups.moveMember(seatId, creatureName, groupId);
+                    else
+                        OD_LOG_WRN("Ignored askCombatGroupEdit moveMember with an invalid message");
+                    break;
+                }
+                case CombatGroupOperation::createGroup:
+                {
+                    if(packetReceived.endOfPacket())
+                        groups.createGroup(seatId);
+                    else
+                        OD_LOG_WRN("Ignored askCombatGroupEdit createGroup with extra data");
+                    break;
+                }
+                case CombatGroupOperation::removeGroup:
+                {
+                    uint32_t groupId = 0;
+                    if((packetReceived >> groupId) && packetReceived.endOfPacket())
+                        groups.removeGroup(seatId, groupId);
+                    else
+                        OD_LOG_WRN("Ignored askCombatGroupEdit removeGroup with an incomplete message");
+                    break;
+                }
+                case CombatGroupOperation::setLeader:
+                {
+                    uint32_t groupId = 0;
+                    std::string creatureName;
+                    if((packetReceived >> groupId >> creatureName) && packetReceived.endOfPacket() &&
+                       ServerGuards::isNameAllowed(creatureName))
+                        groups.setChosenLeader(seatId, groupId, creatureName);
+                    else
+                        OD_LOG_WRN("Ignored askCombatGroupEdit setLeader with an invalid message");
+                    break;
+                }
+                default:
+                    OD_LOG_WRN("Ignored askCombatGroupEdit with the unknown operation " + Helper::toString(operation));
+                    break;
+            }
             break;
         }
 

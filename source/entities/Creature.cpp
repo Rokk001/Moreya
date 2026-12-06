@@ -109,6 +109,7 @@
 
 
 
+#include "game/AggroRules.h"
 #include "game/CombatGroupManager.h"
 #include "game/RaidManager.h"
 #include "game/CreatureAppearance.h"
@@ -237,41 +238,39 @@ static const Ogre::Real POSSESSION_MIN_AIM_SQUARED_LENGTH = 0.0001f;
 static const uint32_t MOOD_SAVE_MAX_ITEMS = 1000;
 //! \brief Radius in tiles of the hated company check when the room config has no HatedCompanyRadius
 static const double DEFAULT_HATED_COMPANY_RADIUS = 5.0;
-//! \brief Squared distance in tiles (3 tiles) up to which a creature in a possession group stays where it is instead of walking to the leader
-static const int POSSESSION_GROUP_MAX_SQUARED_DISTANCE = 9;
 //! \brief Distance in tiles below which a target is too close for the aim direction check of a possession skill
 static const Ogre::Real POSSESSION_AIM_MIN_DISTANCE = 0.5;
-//! \brief Save block of the running possession of an AI keeper: seat of the keeper, turns, follow group
+//! \brief Save block of the running possession of an AI keeper: seat of the keeper, turns, follow group (always empty
+//! now: the combat group of the creature follows it; older saves list the followers of the old follow group)
 static const std::string POSSESSION_SAVE_OPEN = "[Possession]";
 static const std::string POSSESSION_SAVE_CLOSE = "[/Possession]";
-//! \brief Save block of a creature that follows the possessed creature of an AI keeper: name of the leader
+//! \brief Save block of a creature that follows the possessed creature of an AI keeper: name of the leader. Only older
+//! saves have it (the old follow group); it is read and dropped
 static const std::string POSSESSION_GROUP_SAVE_OPEN = "[PossessionGroup]";
 static const std::string POSSESSION_GROUP_SAVE_CLOSE = "[/PossessionGroup]";
 //! \brief Largest number of follow group members read from a save
 static const uint32_t POSSESSION_SAVE_MAX_GROUP = 1000;
+//! \brief Save block of the aggro list: the current target, the seconds without an enemy in sight and the entries
+//! (name and aggro)
+static const std::string AGGRO_SAVE_OPEN = "[Aggro]";
+static const std::string AGGRO_SAVE_CLOSE = "[/Aggro]";
+//! \brief Largest number of aggro list entries read from a save
+static const uint32_t AGGRO_SAVE_MAX_ENTRIES = 1000;
 
-// Target selection by combat class: the distance to an enemy support creature is multiplied by this
-// factor for blitzers and flankers, so they prefer it over closer enemies
-
-//! \brief Returns the factor applied to the squared distance of a potential target. Lower means preferred.
-//! Blockers and support creatures attack the nearest enemy. Blitzers and flankers prefer enemy support creatures.
-static double getTargetDistanceFactor(const Creature& attacker, const GameEntity& target)
+//! \brief Returns the aggro values of the [GroupCombat] block of global.cfg.
+static AggroRules::Settings getAggroSettings()
 {
-    if(target.getObjectType() != GameEntityType::creature)
-        return 1.0;
-
-    const CreatureDefinition::CombatClass attackerClass = attacker.getDefinition()->getCombatClass();
-    if((attackerClass != CreatureDefinition::CombatBlitzer) && (attackerClass != CreatureDefinition::CombatFlanker))
-        return 1.0;
-
-    const Creature& targetCreature = static_cast<const Creature&>(target);
-    if(targetCreature.getDefinition()->isWorker())
-        return 1.0;
-
-    if(targetCreature.getDefinition()->getCombatClass() == CreatureDefinition::CombatSupport)
-        return ConfigManager::getSingleton().getSupportTargetDistanceFactor();
-
-    return 1.0;
+    const ConfigManager& config = ConfigManager::getSingleton();
+    AggroRules::Settings settings;
+    settings.mPerDamage = config.getGroupCombatConfigDouble("AggroPerDamage");
+    settings.mPerHeal = config.getGroupCombatConfigDouble("AggroPerHeal");
+    settings.mCriticalFactor = config.getGroupCombatConfigDouble("AggroCriticalFactor");
+    settings.mTauntBonus = config.getGroupCombatConfigDouble("AggroTauntBonus");
+    settings.mPerAction = config.getGroupCombatConfigDouble("AggroPerAction");
+    settings.mSwitchShareMelee = config.getGroupCombatConfigDouble("AggroSwitchShareMelee");
+    settings.mSwitchShareRanged = config.getGroupCombatConfigDouble("AggroSwitchShareRanged");
+    settings.mFightEndSeconds = config.getGroupCombatConfigDouble("AggroFightEndSeconds");
+    return settings;
 }
 
 namespace
@@ -1486,21 +1485,25 @@ void Creature::exportToStream(std::ostream& os) const
     if(mPlagueSick)
         os << "\t[Plague] " << mPlagueSeatId << " [/Plague]";
     // The running possession of an AI keeper: the seat of the keeper, the turns it has lasted (free period and drain
-    // follow from them) and the follow group. A human keeper cannot save while possessing. Missing in old saves.
+    // follow from them) and no follower: the group that follows the creature is its combat group, saved with the
+    // combat groups (combat system A10); older saves list the followers of the old follow group here. A human keeper
+    // cannot save while possessing. Missing in old saves.
     if((mPossessor != nullptr) && !mPossessor->getIsHuman() && (mPossessor->getSeat() != nullptr))
     {
+        const uint32_t nbFollowers = 0;
         os << "\t" << POSSESSION_SAVE_OPEN << " " << mPossessor->getSeat()->getId() << " " << mPossessionTurns << " "
-           << mGroupMemberNames.size();
-        for(const std::string& memberName : mGroupMemberNames)
-            os << " " << memberName;
+           << nbFollowers;
         os << " " << POSSESSION_SAVE_CLOSE;
     }
-    // A creature of the follow group of a creature an AI keeper possesses. Missing in old saves.
-    if(!mGroupLeaderName.empty())
+    // The aggro list with the current target and the seconds without an enemy in sight, so that a fight goes on after
+    // a load. Missing in old saves and when the list is empty.
+    if(!mAggroList.empty())
     {
-        Creature* leader = getGameMap()->getCreature(mGroupLeaderName);
-        if((leader != nullptr) && (leader->mPossessor != nullptr) && !leader->mPossessor->getIsHuman())
-            os << "\t" << POSSESSION_GROUP_SAVE_OPEN << " " << mGroupLeaderName << " " << POSSESSION_GROUP_SAVE_CLOSE;
+        os << "\t" << AGGRO_SAVE_OPEN << " " << (mAggroTargetName.empty() ? std::string("-") : mAggroTargetName) << " "
+           << mAggroQuietSeconds << " " << mAggroList.size();
+        for(std::map<std::string, double>::const_iterator it = mAggroList.begin(); it != mAggroList.end(); ++it)
+            os << " " << it->first << " " << it->second;
+        os << " " << AGGRO_SAVE_CLOSE;
     }
     os.precision(precision);
 }
@@ -1633,36 +1636,59 @@ bool Creature::importFromStream(std::istream& is)
         }
         if(appearanceToken == POSSESSION_SAVE_OPEN)
         {
-            // The possessor is a player, who is known only when the game starts: restoreSavedPossession binds it
+            // The possessor is a player, who is known only when the game starts: restoreSavedPossession binds it. The
+            // followers an older save lists (the old follow group) are read and dropped: the combat group follows now
             int32_t possessorSeatId = -1;
             uint32_t possessionTurns = 0;
             uint32_t nbMembers = 0;
             if(!(is >> possessorSeatId >> possessionTurns >> nbMembers) || (possessorSeatId < 0) ||
                (nbMembers > POSSESSION_SAVE_MAX_GROUP))
                 return false;
-            std::vector<std::string> memberNames;
             for(uint32_t ii = 0; ii < nbMembers; ++ii)
             {
                 std::string memberName;
                 if(!(is >> memberName))
                     return false;
-                memberNames.push_back(memberName);
             }
             std::string close;
             if(!(is >> close) || (close != POSSESSION_SAVE_CLOSE))
                 return false;
             mSavedPossessorSeatId = possessorSeatId;
             mPossessionTurns = possessionTurns;
-            mGroupMemberNames = memberNames;
+            continue;
+        }
+        if(appearanceToken == AGGRO_SAVE_OPEN)
+        {
+            std::string targetName;
+            double quietSeconds = 0.0;
+            uint32_t nbEntries = 0;
+            if(!(is >> targetName >> quietSeconds >> nbEntries) || (nbEntries > AGGRO_SAVE_MAX_ENTRIES) ||
+               (quietSeconds < 0.0))
+                return false;
+            std::map<std::string, double> entries;
+            for(uint32_t ii = 0; ii < nbEntries; ++ii)
+            {
+                std::string enemyName;
+                double aggro = 0.0;
+                if(!(is >> enemyName >> aggro) || (aggro < 0.0))
+                    return false;
+                entries[enemyName] = aggro;
+            }
+            std::string close;
+            if(!(is >> close) || (close != AGGRO_SAVE_CLOSE))
+                return false;
+            mAggroList = entries;
+            mAggroTargetName = (targetName == "-") ? std::string() : targetName;
+            mAggroQuietSeconds = quietSeconds;
             continue;
         }
         if(appearanceToken == POSSESSION_GROUP_SAVE_OPEN)
         {
+            // A follower of the old follow group of an older save: read and dropped, the combat group follows now
             std::string leaderName;
             std::string close;
             if(!(is >> leaderName >> close) || (close != POSSESSION_GROUP_SAVE_CLOSE))
                 return false;
-            mGroupLeaderName = leaderName;
             continue;
         }
         if(appearanceToken.compare(0, CORPSE_CARRIER_SAVE_LABEL.size(), CORPSE_CARRIER_SAVE_LABEL) == 0)
@@ -3714,6 +3740,9 @@ void Creature::doUpkeep()
     // The leave clock, the draw after one pay day at the bottom of the mood and the rampage
     upkeepMoodDecision();
 
+    // The end of a fight drops the aggro list to 0
+    upkeepAggro();
+
     ++mNbTurnsWithoutBattle;
     // The turn the counter goes from 0 to 1 is the end of a fight: the creature gets a little dirty
     // unless it was already dirtied by being knocked out in this fight. A creature that never fought (the counter
@@ -3837,6 +3866,8 @@ void Creature::doUpkeep()
 
         // The mana is paid when the skill starts
         payManaFor(*skillData.mSkill);
+        // A support skill is an action of the creature: its aggro goes on the lists of the enemies in the fight
+        addSupportActionAggro();
 
         // The new cooldown and warmup are added, so the remainder of the last turn carries over
         skillData.mCooldown += skillData.mSkill->getCooldownNbTurns();
@@ -3857,9 +3888,10 @@ void Creature::doUpkeep()
     }
 
     // Rank properties of the passive skills that act every turn of a fight: REGEN heals the share of the maximum
-    // hit points (percent), DASH and CHASE give speed bursts. A held creature (Hold) stops walking.
+    // hit points (percent), DASH and CHASE give speed bursts. A held creature (Hold) stops walking. REGEN is a self
+    // heal of the creature: it can be critical and generates heal aggro like every other self heal (CR1, A4)
     if(hasSkillProperty("REGEN") && isActionInList(CreatureActionType::fight) && isHurt())
-        heal(getMaxHp() * getSkillPropertyValue("REGEN", 0, 0.0) / 100.0);
+        healFromCreature(this, getMaxHp() * getSkillPropertyValue("REGEN", 0, 0.0) / 100.0, true);
     upkeepSkillMovement();
     if(isRooted() && isMoving())
         clearDestinations(EntityAnimation::idle_anim, true, true);
@@ -3985,11 +4017,14 @@ void Creature::doUpkeep()
 }
 
 //! \brief Runs the behaviours (fight, flight, ...) of the creature. A raid leader who flees to the Moreya gate, and a
-//! member that follows him, runs there and starts neither a fight nor another flight. A member of a combat group skips
-//! the individual flight rules (G10).
+//! member that follows him, runs there and starts neither a fight nor another flight; so does a creature that runs to a
+//! guard room to raise the alarm (combat system G7a). A member of a gathered combat group skips the individual flight
+//! rules (G10).
 void Creature::decidePrioritaryAction()
 {
     if(getIsOnServerMap() && getGameMap()->getRaid().isEscaping(getName()))
+        return;
+    if(getIsOnServerMap() && getGameMap()->getCombatGroups().isAlarmRunner(getName()))
         return;
 
     const bool patient = isActionInList(CreatureActionType::infirmaryRest);
@@ -4127,11 +4162,6 @@ bool Creature::handleIdleAction()
         handleChampionIdle();
         return false;
     }
-
-    // A creature in the group of a possessed creature follows it. Fights are handled by the
-    // prioritary actions as usual
-    if(isInPossessionGroup() && followPossessionLeader())
-        return false;
 
     // We check if we are looking for our fee
     if(!mDefinition->isWorker() &&
@@ -4418,8 +4448,9 @@ bool Creature::handleIdleAction()
 }
 
 //! \brief Selects existing combat targets and attack tiles, preferring legal body-free stances before crowded fallback.
-//! A taunted creature tries the taunting tank first, else a creature tries an enemy its side marked (FOCUS_TARGET);
-//! a held creature (Hold) only attacks from where it stands.
+//! A taunted creature tries the taunting tank first, else a creature tries an enemy its side marked (FOCUS_TARGET),
+//! else the enemies of its aggro list in the order of AggroRules::targetOrder (an enemy it cannot reach is skipped for
+//! the next one); without aggro it attacks the nearest enemy. A held creature (Hold) only attacks from where it stands.
 bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObjects, const std::vector<Tile*>& tilesFilter, GameEntity*& attackedEntity,
         Tile*& attackedTile, Tile*& positionTile, CreatureSkillData*& creatureSkillData)
 {
@@ -4464,15 +4495,63 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
         }
     }
 
+    // The aggro list: the enemies of the list among the given ones, the highest aggro first, the current target kept
+    // until another enemy exceeds the switch share of its aggro. A creature the keeper possesses attacks whom the
+    // keeper chooses.
+    if(!mSearchingForcedTarget && getIsOnServerMap() && !isPossessed() && !mAggroList.empty())
+    {
+        std::vector<AggroRules::Entry> entries;
+        std::vector<GameEntity*> entities;
+        for(GameEntity* entity : listObjects)
+        {
+            if(entity->getObjectType() != GameEntityType::creature)
+                continue;
+
+            std::map<std::string, double>::const_iterator found = mAggroList.find(entity->getName());
+            if(found == mAggroList.end())
+                continue;
+
+            AggroRules::Entry entry;
+            entry.mName = found->first;
+            entry.mAggro = found->second;
+            entries.push_back(entry);
+            entities.push_back(entity);
+        }
+        const std::vector<size_t> order = AggroRules::targetOrder(entries, mAggroTargetName,
+            AggroRules::switchShare(isRangedAttacker(), getAggroSettings()));
+        for(size_t index : order)
+        {
+            // Only an attack on that enemy counts: when it cannot be reached the next enemy of the list is tried
+            mSearchingForcedTarget = true;
+            const std::vector<GameEntity*> aggroTarget(1, entities[index]);
+            GameEntity* entityFound = nullptr;
+            Tile* tileFound = nullptr;
+            Tile* positionFound = nullptr;
+            CreatureSkillData* skillFound = nullptr;
+            const bool found = searchBestTargetInList(aggroTarget, tilesFilter, entityFound, tileFound, positionFound,
+                skillFound);
+            mSearchingForcedTarget = false;
+            if(!found || (entityFound != entities[index]))
+                continue;
+
+            attackedEntity = entityFound;
+            attackedTile = tileFound;
+            positionTile = positionFound;
+            creatureSkillData = skillFound;
+            mAggroTargetName = entries[index].mName;
+            return true;
+        }
+    }
+
     GameEntity* entityFlee = nullptr;
     // Closest creature
     GameEntity* entityAttack = nullptr;
     Tile* tileAttack = nullptr;
     CreatureSkillData* skillData = nullptr;
     Tile* tilePosition = nullptr;
-    // Distance to the target, divided by its threat factor and weighted by its combat class (see below)
-    double closestDistWeighted = -1.0;
-    double ownThreat = getThreat();
+    // Squared distance to the nearest target so far: without aggro the nearest enemy is attacked (no weighting by
+    // threat or combat class)
+    double closestDist = -1.0;
     // We try to attack creatures first
     for(GameEntity* entity : listObjects)
     {
@@ -4481,15 +4560,6 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
            static_cast<Creature*>(entity)->isInvisible())
         {
             continue;
-        }
-
-        // Strong enemy creatures are targeted first: the more threatening a creature is compared to us,
-        // the closer it appears to be. Other entities are not weighted.
-        double threatFactor = 1.0;
-        if((entity->getObjectType() == GameEntityType::creature) && (ownThreat > 0.0))
-        {
-            threatFactor = static_cast<Creature*>(entity)->getThreat() / ownThreat;
-            threatFactor = std::max(ConfigManager::getSingleton().getTargetThreatFactorMin(), std::min(ConfigManager::getSingleton().getTargetThreatFactorMax(), threatFactor));
         }
 
         GameEntity* entityAttackCheck = nullptr;
@@ -4503,7 +4573,7 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
             if(std::find(mVisibleTiles.begin(), mVisibleTiles.end(), tile) == mVisibleTiles.end())
                 continue;
 
-            int dist = static_cast<int>(Pathfinding::squaredDistanceTile(*tile, *myTile) / threatFactor);
+            int dist = Pathfinding::squaredDistanceTile(*tile, *myTile);
             if((closestDistCheck != -1) && (dist >= closestDistCheck))
                 continue;
 
@@ -4518,9 +4588,9 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
         if((entityAttackCheck == nullptr) || (tileAttackCheck == nullptr))
             continue;
 
-        // We check if this entity is closer than the other one (if any), weighted by the combat class
-        double closestDistCheckWeighted = static_cast<double>(closestDistCheck) * getTargetDistanceFactor(*this, *entityAttackCheck);
-        if((closestDistWeighted >= 0.0) && (closestDistCheckWeighted >= closestDistWeighted))
+        // We check if this entity is closer than the other one (if any)
+        const double closestDistCheckValue = static_cast<double>(closestDistCheck);
+        if((closestDist >= 0.0) && (closestDistCheckValue >= closestDist))
             continue;
 
         // We check if we are supposed to flee from this entity
@@ -4564,7 +4634,7 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
              entityAttack = entityAttackCheck;
              tileAttack = tileAttackCheck;
              skillData = skillDataCheck;
-             closestDistWeighted = closestDistCheckWeighted;
+             closestDist = closestDistCheckValue;
              std::vector<Ogre::Vector2> standing{Ogre::Vector2(getPosition().x, getPosition().y)};
              if(RoomObjectNavigation::separate(*this, standing))
                  continue;
@@ -4639,7 +4709,7 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
             entityAttack = entityAttackCheck;
             tileAttack = tileAttackCheck;
             skillData = skillDataCheck;
-            closestDistWeighted = closestDistCheckWeighted;
+            closestDist = closestDistCheckValue;
             // We don't break because there might be a better spot
         }
     }
@@ -4718,6 +4788,9 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
         attackedTile = tileAttack;
         creatureSkillData = skillData;
         positionTile = tilePosition;
+        // The nearest enemy becomes the current target of the switch share
+        if(!mSearchingForcedTarget && getIsOnServerMap() && (entityAttack->getObjectType() == GameEntityType::creature))
+            mAggroTargetName = entityAttack->getName();
     }
 
     return true;
@@ -6264,7 +6337,8 @@ Creature* Creature::findWeakestHurtAlly(double range, double belowShare) const
     return weakest;
 }
 
-//! \brief Puts the absorb shield (and the defence of DEFENSE) of the skill on the target.
+//! \brief Puts the absorb shield (and the defence of DEFENSE) of the skill on the target; the shield names this
+//! creature as the caster of its heal on break, and the target is noted for the action aggro of the cast.
 void Creature::giveSkillShield(Creature& target, const CreatureSkill& skill, double percent, double duration)
 {
     const double absorb = percent / 100.0 * getHealBase();
@@ -6273,7 +6347,11 @@ void Creature::giveSkillShield(Creature& target, const CreatureSkill& skill, dou
         healOnBreak);
     if(skill.isTreeSkill())
         shield->setSourceId(skill.getTreeSkillId());
+    // The heal on break is a heal of this creature: it can be critical and generates heal aggro (CR1, A3)
+    shield->setCasterName(getName());
     target.addCreatureEffect(shield);
+    // A3: the enemies in the fight of the shielded ally get the action aggro of the cast too
+    noteSupportActionAlly(target);
 
     if(skill.hasProperty("DEFENSE"))
     {
@@ -6291,7 +6369,7 @@ void Creature::giveSkillShield(Creature& target, const CreatureSkill& skill, dou
     }
 }
 
-//! \brief Puts the heal over time of the skill on the target.
+//! \brief Puts the heal over time of the skill on the target; the target is noted for the action aggro of the cast.
 void Creature::giveSkillHealOverTime(Creature& target, const CreatureSkill& skill, double percent, double duration)
 {
     const double turns = std::max(1.0, duration);
@@ -6312,6 +6390,8 @@ void Creature::giveSkillHealOverTime(Creature& target, const CreatureSkill& skil
     if(skill.isTreeSkill())
         effect->setSourceId(skill.getTreeSkillId());
     target.addCreatureEffect(effect);
+    // A3: the enemies in the fight of the healed ally get the action aggro of the cast too
+    noteSupportActionAlly(target);
 
     if(skill.hasProperty("CLEANSE") || skill.hasProperty("CLEANSE_ALL"))
         target.cleanseDamageOverTime(skill.hasProperty("CLEANSE_ALL"));
@@ -6530,11 +6610,281 @@ bool Creature::pushSkillTarget(Creature& target, double tiles, bool towards)
     return true;
 }
 
-//! \brief Gives up the fight the creature runs now.
+//! \brief Gives up the fight the creature runs now; the enemy it attacked by its aggro list drops to 0 on that list,
+//! the other entries stay.
 void Creature::loseSkillFightTarget()
 {
+    if(!mAggroTargetName.empty())
+    {
+        mAggroList.erase(mAggroTargetName);
+        mAggroTargetName.clear();
+    }
     if(!mActions.empty() && mActions.back()->getType() == CreatureActionType::fight)
         popAction();
+}
+
+//! \brief Adds the aggro of a living enemy creature to its entry; the fight of this creature goes on.
+void Creature::addAggro(const Creature& source, double amount)
+{
+    if(!getIsOnServerMap() || (amount <= 0.0) || (&source == this) || !isAlive())
+        return;
+
+    if((getSeat() == nullptr) || (source.getSeat() == nullptr) || getSeat()->isAlliedSeat(source.getSeat()))
+        return;
+
+    if(!source.isAlive() || source.isKo())
+        return;
+
+    mAggroList[source.getName()] += amount;
+    mAggroQuietSeconds = 0.0;
+}
+
+//! \brief AggroPerAction on the entry of the source.
+void Creature::addActionAggro(const Creature& source)
+{
+    addAggro(source, AggroRules::actionAggro(false, getAggroSettings()));
+}
+
+//! \brief The aggro of the named enemy, 0 without an entry.
+double Creature::getAggro(const std::string& creatureName) const
+{
+    std::map<std::string, double>::const_iterator it = mAggroList.find(creatureName);
+    if(it == mAggroList.end())
+        return 0.0;
+
+    return it->second;
+}
+
+//! \brief Forgets every entry, the current target and the seconds without an enemy in sight.
+void Creature::clearAggroList()
+{
+    mAggroList.clear();
+    mAggroTargetName.clear();
+    mAggroQuietSeconds = 0.0;
+}
+
+//! \brief Raises the entry of the tank to the highest aggro of the list plus AggroTauntBonus.
+void Creature::addTauntAggro(const Creature& tank)
+{
+    double highest = 0.0;
+    for(std::map<std::string, double>::const_iterator it = mAggroList.begin(); it != mAggroList.end(); ++it)
+        highest = std::max(highest, it->second);
+
+    const double own = getAggro(tank.getName());
+    addAggro(tank, AggroRules::tauntAggro(own, highest, getAggroSettings()) - own);
+}
+
+//! \brief Adds the amount for this creature on the list of every enemy in the fight of this creature and the ally.
+void Creature::addAggroOnEnemiesInFight(const Creature& ally, double amount)
+{
+    if(amount <= 0.0)
+        return;
+
+    const std::vector<Creature*> enemies = getEnemiesInFight(ally);
+    for(Creature* enemy : enemies)
+        enemy->addAggro(*this, amount);
+}
+
+//! \brief The living, not knocked out enemies on the map that are engaged with the side of the caster (this creature,
+//! the ally and the members of their groups): the enemy has a creature of the side on its aggro list or as its
+//! current target, sees one of them, is seen by one of them, or is on the aggro list of one of them.
+std::vector<Creature*> Creature::getEnemiesInFight(const Creature& ally) const
+{
+    std::vector<Creature*> enemies;
+    if(!getIsOnServerMap() || (getSeat() == nullptr))
+        return enemies;
+
+    // The side of the caster: the fight of a group is one fight (its end looks at the sight of the whole group)
+    std::set<std::string> sideNames;
+    sideNames.insert(getName());
+    sideNames.insert(ally.getName());
+    const CombatGroupManager& groups = getGameMap()->getCombatGroups();
+    const CombatGroup* ownGroup = groups.getGroupOf(getName());
+    if(ownGroup != nullptr)
+        sideNames.insert(ownGroup->mMembers.begin(), ownGroup->mMembers.end());
+    const CombatGroup* allyGroup = groups.getGroupOf(ally.getName());
+    if(allyGroup != nullptr)
+        sideNames.insert(allyGroup->mMembers.begin(), allyGroup->mMembers.end());
+
+    // What the side does: whom it sees and whom it has on its aggro lists
+    const std::vector<Creature*>& creatures = getGameMap()->getCreatures();
+    std::set<const GameEntity*> sideEntities;
+    std::set<const GameEntity*> seenBySide;
+    std::set<std::string> onSideLists;
+    for(Creature* creature : creatures)
+    {
+        if((sideNames.count(creature->getName()) == 0) || (creature->getSeat() == nullptr) ||
+           !getSeat()->isAlliedSeat(creature->getSeat()))
+            continue;
+
+        sideEntities.insert(creature);
+        // The enemies it saw in its last upkeep (the const accessor, no new search)
+        const Creature* sideView = creature;
+        const std::vector<GameEntity*>& seen = sideView->getVisibleEnemyObjects();
+        seenBySide.insert(seen.begin(), seen.end());
+        const std::map<std::string, double>& list = creature->getAggroList();
+        for(std::map<std::string, double>::const_iterator it = list.begin(); it != list.end(); ++it)
+        {
+            if(it->second > 0.0)
+                onSideLists.insert(it->first);
+        }
+    }
+
+    for(Creature* creature : creatures)
+    {
+        if((creature == this) || (creature == &ally) || !creature->isAlive() || creature->isKo() ||
+           !creature->getIsOnMap() || (creature->getSeat() == nullptr) || getSeat()->isAlliedSeat(creature->getSeat()))
+            continue;
+
+        bool engaged = (onSideLists.count(creature->getName()) > 0) || (seenBySide.count(creature) > 0) ||
+            (sideNames.count(creature->getAggroTargetName()) > 0);
+        const std::map<std::string, double>& list = creature->getAggroList();
+        for(std::map<std::string, double>::const_iterator it = list.begin(); !engaged && (it != list.end()); ++it)
+        {
+            if((it->second > 0.0) && (sideNames.count(it->first) > 0))
+                engaged = true;
+        }
+        // The creatures of the side it saw in its last upkeep
+        const Creature* enemyView = creature;
+        const std::vector<GameEntity*>& seen = enemyView->getVisibleEnemyObjects();
+        for(std::vector<GameEntity*>::const_iterator it = seen.begin(); !engaged && (it != seen.end()); ++it)
+        {
+            if(sideEntities.count(*it) > 0)
+                engaged = true;
+        }
+        if(engaged)
+            enemies.push_back(creature);
+    }
+    return enemies;
+}
+
+//! \brief AggroPerAction for this creature once on the list of every enemy in its fight and in the fights of the
+//! allies its support skill protected or strengthened; the noted allies are forgotten.
+void Creature::addSupportActionAggro()
+{
+    std::vector<Creature*> enemies = getEnemiesInFight(*this);
+    for(const std::string& allyName : mSupportActionAllies)
+    {
+        const Creature* ally = getGameMap()->getCreature(allyName);
+        if((ally == nullptr) || (ally == this))
+            continue;
+
+        const std::vector<Creature*> allyEnemies = getEnemiesInFight(*ally);
+        for(Creature* enemy : allyEnemies)
+        {
+            if(std::find(enemies.begin(), enemies.end(), enemy) == enemies.end())
+                enemies.push_back(enemy);
+        }
+    }
+    mSupportActionAllies.clear();
+
+    const double amount = AggroRules::actionAggro(false, getAggroSettings());
+    for(Creature* enemy : enemies)
+        enemy->addAggro(*this, amount);
+}
+
+//! \brief Notes the ally once for the action aggro of the support skill used now.
+void Creature::noteSupportActionAlly(const Creature& ally)
+{
+    if(std::find(mSupportActionAllies.begin(), mSupportActionAllies.end(), ally.getName()) == mSupportActionAllies.end())
+        mSupportActionAllies.push_back(ally.getName());
+}
+
+//! \brief Rolls the critical heal of the caster, heals and gives the caster the heal aggro of the hit points healed.
+double Creature::healFromCreature(Creature* caster, double amount, bool canCrit)
+{
+    if((amount <= 0.0) || !isAlive())
+        return 0.0;
+
+    bool critical = false;
+    if((caster != nullptr) && canCrit && getIsOnServerMap())
+    {
+        critical = caster->rollCritical();
+        if(critical)
+            amount *= ConfigManager::getSingleton().getCritDamageMultiplier();
+    }
+
+    const double before = mHp;
+    heal(amount);
+    const double healed = std::max(0.0, mHp - before);
+    if((caster != nullptr) && getIsOnServerMap() && (healed > 0.0))
+        caster->addAggroOnEnemiesInFight(*this, AggroRules::healAggro(healed, critical, getAggroSettings()));
+    return healed;
+}
+
+//! \brief Marks the next damage as a critical hit.
+void Creature::markIncomingCritical()
+{
+    mIncomingCritical = true;
+}
+
+//! \brief Returns and resets the mark of a hit blocked by BLOCK.
+bool Creature::consumeSkillBlocked()
+{
+    const bool blocked = mSkillBlockedHit;
+    mSkillBlockedHit = false;
+    return blocked;
+}
+
+//! \brief Ranged fighters, casters and healers fight at range (role from the skill group).
+bool Creature::isRangedAttacker() const
+{
+    return AggroRules::isRangedRole(getGameMap()->getCombatGroups().getRole(*this));
+}
+
+//! \brief Erases the entry of this creature on every other aggro list and stops being anyone's current target.
+void Creature::removeFromAggroLists()
+{
+    const std::vector<Creature*>& creatures = getGameMap()->getCreatures();
+    for(Creature* creature : creatures)
+    {
+        if(creature == this)
+            continue;
+
+        creature->mAggroList.erase(getName());
+        if(creature->mAggroTargetName == getName())
+            creature->mAggroTargetName.clear();
+    }
+}
+
+//! \brief The fight goes on while the creature sees a living enemy creature or its group is in a fight; after
+//! AggroFightEndSeconds without, the aggro list drops to 0. Aggro does not fade with time.
+void Creature::upkeepAggro()
+{
+    if(!getIsOnServerMap())
+        return;
+
+    if(mAggroList.empty())
+    {
+        mAggroQuietSeconds = 0.0;
+        return;
+    }
+
+    bool enemyInSight = getGameMap()->getCombatGroups().isInFight(getName());
+    for(GameEntity* entity : mVisibleEnemyObjects)
+    {
+        if(enemyInSight)
+            break;
+
+        if(entity->getObjectType() != GameEntityType::creature)
+            continue;
+
+        const Creature* enemy = static_cast<const Creature*>(entity);
+        if(enemy->isAlive() && !enemy->isKo())
+            enemyInSight = true;
+    }
+    if(enemyInSight)
+    {
+        mAggroQuietSeconds = 0.0;
+        return;
+    }
+
+    mAggroQuietSeconds += 1.0 / ODApplication::turnsPerSecond;
+    if(!AggroRules::fightEnded(mAggroQuietSeconds, getAggroSettings()))
+        return;
+
+    OD_LOG_INF("creature=" + getName() + " ends its fight, its aggro list drops to 0");
+    clearAggroList();
 }
 
 //! \brief Rolls the melee avoidance against an area skill when the creature has DODGE_AREA.
@@ -6758,10 +7108,13 @@ double Creature::applySkillDamageRules(GameEntity* attacker, double damage)
     if(source != nullptr)
         damage *= source->getSkillDamageDealtFactor();
 
-    // BLOCK: now and then a hit of a creature is blocked completely
+    // BLOCK: now and then a hit of a creature is blocked completely. A block is never critical; it is an action of
+    // the creature and adds its aggro on the list of the attacker
     if(source != nullptr && hasSkillProperty("BLOCK") &&
        Random::Double(0.0, 100.0) < getSkillPropertyValue("BLOCK", 0, 0.0))
     {
+        mSkillBlockedHit = true;
+        source->addActionAggro(*this);
         return 0.0;
     }
 
@@ -9041,13 +9394,19 @@ static void addHitDirt(Tile* tile)
 }
 
 //! \brief Deals the damage of an attack after the defenses and counts the fight, the knockout and the death. On the
-//! server a hit of an enemy creature gives a combat group member the aggro of that creature when it is a tank, and the
-//! role skill rules (applySkillDamageRules) change the damage before it reaches the hit points.
+//! server the role skill rules (applySkillDamageRules) change the damage before it reaches the hit points, the damage
+//! adds aggro for the creature behind it (the attacker or the shooter of a missile; a critical hit marked with
+//! markIncomingCritical gets the critical factor) on the aggro list of this creature, and a creature that is knocked
+//! out or dies drops to 0 on every aggro list. Traps, spells and rooms generate no aggro.
 double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double physicalDamage, double magicalDamage, double elementDamage,
         Tile *tileTakingDamage, bool ko)
 {
     bool wasAlive = isAlive();
     bool wasKo = isKo();
+    // The critical mark of this hit (markIncomingCritical) and the block mark of the last hit are consumed here
+    const bool criticalHit = mIncomingCritical;
+    mIncomingCritical = false;
+    mSkillBlockedHit = false;
     mNbTurnsWithoutBattle = 0;
     mFoughtSinceFightEnd = true;
     // The champion cannot be hurt
@@ -9087,6 +9446,16 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
     mHp -= damageDone;
     if(getIsOnServerMap() && damageDone > 0.0)
         ItemEffects::onDamageDealt(attacker, *this, damageDone);
+    // The damage adds aggro for the creature behind it: the attacker, or the shooter of a missile
+    if(wasAlive && (damageDone > 0.0) && getIsOnServerMap())
+    {
+        const Creature* aggroSource = creatureAttacking;
+        const MissileOneHit* aggroShot = dynamic_cast<const MissileOneHit*>(attacker);
+        if((aggroSource == nullptr) && (aggroShot != nullptr) && !aggroShot->getShooterName().empty())
+            aggroSource = getGameMap()->getCreature(aggroShot->getShooterName());
+        if(aggroSource != nullptr)
+            addAggro(*aggroSource, AggroRules::damageAggro(damageDone, criticalHit, getAggroSettings()));
+    }
     // A blow or shot that lands dirties the floor where its target stands
     if(wasAlive && (damageDone > 0.0) && getIsOnServerMap() && isHitByBlowOrShot(attacker))
     {
@@ -9206,6 +9575,10 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
     computeCreatureOverlayHealthValue();
     computeCreatureOverlayMoodValue();
 
+    // A creature that is knocked out or dies drops to 0 on every aggro list
+    if(wasAlive && !wasKo && getIsOnServerMap() && (isKo() || !isAlive()))
+        removeFromAggroLists();
+
     if(!isAlive())
     {
         // The killing blow counts once for the debriefing (a KO does not get here)
@@ -9230,10 +9603,6 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
 
     if(!getIsOnServerMap())
         return damageDone;
-
-    // A member of a combat group that an enemy tank hits attacks that tank (aggro); nothing without groups
-    if(wasAlive && (creatureAttacking != nullptr))
-        getGameMap()->getCombatGroups().notifyAttacked(*this, *creatureAttacking);
 
     Player* player = getGameMap()->getPlayerBySeat(getSeat());
     if (player == nullptr)
@@ -13784,13 +14153,14 @@ void Creature::flee()
     fireCreatureVoice(CreatureVoice::Flee);
 }
 
-//! \brief A creature in a combat group does not flee on its own (G10); everywhere else the flight rules apply.
+//! \brief A creature in a gathered combat group does not flee on its own (G10, combat system G9); a member of a keeper's
+//! group that does its work and every other creature follow the flight rules.
 bool Creature::mayFleeOnItsOwn() const
 {
     if(!getIsOnServerMap())
         return true;
 
-    return !getGameMap()->getCombatGroups().isGroupMember(getName());
+    return !getGameMap()->getCombatGroups().isInGatheredGroup(getName());
 }
 
 //! \brief Starts fear flight, optionally playing the ghost flinch before moving, with the flee sound of the class.
@@ -14074,8 +14444,8 @@ void Creature::startPossession(Player& player)
     clearDestinations(EntityAnimation::idle_anim, true, true);
     pushAction(Utils::make_unique<CreatureActionPossessed>(*this));
 
-    // Nearby fighting creatures of the player follow the possessed one
-    formPossessionGroup();
+    // The own combat group of the creature follows it (combat system A10); the group manager sees the possession at
+    // its next update
 
     if(!player.getIsHuman())
         return;
@@ -14090,8 +14460,9 @@ void Creature::startPossession(Player& player)
     sendPossessionSkillBar();
 }
 
-//! \brief Puts back the saved possession of an AI keeper after loading: the turns and the follow group were read with
-//! the creature, the keeper is bound here because players are only known when the game starts.
+//! \brief Puts back the saved possession of an AI keeper after loading: the turns were read with the creature, the
+//! keeper is bound here because players are only known when the game starts. The group that follows the creature is its
+//! combat group, saved with the combat groups (combat system A10).
 void Creature::restoreSavedPossession()
 {
     if(!getIsOnServerMap() || (mSavedPossessorSeatId < 0))
@@ -14106,13 +14477,6 @@ void Creature::restoreSavedPossession()
     {
         OD_LOG_WRN("The saved possession of " + getName() + " by seat " + Helper::toString(seatId)
             + " cannot go on and is dropped");
-        for(const std::string& memberName : mGroupMemberNames)
-        {
-            Creature* member = getGameMap()->getCreature(memberName);
-            if((member != nullptr) && (member->mGroupLeaderName == getName()))
-                member->leavePossessionGroup();
-        }
-        mGroupMemberNames.clear();
         mPossessionTurns = 0;
         return;
     }
@@ -14125,18 +14489,8 @@ void Creature::restoreSavedPossession()
     addParticleEffect(POSSESSION_AURA_SCRIPT, -1);
     mNeedFireRefresh = true;
 
-    // Only the creatures that still follow this leader stay in the group
-    std::vector<std::string> memberNames;
-    for(const std::string& memberName : mGroupMemberNames)
-    {
-        Creature* member = getGameMap()->getCreature(memberName);
-        if((member != nullptr) && (member->mGroupLeaderName == getName()))
-            memberNames.push_back(memberName);
-    }
-    mGroupMemberNames = memberNames;
     OD_LOG_INF("Restored the possession of " + getName() + " by seat " + Helper::toString(seatId) + " after "
-        + Helper::toString(mPossessionTurns) + " turns with " + Helper::toString(mGroupMemberNames.size())
-        + " followers");
+        + Helper::toString(mPossessionTurns) + " turns");
 }
 
 bool Creature::handleChampionUpkeep()
@@ -14322,14 +14676,8 @@ void Creature::endPossession()
     mNeedFireRefresh = true;
     fireCreatureRefreshIfNeeded();
 
-    // The group does not follow anymore and goes back to its normal behaviour
-    for(const std::string& memberName : mGroupMemberNames)
-    {
-        Creature* member = getGameMap()->getCreature(memberName);
-        if((member != nullptr) && (member->mGroupLeaderName == getName()))
-            member->leavePossessionGroup();
-    }
-    mGroupMemberNames.clear();
+    // The own combat group does not follow anymore and goes back to its normal behaviour at the next update of the
+    // group manager (combat system A10)
 
     for(std::vector<std::unique_ptr<CreatureAction>>::iterator it = mActions.begin(); it != mActions.end();)
     {
@@ -14351,60 +14699,30 @@ void Creature::endPossession()
     ODServer::getSingleton().queueServerNotification(serverNotification);
 }
 
-void Creature::formPossessionGroup()
-{
-    mGroupMemberNames.clear();
-
-    uint32_t maxSize = ConfigManager::getSingleton().getSpellConfigUInt32("PossessGroupSize");
-    int32_t radius = ConfigManager::getSingleton().getSpellConfigInt32("PossessGroupRadiusTiles");
-    int32_t radiusSquared = radius * radius;
-    Tile* myTile = getPositionTile();
-    if((maxSize == 0) || (myTile == nullptr))
-        return;
-
-    std::vector<std::pair<int, Creature*>> candidates;
-    for(Creature* creature : getGameMap()->getCreaturesBySeat(getSeat()))
-    {
-        if((creature == this) || creature->getDefinition()->isWorker() || !creature->isAlive() ||
-           creature->isKo() || !creature->getIsOnMap() || creature->isInPrison() ||
-           creature->isPossessed() || creature->isInPossessionGroup())
-        {
-            continue;
-        }
-
-        Tile* tile = creature->getPositionTile();
-        if(tile == nullptr)
-            continue;
-
-        int distance = Pathfinding::squaredDistanceTile(*tile, *myTile);
-        if(distance > radiusSquared)
-            continue;
-
-        candidates.push_back(std::make_pair(distance, creature));
-    }
-
-    std::sort(candidates.begin(), candidates.end());
-    for(const std::pair<int, Creature*>& candidate : candidates)
-    {
-        if(mGroupMemberNames.size() >= maxSize)
-            break;
-
-        candidate.second->joinPossessionGroup(getName());
-        mGroupMemberNames.push_back(candidate.second->getName());
-    }
-}
-
-//! \brief Puts a member of a combat group into the retreat of its group or into its place in the formation (see the
-//! header). The checks run in this order: a flight of its own ends (G10), then the retreat (only a flight from fear,
-//! the heart defence and the infirmary keep their priority), then the formation (a fight and a need that is being
-//! served come first).
+//! \brief Puts a member of a gathered combat group into the retreat of its group or into its place in the formation
+//! (see the header). An alarm runner runs to its guard room first (combat system G7a). The checks run in this order: a
+//! flight of its own ends (G10), then the retreat (only a flight from fear, the heart defence and the infirmary keep
+//! their priority), then the formation (a fight and a need that is being served come first). A member of a keeper's
+//! group that has not gathered does its work, and the keeper controls a possessed creature.
 void Creature::handleCombatGroup()
 {
     if(!getIsOnServerMap())
         return;
 
     CombatGroupManager& groups = getGameMap()->getCombatGroups();
-    if(!groups.isGroupMember(getName()))
+    // G7a: the creature that met enemies runs to the guard room without fighting and raises the alarm there
+    if(groups.isAlarmRunner(getName()))
+    {
+        if(isActionInList(CreatureActionType::groupRetreat))
+            return;
+
+        stopWalking();
+        clearActionQueue();
+        pushAction(Utils::make_unique<CreatureActionGroupRetreat>(*this));
+        return;
+    }
+
+    if(!groups.isInGatheredGroup(getName()) || isPossessed())
         return;
 
     // G10: a member does not flee on its own; a flight it started before it joined the group ends here. A flight from
@@ -14472,53 +14790,6 @@ void Creature::handleRaidEscape()
 
     stopWalking();
     clearActionQueue();
-}
-
-void Creature::joinPossessionGroup(const std::string& leaderName)
-{
-    mGroupLeaderName = leaderName;
-
-    // The creature leaves what it was doing. The group behaviour is handled when it is idle
-    clearDestinations(EntityAnimation::idle_anim, true, true);
-    clearActionQueue();
-}
-
-void Creature::leavePossessionGroup()
-{
-    mGroupLeaderName.clear();
-}
-
-bool Creature::followPossessionLeader()
-{
-    Creature* leader = getGameMap()->getCreature(mGroupLeaderName);
-    if((leader == nullptr) || !leader->isPossessed() || !leader->getIsOnMap())
-    {
-        leavePossessionGroup();
-        return false;
-    }
-
-    Tile* myTile = getPositionTile();
-    Tile* leaderTile = leader->getPositionTile();
-    if((myTile == nullptr) || (leaderTile == nullptr))
-        return true;
-
-    // The creature stays around the leader. If it is further than 3 tiles, it walks to him
-    if(Pathfinding::squaredDistanceTile(*myTile, *leaderTile) <= POSSESSION_GROUP_MAX_SQUARED_DISTANCE)
-        return true;
-
-    if(!getGameMap()->pathExists(this, myTile, leaderTile))
-        return true;
-
-    std::list<Tile*> tempPath = getGameMap()->path(this, leaderTile);
-    // The group does not stand on the leader
-    for(int i = 0; (i < 2) && (tempPath.size() > 1); ++i)
-        tempPath.pop_back();
-
-    std::vector<Ogre::Vector2> path;
-    tileToVector2(tempPath, path, true, 0.0);
-    setWalkPath(EntityAnimation::walk_anim, EntityAnimation::idle_anim, true, true, path, true);
-    pushAction(Utils::make_unique<CreatureActionGoCallToWar>(*this));
-    return true;
 }
 
 void Creature::possessedMove(const Ogre::Vector2& direction)
@@ -14993,6 +15264,8 @@ void Creature::possessedUseSkill(uint32_t slot, const Ogre::Vector2& aim)
 
             // The mana is paid when the skill starts
             payManaFor(*skillData.mSkill);
+            // A support skill of the possessed creature generates aggro like any other
+            addSupportActionAggro();
 
             skillData.mCooldown += skillData.mSkill->getCooldownNbTurns();
             skillData.mWarmup += skillData.mSkill->getWarmupNbTurns();

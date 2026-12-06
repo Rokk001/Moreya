@@ -761,7 +761,8 @@ void RaidManager::plunder()
     }
 }
 
-//! \brief A leader flees once the fallen share of his group reached the escape share, and escapes at the gate.
+//! \brief A leader flees once the fallen share of his whole raid group (over all its groups of five, combat system G10,
+//! K-D24) reached the escape share, and escapes at the gate; every member still standing follows him.
 void RaidManager::updateLeaders()
 {
     const double share = escapeShare();

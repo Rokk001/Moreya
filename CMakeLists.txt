@@ -475,6 +475,7 @@ set(OD_SOURCEFILES
 	${SRC}/eventsystem/EventHandler.cpp		
 	${SRC}/eventsystem/Subject.cpp		
 	
+    ${SRC}/game/AggroRules.cpp
     ${SRC}/game/Campaign.cpp
     ${SRC}/game/CampaignPackages.cpp
     ${SRC}/game/CampaignWorld.cpp
@@ -599,6 +600,7 @@ set(OD_SOURCEFILES
     ${SRC}/render/CreaturePanel.cpp
     ${SRC}/render/SocialWindow.cpp
     ${SRC}/render/WorkersWindow.cpp
+    ${SRC}/render/GroupsWindow.cpp
     ${SRC}/render/LooseGoldMesh.cpp
     ${SRC}/render/MovableTextOverlay.cpp
     ${SRC}/render/RoomAmbience.cpp

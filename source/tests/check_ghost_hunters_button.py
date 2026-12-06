@@ -94,7 +94,9 @@ def layout_button():
                 row[node.get("name")] = area
     assert {name: area[0][1] for name, area in row.items()} == {
         "GoalsButton": 4, "ResearchButton": 52, "RoomManagerButton": 100,
-        "SocialButton": 148, "WorkersButton": 196, "SandboxButton": 244}, row
+        "SocialButton": 148, "WorkersButton": 196, "SandboxButton": 244,
+        # the group window of the combat system K3 (key U) right of the Sandbox button
+        "GroupsButton": 292}, row
     return root, nodes, row
 
 

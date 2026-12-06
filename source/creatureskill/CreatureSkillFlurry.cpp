@@ -70,7 +70,7 @@ bool CreatureSkillFlurry::canBeUsedBy(const Creature* creature) const
 
 //! \brief Strikes every enemy within the radius (the attacked one included) with the blows of the rank, moves them by
 //! PUSH or PULL and leaves the bleeding of BLEED_ON_HIT; DOUBLE_CAST strikes twice. The hits shorten the cooldown by
-//! COOLDOWN_PER_HIT of the caster.
+//! COOLDOWN_PER_HIT of the caster. The bleeding can be critical only when the blows can (CAN_CRIT).
 //! Plays the sound Combat/Flurry at the striking creature.
 bool CreatureSkillFlurry::tryUseFight(GameMap& gameMap, Creature* creature, float range,
     GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -113,6 +113,8 @@ bool CreatureSkillFlurry::tryUseFight(GameMap& gameMap, Creature* creature, floa
                     CreatureEffectDamageOverTime::KIND_BLEED, total / turns,
                     creature->getName(), creature->getSkillPropertyValue("HEAL_REDUCTION", 0, 1.0), 0.0, "");
                 tagEffect(bleed);
+                // The bleeding of the blows can be critical only when the blows can (CAN_CRIT)
+                bleed->setCanCrit(canCrit);
                 target->addCreatureEffect(bleed);
             }
         }

@@ -909,8 +909,60 @@ public:
     //! \brief Moves the target the tiles away from the creature (towards it when towards is true) until something
     //! blocks the way; the Brace effect of the target shortens it. Returns false when there is no direction.
     bool pushSkillTarget(Creature& target, double tiles, bool towards);
-    //! \brief The creature gives up the fight it runs now (LOSE_TARGET).
+    //! \brief The creature gives up the fight it runs now (LOSE_TARGET); the enemy it attacked drops to 0 on its aggro
+    //! list, the other entries stay.
     void loseSkillFightTarget();
+
+    //! \brief Server: the enemy creature source generated the amount of aggro against this creature; it is added to
+    //! the entry of source on the aggro list. Nothing for an allied or the own creature, for a source that is knocked
+    //! out or dead, or for an amount of 0 or less.
+    void addAggro(const Creature& source, double amount);
+    //! \brief Server: the enemy creature source acted against this creature without an amount (it blocked, parried or
+    //! dodged a blow or shot of this creature): AggroPerAction on the entry of source.
+    void addActionAggro(const Creature& source);
+    //! \brief Returns the aggro of the named enemy on the aggro list, 0 when it has no entry.
+    double getAggro(const std::string& creatureName) const;
+    //! \brief Returns the aggro list: the enemy creatures that generated aggro against this creature, by name.
+    inline const std::map<std::string, double>& getAggroList() const
+    { return mAggroList; }
+    //! \brief Returns the name of the enemy the creature attacks by its aggro list, empty when there is none.
+    inline const std::string& getAggroTargetName() const
+    { return mAggroTargetName; }
+    //! \brief Drops the whole aggro list to 0 (the fight is over).
+    void clearAggroList();
+    //! \brief Server: the tank taunts this creature; its entry gets the taunt aggro (AggroRules::tauntAggro), so that
+    //! it leads the list right after the taunt.
+    void addTauntAggro(const Creature& tank);
+    //! \brief Server: an action of the creature on the ally (a heal, a shield, a strengthening, a self buff) adds the
+    //! amount of aggro for this creature on the list of every enemy in the fight (getEnemiesInFight).
+    void addAggroOnEnemiesInFight(const Creature& ally, double amount);
+    //! \brief Server: the enemy creatures in the fight of this creature and the ally (combat system A3, K-D4): living,
+    //! not knocked out enemies on the map that are engaged with the side of the caster, that is the caster, the ally
+    //! and every member of their groups: the enemy has one of them on its aggro list or as its current target, sees
+    //! one of them (the sight of the whole group, as at the end of a fight), or is on the aggro list of one of them.
+    std::vector<Creature*> getEnemiesInFight(const Creature& ally) const;
+    //! \brief Server: the flat aggro of an action without an amount (AggroPerAction) once on the list of every enemy in
+    //! the fight of the creature and of every ally its support skill protected or strengthened
+    //! (noteSupportActionAlly); called after a support skill of the creature was used. Forgets the noted allies.
+    void addSupportActionAggro();
+    //! \brief Server: a support skill of the creature put a shield, a heal over time or a strengthening on the ally; the
+    //! enemies in the fight of that ally get the action aggro too (addSupportActionAggro).
+    void noteSupportActionAlly(const Creature& ally);
+    //! \brief Server: a heal of the caster on this creature. When canCrit is true the heal rolls the critical chance of
+    //! the caster and a critical heal is multiplied by CritDamageMultiplier; the hit points healed generate heal aggro
+    //! for the caster on the lists of the enemies in the fight. Without a caster (a keeper spell, a potion) it is a
+    //! plain heal without critical and without aggro.
+    //! \return The hit points healed.
+    double healFromCreature(Creature* caster, double amount, bool canCrit);
+    //! \brief Server: the next damage this creature takes is a critical hit (its aggro gets AggroCriticalFactor). Set by
+    //! the code that rolled the critical hit right before takeDamage, which consumes it.
+    void markIncomingCritical();
+    //! \brief Server: true when the last hit the creature took was blocked completely by its BLOCK property; resets the
+    //! mark. A blocked hit is never critical.
+    bool consumeSkillBlocked();
+    //! \brief True when the creature fights at range (its role is a ranged fighter, a caster or a healer): it switches
+    //! its target at AggroSwitchShareRanged instead of AggroSwitchShareMelee.
+    bool isRangedAttacker() const;
     //! \brief DODGE_AREA of the creature: rolls the melee dodge against an area skill; true when it dodged.
     bool rollAreaDodge() const;
     //! \brief Lets the creature flee from the source for the turns (FEAR); nothing while it is immune to control.
@@ -2258,18 +2310,6 @@ public:
     //! creature can use the skill. Nothing is sent for an AI keeper or a creature that is not possessed.
     void sendPossessionSkillBar();
 
-    //! Called on server side. True if the creature follows a possessed leader (possession group)
-    inline bool isInPossessionGroup() const
-    { return !mGroupLeaderName.empty(); }
-
-    //! Called on server side. Puts the creature in the possession group of the given leader.
-    //! It leaves what it was doing and follows the leader until the group is released.
-    void joinPossessionGroup(const std::string& leaderName);
-
-    //! Called on server side. The creature leaves the possession group and goes back to its
-    //! normal behaviour.
-    void leavePossessionGroup();
-
 protected:
     //! \brief Sends initial creature state with admission mood visible only to its keeper.
     virtual void exportToPacket(ODPacket& os, const Seat* seat) const override;
@@ -2924,6 +2964,27 @@ private:
     bool mSkillCriticalBlocked = false;
     //! \brief True while the target choice looks at the taunting or marked creature only
     bool mSearchingForcedTarget = false;
+    //! \brief The aggro list: the aggro every enemy creature generated against this creature, by name (saved)
+    std::map<std::string, double> mAggroList;
+    //! \brief The enemy the creature attacks by its aggro list, empty when none (saved; the switch share compares
+    //! with it)
+    std::string mAggroTargetName;
+    //! \brief Seconds without an enemy in sight of the creature or of its group (saved; the fight ends at
+    //! AggroFightEndSeconds)
+    double mAggroQuietSeconds = 0.0;
+    //! \brief True when the next damage the creature takes is a critical hit (set right before takeDamage)
+    bool mIncomingCritical = false;
+    //! \brief True when the last hit was blocked completely by the BLOCK property of the creature
+    bool mSkillBlockedHit = false;
+    //! \brief Server, transient: the allies the support skill used now protected or strengthened (names; read and
+    //! cleared by addSupportActionAggro)
+    std::vector<std::string> mSupportActionAllies;
+
+    //! \brief Server: drops the entry of this creature on the aggro list of every creature (knocked out or dead).
+    void removeFromAggroLists();
+    //! \brief Server, once per turn: counts the seconds without an enemy in sight of the creature or of its group and
+    //! drops the aggro list to 0 when they reach AggroFightEndSeconds.
+    void upkeepAggro();
 
     //! \brief Applies the role skill rules to damage the creature is about to take: the damage factors of the
     //! effects, the block, the absorb shields with their reflect, the rescue from a deadly blow and the heals that
@@ -3002,12 +3063,6 @@ private:
     //! \brief Used on server side. Turns the current possession has lasted (the first seconds are free)
     uint32_t                        mPossessionTurns = 0;
 
-    //! \brief Used on server side. The names of the creatures following this possessed creature
-    std::vector<std::string>        mGroupMemberNames;
-
-    //! \brief Used on server side. The name of the possessed creature this creature follows, empty if none
-    std::string                     mGroupLeaderName;
-
     //! \brief Used on server side. The turn of the last work step of a possessed worker (one step per turn at most)
     int64_t                         mPossessionWorkTurn = -1;
 
@@ -3024,14 +3079,6 @@ private:
     //! same rate, critical roll, gold and experience as a dig step of the dig action. Returns the amount dug.
     double possessedDigStep(Tile& tileDig);
 
-    //! \brief Used on server side by the possession. Picks the nearby fighting creatures of the
-    //! possessor and makes them follow this creature
-    void formPossessionGroup();
-
-    //! \brief Used on server side by the possession group. Makes the creature walk to the leader if
-    //! it is too far away. Returns true if the creature has to wait for the leader (nothing else to do)
-    bool followPossessionLeader();
-
     //! \brief Used on server side by the possession. Searches the enemy in front of the creature
     //! (view direction aim) the given skill can reach. Returns true if one is found.
     bool possessedFindTarget(const Ogre::Vector2& aim, const CreatureSkillData& skillData,
@@ -3041,7 +3088,8 @@ private:
     //! This one checks if there is something prioritary to do (like fighting). If it is the case,
     //! it should empty the action list before adding what to do.
     //! \brief Keeps weak patients lying and preserves configured combat responses when they can rise.
-    //! \brief A raid leader who flees to the Moreya gate runs no behaviour (no fight, no other flight).
+    //! \brief A raid leader who flees to the Moreya gate runs no behaviour (no fight, no other flight), nor does a
+    //! creature that runs to a guard room to raise the alarm (combat system G7a).
     void decidePrioritaryAction();
 
     //! \brief A sub-function called by doTurn()
@@ -3051,11 +3099,13 @@ private:
     //! \brief Sends healthy available defenders to the heart without moving resting patients.
     void handleHeartDefence();
 
-    //! \brief A sub-function called by doUpkeep() on the server. A member of a combat group whose group retreats
-    //! drops what it does (its fight too) and walks to the gathering tile; a member that keeps the formation drops
-    //! its job and keeps its place behind the leader. A flight the member started on its own ends (G10); a flight from
-    //! fear, the heart defence and the infirmary keep their priority, a fight is not interrupted by the formation.
-    //! Does nothing for a creature in no group.
+    //! \brief A sub-function called by doUpkeep() on the server. A creature that runs to a guard room to raise the
+    //! alarm drops what it does and runs there (combat system G7a). A member of a gathered combat group whose group
+    //! retreats drops what it does (its fight too) and walks to the gathering tile; a member that keeps the formation
+    //! (or gathers after an alarm) drops its job and keeps its place behind the leader. A flight the member started on
+    //! its own ends (G10); a flight from fear, the heart defence and the infirmary keep their priority, a fight is not
+    //! interrupted by the formation. Does nothing for a creature in no group, a member of a keeper's group that has not
+    //! gathered (it does its work) and a possessed creature.
     void handleCombatGroup();
 
     //! \brief A sub-function called by doUpkeep() on the server. A raid leader who flees to the Moreya gate, and a

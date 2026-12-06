@@ -4,6 +4,7 @@
 
 #include "creatureeffect/CreatureEffectManager.h"
 #include "entities/Creature.h"
+#include "entities/ItemEffects.h"
 #include "gamemap/GameMap.h"
 
 #include <ostream>
@@ -47,14 +48,24 @@ CreatureEffectBleed::CreatureEffectBleed() :
 const std::string& CreatureEffectBleed::getEffectName() const
 { return BLEED_NAME; }
 
-//! \brief Deals only the active fraction of the last turn's damage.
+//! \brief Deals only the active fraction of the last turn's damage; every tick can be critical by the critical chance
+//! of the attacker and the critical multiplier.
 void CreatureEffectBleed::applyEffect(Creature& creature)
 {
     if(!creature.isAlive() || creature.getPositionTile() == nullptr)
         return;
     Creature* attacker = creature.getGameMap()->getCreature(mAttackerName);
-    creature.takeDamage(attacker, mDamagePerTurn * getTurnFraction(),
+    double damage = mDamagePerTurn * getTurnFraction();
+    const bool critical = (attacker != nullptr) && creature.getIsOnServerMap() && attacker->rollCritical();
+    if(critical)
+    {
+        damage *= ItemEffects::criticalMultiplier(*attacker);
+        creature.markIncomingCritical();
+    }
+    creature.takeDamage(attacker, damage,
         0.0, 0.0, 0.0, creature.getPositionTile(), false);
+    if(critical)
+        creature.fireCriticalSpell(attacker->getName());
 }
 
 //! \brief Saves the wound and the source needed for damage attribution.

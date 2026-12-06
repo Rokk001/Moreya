@@ -63,7 +63,7 @@ double CreatureSkillHold::getRangeMax(const Creature* creature, GameEntity* enti
 }
 
 //! \brief Holds the attacked creature (and the enemies of EXTRA_TARGETS near it) in place for Value turns times
-//! LONGER.
+//! LONGER. Every held enemy gets the action aggro of the caster (A4).
 //! Plays the sound Combat/Hold at the tile of the held target.
 bool CreatureSkillHold::tryUseFight(GameMap& gameMap, Creature* creature, float range,
     GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -80,6 +80,8 @@ bool CreatureSkillHold::tryUseFight(GameMap& gameMap, Creature* creature, float 
         CreatureEffectHold* effect = new CreatureEffectHold(turns);
         tagEffect(effect);
         target->addCreatureEffect(effect);
+        // A4: holding is an action of the caster against the target
+        target->addActionAggro(*creature);
     }
     SoundEvents::fireAtTile(*attackedTile, "Combat/Hold");
     return true;

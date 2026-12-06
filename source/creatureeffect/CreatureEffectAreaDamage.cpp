@@ -57,7 +57,8 @@ const std::string& CreatureEffectAreaDamage::getEffectName() const
     return CreatureEffectAreaDamageName;
 }
 
-//! \brief Deals the caster's area damage with equipment critical and hero-target factors.
+//! \brief Deals the caster's area damage with equipment critical and hero-target factors; the damage generates the
+//! aggro of the caster (a critical application the critical aggro).
 void CreatureEffectAreaDamage::applyEffect(Creature& creature)
 {
     // The zone only exists on the server and while its caster is alive
@@ -87,6 +88,9 @@ void CreatureEffectAreaDamage::applyEffect(Creature& creature)
         // Every damage application on a target may be critical (the damage is absolute, so there is no defense)
         const bool critical = creature.rollCritical();
         const double criticalFactor = critical ? ItemEffects::criticalMultiplier(creature) : 1.0;
+        // A critical application generates the critical aggro of the caster
+        if(critical)
+            target->markIncomingCritical();
         // In the last turn of the effect only the fraction of the turn that was left counts
         target->takeDamage(&creature, Random::Double(mDamagePerTurnMin, mDamagePerTurn) * getTurnFraction() *
             criticalFactor * ItemEffects::targetDamageFactor(creature, *target),

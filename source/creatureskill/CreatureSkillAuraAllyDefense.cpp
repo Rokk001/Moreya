@@ -57,7 +57,8 @@ const std::string& CreatureSkillAuraAllyDefense::getSkillName() const
 
 //! \brief Raises the defence of the own creatures within the radius while the creature fights and enough allies are
 //! near (AuraAllyMinAllies, the creature itself counted).
-//! Plays its own sound Combat/AuraAlly (no longer the heal chime).
+//! Plays its own sound Combat/AuraAlly (no longer the heal chime). Every strengthened ally is noted for the action
+//! aggro of the cast (A3).
 bool CreatureSkillAuraAllyDefense::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive() || !creature->isActionInList(CreatureActionType::fight))
@@ -78,6 +79,8 @@ bool CreatureSkillAuraAllyDefense::tryUseSupport(GameMap& gameMap, Creature* cre
             "SpellCreatureDefense");
         tagEffect(effect);
         ally->addCreatureEffect(effect);
+        // A3: the enemies in the fight of the strengthened ally get the action aggro of the cast too
+        creature->noteSupportActionAlly(*ally);
         if(controlImmune)
             ally->addCreatureEffect(new CreatureEffectProtection(duration, 1.0, 1.0, true, false));
     }

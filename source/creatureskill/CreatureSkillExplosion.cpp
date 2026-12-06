@@ -116,7 +116,7 @@ bool CreatureSkillExplosion::canBeUsedBy(const Creature* creature) const
 
 //! \brief Puts the blast on the attacked creature; the rank properties AREA, LARGER_RADIUS, WEAKEN, FEAR and
 //! BURNING_GROUND widen it and the target bonuses of the caster scale it per creature hit.
-//! Plays the sound Combat/Explosion at the tile of the blast.
+//! Plays the sound Combat/Explosion at the tile of the blast. The damage of the blast generates the aggro of the caster.
 bool CreatureSkillExplosion::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
 {
@@ -158,6 +158,8 @@ bool CreatureSkillExplosion::tryUseFight(GameMap& gameMap, Creature* creature, f
         CreatureEffectExplosion* effect = new CreatureEffectExplosion(mEffectDuration, mEffectValue * targetFactor,
             "SpellCreatureExplosion");
         effect->setDamageMin(mEffectValueMin * targetFactor);
+        // The damage of the explosion generates the aggro of the caster (critical when the cast was)
+        effect->setAttacker(creature->getName(), critical);
         target->addCreatureEffect(effect);
         // Rank properties WEAKEN (factor, turns) and FEAR (turns) on every creature hit
         if(hasProperty("WEAKEN"))

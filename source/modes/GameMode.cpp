@@ -66,6 +66,7 @@
 #include "render/RoomAmbience.h"
 #include "render/SocialWindow.h"
 #include "render/WorkersWindow.h"
+#include "render/GroupsWindow.h"
 #include "render/TextRenderer.h"
 #include "social/PostLog.h"
 #include "social/CreatureProfile.h"
@@ -972,6 +973,8 @@ GameMode::GameMode(ModeManager *modeManager):
     mSocialWindow.reset(new SocialWindow(mRootWindow, *mGameMap));
     // Workers window: fixed workers per job, mode, priority and carry order
     mWorkersWindow.reset(new WorkersWindow(mRootWindow, *mGameMap));
+    // Group window: groups, members, unassigned fighters, automatic or manual mode and the manual editing
+    mGroupsWindow.reset(new GroupsWindow(mRootWindow, *mGameMap));
 
     addEventConnection(mRootWindow->getChild("RoomManagerWindow/Pages/AlchemyPage/ModeButton")->subscribeEvent(
         CEGUI::PushButton::EventClicked, CEGUI::Event::Subscriber(&GameMode::cycleLabMode, this)));
@@ -1057,6 +1060,8 @@ void GameMode::activate()
     guiSheet->getChild("RoomManagerWindow/Pages/InfirmaryPage")->hide();
     mWorkersWindow->hide();
     guiSheet->getChild("WorkersButton")->hide();
+    mGroupsWindow->hide();
+    guiSheet->getChild("GroupsButton")->hide();
     guiSheet->getChild("RoomManagerWindow/Pages/TavernPage")->hide();
     guiSheet->getChild("RoomManagerWindow/Pages/SpaPage")->hide();
     hideMerchantWindow();
@@ -2071,6 +2076,9 @@ bool GameMode::keyPressedNormal(const OIS::KeyEvent &arg)
     case OIS::KC_J:
         mWorkersWindow->toggle();
         break;
+    case OIS::KC_U:
+        mGroupsWindow->toggle();
+        break;
     case OIS::KC_B:
         toggleSocialWindow();
         break;
@@ -2738,6 +2746,7 @@ void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
     mCreaturePanel->update();
     mSocialWindow->update(evt.timeSinceLastFrame);
     mWorkersWindow->update();
+    mGroupsWindow->update();
 
     HeartHealthRing::BadgeState& heartBadge = ODClient::getSingleton().getHeartBadge();
     heartBadge.update(evt.timeSinceLastFrame);

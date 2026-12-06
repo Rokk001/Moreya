@@ -608,9 +608,6 @@ ConfigManager::ConfigManager(const std::string& configPath, const std::string& u
     mSkillTier4MinSpent(20),
     mSlapJobCooldownFactor(0.8),
     mSlapMemoryMax(10),
-    mSupportTargetDistanceFactor(0.5),
-    mTargetThreatFactorMax(2),
-    mTargetThreatFactorMin(0.5),
     mWeakFleeChancePercent(20),
     mSandboxHeroLevelMax(10),
     mSandboxHeroLevelMin(1),
@@ -1554,24 +1551,6 @@ bool ConfigManager::loadGlobalGameConfig(std::stringstream& configFile)
         {
             configFile >> mSlapMemoryMax;
             foundKeys.insert("SlapMemoryMax");
-            continue;
-        }
-        if(nextParam == "SupportTargetDistanceFactor")
-        {
-            configFile >> mSupportTargetDistanceFactor;
-            foundKeys.insert("SupportTargetDistanceFactor");
-            continue;
-        }
-        if(nextParam == "TargetThreatFactorMax")
-        {
-            configFile >> mTargetThreatFactorMax;
-            foundKeys.insert("TargetThreatFactorMax");
-            continue;
-        }
-        if(nextParam == "TargetThreatFactorMin")
-        {
-            configFile >> mTargetThreatFactorMin;
-            foundKeys.insert("TargetThreatFactorMin");
             continue;
         }
         if(nextParam == "WeakFleeChancePercent")
@@ -2644,12 +2623,6 @@ bool ConfigManager::loadGlobalGameConfig(std::stringstream& configFile)
         OD_LOG_ERR("Missing GameConfig key=SlapJobCooldownFactor; using shipped default");
     if(foundKeys.count("SlapMemoryMax") == 0)
         OD_LOG_ERR("Missing GameConfig key=SlapMemoryMax; using shipped default");
-    if(foundKeys.count("SupportTargetDistanceFactor") == 0)
-        OD_LOG_ERR("Missing GameConfig key=SupportTargetDistanceFactor; using shipped default");
-    if(foundKeys.count("TargetThreatFactorMax") == 0)
-        OD_LOG_ERR("Missing GameConfig key=TargetThreatFactorMax; using shipped default");
-    if(foundKeys.count("TargetThreatFactorMin") == 0)
-        OD_LOG_ERR("Missing GameConfig key=TargetThreatFactorMin; using shipped default");
     if(foundKeys.count("WeakFleeChancePercent") == 0)
         OD_LOG_ERR("Missing GameConfig key=WeakFleeChancePercent; using shipped default");
     if(foundKeys.count("BuildingDamageCurve") == 0)

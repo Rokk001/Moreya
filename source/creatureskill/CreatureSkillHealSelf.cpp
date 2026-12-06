@@ -59,6 +59,7 @@ bool CreatureSkillHealSelf::canBeUsedBy(const Creature* creature) const
 
 //! \brief Heals the creature over time when it is hurt (a skill of the skill tree: when its health share is below
 //! the limit of the config); the percent form heals a share of the MinHP times the damage multiplier of the Mana level.
+//! The creature is the caster of its heal: the ticks can be critical and generate its heal aggro.
 bool CreatureSkillHealSelf::tryUseSupport(GameMap& gameMap, Creature* creature) const
 {
     if(!creature->isAlive())
@@ -92,6 +93,8 @@ bool CreatureSkillHealSelf::tryUseSupport(GameMap& gameMap, Creature* creature) 
         creature->cleanseDamageOverTime(hasProperty("CLEANSE_ALL"));
 
     CreatureEffectHeal* effect = new CreatureEffectHeal(mEffectDuration, healPerTurn, "SpellCreatureHeal");
+    // The creature heals itself: its ticks can be critical and generate its heal aggro
+    effect->setCasterName(creature->getName());
     creature->addCreatureEffect(effect);
 
     for(Tile* tile : creature->getCoveredTiles())

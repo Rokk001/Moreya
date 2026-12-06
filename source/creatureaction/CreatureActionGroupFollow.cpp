@@ -36,8 +36,10 @@ std::function<bool()> CreatureActionGroupFollow::action()
     return std::bind(&CreatureActionGroupFollow::handleGroupFollow, std::ref(mCreature));
 }
 
-//! \brief Keeps the place of the formation computed by the group manager at its last update. A raid member first
-//! loots an item a fallen keeper creature dropped that it sees (RA12), then returns to its place.
+//! \brief Keeps the place of the formation computed by the group manager at its last update (the gathering tile while
+//! a keeper's group gathers after an alarm). The leader of a keeper's group that searches the enemy after an alarm
+//! walks to the place of the alarm (combat system G7). A raid member first loots an item a fallen keeper creature
+//! dropped that it sees (RA12), then returns to its place.
 bool CreatureActionGroupFollow::handleGroupFollow(Creature& creature)
 {
     CombatGroupManager& groups = creature.getGameMap()->getCombatGroups();
@@ -55,9 +57,13 @@ bool CreatureActionGroupFollow::handleGroupFollow(Creature& creature)
 
     Tile* place = groups.getFormationTile(creature);
     if(place == nullptr)
-        return false; // the leader of a keeper's group holds his position
-
-    if(groups.isAtFormationPlace(creature, *place))
+    {
+        // The leader of a keeper's group walks to the place of the alarm, else he holds his position
+        place = groups.getLeaderDestination(creature);
+        if((place == nullptr) || groups.isAtGatheringTile(creature, *place))
+            return false;
+    }
+    else if(groups.isAtFormationPlace(creature, *place))
         return false; // hold the place; the action stays in the queue
 
     Tile* myTile = creature.getPositionTile();

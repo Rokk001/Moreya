@@ -24,6 +24,7 @@
 #include "entities/CreatureDefinition.h"
 #include "entities/Tile.h"
 #include "rooms/Room.h"
+#include "game/CombatGroupManager.h"
 #include "game/CreatureRelationships.h"
 #include "gamemap/GameMap.h"
 #include "gamemap/Pathfinding.h"
@@ -199,6 +200,8 @@ std::string CreatureActionEatChicken::getListenerName() const
     return toString(getType()) + ", creature=" + mCreature.getName();
 }
 
+//! \brief An idle, not hungry creature takes the gift; a creature that follows the possessed member of its combat
+//! group does not.
 bool CreatureActionEatChicken::canAcceptGift(const Creature& creature)
 {
     const CreatureDefinition* definition = creature.getDefinition();
@@ -210,7 +213,8 @@ bool CreatureActionEatChicken::canAcceptGift(const Creature& creature)
         return false;
 
     if(!creature.getIsOnMap() || (creature.getPositionTile() == nullptr) || !creature.isAlive() ||
-       creature.isKo() || creature.isInPrison() || creature.isPossessed() || creature.isInPossessionGroup() ||
+       creature.isKo() || creature.isInPrison() || creature.isPossessed() ||
+       creature.getGameMap()->getCombatGroups().followsPossessed(creature) ||
        creature.isHexenHen())
     {
         return false;

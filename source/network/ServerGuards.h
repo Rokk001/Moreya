@@ -123,7 +123,7 @@ namespace ServerGuards
     }
 
     //! \brief Last value of ClientNotificationType. Must be updated when a new message is appended to the enum.
-    static const ClientNotificationType LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askOpenRaidGate;
+    static const ClientNotificationType LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askCombatGroupEdit;
 
     //! \brief Last value of ServerMode. Must be updated when a new mode is appended to the enum.
     static const ServerMode LAST_SERVER_MODE = ServerMode::ModeEditor;

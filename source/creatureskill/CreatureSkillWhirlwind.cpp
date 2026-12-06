@@ -78,7 +78,8 @@ bool CreatureSkillWhirlwind::canBeUsedBy(const Creature* creature) const
 }
 
 //! \brief Pushes the target through traversable tiles, reduced by its Brace equipment effect. The rank properties
-//! PULL, STUN, KNOCK_DOWN, LOSE_TARGET, AREA and LARGER_RADIUS widen it.
+//! PULL, STUN, KNOCK_DOWN, LOSE_TARGET, AREA and LARGER_RADIUS widen it. Every pushed or pulled enemy gets the action
+//! aggro of the caster (A4) before LOSE_TARGET drops its current target to 0 (K-D22).
 //! Plays the sound Combat/Whirlwind at the spinning creature.
 bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, float range,
         GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const
@@ -127,6 +128,8 @@ bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, f
         getPropertyValue("KNOCK_DOWN", 0, 0.0)));
     if(!attackedCreature->isControlImmune())
         attackedCreature->stun(stunTurns);
+    // A4: the push is an action of the caster against the target
+    attackedCreature->addActionAggro(*creature);
     if(hasProperty("LOSE_TARGET"))
         attackedCreature->loseSkillFightTarget();
 
@@ -145,6 +148,8 @@ bool CreatureSkillWhirlwind::tryUseFight(GameMap& gameMap, Creature* creature, f
                 creature->pushSkillTarget(*enemy, static_cast<double>(mPushTiles), false);
             if(!enemy->isControlImmune())
                 enemy->stun(static_cast<int32_t>(stunTurns));
+            // A4: the push is an action of the caster against every enemy it blows
+            enemy->addActionAggro(*creature);
             if(hasProperty("LOSE_TARGET"))
                 enemy->loseSkillFightTarget();
         }
