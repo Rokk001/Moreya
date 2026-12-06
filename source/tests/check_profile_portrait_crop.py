@@ -12,7 +12,10 @@ assert 'left' not in helper and 'rotate' not in helper
 appearance = (root / 'source/render/CreatureAppearancePicture.cpp').read_text()
 portrait = (root / 'source/render/CreaturePortrait.cpp').read_text()
 assert 'image.setArea(CEGUI::Rectf(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height)))' in appearance
-assert 'width != 1024 || height != 1024' in appearance
+# The whole portraits are the 320x360 passport photos since 2026-12-06 (plan PROFILE-AND-LOADING-IMAGES P8); the
+# loader accepts exactly that size (it accepted the former 1024x1024 squares before)
+assert 'const uint32_t WHOLE_WIDTH = 320;' in appearance and 'const uint32_t WHOLE_HEIGHT = 360;' in appearance
+assert 'width != WHOLE_WIDTH || height != WHOLE_HEIGHT' in appearance
 assert 'getProfilePortraitArea(' not in appearance
 profile = portrait[portrait.index('const CEGUI::Image& getCreatureProfilePortraitImage('):]
 assert profile.count('return getProfileFallbackImage(portraitKey);') == 2

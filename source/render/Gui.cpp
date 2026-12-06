@@ -124,6 +124,9 @@ const std::string NAVIGATION_IMAGE_NAME = "NavigationImage";
 
 //! User string of a scrollable pane that limits its scrolling to the visible controls.
 const char* const VISIBLE_CONTROL_EXTENT_STRING = "VisibleControlExtent";
+//! User string of a window whose MaxSize is given in screen pixels and is not scaled with the layout (the passport
+//! frames of the Dungeonbook: the 320x360 profile picture is never enlarged beyond its own pixel size).
+const char* const SCREEN_PIXEL_MAX_SIZE_STRING = "ScreenPixelMaxSize";
 //! Name of the edit box that every combobox creates automatically.
 const char* const COMBOBOX_EDITBOX_NAME = "__auto_editbox__";
 
@@ -2787,7 +2790,11 @@ void Gui::applyScaleToWindow(CEGUI::Window* window, const WindowScaleData& data,
     // A window never gets larger than the screen: its absolute sizes and those of its children shrink together
     const float scale = layoutScale * getWindowFitFactor(window);
     window->setMinSize(scaleSize(data.minSize, scale));
-    window->setMaxSize(scaleSize(data.maxSize, scale));
+    // A window marked with ScreenPixelMaxSize keeps its maximum size in screen pixels at every resolution and UI scale
+    if(window->isUserStringDefined(SCREEN_PIXEL_MAX_SIZE_STRING))
+        window->setMaxSize(data.maxSize);
+    else
+        window->setMaxSize(scaleSize(data.maxSize, scale));
     window->setArea(scaleRect(data.area, scale));
 
     if(data.hasFormattedImageSize)

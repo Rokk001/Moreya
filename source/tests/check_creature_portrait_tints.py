@@ -1,7 +1,12 @@
 """Check config/portrait-tints.cfg and the code that applies it to the profile portraits.
 
 The tint config and the portraits lie in the content packages (scripts/content_packages.py); without the content only
-the code is checked and they are named as not checked."""
+the code is checked and they are named as not checked.
+
+Since 2026-12-06 (plan PROFILE-AND-LOADING-IMAGES P9) the creature bar portraits are cut from the passport sheets and the
+tint regions of the former painted portraits are removed: the config keeps its palettes and holds no [Portrait] block,
+and no gender portrait (portrait-<mesh>-female/-male.png) exists. These fixed values were counted once on that day
+(7 palettes, 0 portraits, 0 gender images); the code that applies a tint stays checked."""
 from pathlib import Path
 import sys
 
@@ -21,10 +26,11 @@ else:
     palettes, portraits, errors = tints.load_config(content_packages.resolve(repo, 'config/portrait-tints.cfg'))
     assert not errors, 'portrait-tints.cfg would not load in game: ' + '; '.join(errors)
 
-    required = ('Ziv DwarfWorker DwarfWarrior RunelordDwarf Gnome Adventurer Monk Knight Wizard Defender Cultist Elf DarkElf '
-                'Goblin Orc Troll Lizardman').split()
-    for mesh in required:
-        assert mesh + '.mesh' in portraits and portraits[mesh + '.mesh'], 'no tint regions for ' + mesh
+    # The tint regions belonged to the former painted portraits (removed 2026-12-06); the palettes stay
+    assert len(palettes) == 7, 'portrait-tints.cfg holds %d palettes, expected 7' % len(palettes)
+    assert len(portraits) == 0, 'tint regions of the former painted portraits are left: ' + ', '.join(sorted(portraits))
+    gender_images = content_packages.data_glob(repo, 'materials/textures', 'portrait-*.mesh-*.png')
+    assert len(gender_images) == 0, 'gender portraits are left: ' + ', '.join(p.name for p in gender_images)
 
     # Every gender image has its own regions (the base regions do not fit another painting)
     for image in content_packages.data_glob(repo, 'materials/textures', 'portrait-*.mesh-*.png'):

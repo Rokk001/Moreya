@@ -108,7 +108,10 @@ clip = boxes['ProfilePage/Portrait/Clip']
 image = props(boxes['ProfilePage/Portrait/Clip/Image'][1])
 assert clip[1].get('type') == 'DefaultWindow' and image.get('ClippedByParent', 'True') == 'True', \
     'the picture is clipped by the frame, nothing of it reaches the text'
-assert image['AspectMode'] == 'Expand' and image['AspectRatio'] == '1', 'square portrait, filled like the concept'
+# The square portrait of the concept became the 8:9 passport photo (plan PROFILE-AND-LOADING-IMAGES P8): the picture
+# fills its 8:9 clip in the 8:9 frame, never stretched
+assert image['AspectMode'] == 'Expand' and image['AspectRatio'] == '0.888889', '8:9 passport photo, filled like the concept'
+assert pp.get('AspectMode') == 'Shrink' and pp.get('AspectRatio') == '0.888889', 'the frame itself is 8:9'
 assert 'page->getChild("Portrait/Clip/Image")' in social
 middle = ('NameText', 'AgeLabel', 'AgeValue', 'GenderValue', 'RelationshipValue', 'OriginValue', 'JobValue',
           'PathValue', 'SkillsLabel', 'SkillsValue', 'QuoteText')

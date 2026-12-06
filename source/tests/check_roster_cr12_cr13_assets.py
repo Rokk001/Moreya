@@ -11,6 +11,12 @@ the profile card and the Dungeonbook; the hand icon is the square crop of the sa
 a shown class name and a job line in config/social-texts.cfg and a name group of config/social-names.cfg. No removed
 creature has a portrait, a portrait prompt record (materials/portraits/<Mesh>.md), a tint entry in
 config/portrait-tints.cfg, a job line or a name group; the model DwarfWorker.mesh stays as the hero worker's.
+Since 2026-12-06 (plan PROFILE-AND-LOADING-IMAGES P9) the portraits are the bar portraits cut from the passport
+sheets: exactly 36 files portrait-*.png in materials/textures, each 170x340 pixels, and no gender portrait
+(portrait-<mesh>-female/-male.png); these fixed values were counted once on that day.
+
+The models, skeletons, portraits and tables lie in the content packages (scripts/content_packages.py, MOREYA_CONTENT_DIR);
+without the content the check names them as not checked and stops.
 
 An Ogre skeleton stores the name of a clip as plain text after the animation chunk id (0x4000, little endian) and the
 chunk length; the check searches for that pattern. The expected values are the fixed data of
@@ -26,6 +32,14 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import roster_plan_data as plan  # noqa: E402
+sys.path.insert(0, os.path.join(plan.ROOT, "scripts"))
+import content_packages  # noqa: E402
+from PIL import Image  # noqa: E402
+
+if not content_packages.has_content(plan.ROOT):
+    content_packages.unchecked("check_roster_cr12_cr13_assets", ["models", "portraits", "config/social-texts.cfg",
+                                                                 "config/social-names.cfg", "config/portrait-tints.cfg"])
+    sys.exit(0)
 
 START = time.perf_counter()
 CHECK = plan.Checker()
@@ -46,8 +60,13 @@ def has_clip(data, clip):
 
 
 def exists(relative):
-    """True when the file exists in the repository."""
-    return os.path.isfile(os.path.join(plan.ROOT, relative))
+    """True when the game data file exists in the public tree or in a content package."""
+    return content_packages.data_file(plan.ROOT, relative) is not None
+
+
+def read(relative):
+    """Returns the text of a game data file of the public tree or of a content package."""
+    return content_packages.read_text(plan.ROOT, relative)
 
 
 # ---------------------------------------------------------------------------------------------- CR12 clips
@@ -57,27 +76,38 @@ for name, mesh in sorted(plan.MESH.items()):
     skeleton = "models/" + base + ".skeleton"
     if not check(exists(skeleton), "CR12: the skeleton %s of %s exists" % (skeleton, name)):
         continue
-    with open(os.path.join(plan.ROOT, skeleton), "rb") as handle:
+    with open(str(content_packages.resolve(plan.ROOT, skeleton)), "rb") as handle:
         data = handle.read()
     missing = [clip for clip in BASE_CLIPS if not has_clip(data, clip)]
     check(not missing, "CR12: the skeleton of %s holds the clips %s (missing %s)" % (name, BASE_CLIPS, missing))
 
 # ------------------------------------------------------------------------------- CR13 portraits, Dungeonbook
-texts = plan.read("config/social-texts.cfg").splitlines()
+texts = read("config/social-texts.cfg").splitlines()
 class_names = set(line.split("\t")[1] for line in texts if line.startswith("ClassName\t"))
 jobs = set(line.split("\t")[1] for line in texts if line.startswith("Job\t"))
 grouped = set()
-for line in plan.read("config/social-names.cfg").splitlines():
+for line in read("config/social-names.cfg").splitlines():
     cells = line.split("\t")
     if cells[0] == "Classes":
         grouped.update(cell.strip() for cell in cells[1:] if cell.strip())
-tints = set(re.findall(r"^Mesh\t(\S+?)(?:-female|-male)?\s*$", plan.read("config/portrait-tints.cfg"), re.M))
+tints = set(re.findall(r"^Mesh\t(\S+?)(?:-female|-male)?\s*$", read("config/portrait-tints.cfg"), re.M))
 for name, mesh in sorted(plan.MESH.items()):
     check(exists("materials/textures/portrait-%s.png" % mesh), "CR13: %s has its portrait portrait-%s.png"
           % (name, mesh))
     check(name in class_names and name in jobs and name in grouped,
           "CR13: %s has a Dungeonbook entry (shown name %s, job %s, name group %s)"
           % (name, name in class_names, name in jobs, name in grouped))
+# The bar portraits cut from the passport sheets (P9): 36 files of 170x340 pixels, no gender portrait
+PORTRAIT_FILES = 36
+PORTRAIT_SIZE = (170, 340)
+portrait_files = content_packages.data_glob(plan.ROOT, "materials/textures", "portrait-*.png")
+check(len(portrait_files) == PORTRAIT_FILES, "CR13: %d portrait files, expected %d" % (len(portrait_files), PORTRAIT_FILES))
+check(sorted(f.name for f in portrait_files) == sorted("portrait-%s.png" % mesh for mesh in plan.MESH.values()),
+      "CR13: the portrait files are exactly those of the 36 creatures (no gender portrait)")
+for path in portrait_files:
+    with Image.open(str(path)) as image:
+        check(image.size == PORTRAIT_SIZE, "CR13: %s is %dx%d, expected %dx%d" % ((path.name,) + image.size +
+                                                                               PORTRAIT_SIZE))
 for removed in plan.REMOVED:
     mesh = removed + ".mesh"
     check(removed not in jobs and removed not in grouped, "CR13: the removed %s has no Dungeonbook entry" % removed)
