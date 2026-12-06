@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Check whole-portrait delivery: catalog coverage, JPEGs, perceptual uniqueness, tags and runtime references.
 
+The whole portraits are the passport photos of the creature book: one catalog per creature class (folder = mesh name),
+12 pictures per catalog (one sheet of twelve), one picture for the Shadow Lord who exists only once; every picture is an
+upright 320x360 JPEG cut from its sheet without any dark gap line along its edges. The fixed values below were counted
+once on 2026-12-06 (36 catalogs, 421 pictures). The old 1024x1024 portraits fail the size rule, so none of them can
+remain.
+
 The portraits and config/dungeonbook-quirks.cfg are content (core-portraits and core-config packages, found through
 scripts/content_packages.py). Without the content the runtime reference scan of the public tree runs and the portrait
 and quirk part is named as not checked.
@@ -19,7 +25,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import content_packages  # noqa: E402
 
 #: The content folders and table of the portrait and quirk part
-CONTENT_PATHS = ('materials/portraits/whole', 'materials/portraits/neutral-bases', 'config/dungeonbook-quirks.cfg')
+CONTENT_PATHS = ('materials/portraits/whole', 'config/dungeonbook-quirks.cfg')
 missing_content = [name for name in CONTENT_PATHS if content_packages.data_file(ROOT, name) is None]
 WHOLE = content_packages.resolve(ROOT, 'materials/portraits/whole')
 errors = []
@@ -41,19 +47,43 @@ def difference_hash(image):
     return value
 
 
-expected_total = 3200
+#: The catalogs of the 36 creature classes and their picture counts (counted 2026-12-06)
+CATALOGS = {name: 12 for name in (
+    'Adventurer.mesh', 'Banshee.mesh', 'Butcher.mesh', 'CaveHornet.mesh', 'CrystalGolem.mesh', 'Cultist.mesh',
+    'Cyclops.mesh', 'DarkElf.mesh', 'Defender.mesh', 'Dragon.mesh', 'DwarfWarrior.mesh', 'DwarfWorker.mesh', 'Elf.mesh',
+    'Ghoul.mesh', 'Gnoll.mesh', 'Gnome.mesh', 'Goblin.mesh', 'Hunter.mesh', 'Knight.mesh', 'Lizardman.mesh',
+    'Minotaur.mesh', 'Monk.mesh', 'Orc.mesh', 'Paladin.mesh', 'PitDemon.mesh', 'Priestess.mesh', 'RunelordDwarf.mesh',
+    'Troll.mesh', 'Vampire.mesh', 'Werewolf.mesh', 'Witch.mesh', 'Wizard.mesh', 'Ziv.mesh', 'lich.mesh',
+    'skeleton.mesh')}
+CATALOGS['ShadowLord.mesh'] = 1
+#: Size of every passport photo
+PICTURE_SIZE = (320, 360)
+expected_total = 421
+
+
+# A cut picture keeps no gap line of its sheet: an edge line that is almost black and flat is a gap.
+def has_gap_edge(image):
+    grey = image.convert('L')
+    width, height = grey.size
+    pixels = grey.load()
+    lines = ([pixels[x, 0] for x in range(width)], [pixels[x, height - 1] for x in range(width)],
+             [pixels[0, y] for y in range(height)], [pixels[width - 1, y] for y in range(height)])
+    for line in lines:
+        mean = sum(line) / float(len(line))
+        spread = (sum((value - mean) ** 2 for value in line) / float(len(line))) ** 0.5
+        if mean < 12 and spread < 6:
+            return True
+    return False
 total = 0
 if not missing_content:
     portrait_started = time.perf_counter()
     decode_seconds = 0.0
-    catalogs = sorted(path.stem for path in content_packages.data_glob(ROOT, 'materials/portraits/neutral-bases', '*.png')
-                      if '.original-' not in path.name)
-    if len(catalogs) != 34:
-        fail('Expected 34 canonical neutral-base catalogs; found %d' % len(catalogs))
+    catalogs = sorted(CATALOGS)
+    if len(catalogs) != 36 or sum(CATALOGS.values()) != expected_total:
+        fail('Expected 36 catalogs with %d pictures in the fixed table' % expected_total)
     actual = {path.name for path in WHOLE.iterdir() if path.is_dir()} if WHOLE.exists() else set()
     if actual != set(catalogs):
         fail('Catalog folders differ: missing=%s extra=%s' % (sorted(set(catalogs) - actual), sorted(actual - set(catalogs))))
-    hidden_face_catalogs = {'Knight.mesh', 'Knight.mesh-female', 'Cultist.mesh', 'Cultist.mesh-female'}
     all_tags = set()
     for catalog in catalogs:
         folder = WHOLE / catalog
@@ -61,8 +91,8 @@ if not missing_content:
         if not index.is_file():
             fail(catalog + ': missing index.cfg')
             continue
-        expected_count = 50 if catalog in hidden_face_catalogs else 100
-        shade_choices = set()
+        expected_count = CATALOGS[catalog]
+        tag_sets = set()
         rows = []
         for line_number, line in enumerate(index.read_text(encoding='utf-8').splitlines(), 1):
             if not line or line.startswith('#'):
@@ -75,13 +105,11 @@ if not missing_content:
             number, filename, tags = int(columns[0]), columns[1], columns[2].split(',')
             if filename != '%02d.jpg' % number or len(tags) != len(set(tags)):
                 fail('%s/index.cfg:%d: invalid filename or duplicate tags' % (catalog, line_number))
+            if frozenset(tags) in tag_sets:
+                fail('%s/index.cfg:%d: same tag set as another picture of the catalog' % (catalog, line_number))
+            tag_sets.add(frozenset(tags))
             rows.append((number, filename))
             all_tags.update(tags)
-            if number > 50:
-                skin_tags = tuple(sorted(tag for tag in tags if tag.startswith('skin-')))
-                if not skin_tags or skin_tags in shade_choices:
-                    fail('%s/index.cfg:%d: missing or repeated skin shade tags' % (catalog, line_number))
-                shade_choices.add(skin_tags)
         numbers = [number for number, _ in rows]
         if (len(numbers) != expected_count or len(set(numbers)) != expected_count
                 or set(numbers) != set(range(1, expected_count + 1))):
@@ -98,9 +126,11 @@ if not missing_content:
             try:
                 with Image.open(path) as image:
                     image.load()
-                    if image.format != 'JPEG' or image.size != (1024, 1024):
-                        fail('%s: expected a 1024x1024 JPEG' % content_packages.relative_path(ROOT, path))
+                    if image.format != 'JPEG' or image.size != PICTURE_SIZE:
+                        fail('%s: expected a 320x360 JPEG' % content_packages.relative_path(ROOT, path))
                         continue
+                    if has_gap_edge(image):
+                        fail('%s: a dark gap line of the sheet lies along an edge' % content_packages.relative_path(ROOT, path))
                     hashes.append((filename, difference_hash(image)))
                     total += 1
             except (OSError, ValueError) as error:

@@ -25,6 +25,7 @@
 #include <CEGUI/System.h>
 #include <CEGUI/Texture.h>
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <iterator>
@@ -35,6 +36,9 @@
 namespace
 {
 const std::string PICTURE_PREFIX = "DungeonbookAppearance/";
+//! Size of every whole portrait: an upright 8:9 passport photo cut from a sheet of twelve
+const uint32_t WHOLE_WIDTH = 320;
+const uint32_t WHOLE_HEIGHT = 360;
 
 //! \brief One whole-picture cache entry, ordered by most recent use.
 struct CacheEntry
@@ -139,7 +143,7 @@ void rememberFailure(PictureState& state, const std::string& failedKey, const st
     }
 }
 
-//! \brief Loads a whole square image using its actual file extension, without composition or tint.
+//! \brief Loads a whole passport image (320x360) using its actual file extension, without composition or tint.
 bool loadRgbaImage(const std::string& path, std::vector<uint8_t>& pixels, uint32_t& width,
     uint32_t& height, std::string& error)
 {
@@ -161,8 +165,8 @@ bool loadRgbaImage(const std::string& path, std::vector<uint8_t>& pixels, uint32
         image.load(stream, extension);
         width = static_cast<uint32_t>(image.getWidth());
         height = static_cast<uint32_t>(image.getHeight());
-        if(width != 1024 || height != 1024)
-            throw std::runtime_error("whole portraits must be 1024 by 1024");
+        if(width != WHOLE_WIDTH || height != WHOLE_HEIGHT)
+            throw std::runtime_error("whole portraits must be 320 by 360");
         pixels.resize(static_cast<size_t>(width) * height * 4);
         Ogre::PixelBox box(width, height, 1, Ogre::PF_BYTE_RGBA, &pixels[0]);
         Ogre::PixelUtil::bulkPixelConversion(image.getPixelBox(), box);
@@ -186,7 +190,8 @@ void destroyPicture(const std::string& name)
         renderer.destroyTexture(name);
 }
 
-//! \brief Uploads the selected JPEG as-is, preserving its whole square and natural painted colors.
+//! \brief Uploads the selected JPEG as-is, preserving its whole 8:9 picture and natural painted colors; the circular
+//! variant is the centred square of the picture clipped to a round gold frame.
 const CEGUI::Image* buildPicture(PictureState& state, const CreatureAppearance& appearance,
     const PortraitCatalog& catalog, const std::string& name, uint64_t& bytes, std::string& error, bool circular)
 {
@@ -204,6 +209,21 @@ const CEGUI::Image* buildPicture(PictureState& state, const CreatureAppearance& 
 
     if(circular)
     {
+        // The round frame needs a square: the centred square of the upright picture keeps the whole face
+        const uint32_t side = std::min(width, height);
+        const uint32_t left = (width - side) / 2;
+        const uint32_t top = (height - side) / 2;
+        std::vector<uint8_t> square(static_cast<size_t>(side) * side * 4);
+        for(uint32_t y = 0; y < side; ++y)
+        {
+            const size_t from = (static_cast<size_t>(y + top) * width + left) * 4;
+            std::copy(data.begin() + from, data.begin() + from + static_cast<size_t>(side) * 4,
+                square.begin() + static_cast<size_t>(y) * side * 4);
+        }
+        data.swap(square);
+        width = side;
+        height = side;
+
         // The existing portrait is clipped to a circular gold frame for the Dungeonbook page.
         const float center = static_cast<float>(width) * 0.5f;
         const float radius = center - 1.0f;

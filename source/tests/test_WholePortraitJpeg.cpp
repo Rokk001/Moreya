@@ -10,7 +10,8 @@
 #include <iterator>
 #include <vector>
 
-//! \brief The integrator loads a delivered JPEG through the same deployed codec and stream path.
+//! \brief The integrator loads a delivered JPEG through the same deployed codec and stream path; every whole portrait
+//! is an upright 320x360 passport photo.
 BOOST_AUTO_TEST_CASE(load_delivered_jpeg_without_rendering)
 {
     Ogre::Root root("", "", "");
@@ -21,6 +22,6 @@ BOOST_AUTO_TEST_CASE(load_delivered_jpeg_without_rendering)
     Ogre::DataStreamPtr stream(new Ogre::MemoryDataStream(&bytes[0], bytes.size(), false, true));
     Ogre::Image image;
     image.load(stream, "jpg");
-    BOOST_CHECK_EQUAL(image.getWidth(), 1024u);
-    BOOST_CHECK_EQUAL(image.getHeight(), 1024u);
+    BOOST_CHECK_EQUAL(image.getWidth(), 320u);
+    BOOST_CHECK_EQUAL(image.getHeight(), 360u);
 }
