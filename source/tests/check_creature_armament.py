@@ -65,7 +65,8 @@ TYPES = {
     'axe': (('BasicAxe', 'MinotaurAxe'), 2),
     'staff': (('StaffLich', 'LizardManStaff', 'WizardStaff', 'PriestessStaff', 'MonkStaff'), 2),
     'bow': (('ElfBow',), 2),
-    'tool': (('ZivPick', 'Pickaxe'), 1), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
+    # Picks are two-handed (owner decision 2026-12-01): ZivPick and Pickaxe are held with both hands
+    'tool': (('ZivPick', 'Pickaxe'), 2), 'club': (('Club', 'CyclopsClub'), 1), 'spear': (('Trident',), 2),
 }
 EXPECTED_TYPES = {name: (kind, hands) for kind, (names, hands) in TYPES.items() for name in names}
 # BasicShield and the T2-T4 hammers, swords and shields were removed (no creature, level or item carried them, plan
