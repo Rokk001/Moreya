@@ -423,6 +423,23 @@ std::vector<std::string> getCreatureAppearanceRemarks(const std::string& creatur
     return DungeonbookQuirkLogic::selectRemarks(state.mQuirks, *catalog, shown, creatureName);
 }
 
+//! \brief Reads the age mark of the same displayed image the remarks come from.
+int32_t getCreatureAppearanceAgeBand(const std::string& creatureName, const CreatureAppearance& appearance)
+{
+    if(appearance.isEmpty())
+        return DungeonbookQuirkLogic::AGE_BAND_NONE;
+
+    PictureState& state = getState();
+    const PortraitCatalog* catalog = state.mRegistry.getCatalog(appearance.getCatalogId());
+    logRegistryMessages(state);
+    if(catalog == nullptr)
+        return DungeonbookQuirkLogic::AGE_BAND_NONE;
+
+    CreatureAppearance shown = appearance;
+    CreatureAppearanceLogic::validate(*catalog, appearance.getCatalogId(), creatureName, shown);
+    return DungeonbookQuirkLogic::findAgeBand(*catalog, shown);
+}
+
 //! \brief Releases whole-image GPU resources and catalog/failure caches when a game ends.
 void clearCreatureAppearancePictures()
 {

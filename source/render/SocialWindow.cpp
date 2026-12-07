@@ -31,6 +31,7 @@
 #include "render/Gui.h"
 #include "render/CreatureAppearancePicture.h"
 #include "render/CreaturePortrait.h"
+#include "render/DungeonbookQuirks.h"
 #include "render/ODFrameListener.h"
 #include "rooms/RoomType.h"
 #include "social/CreaturePosts.h"
@@ -1214,8 +1215,7 @@ const social::DungeonbookEntry* SocialWindow::findEntry(const std::string& creat
     return nullptr;
 }
 
-const CEGUI::Image* SocialWindow::findPortrait(const std::string& creatureName, const std::string& className,
-    bool worker, bool circular) const
+bool SocialWindow::findAppearance(const std::string& creatureName, CreatureAppearance& appearance) const
 {
     // The roster carries the appearance of every listed creature; a creature that left it may still be known here
     std::string token;
@@ -1228,9 +1228,15 @@ const CEGUI::Image* SocialWindow::findPortrait(const std::string& creatureName, 
         if(creature != nullptr)
             token = CreatureAppearanceLogic::toToken(creature->getAppearance());
     }
+    return !token.empty() && CreatureAppearanceLogic::fromToken(token, appearance);
+}
+
+const CEGUI::Image* SocialWindow::findPortrait(const std::string& creatureName, const std::string& className,
+    bool worker, bool circular) const
+{
     CreatureAppearance appearance;
     const CEGUI::Image* image = nullptr;
-    if(!token.empty() && CreatureAppearanceLogic::fromToken(token, appearance))
+    if(findAppearance(creatureName, appearance))
         image = circular ? getCircularCreatureAppearanceImage(creatureName, appearance) :
             getCreatureAppearanceImage(creatureName, appearance);
     if(image != nullptr)
@@ -1550,7 +1556,8 @@ void SocialWindow::refreshHeader(const social::DungeonbookEntry& entry)
 
 //! \brief Fills the profile page as book-variant-2: the portrait, name and handle on one line, the rows Age, Gender,
 //! Relationship, Origin, Job and Path, the skills, the quote in quotation marks and the pictures of the newest posts.
-//! Every text is shortened to its box with "..." and shown whole in its tooltip (plan INGAME-QS-11 K1).
+//! Every text is shortened to its box with "..." and shown whole in its tooltip (plan INGAME-QS-11 K1). The age
+//! matches the age mark of the picture.
 void SocialWindow::refreshProfile(const social::DungeonbookEntry& entry)
 {
     CEGUI::Window* page = mWindow->getChild("ProfilePage");
@@ -1591,9 +1598,20 @@ void SocialWindow::refreshProfile(const social::DungeonbookEntry& entry)
     // Both are built of text references (the names of the template and of the skills, "none")
     path = resolveValueParts(path, ", ");
     skills = resolveValueParts(skills, ", ");
+    // The age lies in the third of the class range that matches the age mark of the picture (plan P10); an age joke
+    // instead of the number stays as it is
+    std::string ageText = profile.mAgeText;
+    CreatureAppearance appearance;
+    if(ageText == std::to_string(profile.mAge) && findAppearance(entry.name, appearance))
+    {
+        const int32_t band = getCreatureAppearanceAgeBand(entry.name, appearance);
+        if(band != DungeonbookQuirkLogic::AGE_BAND_NONE)
+            ageText = std::to_string(social::SocialGenerator::makeAgeInBand(cache.getData(), entry.name,
+                entry.className, band));
+    }
     const char* const rowWindows[] = {"AgeValue", "GenderValue", "RelationshipValue", "OriginValue", "JobValue",
         "PathValue"};
-    const std::string values[] = {profile.mAgeText, profile.mGender, relationship, profile.mHometown, profile.mJob, path};
+    const std::string values[] = {ageText, profile.mGender, relationship, profile.mHometown, profile.mJob, path};
     for(std::size_t i = 0; i < 6; ++i)
         setFittedText(page->getChild(rowWindows[i]), values[i].empty() ? std::string("-") : values[i], false, "");
     setFittedText(page->getChild("SkillsValue"), skills.empty() ? std::string("-") : skills, true, "");

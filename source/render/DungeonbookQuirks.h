@@ -83,6 +83,13 @@ std::vector<std::string> selectRemarks(const DungeonbookQuirks& quirks, const Po
 //! \brief The remarks as one text for the profile: the heading "Quirks:" and one line per remark. Empty if
 //! there are none.
 std::string formatRemarks(const std::vector<std::string>& remarks);
+
+//! Age band of an image without an age mark
+extern const int32_t AGE_BAND_NONE;
+
+//! \brief The age band of the stored whole image from its age mark in index.cfg (agegroup-young 0, agegroup-middle 1,
+//! agegroup-old 2), AGE_BAND_NONE if the image is missing or has no mark. The marks have no remark of their own.
+int32_t findAgeBand(const PortraitCatalog& catalog, const CreatureAppearance& appearance);
 }
 
 #endif // DUNGEONBOOKQUIRKS_H

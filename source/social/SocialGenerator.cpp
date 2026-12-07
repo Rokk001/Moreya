@@ -19,6 +19,7 @@
 
 #include "social/SocialRng.h"
 
+#include <algorithm>
 #include <sstream>
 
 namespace social
@@ -107,6 +108,18 @@ std::string SocialGenerator::makeGender(const SocialData& data, const std::strin
 {
     const char* genderNames[3] = {"Female", "Male", ""};
     return genderNames[makeGenderIndex(data.getGroupForClass(className), creatureName)];
+}
+
+int32_t SocialGenerator::makeAgeInBand(const SocialData& data, const std::string& creatureName,
+    const std::string& className, int32_t band)
+{
+    const NameGroup& group = data.getGroupForClass(className);
+    const int32_t clamped = std::max(0, std::min(2, band));
+    const int32_t span = group.mAgeMax - group.mAgeMin + 1;
+    const int32_t low = group.mAgeMin + span * clamped / 3;
+    const int32_t high = std::max(low, group.mAgeMin + span * (clamped + 1) / 3 - 1);
+    Rng ageRng = makeFieldRng(creatureName, "age");
+    return low + static_cast<int32_t>(ageRng.below(static_cast<uint32_t>(high - low) + 1));
 }
 
 CreatureProfile SocialGenerator::makeProfile(const SocialData& data, const std::string& creatureName,

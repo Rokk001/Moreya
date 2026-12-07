@@ -239,4 +239,20 @@ std::string formatRemarks(const std::vector<std::string>& remarks)
         text += "\n- " + *it;
     return text;
 }
+
+const int32_t AGE_BAND_NONE = -1;
+
+//! \brief Reads the age mark of the stored whole image (plan P10: young, middle-aged or old as the picture shows).
+int32_t findAgeBand(const PortraitCatalog& catalog, const CreatureAppearance& appearance)
+{
+    const PortraitCatalog::Image* image = catalog.findImage(appearance.getImageNumber());
+    if(image == nullptr)
+        return AGE_BAND_NONE;
+    const char* const marks[] = {"agegroup-young", "agegroup-middle", "agegroup-old"};
+    for(const std::string& tag : image->mTags)
+        for(int32_t band = 0; band < 3; ++band)
+            if(tag == marks[band])
+                return band;
+    return AGE_BAND_NONE;
+}
 }

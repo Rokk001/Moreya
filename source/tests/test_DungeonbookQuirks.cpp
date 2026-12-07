@@ -46,6 +46,29 @@ BOOST_AUTO_TEST_CASE(actual_feature_tags)
     BOOST_CHECK(DungeonbookQuirkLogic::selectRemarks(quirks, catalog, appearance, "Brak").empty());
 }
 
+//! \brief Reads the age mark of the chosen whole image; an image without a mark or a missing image has none, and the
+//! mark gives no remark of its own.
+BOOST_AUTO_TEST_CASE(age_mark_of_the_image)
+{
+    PortraitCatalog catalog;
+    std::istringstream images("1\t01.jpg\tscar-diagonal,agegroup-young\n2\t02.jpg\tagegroup-middle\n"
+        "3\t03.jpg\telderly,agegroup-old\n4\t04.jpg\tscar-diagonal\n");
+    BOOST_REQUIRE(catalog.loadFromStream(images, "", "fixture"));
+    std::istringstream lines("scar-diagonal\tBlames a doorway.\n");
+    DungeonbookQuirks quirks;
+    quirks.loadFromStream(lines, "fixture");
+    CreatureAppearance appearance;
+    appearance.setCatalogId("Goblin.mesh");
+    const int32_t expected[] = {0, 1, 2, DungeonbookQuirkLogic::AGE_BAND_NONE, DungeonbookQuirkLogic::AGE_BAND_NONE};
+    for(uint32_t number = 1; number <= 5; ++number)
+    {
+        appearance.setImageNumber(number);
+        BOOST_CHECK_EQUAL(DungeonbookQuirkLogic::findAgeBand(catalog, appearance), expected[number - 1]);
+    }
+    appearance.setImageNumber(1);
+    BOOST_CHECK_EQUAL(DungeonbookQuirkLogic::collectRemarks(quirks, catalog, appearance).size(), 1u);
+}
+
 //! \brief Rejects obsolete rows and preserves first-wins warning behavior.
 BOOST_AUTO_TEST_CASE(malformed_and_duplicate_tags)
 {

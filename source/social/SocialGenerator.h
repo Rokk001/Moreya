@@ -62,6 +62,13 @@ public:
     static CreatureProfile makeProfile(const SocialData& data, const std::string& creatureName,
         const std::string& className, bool isWorker, uint32_t nameVariant = 0);
 
+    //! \brief The age of a creature in one third of the age range of its class (band 0 the lowest third, 1 the middle
+    //! one, 2 the highest one), so the age matches the age mark of its picture (plan P10). Drawn from the creature
+    //! name like the age of makeProfile, so it is the same on every client and after loading. A range too small to
+    //! split gives its nearest value.
+    static int32_t makeAgeInBand(const SocialData& data, const std::string& creatureName,
+        const std::string& className, int32_t band);
+
     //! \brief The readable name of a creature class ("CaveHornet" -> "Cave Hornet"), the class name
     //! itself if the data has no entry for it.
     static std::string displayClassName(const SocialData& data, const std::string& className);

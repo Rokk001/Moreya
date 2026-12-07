@@ -5,7 +5,9 @@ The whole portraits are the passport photos of the creature book: one catalog pe
 24 pictures per catalog (two sheets of twelve), one picture for the Shadow Lord who exists only once; every picture is
 an upright 320x360 JPEG cut from its sheet without any dark gap line along its edges. The fixed values below were
 counted once on 2026-12-06 (36 catalogs, 421 pictures) and again on 2026-12-07 after the second sheet (36 catalogs,
-841 pictures). The old 1024x1024 portraits fail the size rule, so none of them can remain.
+841 pictures). The old 1024x1024 portraits fail the size rule, so none of them can remain. Every picture carries
+exactly one age mark (plan PROFILE-AND-LOADING-IMAGES P10), which sets the third of the class age range the profile
+shows.
 
 The portraits and config/dungeonbook-quirks.cfg are content (core-portraits and core-config packages, found through
 scripts/content_packages.py). Without the content the runtime reference scan of the public tree runs and the portrait
@@ -67,6 +69,9 @@ CATALOGS['ShadowLord.mesh'] = 1
 #: Size of every passport photo
 PICTURE_SIZE = (320, 360)
 expected_total = 841
+#: The age marks of the pictures (plan P10); they have no remark line in the quirks
+AGE_MARKS = ('agegroup-young', 'agegroup-middle', 'agegroup-old')
+age_marks = {mark: 0 for mark in AGE_MARKS}
 
 
 # A cut picture keeps no gap line of its sheet: an edge line that is almost black and flat is a gap.
@@ -115,6 +120,11 @@ if not missing_content:
                 fail('%s/index.cfg:%d: invalid filename or duplicate tags' % (catalog, line_number))
             if frozenset(tags) in tag_sets:
                 fail('%s/index.cfg:%d: same tag set as another picture of the catalog' % (catalog, line_number))
+            marks = [tag for tag in tags if tag in AGE_MARKS]
+            if len(marks) != 1:
+                fail('%s/index.cfg:%d: expected exactly one age mark, found %d' % (catalog, line_number, len(marks)))
+            else:
+                age_marks[marks[0]] += 1
             tag_sets.add(frozenset(tags))
             rows.append((number, filename))
             all_tags.update(tags)
@@ -192,4 +202,5 @@ for catalog, pairs in sorted(near_duplicates.items()):
     print('NEAR-DUPLICATES %s: %s' % (catalog, ', '.join(pairs)))
 print('Whole portraits: %d / %d valid JPEG files; %d errors. Head/headgear containment and skin shade differences also require individual visual review.'
       % (total, expected_total, len(errors)))
+print('Age marks: %d young, %d middle-aged, %d old' % tuple(age_marks[mark] for mark in AGE_MARKS))
 sys.exit(1 if errors else 0)
