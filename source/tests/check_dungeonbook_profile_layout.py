@@ -193,8 +193,8 @@ for i, n in enumerate(slot_names):
 for name in ('Experience', 'HitPoints', 'Gold', 'SightRadius', 'Potions', 'Inventory', 'DamagePerSecond', 'SkillPoints'):
     assert 'ValuesPage/%sLabel' % name in boxes and 'ValuesPage/%sValue' % name in boxes, name
 for name in ('Strength', 'Dexterity', 'Life', 'Mana', 'CombatLabels', 'CombatValues', 'DefenseLabels', 'DefenseValues',
-             'EquipmentTile', 'EquipmentTitle', 'PathTile', 'PathTitle', 'SkillsTile', 'SkillsTitle', 'Portrait/Image',
-             'Portrait/Frame'):
+             'EquipmentTile', 'EquipmentTitle', 'PathTile', 'PathTitle', 'SkillsTile', 'SkillsTitle', 'Portrait/Frame',
+             'Portrait/Frame/Clip/Image'):
     assert 'ValuesPage/' + name in boxes, name
 for name, icon in (('CombatIcon', 'Swords'), ('DefenseIcon', 'Shield'), ('EquipmentIcon', 'Equipment'),
                    ('PathIcon', 'Path'), ('SkillsIcon', 'Skills')):
@@ -203,7 +203,7 @@ assert boxes['ValuesPage/CombatLabels'][1].find("Property[@name='Text']").get('v
     'Critical %', 'Attack Rating', 'Defense Rating']
 assert boxes['ValuesPage/DefenseLabels'][1].find("Property[@name='Text']").get('value').split(chr(10)) == [
     'Physical Defense', 'Magical Defense', 'Element Defense']
-assert boxes['ValuesPage/Portrait/Frame'][1].find("Property[@name='Image']").get('value') == 'DungeonbookFrame/Ring'
+assert boxes['ValuesPage/Portrait/Frame'][1].get('type') == 'OD/StaticText', 'the values portrait has a passport frame'
 icons = ET.parse(content_packages.resolve(repo, 'gui/DungeonbookIcons.imageset')).getroot()
 icon_names = {i.get('name') for i in icons.findall('Image')}
 for value in re.findall(r'value="DungeonbookIcons/(\w+)"', social_layout) + re.findall(r'"DungeonbookIcons/(\w+)"', social):
@@ -682,17 +682,19 @@ for screen_w, screen_h in ((640, 480), (1024, 768), (1920, 1200), (7680, 4320)):
 # and inventory pages show it in Portrait/Clip/Image, the clip inset by the same share on every side so it keeps 8:9.
 # Their frames keep the size of the former portraits on small screens (readable down to 640x480) and are limited by a
 # MaxSize in screen pixels that Gui::applyScaleToWindow does not scale (user string ScreenPixelMaxSize).
-# The values page keeps its round ring (DungeonbookFrame/Ring) with the centred square of the picture: it is only
-# measured here not to enlarge the picture. Expected screen pixel sizes (frame, picture) counted once on 2026-12-06.
+# The values page shows the same passport frame (Mario 2026-12-07, instead of the former round ring): Portrait/Frame
+# fills the portrait box, limited by the same MaxSize, shrunk to 8:9 and centred in the box (alignment Centre), the
+# picture in Portrait/Frame/Clip/Image. Expected screen pixel sizes (frame, picture) counted once on 2026-12-06, the
+# values page on 2026-12-07.
 PASSPORT_RATIO = 8.0 / 9.0
 PASSPORT_PICTURE = (320.0, 360.0)
 PASSPORT_EXPECTED = {
     (2560, 1440): {'list row': ((87, 98), (81, 91)), 'start feed row': ((89, 100), (81, 91)),
                    'feed row': ((84, 94), (77, 87)), 'profile page': ((333, 375), (320, 360)),
-                   'inventory page': ((333, 375), (320, 360)), 'values ring': (208, 208)},
+                   'inventory page': ((333, 375), (320, 360)), 'values page': ((245, 276), (236, 265))},
     (3840, 2160): {'list row': ((131, 148), (122, 137)), 'start feed row': ((133, 150), (122, 137)),
                    'feed row': ((126, 142), (116, 130)), 'profile page': ((333, 375), (320, 360)),
-                   'inventory page': ((333, 375), (320, 360)), 'values ring': (312, 312)},
+                   'inventory page': ((333, 375), (320, 360)), 'values page': ((333, 375), (320, 360))},
 }
 PASSPORT_ROWS = (('list row', ['HomePage/ListRows/Row%d' % i for i in range(7)]),
                  ('start feed row', ['HomePage/FeedRows/Row%d' % i for i in range(3)]),
@@ -778,15 +780,35 @@ for (screen_w, screen_h), expected in sorted(PASSPORT_EXPECTED.items()):
         width, height = screen_size(clip, scale)
         assert width <= PASSPORT_PICTURE[0] + 1e-6 and height <= PASSPORT_PICTURE[1] + 1e-6, (page, width, height)
         measured[group] = (tuple(round(v) for v in screen_size(frame, scale)), (round(width), round(height)))
-    ring = boxes['ValuesPage/Portrait/Image']
-    ring_side = min((ring[0][2] - ring[0][0]) * client_w, (ring[0][3] - ring[0][1]) * client_h) * scale
-    assert ring_side <= min(PASSPORT_PICTURE) + 1e-6, ('the ring enlarges the centred square', ring_side)
-    measured['values ring'] = (round(ring_side), round(ring_side))
+    # The values page: the frame centred in its portrait box, as CEGUI places a window with alignment Centre
+    outer = boxes['ValuesPage/Portrait'][0]
+    element = boxes['ValuesPage/Portrait/Frame'][1]
+    assert area_fractions(element) == [0.0, 0.0, 1.0, 1.0], 'the values frame fills its portrait box'
+    assert element.find("Property[@name='HorizontalAlignment']").get('value') == 'Centre' and \
+        element.find("Property[@name='VerticalAlignment']").get('value') == 'Centre', 'the values frame is centred'
+    assert element.find("UserString[@name='ScreenPixelMaxSize']").get('value') == 'true', 'values page'
+    assert element.find("Property[@name='MaxSize']").get('value') == '{{0,%g},{0,%g}}' % PASSPORT_FRAME_MAX
+    assert element.find("Property[@name='AspectMode']").get('value') == 'Shrink', 'the values frame keeps 8:9'
+    assert element.find("Property[@name='AspectRatio']").get('value') == '0.888889', 'the values frame keeps 8:9'
+    ow, oh = (outer[2] - outer[0]) * client_w, (outer[3] - outer[1]) * client_h
+    fw, fh = min(ow, PASSPORT_FRAME_MAX[0] / scale), min(oh, PASSPORT_FRAME_MAX[1] / scale)
+    if fw > fh * PASSPORT_RATIO:
+        fw = fh * PASSPORT_RATIO
+    else:
+        fh = fw / PASSPORT_RATIO
+    cx0, cy0, cx1, cy1 = area_fractions(boxes['ValuesPage/Portrait/Frame/Clip'][1])
+    assert abs(cx0 - cy0) < 1e-9 and abs((1.0 - cx1) - cy0) < 1e-9 and abs((1.0 - cy1) - cy0) < 1e-9, \
+        'the values clip is inset by the same share on every side, so it keeps 8:9'
+    image = boxes['ValuesPage/Portrait/Frame/Clip/Image'][1]
+    assert area_fractions(image) == [0.0, 0.0, 1.0, 1.0], 'values page: the picture fills the clip'
+    assert image.find("Property[@name='AspectRatio']").get('value') == '0.888889', 'values page: 8:9 picture'
+    width, height = (cx1 - cx0) * fw * scale, (cy1 - cy0) * fh * scale
+    assert width <= PASSPORT_PICTURE[0] + 1e-6 and height <= PASSPORT_PICTURE[1] + 1e-6, ('values page', width, height)
+    measured['values page'] = ((round(fw * scale), round(fh * scale)), (round(width), round(height)))
     assert measured == expected, ((screen_w, screen_h), measured)
     passport_lines.append('%dx%d UI 100%%: %s' % (screen_w, screen_h, ', '.join(
         '%s %dx%d in %dx%d' % ((g,) + measured[g][1] + measured[g][0]) for g in
-        ('list row', 'start feed row', 'feed row', 'profile page', 'inventory page')) +
-        ', values ring %dx%d' % measured['values ring']))
+        ('list row', 'start feed row', 'feed row', 'profile page', 'inventory page', 'values page'))))
 
 print('Dungeonbook pages verified: start page, head with back/previous/next arrows, bottom navigation, feed, profile, '
       'values sheet and 13-slot inventory fit 640x480 to 8K at 80 to 120 percent')

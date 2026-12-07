@@ -80,8 +80,12 @@ styles = []
 
 
 def collect_styles(window, path=''):
-    """Pin all 928 existing image, font, background and frame properties, excluding replaced filter buttons.
+    """Pin all 929 existing image, font, background and frame properties, excluding replaced filter buttons.
 
+    928 before the values portrait got the 8:9 passport frame of the profile page (plan PROFILE-AND-LOADING-IMAGES P8,
+    Mario 2026-12-07): the 7 properties of the former ring went (no background or frame of the portrait box, its
+    picture and the ring image) and 8 came (no background or frame of the box and the picture, the frame on, the
+    background on, the frame and background colours of the passport frame); 878 of them are outside the Skills page.
     877 before the Skills page of INGAME-QS-12 K7 (the skill tree of the creature as a page of the book): its 51
     properties came (Font, no background or frame of the 13 rank texts and the 4 path titles); the 877 others are
     pinned unchanged below. 787 before the window got the frame of the menu sheet: the 15 properties of the ornate book frame and its title
@@ -108,14 +112,14 @@ def collect_styles(window, path=''):
 
 
 collect_styles(book)
-assert len(styles) == 928
+assert len(styles) == 929
 assert hashlib.sha256(json.dumps(styles, separators=(',', ':')).encode()).hexdigest() == \
-    '4aa7d7f5c6d8fc37806ec17eb59cd9d152999a3830fe0b2e574a0d3f7aa55684'
-# Every style that was there before the Skills page is unchanged
+    'ee773b22ce523dab94b5c95315393a85184255c79aa1dcb98df1f99e95c27579'
+# Every style outside the Skills page is pinned (the values passport frame counted with them)
 before_skills = [style for style in styles if not style[0].startswith('/SocialWindow/SkillsPage')]
-assert len(before_skills) == 877
+assert len(before_skills) == 878
 assert hashlib.sha256(json.dumps(before_skills, separators=(',', ':')).encode()).hexdigest() == \
-    '5339f5b2640405b50e49a9cb120f8fa9df750db5e3f66af0a252c1a99fc686f0'
+    'b6c0779a7a31737a090e5740e3e3668d7ebbb9674179b43d40d40d2fe4a3ad0d'
 
 expected = {
     'DungeonbookIcons.png': '1f8c0171d312b6a7c432eb9640cd754089ace73f',
