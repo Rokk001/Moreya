@@ -1714,13 +1714,15 @@ void SocialWindow::refreshProfileSocialLines(CEGUI::Window* page, const social::
         setFittedText(remarks, info.mRemarks, true, Translation::tr("ui.dungeonbook.remarks.tooltip"));
 }
 
-//! \brief Fills the values sheet: the statistics column, the portrait ring, the attributes, the combat and defense
-//! blocks and the equipment, path and skills tiles. Without server values (replays, older peers) they show "-".
+//! \brief Fills the values sheet: the statistics column, the portrait in its 8:9 passport frame, the attributes, the
+//! combat and defense blocks and the equipment, path and skills tiles. Without server values (replays, older peers)
+//! they show "-".
 void SocialWindow::refreshValues(const social::DungeonbookEntry& entry)
 {
     CEGUI::Window* page = mWindow->getChild("ValuesPage");
     const bool known = !useLocalCreatureRoster();
-    setImage(page->getChild("Portrait/Image"), findPortrait(entry.name, entry.className, entry.worker, true));
+    setImage(page->getChild("Portrait/Frame/Clip/Image"),
+        findPortrait(entry.name, entry.className, entry.worker, false));
     social::SocialProfileCache& cache = social::SocialProfileCache::getSingleton();
     std::map<std::string, std::string> portraitValues;
     portraitValues["name"] = cache.getProfile(entry.name, entry.className, entry.worker).getFullName();

@@ -143,6 +143,7 @@ class Node:
         self.type = element.get('type')
         self.name = element.get('name')
         self.props = {p.get('name'): p.get('value') for p in element.findall('Property')}
+        self.element = element  # the layout element, for user strings
         # paths below the book: "ProfilePage/AgeValue"
         if parent is None or parent.parent is None:
             self.path = self.name
@@ -395,7 +396,6 @@ CREATURE_PAGES = ('FeedPage', 'ProfilePage', 'ValuesPage', 'InventoryPage')
 # a picture without a hover text of its own shows the one of its parent (CEGUI InheritsTooltipText)
 CODE_TIPS = {'ProfilePage/Portrait': 'page->getChild("Portrait")->setTooltipText(',
              'ValuesPage/Portrait': 'page->getChild("Portrait")->setTooltipText(',
-             'ValuesPage/Portrait/Image': 'page->getChild("Portrait")->setTooltipText(',
              'InventoryPage/Portrait': 'page->getChild("Portrait")->setTooltipText(',
              'FeedPage/FeedRows/Row0/Portrait': 'row->getChild("Portrait")->setTooltipText(',
              'FeedPage/FeedRows/Row0/Picture': 'picture->setTooltipText(Gui::toCeguiText(text));',
@@ -489,33 +489,48 @@ for screen in SCREENS:
             check(3 * line_height('MedievalSharp-8', screen, user) <= cell[3] - cell[1] + TOLERANCE and
                   text_width('MedievalSharp-8', '-987,654,321,', screen, user) <= cell[2] - cell[0],
                   case + ': attribute cell ' + name)
-        # The round portrait of the values page as CEGUI draws it: the ring (Frame) and the picture (Image) are shrunk
-        # to squares (AspectMode Shrink, ratio 1) and centred in their parents (alignment Centre: the area position is
-        # an offset from the middle). The ring is centred above the four attribute cells.
+        # The portrait of the values page as CEGUI draws it (plan PROFILE-AND-LOADING-IMAGES P8, Mario 2026-12-07: the
+        # same passport frame as on the profile page instead of the former ring): the Frame fills its box, is limited
+        # by its MaxSize in screen pixels (user string ScreenPixelMaxSize), shrunk to 8:9 (AspectMode Shrink) and
+        # centred in the box (alignment Centre); the picture fills the Clip, inset by 2 % on every side, so it stays
+        # 8:9. The frame is centred above the four attribute cells.
         outer = boxes['ValuesPage/Portrait']
-        drawn = {}
-        for part in ('Frame', 'Image'):
-            node = book.child('ValuesPage').child('Portrait').child(part)
-            area = udims(node.props['Area'])
-            ow, oh = outer[2] - outer[0], outer[3] - outer[1]
-            w, h = (area[2][0] - area[0][0]) * ow, (area[3][0] - area[1][0]) * oh
-            check(node.props.get('AspectMode') == 'Shrink' and node.props.get('AspectRatio', '1') == '1',
-                  'the %s of the values portrait keeps a square' % part)
-            check(node.props.get('HorizontalAlignment') == 'Centre' and node.props.get('VerticalAlignment') == 'Centre',
-                  'the %s of the values portrait is centred' % part)
-            side = min(w, h)
-            x0 = outer[0] + (ow - side) / 2.0 + area[0][0] * ow
-            y0 = outer[1] + (oh - side) / 2.0 + area[1][0] * oh
-            drawn[part] = (x0, y0, x0 + side, y0 + side)
-        ring, picture = drawn['Frame'], drawn['Image']
+        frame_node = book.child('ValuesPage').child('Portrait').child('Frame')
+        check(frame_node.type == 'OD/StaticText' and frame_node.props.get('FrameEnabled') == 'True',
+              'the values portrait has a drawn passport frame')
+        check(frame_node.props.get('AspectMode') == 'Shrink' and frame_node.props.get('AspectRatio') == '0.888889',
+              'the passport frame of the values portrait keeps 8:9')
+        check(frame_node.props.get('HorizontalAlignment') == 'Centre' and
+              frame_node.props.get('VerticalAlignment') == 'Centre', 'the values passport frame is centred')
+        check(udims(frame_node.props['Area']) == [(0.0, 0.0), (0.0, 0.0), (1.0, 0.0), (1.0, 0.0)],
+              'the passport frame of the values portrait fills its box')
+        check(frame_node.props.get('MaxSize') == '{{0,333},{0,375}}' and
+              frame_node.element.find("UserString[@name='ScreenPixelMaxSize']") is not None,
+              'the passport frame of the values portrait is at most 333x375 screen pixels')
+        clip_area = udims(frame_node.child('Clip').props['Area'])
+        check(clip_area == [(0.02, 0.0), (0.02, 0.0), (0.98, 0.0), (0.98, 0.0)],
+              'the clip of the values portrait is inset by the same share on every side')
+        image_node = frame_node.child('Clip').child('Image')
+        check(udims(image_node.props['Area']) == [(0.0, 0.0), (0.0, 0.0), (1.0, 0.0), (1.0, 0.0)] and
+              image_node.props.get('AspectRatio') == '0.888889', 'the values picture fills its 8:9 clip')
+        ow, oh = outer[2] - outer[0], outer[3] - outer[1]
+        fw, fh = min(ow, 333.0), min(oh, 375.0)
+        if fw > fh * 8.0 / 9.0:
+            fw = fh * 8.0 / 9.0
+        else:
+            fh = fw * 9.0 / 8.0
+        x0, y0 = outer[0] + (ow - fw) / 2.0, outer[1] + (oh - fh) / 2.0
+        passport = (x0, y0, x0 + fw, y0 + fh)
+        picture = (x0 + 0.02 * fw, y0 + 0.02 * fh, x0 + 0.98 * fw, y0 + 0.98 * fh)
         cells = [boxes['ValuesPage/' + n] for n in ('Strength', 'Dexterity', 'Life', 'Mana')]
         row_centre = (cells[0][0] + cells[-1][2]) / 2.0
-        check(abs((ring[0] + ring[2]) / 2.0 - row_centre) <= 1.0, case + ': the ring is centred above the attributes')
-        check(abs((picture[0] + picture[2]) / 2.0 - (ring[0] + ring[2]) / 2.0) <= 1.0 and
-              abs((picture[1] + picture[3]) / 2.0 - (ring[1] + ring[3]) / 2.0) <= 1.0 and inside(picture, ring),
-              case + ': the picture sits in the middle of the ring')
-        check(inside(ring, outer) and ring[3] <= cells[0][1] + TOLERANCE, case + ': the ring is above the attributes')
-        table.setdefault('ValuesPage/Portrait (ring drawn)', {})[case] = (ring, boxes['ValuesPage'])
+        check(abs((passport[0] + passport[2]) / 2.0 - row_centre) <= 1.0,
+              case + ': the passport frame is centred above the attributes')
+        check(inside(picture, passport) and picture[2] - picture[0] <= 320.0 + 1e-6 and
+              picture[3] - picture[1] <= 360.0 + 1e-6, case + ': the picture lies in its frame and is never enlarged')
+        check(inside(passport, outer) and passport[3] <= cells[0][1] + TOLERANCE,
+              case + ': the passport frame is above the attributes')
+        table.setdefault('ValuesPage/Portrait (passport frame drawn)', {})[case] = (passport, boxes['ValuesPage'])
         table.setdefault('ValuesPage/Portrait (picture drawn)', {})[case] = (picture, boxes['ValuesPage'])
         # The keeper mark of every list entry (INGAME-QS-7 U-2): beside level and mood, a usual nick on one line
         for row in range(7):
