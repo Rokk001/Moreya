@@ -2,10 +2,10 @@
 """Check whole-portrait delivery: catalog coverage, JPEGs, perceptual uniqueness, tags and runtime references.
 
 The whole portraits are the passport photos of the creature book: one catalog per creature class (folder = mesh name),
-24 pictures per catalog (two sheets of twelve), one picture for the Shadow Lord who exists only once; every picture is
+36 pictures per catalog (three sheets of twelve), one picture for the Shadow Lord who exists only once; every picture is
 an upright 320x360 JPEG cut from its sheet without any dark gap line along its edges. The fixed values below were
-counted once on 2026-12-06 (36 catalogs, 421 pictures) and again on 2026-12-07 after the second sheet (36 catalogs,
-841 pictures). The old 1024x1024 portraits fail the size rule, so none of them can remain. Every picture carries
+counted once on 2026-12-06 (36 catalogs, 421 pictures), again on 2026-12-07 after the second sheet (36 catalogs,
+841 pictures) and again on 2026-12-07 after the third sheet (36 catalogs, 1261 pictures). The old 1024x1024 portraits fail the size rule, so none of them can remain. Every picture carries
 exactly one age mark (plan PROFILE-AND-LOADING-IMAGES P10), which sets the third of the class age range the profile
 shows.
 
@@ -57,8 +57,8 @@ def difference_hash(image):
     return value
 
 
-#: The catalogs of the 36 creature classes and their picture counts (counted 2026-12-07: two sheets of twelve)
-CATALOGS = {name: 24 for name in (
+#: The catalogs of the 36 creature classes and their picture counts (counted 2026-12-07: three sheets of twelve)
+CATALOGS = {name: 36 for name in (
     'Adventurer.mesh', 'Banshee.mesh', 'Butcher.mesh', 'CaveHornet.mesh', 'CrystalGolem.mesh', 'Cultist.mesh',
     'Cyclops.mesh', 'DarkElf.mesh', 'Defender.mesh', 'Dragon.mesh', 'DwarfWarrior.mesh', 'DwarfWorker.mesh', 'Elf.mesh',
     'Ghoul.mesh', 'Gnoll.mesh', 'Gnome.mesh', 'Goblin.mesh', 'Hunter.mesh', 'Knight.mesh', 'Lizardman.mesh',
@@ -68,7 +68,7 @@ CATALOGS = {name: 24 for name in (
 CATALOGS['ShadowLord.mesh'] = 1
 #: Size of every passport photo
 PICTURE_SIZE = (320, 360)
-expected_total = 841
+expected_total = 1261
 #: The age marks of the pictures (plan P10); they have no remark line in the quirks
 AGE_MARKS = ('agegroup-young', 'agegroup-middle', 'agegroup-old')
 age_marks = {mark: 0 for mark in AGE_MARKS}
