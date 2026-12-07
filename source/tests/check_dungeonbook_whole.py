@@ -2,10 +2,10 @@
 """Check whole-portrait delivery: catalog coverage, JPEGs, perceptual uniqueness, tags and runtime references.
 
 The whole portraits are the passport photos of the creature book: one catalog per creature class (folder = mesh name),
-12 pictures per catalog (one sheet of twelve), one picture for the Shadow Lord who exists only once; every picture is an
-upright 320x360 JPEG cut from its sheet without any dark gap line along its edges. The fixed values below were counted
-once on 2026-12-06 (36 catalogs, 421 pictures). The old 1024x1024 portraits fail the size rule, so none of them can
-remain.
+24 pictures per catalog (two sheets of twelve), one picture for the Shadow Lord who exists only once; every picture is
+an upright 320x360 JPEG cut from its sheet without any dark gap line along its edges. The fixed values below were
+counted once on 2026-12-06 (36 catalogs, 421 pictures) and again on 2026-12-07 after the second sheet (36 catalogs,
+841 pictures). The old 1024x1024 portraits fail the size rule, so none of them can remain.
 
 The portraits and config/dungeonbook-quirks.cfg are content (core-portraits and core-config packages, found through
 scripts/content_packages.py). Without the content the runtime reference scan of the public tree runs and the portrait
@@ -55,8 +55,8 @@ def difference_hash(image):
     return value
 
 
-#: The catalogs of the 36 creature classes and their picture counts (counted 2026-12-06)
-CATALOGS = {name: 12 for name in (
+#: The catalogs of the 36 creature classes and their picture counts (counted 2026-12-07: two sheets of twelve)
+CATALOGS = {name: 24 for name in (
     'Adventurer.mesh', 'Banshee.mesh', 'Butcher.mesh', 'CaveHornet.mesh', 'CrystalGolem.mesh', 'Cultist.mesh',
     'Cyclops.mesh', 'DarkElf.mesh', 'Defender.mesh', 'Dragon.mesh', 'DwarfWarrior.mesh', 'DwarfWorker.mesh', 'Elf.mesh',
     'Ghoul.mesh', 'Gnoll.mesh', 'Gnome.mesh', 'Goblin.mesh', 'Hunter.mesh', 'Knight.mesh', 'Lizardman.mesh',
@@ -66,7 +66,7 @@ CATALOGS = {name: 12 for name in (
 CATALOGS['ShadowLord.mesh'] = 1
 #: Size of every passport photo
 PICTURE_SIZE = (320, 360)
-expected_total = 421
+expected_total = 841
 
 
 # A cut picture keeps no gap line of its sheet: an edge line that is almost black and flat is a gap.
