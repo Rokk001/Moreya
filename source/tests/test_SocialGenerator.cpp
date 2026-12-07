@@ -357,6 +357,45 @@ BOOST_AUTO_TEST_CASE(test_SocialFallbacks)
     BOOST_CHECK_EQUAL(social::SocialGenerator::makeProfile(broken, "Test1", "TestClass", false).mLikes[0], "cake");
 }
 
+//! \brief Checks that the age of each age band lies in its third of the class range (plan P10), is the same for the
+//! same creature and stays inside a range too small to split.
+BOOST_AUTO_TEST_CASE(test_SocialAgeInBand)
+{
+    social::SocialData data;
+    std::istringstream names(
+        "[NameGroup]\n"
+        "Group\twide\n"
+        "Classes\tWideClass\n"
+        "AgeRange\t18\t70\n"
+        "Given\tX\tOnly\n"
+        "[/NameGroup]\n"
+        "[NameGroup]\n"
+        "Group\tnarrow\n"
+        "Classes\tNarrowClass\n"
+        "AgeRange\t1\t2\n"
+        "Given\tX\tOnly\n"
+        "[/NameGroup]\n");
+    data.loadNames(names, "age-names");
+    // 18..70 holds 53 ages: 18..34, 35..52, 53..70
+    const int32_t lows[] = {18, 35, 53};
+    const int32_t highs[] = {34, 52, 70};
+    for(int32_t band = 0; band < 3; ++band)
+    {
+        for(int32_t i = 0; i < 200; ++i)
+        {
+            const std::string name = "Wide" + std::to_string(i);
+            const int32_t age = social::SocialGenerator::makeAgeInBand(data, name, "WideClass", band);
+            BOOST_CHECK(age >= lows[band] && age <= highs[band]);
+            BOOST_CHECK_EQUAL(age, social::SocialGenerator::makeAgeInBand(data, name, "WideClass", band));
+        }
+    }
+    for(int32_t band = 0; band < 3; ++band)
+    {
+        const int32_t age = social::SocialGenerator::makeAgeInBand(data, "Narrow1", "NarrowClass", band);
+        BOOST_CHECK(age >= 1 && age <= 2);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(test_SocialNameVariants)
 {
     social::SocialData data;

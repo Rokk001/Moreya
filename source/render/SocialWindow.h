@@ -28,6 +28,7 @@
 #include <vector>
 
 class Creature;
+class CreatureAppearance;
 class GameMap;
 
 namespace social
@@ -155,6 +156,8 @@ private:
     void refreshInventory(const social::DungeonbookEntry& entry);
     //! \brief The roster entry of the creature, null if it is not in the roster.
     const social::DungeonbookEntry* findEntry(const std::string& creatureName) const;
+    //! \brief The appearance of the creature from the roster, else from the creature known here; false if neither has one.
+    bool findAppearance(const std::string& creatureName, CreatureAppearance& appearance) const;
     //! \brief The composed picture of the creature (round or square), else its round tinted portrait; null if neither exists.
     const CEGUI::Image* findPortrait(const std::string& creatureName, const std::string& className, bool worker,
         bool circular) const;

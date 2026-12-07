@@ -6,6 +6,7 @@
 #ifndef CREATUREAPPEARANCEPICTURE_H
 #define CREATUREAPPEARANCEPICTURE_H
 
+#include <stdint.h>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,10 @@ const PortraitCatalog* getClientPortraitCatalog(const std::string& catalogId);
 //! shows them only when getCreatureAppearanceImage() returned a picture, never in the fallback.
 std::vector<std::string> getCreatureAppearanceRemarks(const std::string& creatureName,
     const CreatureAppearance& appearance);
+
+//! \brief The age band of the shown whole image (DungeonbookQuirkLogic::findAgeBand: 0 young, 1 middle-aged, 2 old),
+//! DungeonbookQuirkLogic::AGE_BAND_NONE if the appearance is empty, has no catalog or the image has no age mark.
+int32_t getCreatureAppearanceAgeBand(const std::string& creatureName, const CreatureAppearance& appearance);
 
 //! \brief Releases all whole pictures and forgets the loaded catalogs and failures (end of a game,
 //! next to clearCreatureProfilePortraits()).
