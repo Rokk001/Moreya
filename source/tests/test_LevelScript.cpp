@@ -1978,3 +1978,259 @@ BOOST_AUTO_TEST_CASE(language_text_references_round_trip)
     BOOST_CHECK(written.find("Action\thint\t1\t@level.sample.hint.01\n") != std::string::npos);
     BOOST_CHECK(written.find("Action\tobjective\t1\t@level.sample.goal.01\n") != std::string::npos);
 }
+
+//! \brief Checks that the tutorial and hint conditions (camera, menu, continued, ate, bagseen, bagfound, trapfired and
+//! atlevel with a creature class) are read with their fields, written back unchanged and refused when malformed.
+BOOST_AUTO_TEST_CASE(tutorial_conditions_round_trip)
+{
+    const std::string text =
+        "[Trigger]\nName\tsteps\nMode\tonce\n"
+        "Cond\tcamera\t1\tmoved\n"
+        "Cond\tmenu\t1\tbuild\n"
+        "Cond\tcontinued\t1\t5\n"
+        "Cond\tate\t1\t>=\t1\tGhul\n"
+        "Cond\tate\t1\t>=\t2\n"
+        "Cond\tbagseen\t1\n"
+        "Cond\tbagseen\t1\tLake\n"
+        "Cond\tbagfound\t1\t>=\t3\tLake\n"
+        "Cond\tbagfound\t1\t==\t2\n"
+        "Cond\ttrapfired\t0\t>=\t1\n"
+        "Cond\tatlevel\t1\t4\t>=\t3\tGhul\n"
+        "Action\tsetflag\tdone\t1\n[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    const std::vector<LevelScriptCondition>& c = script.getTriggers()[0].mConditions;
+    BOOST_REQUIRE_EQUAL(c.size(), 11u);
+    BOOST_CHECK(c[0].mType == LevelScriptConditionType::cameraUsed);
+    BOOST_CHECK_EQUAL(c[0].mName, "moved");
+    BOOST_CHECK(c[1].mType == LevelScriptConditionType::menuOpened);
+    BOOST_CHECK_EQUAL(c[1].mName, "build");
+    BOOST_CHECK(c[2].mType == LevelScriptConditionType::tutorialContinued);
+    BOOST_CHECK_EQUAL(c[2].mNumber, 5);
+    BOOST_CHECK(c[3].mType == LevelScriptConditionType::creaturesAte);
+    BOOST_CHECK_EQUAL(c[3].mName2, "Ghul");
+    BOOST_CHECK(c[4].mName2.empty());
+    BOOST_CHECK(c[5].mType == LevelScriptConditionType::bagSeen);
+    BOOST_CHECK(c[5].mName.empty());
+    BOOST_CHECK_EQUAL(c[6].mName, "Lake");
+    BOOST_CHECK(c[7].mType == LevelScriptConditionType::bagFound);
+    BOOST_CHECK_EQUAL(c[7].mName, "Lake");
+    BOOST_CHECK_EQUAL(c[7].mNumber, 3);
+    BOOST_CHECK(c[8].mCompare == LevelScriptCompare::equal);
+    BOOST_CHECK(c[9].mType == LevelScriptConditionType::trapFired);
+    BOOST_CHECK_EQUAL(c[9].mSeatId, 0);
+    BOOST_CHECK(c[10].mType == LevelScriptConditionType::creaturesAtLevel);
+    BOOST_CHECK_EQUAL(c[10].mX1, 4);
+    BOOST_CHECK_EQUAL(c[10].mName2, "Ghul");
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    const std::string written = os.str();
+    BOOST_CHECK(written.find("Cond\tcamera\t1\tmoved\n") != std::string::npos);
+    BOOST_CHECK(written.find("Cond\tate\t1\t>=\t1\tGhul\n") != std::string::npos);
+    BOOST_CHECK(written.find("Cond\tbagfound\t1\t>=\t3\tLake\n") != std::string::npos);
+    BOOST_CHECK(written.find("Cond\tatlevel\t1\t4\t>=\t3\tGhul\n") != std::string::npos);
+    LevelScript again;
+    std::istringstream input2(written.substr(11));
+    BOOST_REQUIRE(again.importFromStream(input2));
+    std::ostringstream os2;
+    again.exportToStream(os2);
+    BOOST_CHECK_EQUAL(os2.str(), written);
+
+    const char* malformed[] = {
+        "Cond\tcamera\t1\tjumped\n",
+        "Cond\tcamera\t-1\tmoved\n",
+        "Cond\tmenu\t1\tBuild\n",
+        "Cond\tcontinued\t1\t0\n",
+        "Cond\tate\t1\t>=\n",
+        "Cond\ttrapfired\t0\t>=\t1\tGhul\n",
+        "Cond\tbagseen\n",
+        "Cond\tbagfound\t1\t3\n",
+        "Cond\tatlevel\t1\t4\t>=\t3\tGhul\textra\n"};
+    for(const char* line : malformed)
+    {
+        LevelScript bad;
+        std::istringstream badInput(std::string("[Trigger]\nName\tx\n") + line + "Action\twin\t1\n[/Trigger]\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!bad.importFromStream(badInput), line);
+    }
+}
+
+//! \brief Checks that the seat events of the tutorial conditions are counted only for watched seats, that a client may
+//! report only its camera, menu and continue inputs, and that the counts survive a save.
+BOOST_AUTO_TEST_CASE(tutorial_seat_events_counted_when_watched)
+{
+    const std::string text =
+        "[Trigger]\nName\tw\nMode\tonce\n"
+        "Cond\tcamera\t1\tzoomed\nCond\tate\t1\t>=\t1\tGhul\nCond\ttrapfired\t0\t>=\t1\n"
+        "Action\tsetflag\tdone\t1\n[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    BOOST_CHECK_EQUAL(LevelScript::seatTag(1), "Seat1");
+    script.recordSeatEvent(1, "camera:zoomed");
+    script.recordSeatEvent(1, "ate");
+    script.recordSeatEvent(1, "ate:Ghul");
+    script.recordSeatEvent(0, "trapfired");
+    script.recordSeatEvent(2, "camera:zoomed");
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "camera:zoomed"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "ate:Ghul"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat0", "trapfired"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat2", "camera:zoomed"), 0);
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    LevelScript restored;
+    std::istringstream saved(os.str().substr(11));
+    BOOST_REQUIRE(restored.importFromStream(saved));
+    BOOST_CHECK_EQUAL(restored.getEventCount("Seat0", "trapfired"), 1);
+
+    BOOST_CHECK(LevelScript::isPlayerInputEvent("camera:moved"));
+    BOOST_CHECK(LevelScript::isPlayerInputEvent("camera:turned"));
+    BOOST_CHECK(LevelScript::isPlayerInputEvent("menu:build"));
+    BOOST_CHECK(LevelScript::isPlayerInputEvent("continue:12"));
+    BOOST_CHECK(!LevelScript::isPlayerInputEvent("continue:0"));
+    BOOST_CHECK(!LevelScript::isPlayerInputEvent("menu:"));
+    BOOST_CHECK(!LevelScript::isPlayerInputEvent("menu:Build"));
+    BOOST_CHECK(!LevelScript::isPlayerInputEvent("ate"));
+    BOOST_CHECK(!LevelScript::isPlayerInputEvent("trapfired"));
+    BOOST_CHECK(!LevelScript::isPlayerInputEvent("cast:heal"));
+}
+
+//! \brief Checks that a taken bag of the level file counts once per seat, by the region of its start tile, and that
+//! the found bags are saved.
+BOOST_AUTO_TEST_CASE(bags_found_by_region_and_saved)
+{
+    const std::string text = "Region\tLake\t5\t5\t9\t9\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    script.observeBagFound(1, 6, 6);
+    script.observeBagFound(1, 6, 6);
+    script.observeBagFound(1, 20, 3);
+    script.observeBagFound(2, 7, 7);
+    script.observeBagFound(-1, 7, 7);
+    BOOST_CHECK_EQUAL(script.getBagsFound(1, ""), 2);
+    BOOST_CHECK_EQUAL(script.getBagsFound(1, "Lake"), 1);
+    BOOST_CHECK_EQUAL(script.getBagsFound(2, "Lake"), 1);
+    BOOST_CHECK_EQUAL(script.getBagsFound(1, "Nowhere"), 0);
+    BOOST_CHECK_EQUAL(script.getBagsFound(3, ""), 0);
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    BOOST_CHECK(os.str().find("BagFound\t1\t20\t3\n") != std::string::npos);
+    LevelScript restored;
+    std::istringstream saved(os.str().substr(11));
+    BOOST_REQUIRE(restored.importFromStream(saved));
+    BOOST_CHECK_EQUAL(restored.getBagsFound(1, "Lake"), 1);
+    BOOST_CHECK_EQUAL(restored.getBagsFound(1, ""), 2);
+}
+
+//! \brief Checks the tutorial window actions (step with and without "Continue", hint with an existing keeper line,
+//! glow, arrow, close), their round trip, and the saved window of a seat that is sent again after a load.
+BOOST_AUTO_TEST_CASE(tutorial_window_actions_and_state)
+{
+    const std::string text =
+        "[Trigger]\nName\tt\nMode\tonce\nCond\ttime\t0\n"
+        "Action\ttutorialstep\t1\t2\t19\twait\t@campaign.tutorial.step02\n"
+        "Action\ttutorialstep\t1\t1\t19\tcontinue\tPlain text with spaces\n"
+        "Action\ttutorialhint\t1\tleaderFlees\tvoice=Keeper/RaidLeaderFlees\t@campaign.w1.hint.leader\n"
+        "Action\ttutorialhint\t1\tgate\t@campaign.w1.hint.gate\n"
+        "Action\ttutorialglow\t1\tPanelToggleButton\n"
+        "Action\ttutorialglow\t1\t-\n"
+        "Action\ttutorialarrow\t1\t12\t7\n"
+        "Action\ttutorialarrow\t1\t-\n"
+        "Action\ttutorialclose\t1\n"
+        "[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    const std::vector<LevelScriptAction>& a = script.getTriggers()[0].mActions;
+    BOOST_REQUIRE_EQUAL(a.size(), 9u);
+    BOOST_CHECK(a[0].mType == LevelScriptActionType::tutorialStep);
+    BOOST_CHECK_EQUAL(a[0].mNumber, 2);
+    BOOST_CHECK_EQUAL(a[0].mX, 19);
+    BOOST_CHECK_EQUAL(a[0].mY, 0);
+    BOOST_CHECK_EQUAL(a[0].mText, "@campaign.tutorial.step02");
+    BOOST_CHECK_EQUAL(a[1].mY, 1);
+    BOOST_CHECK_EQUAL(a[1].mText, "Plain text with spaces");
+    BOOST_CHECK(a[2].mType == LevelScriptActionType::tutorialHint);
+    BOOST_CHECK_EQUAL(a[2].mObjectiveId, "leaderFlees");
+    BOOST_CHECK_EQUAL(a[2].mParty, "Keeper/RaidLeaderFlees");
+    BOOST_CHECK_EQUAL(a[2].mText, "@campaign.w1.hint.leader");
+    BOOST_CHECK(a[3].mParty.empty());
+    BOOST_CHECK_EQUAL(a[3].mText, "@campaign.w1.hint.gate");
+    BOOST_CHECK(a[4].mType == LevelScriptActionType::tutorialGlow);
+    BOOST_CHECK_EQUAL(a[4].mText, "PanelToggleButton");
+    BOOST_CHECK(a[5].mText.empty());
+    BOOST_CHECK(a[6].mType == LevelScriptActionType::tutorialArrow);
+    BOOST_CHECK_EQUAL(a[6].mNumber, 1);
+    BOOST_CHECK_EQUAL(a[6].mX, 12);
+    BOOST_CHECK_EQUAL(a[6].mY, 7);
+    BOOST_CHECK_EQUAL(a[7].mNumber, 0);
+    BOOST_CHECK(a[8].mType == LevelScriptActionType::tutorialClose);
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    const std::string written = os.str();
+    BOOST_CHECK(written.find("Action\ttutorialstep\t1\t1\t19\tcontinue\tPlain text with spaces\n") != std::string::npos);
+    BOOST_CHECK(written.find("Action\ttutorialhint\t1\tleaderFlees\tvoice=Keeper/RaidLeaderFlees\t@campaign.w1.hint.leader\n")
+        != std::string::npos);
+    BOOST_CHECK(written.find("Action\ttutorialarrow\t1\t-\n") != std::string::npos);
+    LevelScript again;
+    std::istringstream input2(written.substr(11));
+    BOOST_REQUIRE(again.importFromStream(input2));
+    std::ostringstream os2;
+    again.exportToStream(os2);
+    BOOST_CHECK_EQUAL(os2.str(), written);
+
+    const char* malformed[] = {
+        "Action\ttutorialstep\t1\t20\t19\twait\ttext\n",
+        "Action\ttutorialstep\t1\t0\t19\twait\ttext\n",
+        "Action\ttutorialstep\t1\t2\t19\tlater\ttext\n",
+        "Action\ttutorialstep\t1\t2\t19\twait\n",
+        "Action\ttutorialhint\t1\tid\n",
+        "Action\ttutorialhint\t1\tid\tvoice=Keeper/GoalMet\n",
+        "Action\ttutorialglow\t1\n",
+        "Action\ttutorialarrow\t1\t12\n",
+        "Action\ttutorialclose\t1\textra\n"};
+    for(const char* line : malformed)
+    {
+        LevelScript bad;
+        std::istringstream badInput(std::string("[Trigger]\nName\tx\nCond\ttime\t0\n") + line + "[/Trigger]\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!bad.importFromStream(badInput), line);
+    }
+
+    // The window of a seat: a change is unsent until it is sent, an unchanged window stays sent
+    LevelScriptTutorialState state;
+    state.mShown = true;
+    state.mStep = 3;
+    state.mTotal = 19;
+    state.mText = "@campaign.tutorial.step03";
+    state.mGlow = "PanelToggleButton";
+    state.mArrow = true;
+    state.mArrowX = 4;
+    state.mArrowY = 9;
+    BOOST_CHECK(!script.getTutorialState(1).mShown);
+    script.setTutorialState(1, state);
+    BOOST_REQUIRE_EQUAL(script.getUnsentTutorialSeats().size(), 1u);
+    script.markTutorialSent(1);
+    BOOST_CHECK(script.getUnsentTutorialSeats().empty());
+    script.setTutorialState(1, state);
+    BOOST_CHECK(script.getUnsentTutorialSeats().empty());
+    state.mContinue = true;
+    script.setTutorialState(1, state);
+    BOOST_CHECK_EQUAL(script.getUnsentTutorialSeats().size(), 1u);
+
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    BOOST_CHECK(saved.str().find("Tutorial\t1\t1\t3\t19\t1\tPanelToggleButton\t1\t4\t9\t-\t-\t@campaign.tutorial.step03\n")
+        != std::string::npos);
+    LevelScript loaded;
+    std::istringstream savedInput(saved.str().substr(11));
+    BOOST_REQUIRE(loaded.importFromStream(savedInput));
+    BOOST_CHECK(loaded.getTutorialState(1) == state);
+    // A loaded game sends every window again
+    BOOST_REQUIRE_EQUAL(loaded.getUnsentTutorialSeats().size(), 1u);
+    BOOST_CHECK_EQUAL(loaded.getUnsentTutorialSeats()[0], 1);
+}
