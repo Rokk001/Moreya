@@ -22,7 +22,10 @@ Usage:
                                                        gold lines (type 2) of [Tiles] with the files; prints one
                                                        summary line per level; a level that does not exist
                                                        at BASE_COMMIT is read from NEW_LEVELS_BASE_COMMIT
-                                                       (2ad2f5762, where the community levels lie unchanged)
+                                                       (2ad2f5762, where the community levels lie unchanged), a
+                                                       level of CONTENT_LEVELS (the rebuilt wing 1, which never lay
+                                                       in this repository) from CONTENT_LEVELS_BASE_COMMIT of the
+                                                       content repository
 """
 
 import argparse
@@ -37,6 +40,17 @@ BASE_COMMIT = "ed7f0db36cb0a9b9943753be38eb60ab2bfb68d0"
 # Commit of origin/integration/all that holds the levels which do not exist at BASE_COMMIT in their original state
 # (the community levels that arrived with the upstream ports); --check reads those levels from here.
 NEW_LEVELS_BASE_COMMIT = "2ad2f576294eaf429d8aaf7a1b3a354633d3476d"
+# Commit of the content repository that created the levels of the rebuilt wing 1 (feature/wing1-campaign-levels); they
+# never lay in this repository, so --check reads their original state there, as the file of the wing package
+# (packages/wing1/<level>.level). Level name -> file in the content repository.
+CONTENT_LEVELS_BASE_COMMIT = "a7ed454ba4481a21f86a5a19c3a2e49b90b8b952"
+CONTENT_LEVELS = {
+    "levels/campaign/Tutorial.level": "packages/wing1/Tutorial.level",
+    "levels/campaign/MoldPit.level": "packages/wing1/MoldPit.level",
+    "levels/campaign/DrownedLarder.level": "packages/wing1/DrownedLarder.level",
+    "levels/campaign/RatWarren.level": "packages/wing1/RatWarren.level",
+    "levels/campaign/ForgottenPit.level": "packages/wing1/ForgottenPit.level",
+}
 
 GOLD_TARGET_PER_KEEPER_SEAT = 300000
 GOLD_PER_SEAM_TILE = 3000
@@ -292,11 +306,23 @@ def exists_at(root, commit, name):
                           timeout=GIT_TIMEOUT_SECONDS).returncode == 0
 
 
-# Reads a level as it was at a commit.
-def read_lines_at(root, commit, name):
-    output = subprocess.run(["git", "--no-pager", "show", commit + ":" + name], cwd=str(root), check=True,
+# Reads a level as it was at a commit (of the repository root, or of another repository given by cwd).
+def read_lines_at(root, commit, name, cwd=None):
+    output = subprocess.run(["git", "--no-pager", "show", commit + ":" + name], cwd=str(cwd or root), check=True,
                             stdout=subprocess.PIPE, timeout=GIT_TIMEOUT_SECONDS).stdout.decode("utf-8")
-    return output.split("\n")
+    return output.replace("\r\n", "\n").split("\n")
+
+
+# Reads the original state of a level: a level of CONTENT_LEVELS from the content repository at
+# CONTENT_LEVELS_BASE_COMMIT, any other from the commit, or from NEW_LEVELS_BASE_COMMIT when it did not exist there.
+def read_base_lines(root, commit, name):
+    if name in CONTENT_LEVELS:
+        sys.path.insert(0, str(root / "scripts"))
+        import campaign_packages
+        content = campaign_packages.content_repository(root)
+        return read_lines_at(root, CONTENT_LEVELS_BASE_COMMIT, CONTENT_LEVELS[name], cwd=content)
+    source_commit = commit if exists_at(root, commit, name) else NEW_LEVELS_BASE_COMMIT
+    return read_lines_at(root, source_commit, name)
 
 
 # Gold lines (type 2) of the [Tiles] block, comments removed, in file order.
@@ -345,8 +371,7 @@ def run_check(root, commit):
     failures = 0
     for name, path in level_paths(root):
         # A level that did not exist at the base commit is read from the commit that introduced it
-        source_commit = commit if exists_at(root, commit, name) else NEW_LEVELS_BASE_COMMIT
-        base_lines = read_lines_at(root, source_commit, name)
+        base_lines = read_base_lines(root, commit, name)
         level = Level(base_lines)
         if not level.starts:
             continue

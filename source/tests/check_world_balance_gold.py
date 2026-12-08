@@ -311,17 +311,18 @@ else:
 # Gold in the levels (9): the tool recomputes every level at its base commit and compares the gold lines with the files
 # ---------------------------------------------------------------------------------------------------------------------
 # Expected result per level of the density rebalance: seats, gold tiles before, gold per seat after,
-# tiles per density 50/100/150, gold tiles added.
+# tiles per density 50/100/150, gold tiles added. The rows of the rebuilt wing 1 (Tutorial, MoldPit, DrownedLarder,
+# RatWarren, ForgottenPit) are counted once from its levels at CONTENT_LEVELS_BASE_COMMIT of the content repository.
 EXPECTED_LEVELS = {
     'levels/campaign/Ashcombe.level': ('1', '136', '406500', '46/45/45', '0'),
     'levels/campaign/Bellwick.level': ('2', '129', '301500', '0/0/134', '5'),
     'levels/campaign/BoulderCourse.level': ('1', '188', '562500', '63/63/62', '0'),
-    'levels/campaign/Brackenford.level': ('1', '43', '301500', '0/0/67', '24'),
     'levels/campaign/Cinderhollow.level': ('2', '145', '300000', '0/35/110', '0'),
-    'levels/campaign/Coldwell.level': ('1', '72', '300000', '0/16/56', '0'),
     'levels/campaign/CrowshotGallery.level': ('1', '36', '301500', '0/0/67', '31'),
+    'levels/campaign/DrownedLarder.level': ('1', '164', '490500', '55/55/54', '0'),
     'levels/campaign/Dunmarrow.level': ('1', '70', '300000', '0/10/60', '0'),
     'levels/campaign/Ebonrook.level': ('1', '187', '559500', '63/62/62', '0'),
+    'levels/campaign/ForgottenPit.level': ('1', '110', '328500', '37/37/36', '0'),
     'levels/campaign/Goldspire.level': ('1', '110', '328500', '37/37/36', '0'),
     'levels/campaign/Greywater.level': ('2', '116', '301500', '0/0/134', '18'),
     'levels/campaign/Highcairn.level': ('1', '114', '342000', '38/38/38', '0'),
@@ -331,8 +332,8 @@ EXPECTED_LEVELS = {
     'levels/campaign/Kingsfall.level': ('1', '72', '300000', '0/16/56', '0'),
     'levels/campaign/Lanternhill.level': ('2', '111', '301500', '0/0/134', '23'),
     'levels/campaign/Mirewatch.level': ('1', '225', '675000', '75/75/75', '0'),
-    'levels/campaign/Mossgate.level': ('1', '34', '301500', '0/0/67', '33'),
-    'levels/campaign/Ravensledge.level': ('1', '116', '346500', '39/39/38', '0'),
+    'levels/campaign/MoldPit.level': ('1', '129', '387000', '43/43/43', '0'),
+    'levels/campaign/RatWarren.level': ('1', '254', '760500', '85/85/84', '0'),
     'levels/campaign/Saltmere.level': ('2', '104', '301500', '0/0/134', '30'),
     'levels/campaign/Silverdeep.level': ('4', '169', '300375', '0/0/267', '98'),
     'levels/campaign/SkittleCavern.level': ('1', '53', '301500', '0/0/67', '14'),
@@ -340,6 +341,7 @@ EXPECTED_LEVELS = {
     'levels/campaign/SwarmNight.level': ('2', '48', '301500', '0/0/134', '86'),
     'levels/campaign/Thornreach.level': ('5', '193', '300600', '0/0/334', '141'),
     'levels/campaign/Tinmoor.level': ('1', '138', '414000', '46/46/46', '0'),
+    'levels/campaign/Tutorial.level': ('1', '20', '301500', '0/0/67', '47'),
     'levels/campaign/TwistingHalls.level': ('1', '28', '301500', '0/0/67', '39'),
     'levels/campaign/VarnsCrossing.level': ('3', '236', '300000', '0/108/128', '0'),
     'levels/campaign/Wolfscar.level': ('5', '187', '300600', '0/0/334', '147'),
@@ -361,6 +363,8 @@ tool = read('tools/balance/rebalance_gold_density.py')
 assert re.search(r'^BASE_COMMIT = "[0-9a-f]{40}"$', tool, re.M)
 # Levels that do not exist at BASE_COMMIT are read from the commit that introduced them
 assert re.search(r'^NEW_LEVELS_BASE_COMMIT = "2ad2f576294eaf429d8aaf7a1b3a354633d3476d"$', tool, re.M)
+# The levels of the rebuilt wing 1 never lay in this repository: they are read from the content commit that created them
+assert re.search(r'^CONTENT_LEVELS_BASE_COMMIT = "a7ed454ba4481a21f86a5a19c3a2e49b90b8b952"$', tool, re.M)
 assert 'GOLD_TARGET_PER_KEEPER_SEAT = 300000' in tool
 result = subprocess.run([sys.executable, str(ROOT / 'tools' / 'balance' / 'rebalance_gold_density.py'), '--check'],
                         cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,

@@ -18,10 +18,18 @@ fixed random seed and writes one line per turn (raid and keeper state). This scr
 Usage (from the repository root, after building the game, e.g. in build/r3):
   python tools/balance/raid_sim.py run --exe build/r3/Release/moreya.exe --work out/raid-sim \
       --size 10 --hero-level 4 --keeper-count 10 --keeper-level 4 --seeds 1-8 --set GroupCombat.GroupRetreatHealthShare=0.4
-  python tools/balance/raid_sim.py run --exe build/r3b/moreya.exe --work out/raid-sim/w --level Brackenford \
+  python tools/balance/raid_sim.py run --exe build/r3b/moreya.exe --work out/raid-sim/w --level MoldPit \
       --keeper-ai --countdown 100000 --seconds 2400 --seeds 1-8     (phase 1 of a story level played by the keeper AI)
+  python tools/balance/raid_sim.py run --exe build/windows/moreya.exe --work out/raid-sim/w1 --level DrownedLarder \
+      --countdown 10 --force-classes Orc,Orc,Ghoul,Ghoul,Ghoul,Cultist,Cultist --force-level 2 --seconds 900
+                                                                    (a raid of the rebuilt wing 1 against a fixed force
+                                                                     of the level's own creature types)
   python tools/balance/raid_sim.py sweep --exe ... --work ... --level Tinmoor --keeper-ai --countdown 600 \
       --member-level 3 --leader-offset 2 --share 0.6 --axis member_level --values 2,3,4 --report out/raid-sim/x.jsonl
+
+--force-classes names the classes of the reference keeper force one by one (comma-separated, instead of --force-count
+and the keeper pool), so that a raid of the rebuilt wing 1 meets only the creature types its level allows (Ghoul, Orc,
+Cultist). The levels of the rebuilt wing 1 need a game build with their level-script syntax (wing 1 code package).
 """
 
 import argparse
@@ -51,13 +59,15 @@ def keeper_pool(repo=REPO):
     """The keeper's fighters of the keeper faction's spawn pool (config/factions.cfg), without the scouts
     (KEEPER_SCOUTS) and the worker, read from the configuration: the reference keeper force cycles through them. The
     tiers of the pool (wage classes by FeeBase of config/creatures.cfg) are interleaved (tier 1, 2, 3, 4, then again),
-    so that a small force has every tier as well and only a force of ten or more has every class."""
-    factions = (repo / "config" / "factions.cfg").read_text(encoding="utf-8")
+    so that a small force has every tier as well and only a force of ten or more has every class. Both tables are read
+    joined with the own rows of the content packages (scripts/content_packages.py), where the creature rows lie."""
+    import content_packages
+    factions = content_packages.read_text(repo, "config/factions.cfg")
     keeper = re.search(r"\[Faction\]\s*Name\s+Keeper\b(.*?)\[/Faction\]", factions, re.S).group(1)
     pool = re.search(r"\[SpawnPool\](.*?)\[/SpawnPool\]", keeper, re.S).group(1)
     names = [line.strip() for line in pool.splitlines()
              if line.strip() and not line.strip().startswith("#") and line.strip() not in KEEPER_SCOUTS]
-    creatures = (repo / "config" / "creatures.cfg").read_text(encoding="utf-8")
+    creatures = content_packages.read_text(repo, "config/creatures.cfg")
     fees = {}
     for block in re.findall(r"\[Creature\](.*?)\[/Creature\]", creatures, re.S):
         name = re.search(r"^\s*Name\s+(\S+)", block, re.M)
@@ -99,10 +109,12 @@ COMPOSITIONS = {
 # Knights only, its Monks heal).
 # Roles follow from the skill group of the fixed template (tank, healer, marksman: ranged, mage: caster, every other
 # group: melee; TEMPLATE_ROLES).
+# Rebuilt wing 1 (wing 1 plan F1): the Stammtischritter and the Hungerleider are a Ritter tank, a Moench healer and
+# melee Abenteurer (and a Jaeger), the Rattenfaenger four Elves, two Jaeger, two Ritter and two Moenche (ranged).
 GUILDS = {
-    "Brackenford": (("melee",), (), "tank"),
-    "Coldwell": (("melee",), ("tank",), "tank"),
-    "Ravensledge": (("ranged",), (), "tank"),
+    "MoldPit": (("melee",), (), "tank"),
+    "DrownedLarder": (("melee",), (), "tank"),
+    "RatWarren": (("ranged",), (), "tank"),
     "Tinmoor": (("tank",), (), "tank"),
     "Greywater": (("tank",), (), "tank"),
     "Highcairn": (("tank",), ("ranged",), "tank"),
@@ -469,11 +481,19 @@ def force_classes(count):
     return [KEEPER_POOL[index % len(KEEPER_POOL)] for index in range(int(count))]
 
 
+def force_class_list(params):
+    """The classes of the reference keeper force: the --force-classes list, else force_count classes of the pool."""
+    if params.get("force_classes"):
+        return [name for name in params["force_classes"].split(",") if name]
+    return force_classes(params["force_count"]) if params.get("force_count") else []
+
+
 def game_options(params):
     """The game options of the reference keeper force (--force-count, --force-level) and the hand limit."""
     args = []
-    if params.get("force_count"):
-        args += ["--raid-sim-force", ",".join(force_classes(params["force_count"])),
+    classes = force_class_list(params)
+    if classes:
+        args += ["--raid-sim-force", ",".join(classes),
                  "--raid-sim-force-level", str(int(params.get("force_level") or 1))]
     if params.get("hand_limit"):
         args.append("--raid-sim-hand-limit")
@@ -693,7 +713,7 @@ def default_params():
             "countdown": 10, "interval": 90, "escape": None, "treasury_gold": None, "treasury_offset": None,
             "level": None, "interval_level": None, "member_level": None, "leader_offset": None, "share": None,
             "force_count": None, "force_level": None, "hand_limit": 0, "healers": None, "level_shift": None,
-            "hand_player": 0, "difficulty": None, "goal_player": 0}
+            "hand_player": 0, "difficulty": None, "goal_player": 0, "force_classes": ""}
 
 
 def run_batch(exe, work, params, overrides, seeds, seconds=900, keeper_ai=False, jobs=6, quiet=False):
