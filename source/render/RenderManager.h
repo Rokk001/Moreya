@@ -1235,6 +1235,10 @@ private:
     //! other clip takes the broom away and gives the tool back (INGAME-QS-10 K26)
     void updateCreatureCleaningBroom(Creature* creature);
 
+    //! \brief Hangs the worker's own broom model on its weapon bone; false when it has none (then the broom is placed
+    //! between both hands).
+    bool attachOwnCleaningBroom(Ogre::Entity* objectEntity, const std::string& broomName);
+
     //! \brief Moves the broom of one sweeping worker with its two hands.
     void placeCleaningBroom(const std::string& objectName, const std::string& creatureName);
     //! \brief Moves every cleaning broom with the hands that hold it; once per frame.

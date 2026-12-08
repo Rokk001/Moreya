@@ -207,6 +207,10 @@ const Ogre::Real CLEANING_BROOM_TIP_HEIGHT = 0.037f;
 const Ogre::Real CLEANING_BROOM_MIN_HAND_STEP = 0.08f;
 //! Suffix of the name of the scene node that carries the broom
 const std::string CLEANING_BROOM_NODE_SUFFIX = "_node";
+//! A worker whose Clean clip was animated with a broom model has that model as "<mesh name>Broom.mesh" (Ziv.mesh:
+//! ZivBroom.mesh), set in the space of its weapon bone Weapon_R with the weapon mount; it hangs on that bone exactly as
+//! the clip holds it instead of the broom placed between both hands
+const std::string OWN_BROOM_MESH_SUFFIX = "Broom.mesh";
 //! Prefix of the name of the prop a figure holds while one clip plays, and of the scene node of a standing prop
 const std::string CLIP_PROP_PREFIX = "ClipProp_";
 const std::string CLIP_PROP_NODE_SUFFIX = "_node";
@@ -9279,7 +9283,8 @@ void RenderManager::removeCreatureCleaningBroom(Creature* creature)
 //! weapon carries (rrCreateWorkerTool) is hidden here, the weapon models by CreatureCombatReactions::showWeaponsForClip,
 //! and the ziv's pick, part of its model, by its Clean clip (Pick bone scaled to nothing). Any other clip takes the
 //! broom away and shows the pickaxe again. The broom hangs on a node of the creature that updateCleaningBrooms moves
-//! with both hands; the creature's level growth scales it (INGAME-QS-10 K26).
+//! with both hands; the creature's level growth scales it (INGAME-QS-10 K26). A worker with its own broom model (the
+//! model its Clean clip was animated with, attachOwnCleaningBroom) holds that model on its weapon bone instead.
 void RenderManager::updateCreatureCleaningBroom(Creature* creature)
 {
     const Ogre::AnimationState* animState = creature->getAnimationState();
@@ -9303,6 +9308,9 @@ void RenderManager::updateCreatureCleaningBroom(Creature* creature)
 
     Ogre::Entity* objectEntity = mSceneManager->getEntity(objectName);
     Ogre::Skeleton* skeleton = objectEntity->getSkeleton();
+    if(attachOwnCleaningBroom(objectEntity, broomName))
+        return;
+
     if((skeleton == nullptr) || (objectEntity->getParentSceneNode() == nullptr) ||
        !Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(CLEANING_BROOM_MESH))
         return;
@@ -9320,6 +9328,34 @@ void RenderManager::updateCreatureCleaningBroom(Creature* creature)
     node->attachObject(broomEntity);
     mBroomHolders.insert(objectName + "|" + creature->getName());
     placeCleaningBroom(objectName, creature->getName());
+}
+
+//! \brief Hangs the worker's own broom model (OWN_BROOM_MESH_SUFFIX) on its weapon bone Weapon_R with the weapon mount,
+//! so the broom moves exactly as in the clip that was animated with it. Returns false when the worker has no own broom
+//! model or no weapon bone; the broom placed between both hands is used then.
+bool RenderManager::attachOwnCleaningBroom(Ogre::Entity* objectEntity, const std::string& broomName)
+{
+    Ogre::Skeleton* skeleton = objectEntity->getSkeleton();
+    if(skeleton == nullptr)
+        return false;
+
+    const std::string& meshName = objectEntity->getMesh()->getName();
+    const std::string::size_type dot = meshName.rfind(".mesh");
+    if(dot == std::string::npos)
+        return false;
+
+    const std::string ownBroomMesh = meshName.substr(0, dot) + OWN_BROOM_MESH_SUFFIX;
+    if(!Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(ownBroomMesh))
+        return false;
+
+    WeaponMount mount;
+    if(!getWeaponMount(skeleton, "R", ownBroomMesh, mount))
+        return false;
+
+    Ogre::Entity* broomEntity = mSceneManager->createEntity(broomName, ownBroomMesh);
+    broomEntity->setQueryFlags(0);
+    objectEntity->attachObjectToBone(mount.mBoneName, broomEntity, mount.mRotation, mount.mOffset);
+    return true;
 }
 
 //! The palm of a hand is the place of its weapon bone in the bind pose, carried by the hand bone: the weapon bone itself
