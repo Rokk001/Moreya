@@ -15,7 +15,8 @@ with WinError 4551 is run once more (it builds its test program anew, which is a
 Result file: one line per script ("<path> ok <s>s", "FAIL exit <n> <s>s" or "FAIL timeout"),
 the output tail of a red script indented below it, last line "DONE total=<n> red=<m>".
 
-The load test level Mossgate lies in the wing 1 content package (the public tree holds no campaign); a selected level
+The load test level ForgottenPit (the bonus level of the rebuilt wing 1, which replaced Mossgate) lies in the wing 1
+content package (the public tree holds no campaign); a selected level
 is found through scripts/campaign_packages.py of the worktree (level_file), and run-level-test.py gives the game the
 content packages (MOREYA_CONTENT_DIR). Without the content packages a selected level is missing: its load check is red
 (exit 125) and names the missing content packages; a load test never passes without the content.
@@ -43,7 +44,7 @@ PATH_EXTRA = [os.path.join(DEPS_ROOT, 'install', 'bin')]
 SKIP_NAMES = ['check-protected-content.py', 'check-level-similarity.py']
 TAIL_LINES = 25
 LOADED_LEVELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'LOADED-LEVELS.md')
-ALWAYS_LOADED = os.path.join('levels', 'campaign', 'wing1', 'Mossgate.level')
+ALWAYS_LOADED = os.path.join('levels', 'campaign', 'wing1', 'ForgottenPit.level')
 # Fixed time limit of the load test in seconds (56 levels need well over 1 hour)
 LOAD_TEST_TIMEOUT = 10800
 # Time limit in seconds for run-window-close-test.py: two game starts, each bounded by its own start and exit limits
@@ -263,7 +264,7 @@ def check_environment():
     return env
 
 
-# Run selected static checks, or the complete integration checks followed by the load test (Mossgate only).
+# Run selected static checks, or the complete integration checks followed by the load test (the basis level only).
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--repo', default=os.getcwd())
@@ -324,7 +325,8 @@ def main():
             record(r'scripts\check-level-similarity.py skipped (no changed level files)')
     if args.load_test_only:
         jobs = []
-    # Full integrator runs load Mossgate only (owner decision 2026-11-28), never the changed levels or the entire campaign.
+    # Full integrator runs load the basis level only (owner decision 2026-11-28; ForgottenPit since the rebuilt wing 1
+    # replaced Mossgate), never the changed levels or the entire campaign.
     load_required = not wanted or args.load_test_only
     selected = {}
     if load_required:
@@ -345,7 +347,7 @@ def main():
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             selection_error = str(error)
         if selection_error:
-            selected = {'levels/campaign/wing1/Mossgate.level': 'selection prerequisite failed'}
+            selected = {'levels/campaign/wing1/ForgottenPit.level': 'selection prerequisite failed'}
     stages = {}
     if args.build_status:
         try:

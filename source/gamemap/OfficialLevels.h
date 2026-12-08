@@ -73,7 +73,7 @@ namespace OfficialLevels
 
     //! \brief Tells whether filePath lies inside levelsRoot/skirmish, levelsRoot/multiplayer or levelsRoot/campaign
     //! (at any depth, also through links). The folders are compared as file system objects, not as text.
-    //! \param key Set to the path below levelsRoot with '/' separators, e.g. "campaign/wing1/Mossgate.level".
+    //! \param key Set to the path below levelsRoot with '/' separators, e.g. "campaign/wing1/ForgottenPit.level".
     //! \return False if the file is outside these folders.
     bool getOfficialKey(const std::string& filePath, const std::string& levelsRoot, std::string& key);
 

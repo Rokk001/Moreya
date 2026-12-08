@@ -3,8 +3,9 @@
 Source part: the heart spawn in GameMap.cpp takes its class from
 Seat::getWorkerClassToSpawn(), which returns the seat default worker class, and
 no other GameMap function that touches the heart tile creates a creature.
-Level part: Brackenford and the first skirmish level place no non-worker
-creature at or next to a heart tile at start and no trigger spawns one there.
+Level part: the five levels of the rebuilt wing 1 (the tutorial, MoldPit, DrownedLarder, RatWarren and ForgottenPit)
+and the first skirmish level place no non-worker creature at or next to a heart tile at start and no trigger spawns
+one there.
 Run with python -I.
 
 The levels are content (wing 1 and core-levels packages, found through scripts/campaign_packages.py and
@@ -99,7 +100,8 @@ def check_level(rel, path):
 
 # The first of the skirmish levels of the public tree and of the content packages; without the content packages the
 # first level of the whole set is not known, so the skirmish level is named as not checked
-levels = ["levels/campaign/wing1/Brackenford.level"]
+levels = ["levels/campaign/wing1/%s.level" % name
+          for name in ("Tutorial", "MoldPit", "DrownedLarder", "RatWarren", "ForgottenPit")]
 if content_packages.has_content(repo):
     levels.append("levels/skirmish/" + content_packages.data_glob(repo, "levels/skirmish", "*.level")[0].name)
 else:
