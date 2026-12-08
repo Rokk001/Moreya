@@ -63,7 +63,8 @@ BROOM_SHARE = 0.75
 # RenderManager::placeCleaningBroom, all as shares of the worker height
 BROOM_FORWARD, BROOM_END_DROP, BROOM_MIN_REACH, BROOM_TIP_HEIGHT, BROOM_MIN_HAND_STEP = 0.01, 0.022, 0.35, 0.037, 0.08
 CLIP_COUNTS = {'Ziv': 45, 'DwarfWorker': 53}
-CLEAN_SECONDS = 119 / 30.0
+# Length of the Clean clip per worker rig: Ziv's approved broom clip has 95 frames at 24 fps (2026-12-08)
+CLEAN_SECONDS = {'Ziv': 95 / 24.0, 'DwarfWorker': 119 / 30.0}
 fails = []
 converter = os.environ.get('OGRE_XML_CONVERTER', 'OgreXMLConverter')
 work = Path(tempfile.mkdtemp(prefix='cleaning_broom_'))
@@ -313,8 +314,8 @@ for rig in ('Ziv', 'DwarfWorker'):
     if 'Clean' not in skeleton.clips:
         fail('%s: no Clean clip' % rig)
         continue
-    if abs(skeleton.clips['Clean'][0] - CLEAN_SECONDS) > 1e-3:
-        fail('%s: Clean lasts %.3f s, expected %.3f' % (rig, skeleton.clips['Clean'][0], CLEAN_SECONDS))
+    if abs(skeleton.clips['Clean'][0] - CLEAN_SECONDS[rig]) > 1e-3:
+        fail('%s: Clean lasts %.3f s, expected %.3f' % (rig, skeleton.clips['Clean'][0], CLEAN_SECONDS[rig]))
     has_pick = 'Pick' in skeleton.bones
     zs = [p[2] for p in positions(mesh_root)]
     height = max(zs) - min(zs)
