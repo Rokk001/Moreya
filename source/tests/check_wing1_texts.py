@@ -2,15 +2,18 @@
 """Static check of the texts of the rebuilt tutorial and wing 1 (wing 1 campaign plan I3, I4, F3); compiles nothing,
 starts no game.
 
-The tutorial and wing 1 texts are 55 keys of the language packages of the content: 22 in texts/campaign.txt (title,
+The tutorial and wing 1 texts are 61 keys of the language packages of the content: 22 in texts/campaign.txt (title,
 story text and end text of the tutorial, Mold Pit, Drowned Larder, Rat Warren and The Forgotten Pit, the gang and leader
-names of the three story levels and the gangs' village) and 33 in texts/levels-wing1.txt (the 19 tutorial steps and the
-14 hints). The key list of the content repository (checks/wing1_texts.json, explained in docs/WING1-TEXT-KEYS.md) is
-the list the level package references. Checked:
-  - the key list is exactly the fixed list built from the constants below (55 keys: 22 + 33);
+names of the three story levels and the gangs' village), 33 in texts/levels-wing1.txt (the 19 tutorial steps and the
+14 hints) and 6 in texts/modes.txt (the interface texts of the tutorial window and of the tutorial buttons of the
+campaign table). The key list of the content repository (checks/wing1_texts.json, explained in docs/WING1-TEXT-KEYS.md)
+is the list the level package and the tutorial code use. Checked:
+  - the key list is exactly the fixed list built from the constants below (61 keys: 22 + 33 + 6);
   - every key has a text in the named file of every language of the game (game_languages.LANGUAGES, 16 languages), no
-    key is given twice in a language, no text is empty, has a placeholder or a line break;
-  - the German texts are the approved master texts: their sha256 is the fixed value GERMAN_DIGEST;
+    key is given twice in a language, no text is empty or has a line break, and every text has exactly the
+    placeholders of PLACEHOLDERS (none for every other key);
+  - the German texts of the approved design texts (texts/campaign.txt and texts/levels-wing1.txt) are the master
+    texts: their sha256 is the fixed value GERMAN_DIGEST;
   - every other language has its own version: no text of another language equals the German text, and no text of a
     third language equals the English text (except the name of the village, which keeps its name in Latin script).
 
@@ -22,6 +25,7 @@ packages as not checked.
 """
 import hashlib
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -52,12 +56,19 @@ CAMPAIGN_FIELDS = {
 TUTORIAL_STEPS = 19
 #: Hints per level (14 in all)
 HINTS = {'moldpit': 5, 'drownedlarder': 5, 'ratwarren': 3, 'forgottenpit': 1}
-#: Keys per language file, counted once for this branch (55 in all)
-EXPECTED_KEYS = {'campaign.txt': 22, 'levels-wing1.txt': 33}
+#: Interface keys of the tutorial window and of the campaign table (texts/modes.txt)
+INTERFACE_KEYS = ('mode.game.tutorial.step', 'mode.game.tutorial.hint', 'mode.game.tutorial.continue',
+                  'mode.game.tutorial.skip', 'mode.menu.campaign.tutorial', 'mode.menu.campaign.tutorial_skip')
+#: Keys per language file, counted once for this branch (61 in all; 55 before the 6 interface keys came)
+EXPECTED_KEYS = {'campaign.txt': 22, 'levels-wing1.txt': 33, 'modes.txt': 6}
+#: Placeholders of the keys that have some; every other key has none
+PLACEHOLDERS = {'mode.game.tutorial.step': ['step', 'total']}
+#: Language files of the approved design texts, which the German digest covers
+DESIGN_FILES = ('campaign.txt', 'levels-wing1.txt')
 #: Keys whose text may be the same in several languages (the village keeps its name in Latin script)
 SAME_TEXT_ALLOWED = ('campaign.moldpit.guildorigin',)
-#: sha256 of the German texts as "<key>=<text>" lines sorted by key, each closed by a line feed (counted once on
-#: feature/wing1-campaign-texts of the content repository: the approved texts of the wing 1 design)
+#: sha256 of the German texts of DESIGN_FILES as "<key>=<text>" lines sorted by key, each closed by a line feed (counted
+#: once on feature/wing1-campaign-texts of the content repository: the approved texts of the wing 1 design)
 GERMAN_DIGEST = '6acc78f1f5e37443b9344946c98c46a95a7987cd537a7cc0a3f571cd87bf9d2f'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing1_texts.json'
@@ -71,7 +82,7 @@ def fixed_keys():
     levels = ['level.tutorial.step.%02d' % number for number in range(1, TUTORIAL_STEPS + 1)]
     for level in LEVELS:
         levels += ['level.%s.hint.%02d' % (level, number) for number in range(1, HINTS.get(level, 0) + 1)]
-    return {'campaign.txt': campaign, 'levels-wing1.txt': levels}
+    return {'campaign.txt': campaign, 'levels-wing1.txt': levels, 'modes.txt': list(INTERFACE_KEYS)}
 
 
 def parse_texts(path, wanted):
@@ -110,7 +121,8 @@ def language_texts(folder, code, wanted):
 
 
 def check_languages(folder, wanted):
-    """Every key in every language, not empty, without placeholder or line break, its own version per language."""
+    """Every key in every language, not empty, without line break, with exactly its fixed placeholders, its own version
+    per language."""
     codes = game_languages.codes()
     if len(codes) != EXPECTED_LANGUAGES:
         errors.append('expected %d languages of the game, found %d' % (EXPECTED_LANGUAGES, len(codes)))
@@ -123,8 +135,12 @@ def check_languages(folder, wanted):
         for key, text in sorted(texts.items()):
             if not text.strip():
                 errors.append('%s text is empty: %s' % (code, key))
-            if '{' in text or '}' in text or '\\n' in text:
-                errors.append('%s text has a placeholder or a line break: %s' % (code, key))
+            if '\\n' in text:
+                errors.append('%s text has a line break: %s' % (code, key))
+            found = sorted(re.findall(r'\{([^{}]*)\}', text))
+            if found != PLACEHOLDERS.get(key, []) or text.count('{') != len(found) or text.count('}') != len(found):
+                errors.append('%s text has the placeholders %s, expected %s: %s'
+                              % (code, found, PLACEHOLDERS.get(key, []), key))
     german = all_texts.get('de', {})
     english = all_texts.get('en', {})
     for code, texts in sorted(all_texts.items()):
@@ -135,7 +151,8 @@ def check_languages(folder, wanted):
                 errors.append('%s text equals the German text: %s' % (code, key))
             if code not in ('de', 'en') and english.get(key) == text:
                 errors.append('%s text equals the English text: %s' % (code, key))
-    digest = hashlib.sha256(''.join('%s=%s\n' % (key, german[key]) for key in sorted(german)).encode('utf-8'))
+    design = sorted(key for key in german if wanted[key] in DESIGN_FILES)
+    digest = hashlib.sha256(''.join('%s=%s\n' % (key, german[key]) for key in design).encode('utf-8'))
     if digest.hexdigest() != GERMAN_DIGEST:
         errors.append('the German texts differ from the approved master texts (sha256 %s)' % digest.hexdigest())
 
