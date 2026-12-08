@@ -103,9 +103,10 @@ def resolve_text(repo, text):
     return text
 
 
-#: The level script actions whose last field is a player text
+#: The level script actions whose last field is a player text (the tutorial steps and hints of the tutorial window
+#: included)
 TEXT_ACTIONS = ('message', 'objective', 'hint', 'objectiveid', 'mainobjectiveid', 'optionalobjectiveid',
-                'conditionalobjectiveid')
+                'conditionalobjectiveid', 'tutorialstep', 'tutorialhint')
 
 
 # The text of a level file with every player text that is a reference "@<key>" ([Info] Name and Description, the
@@ -196,7 +197,7 @@ def level_path(repo, name):
 
 # The file of a repository-relative level path as the load tests name a level: the file of the public tree, else the
 # file of the same path in a content package, else for a level below levels/campaign/ (a wing level named by its
-# former public path, e.g. levels/campaign/wing1/Mossgate.level) the level file of its wing package; None when the
+# former public path, e.g. levels/campaign/wing1/ForgottenPit.level) the level file of its wing package; None when the
 # level is not present (no content).
 def level_file(repo, relative):
     import content_packages

@@ -7,7 +7,7 @@ claimed walls block. Existing bridges are traversable. Only terrain openings in
 once triggers gated solely by elapsed time are included; other script conditions
 are never presumed satisfied.
 
-The public tree holds no wing: the 24 campaign levels and the seven dropped maps come with the content packages
+The public tree holds no wing: the 25 campaign levels (the tutorial of wing 1 included) and the seven dropped maps come with the content packages
 (scripts/campaign_packages.py, scripts/content_packages.py); the maps of the first game in levels/campaign/ are deleted.
 Without content the level parts, the self-test and the goal inventories are named as not checked; with the content
 present every level, the self-test and both goal inventories (public levels and content levels, both kept in the
@@ -30,8 +30,9 @@ GROUP_KINDS = {"mainobjectiveid", "optionalobjectiveid", "conditionalobjectiveid
 # Reviewed goal groups: the levels of wings 1 to 6 and the seven dropped maps in the content repository
 # (checks/campaign_goal_groups.json); the public tree has no campaign level
 GROUP_REVIEW = dict(campaign_packages.content_data(ROOT, "campaign_goal_groups") or {})
-# The campaign lists 18 story levels and 6 bonus levels (6 wings of Moreya); the public tree alone has no wing.
-CONFIGURED_LEVELS = 24 if campaign_packages.has_content(ROOT) else 0
+# The campaign lists 18 story levels, 6 bonus levels (6 wings of Moreya) and the tutorial of wing 1; the public tree alone
+# has no wing.
+CONFIGURED_LEVELS = 25 if campaign_packages.has_content(ROOT) else 0
 #: The approved wording of the message that announces a found mission stone, and its first sentence: campaign text of
 #: the content (checks/campaign_playability.json of the content repository); None without content, where no level
 #: with a mission stone is present

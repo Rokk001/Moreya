@@ -5,11 +5,12 @@ come from the content repository with their fixed rows (wing 1 here, wings 2 to 
 code is checked alone, wings 1 to 6 must be missing and the data parts that need the packages or the dropped maps
 (scripts/content_packages.py) are named as not checked.
 
-The wing packages list exactly 18 story levels (6 wings x 3) in the fixed order and one bonus level
-per wing; the Heartstone has 3 shards in level 2 of wings 1 to 3; Summon champion comes from wing 4
-with all shards; the first completion of a bonus level unlocks 1 Epic, 1 Rare and 1 Common item that
-the merchant of every later level sells once; every level starts fresh. The runtime rules themselves
-are covered by the Boost test 00-Campaign (test_Campaign.cpp); this check pins the data and the wiring.
+The wing packages list exactly 18 story levels (6 wings x 3) in the fixed order, one bonus level
+per wing and the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
+Heartstone has 3 shards in level 2 of wings 1 to 3; Summon champion comes from wing 4 with all shards;
+the first completion of a bonus level unlocks 1 Epic, 1 Rare and 1 Common item that the merchant of
+every later level sells once; every level starts fresh. The runtime rules themselves are covered by
+the Boost test 00-Campaign (test_Campaign.cpp); this check pins the data and the wiring.
 
 Campaign texts: every entry has a title, a briefing and a debriefing; no title names an old province or
 trial; every story briefing names its guild, leader, origin and raid size and its Warden key names the
@@ -26,9 +27,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 
-# Fixed expected structure: (file, wing, title, bonus, shard); Summon champion in wings 4 to 6, every bonus level
-# unlocks one Epic, one Rare and one Common item. The public tree holds no wing: the 24 rows of wings 1 to 6 come from
-# the content repository (checks/campaign_wings.json).
+# Fixed expected structure: (file, wing, title, bonus, shard, tutorial); Summon champion in wings 4 to 6, every bonus
+# level unlocks one Epic, one Rare and one Common item. The public tree holds no wing: the 25 rows of wings 1 to 6 (the
+# tutorial of wing 1 included) come from the content repository (checks/campaign_wings.json); a row of five fields is
+# no tutorial.
 EXPECTED = []
 CHAMPION_WINGS = ("4", "5", "6")
 UNLOCK = "Epic Rare Common"
@@ -39,12 +41,12 @@ RAIDS = []
 # The content rows; without content packages wings 1 to 6 must be missing and the public tree has no level
 CONTENT = campaign_packages.content_data(ROOT, "campaign_wings")
 if CONTENT is not None:
-    EXPECTED += [tuple(row) for row in CONTENT["expected"]]
+    EXPECTED += [tuple(row) + ((False,) if len(row) == 5 else ()) for row in CONTENT["expected"]]
     RAIDS += [(row[0], row[1], tuple(row[2]), row[3], row[4], row[5]) for row in CONTENT["raids"]]
 else:
     content_packages.unchecked("campaign wings", ["the structure and raid rows of the wings"])
 # Counts of the whole campaign, and of the public tree alone (no wing)
-STORY_LEVELS, BONUS_LEVELS, SHARDS = (18, 6, 3) if CONTENT is not None else (0, 0, 0)
+STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (18, 6, 3, 1) if CONTENT is not None else (0, 0, 0, 0)
 WINGS = "123456" if CONTENT is not None else ""
 # Names of the old provinces and trials that no level title may carry any more
 OLD_TITLE_NAMES = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate", "Tinmoor", "Greywater", "Highcairn", "Lanternhill",
@@ -93,11 +95,13 @@ settings_text = "\n".join(line for line in definition.split("\n") if not line.st
 check(not settings_text.split("[Level]", 1)[0].strip(), "a Package.cfg has settings outside of the [Level] entries")
 entries = [dict(re.findall(r"^(\w+)=(.*)$", block, re.M)) for block in settings_text.split("[Level]")[1:]]
 
-# CS1: 18 story levels in the order of the structure table and one bonus level per wing
+# CS1: 18 story levels in the order of the structure table, one bonus level per wing and the tutorial
 check(len(entries) == len(EXPECTED), "the packages must list %d levels, found %d" % (len(EXPECTED), len(entries)))
-check(sum(1 for e in entries if e.get("Bonus") != "1") == STORY_LEVELS, "there must be %d story levels" % STORY_LEVELS)
+check(sum(1 for e in entries if e.get("Bonus") != "1" and e.get("Tutorial") != "1") == STORY_LEVELS,
+      "there must be %d story levels" % STORY_LEVELS)
 check(sum(1 for e in entries if e.get("Bonus") == "1") == BONUS_LEVELS, "there must be %d bonus levels" % BONUS_LEVELS)
-for index, (file, wing, title, bonus, shard) in enumerate(EXPECTED):
+check(sum(1 for e in entries if e.get("Tutorial") == "1") == TUTORIALS, "there must be %d tutorial" % TUTORIALS)
+for index, (file, wing, title, bonus, shard, tutorial) in enumerate(EXPECTED):
     if index >= len(entries):
         break
     entry = entries[index]
@@ -106,6 +110,9 @@ for index, (file, wing, title, bonus, shard) in enumerate(EXPECTED):
     check(entry.get("Title") == title, file + " must be titled " + title)
     check((entry.get("Bonus") == "1") == bonus, file + (" must" if bonus else " must not") + " be a bonus level")
     check((entry.get("Shard") == "1") == shard, file + (" must" if shard else " must not") + " hide a shard")
+    check((entry.get("Tutorial") == "1") == tutorial,
+          file + (" must" if tutorial else " must not") + " be the tutorial")
+    check(not (tutorial and (bonus or shard)), file + ": the tutorial is neither a bonus level nor hides a shard")
     champion = wing in CHAMPION_WINGS
     check((entry.get("Champion") == "1") == champion, file + (" must" if champion else " must not") + " offer Summon champion")
     check(entry.get("Unlock") == (UNLOCK if bonus else None), file + (" must unlock " + UNLOCK if bonus else " must unlock nothing"))
@@ -115,7 +122,7 @@ for index, (file, wing, title, bonus, shard) in enumerate(EXPECTED):
     for key in ("Province", "Branch", "Heartstone"):
         check(key not in entry, file + " must not have the former key " + key)
 for wing in WINGS:
-    story = [e for e in entries if e.get("Wing") == wing and e.get("Bonus") != "1"]
+    story = [e for e in entries if e.get("Wing") == wing and e.get("Bonus") != "1" and e.get("Tutorial") != "1"]
     bonus = [e for e in entries if e.get("Wing") == wing and e.get("Bonus") == "1"]
     check(len(story) == 3 and len(bonus) == 1, "wing " + wing + " needs 3 story levels and 1 bonus level")
 
@@ -250,7 +257,8 @@ for entry in entries:
 for file, *_ in EXPECTED:
     lines = campaign_packages.read_level(ROOT, file).replace("\r", "").split("\n")
     for number, line in enumerate(lines, 1):
-        if not line.startswith(("Action\tmessage\t", "Action\thint\t")):
+        if not line.startswith(("Action\tmessage\t", "Action\thint\t", "Action\ttutorialhint\t",
+                                "Action\ttutorialstep\t")):
             continue
         check(WORKER_WORD.search(line) is None, "%s:%d calls the Ziv a worker" % (file, number))
         found = REMOVED_WORDS.search(line)
@@ -261,5 +269,5 @@ for file, *_ in EXPECTED:
 if failures:
     print("\n".join(failures))
     sys.exit(1)
-print("campaign wing structure: %d levels (%d story, %d bonus), %d shards: PASS" % (
-    len(entries), STORY_LEVELS, BONUS_LEVELS, SHARDS))
+print("campaign wing structure: %d levels (%d story, %d bonus, %d tutorial), %d shards: PASS" % (
+    len(entries), STORY_LEVELS, BONUS_LEVELS, TUTORIALS, SHARDS))

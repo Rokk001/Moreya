@@ -68,9 +68,11 @@ world = json.loads(world_text)
 MAP_NAMES_NO_CONTENT = all("file" not in cave and "guild" not in cave for wing in world.get("wings", [])
                            for cave in wing.get("levels", []) + [wing.get("bonus", {})])
 package_entries = campaign_packages.entries(root)
+# The tutorial (Tutorial=1 in the wing 1 package) is no story level of its wing and has no story cave
 for wing in world.get("wings", []):
     number = str(wing.get("wing"))
-    story = [entry for entry in package_entries if entry.get("Wing") == number and entry.get("Bonus") != "1"]
+    story = [entry for entry in package_entries if entry.get("Wing") == number and entry.get("Bonus") != "1"
+             and entry.get("Tutorial") != "1"]
     bonus = [entry for entry in package_entries if entry.get("Wing") == number and entry.get("Bonus") == "1"]
     for order, cave in enumerate(wing.get("levels", [])):
         # A cave of a wing without package keeps a name of its place only
@@ -194,15 +196,20 @@ if HAS_DATA:
             with Image.open(path) as image:
                 check(image.size == ICON_SIZE and image.mode == "RGBA", "cave icon %s must be 128 x 128 RGBA" % key)
 
-# The campaign definition and the map name the same 24 levels, in the same wings and the same order
+# The campaign definition and the map name the same 24 levels of the wings (the tutorial of wing 1 besides), in the same
+# wings and the same order
 levels = []
 for part in re.split(r"(?m)^\[Level\]", definition.replace("\r", ""))[1:]:
     fields = dict(line.split("=", 1) for line in part.splitlines() if "=" in line and not line.startswith("#"))
     if "File" in fields:
         levels.append(fields)
-check(len(levels) == 4 * len(EXPECTED_WINGS), "the packages must have %d levels" % (4 * len(EXPECTED_WINGS)))
+# 4 levels per wing and, with the content, the tutorial of wing 1
+TUTORIALS = 1 if CONTENT is not None else 0
+check(len(levels) == 4 * len(EXPECTED_WINGS) + TUTORIALS,
+      "the packages must have %d levels" % (4 * len(EXPECTED_WINGS) + TUTORIALS))
+check(sum(1 for f in levels if f.get("Tutorial") == "1") == TUTORIALS, "the packages must have %d tutorial" % TUTORIALS)
 check(not any("Province" in f for f in levels), "no level may name a province any more")
-cfg_story = [(f["File"], f.get("Wing")) for f in levels if f.get("Bonus") != "1"]
+cfg_story = [(f["File"], f.get("Wing")) for f in levels if f.get("Bonus") != "1" and f.get("Tutorial") != "1"]
 map_story = [(level.get("file"), str(wing.get("wing"))) for wing in wings for level in wing.get("levels", [])
              if level.get("file") in [f["File"] for f in levels]]
 check(cfg_story == map_story, "the story caves of the map must be the story levels of the packages in their order")

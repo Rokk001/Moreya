@@ -4,9 +4,10 @@ The public tree holds no wing (scripts/campaign_packages.py: PUBLIC_LEVELS is em
 comes with the content packages. Static part, always:
   * without content the public tree has no campaign package and no campaign level, and wings 1 to 6 are missing; no
     package folder levels/campaign/wing* is left in the public tree;
-  * with the content present the wing 1 package of the content holds exactly its 6 files (4 levels, fixed for this
-    branch), every entry names its level as campaign/<file name>, the file lies in the package folder and the hidden
-    stone names the bonus level by its campaign name; without content this part is named as not checked;
+  * with the content present the wing 1 package of the content holds exactly its 7 files (the tutorial and 4 levels,
+    fixed for this branch), every entry names its level as campaign/<file name>, the file lies in the package folder
+    and the hidden stone names the bonus level by its campaign name; without content this part is named as not
+    checked;
   * the game quits with exit code 7 (the same value as scripts/content_packages.py) and the missing content message
     when content packages are missing, also in a headless load test run;
   * the game reads the campaign only through the package loader (no hard-coded campaign definition path), keeps the
@@ -38,11 +39,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 
-#: The files of the wing 1 package (now a content package), counted once for this branch
-WING1_FILES = ("Package.cfg", "LICENSE.txt", "Brackenford.level", "Coldwell.level", "Ravensledge.level",
-               "Mossgate.level")
+#: The files of the wing 1 package (now a content package), counted once for this branch (rebuilt wing 1: the tutorial,
+#: three story levels and the bonus level)
+WING1_FILES = ("Package.cfg", "LICENSE.txt", "Tutorial.level", "MoldPit.level", "DrownedLarder.level",
+               "RatWarren.level", "ForgottenPit.level")
 #: The levels of wing 1 in campaign order, counted once for this branch
-WING1_LEVELS = ["Brackenford", "Coldwell", "Ravensledge", "Mossgate"]
+WING1_LEVELS = ["Tutorial", "MoldPit", "DrownedLarder", "RatWarren", "ForgottenPit"]
 #: A public test level of the runtime probe; the game must quit before it plays it
 PROBE_LEVEL = "levels/skirmish/TestCleaning.level"
 EXECUTABLE = ROOT / "build/windows/moreya.exe"
@@ -99,7 +101,8 @@ if wing1:
     folder = wing1[0]["_package"]
     check(sorted(path.name for path in folder.iterdir() if path.is_file()) == sorted(WING1_FILES),
           "the wing 1 package must hold exactly " + ", ".join(WING1_FILES))
-    check([Path(entry["File"]).stem for entry in wing1] == WING1_LEVELS, "wing 1 must be its 4 levels in order")
+    check([Path(entry["File"]).stem for entry in wing1] == WING1_LEVELS,
+          "wing 1 must be its %d levels in order" % len(WING1_LEVELS))
     for entry in wing1:
         check(re.fullmatch(r"campaign/\w+\.level", entry["File"]) is not None,
               entry["File"] + ": the campaign name of a level stays campaign/<file name>")
