@@ -220,9 +220,9 @@ std::string TutorialWindow::getGlowWindowName(const std::string& glow)
 std::string TutorialWindow::getVoiceFamily(const std::string& voice)
 {
     if(voice == "K08")
-        return KeeperLines::RaidLeaderFlees;
+        return SoundRelativeKeeperStatements::RaidLeaderFlees;
     if(voice == "K41")
-        return KeeperLines::NewSpell;
+        return SoundRelativeKeeperStatements::NewSpell;
     if(KeeperLines::isKeeperLine(voice))
         return voice;
     return std::string();
