@@ -16,6 +16,7 @@
  */
 
 #include "rooms/RoomPortal.h"
+#include "game/CampaignLevelRules.h"
 
 #include "entities/BuildingObject.h"
 #include "entities/Creature.h"
@@ -237,6 +238,8 @@ void RoomPortal::destroyMeshLocal(NodeType nt)
     mPortalObject = nullptr;
 }
 
+//! \brief Lets the portal bring a fighter now and then while the seat is below its creature limit (the limit of a
+//! campaign level included) and the level script has not switched the portals off.
 void RoomPortal::doUpkeep()
 {
     // Call the super class Room::doUpkeep() function to do any generic upkeep common to all rooms.
@@ -276,7 +279,8 @@ void RoomPortal::doUpkeep()
     const double maxCreatures = getSeat()->getNumCreaturesFightersMax();
     // Count how many creatures are controlled by this seat
     double numCreatures = getSeat()->getNumCreaturesFighters();
-    if(numCreatures >= maxCreatures)
+    // The limit of the seat, the creature limit of a campaign level included, stops the portal (workers not counted)
+    if(!CampaignLevelRules::portalMaySpawn(numCreatures, maxCreatures))
         return;
 
     spawnCreature();

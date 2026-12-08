@@ -163,6 +163,10 @@ bool ODClientTest::processMessage(ServerNotificationType cmd, ODPacket& packetRe
             BOOST_CHECK(packetReceived >> isSandbox);
             OD_LOG_INF("level sandbox=" + std::string(isSandbox ? "yes" : "no"));
 
+            // Then the research level cap of a campaign level (0: none)
+            uint32_t researchLevelCap = 0;
+            BOOST_CHECK(packetReceived >> researchLevelCap);
+
             uint32_t nb;
             // We read the seats
             BOOST_CHECK(mSeats.empty());

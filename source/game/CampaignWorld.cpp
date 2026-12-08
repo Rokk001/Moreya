@@ -107,7 +107,8 @@ void CampaignWorld::clear()
 }
 
 //! \brief Reads the map of Moreya: size and image, cave icons, title, progress and guild panel, then the 6 wings with
-//! their 3 story caves and their bonus cave. Anything missing makes the whole map invalid.
+//! their 3 story caves and their bonus cave, and the optional cave of the tutorial. Anything missing makes the whole map
+//! invalid.
 bool CampaignWorld::importDefinition(std::istream& is)
 {
     clear();
@@ -206,6 +207,21 @@ bool CampaignWorld::importDefinition(std::istream& is)
             mCaves.push_back(bonus);
             mWings.push_back(wing);
         }
+
+        // The cave of the tutorial is optional; when it is given its place must be valid
+        boost::optional<const Tree&> tutorial = constRoot.get_child_optional("tutorial");
+        if(tutorial)
+        {
+            CampaignWorldCave cave;
+            cave.mWing = 1;
+            cave.mTutorial = true;
+            if(!readCavePlace(*tutorial, true, cave))
+            {
+                clear();
+                return false;
+            }
+            mCaves.push_back(cave);
+        }
     }
     catch(const boost::property_tree::ptree_error&)
     {
@@ -221,14 +237,16 @@ bool CampaignWorld::importDefinition(std::istream& is)
     return true;
 }
 
-//! \brief Finds the campaign level on a cave: the story level of the cave's wing with the cave's order, or the bonus
-//! level of the wing
+//! \brief Finds the campaign level on a cave: the story level of the cave's wing with the cave's order, the bonus
+//! level of the wing, or the tutorial
 size_t CampaignWorld::findLevel(const Campaign& campaign, size_t cave) const
 {
     if(cave >= mCaves.size())
         return campaign.getNumLevels();
 
     const CampaignWorldCave& worldCave = mCaves[cave];
+    if(worldCave.mTutorial)
+        return campaign.findTutorialLevel();
     return campaign.findLevelInWing(worldCave.mWing, worldCave.mBonus, worldCave.mOrder);
 }
 
@@ -291,13 +309,13 @@ CampaignCaveState CampaignWorld::getCaveState(const Campaign& campaign, size_t c
     return CampaignCaveState::locked;
 }
 
-//! \brief Counts the story caves of the wing that are defeated
+//! \brief Counts the story caves of the wing that are defeated (the tutorial cave is no story cave)
 uint32_t CampaignWorld::getDefeatedInWing(const Campaign& campaign, uint32_t wing) const
 {
     uint32_t defeated = 0;
     for(size_t i = 0; i < mCaves.size(); ++i)
     {
-        if((mCaves[i].mWing != wing) || mCaves[i].mBonus)
+        if((mCaves[i].mWing != wing) || mCaves[i].mBonus || mCaves[i].mTutorial)
             continue;
 
         size_t level = 0;

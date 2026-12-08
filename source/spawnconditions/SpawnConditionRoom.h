@@ -40,6 +40,15 @@ public:
     //! false otherwise. If true, computedPoints will be set to the additional points (can be < 0).
     virtual bool computePointsForSeat(const GameMap& gameMap, const Seat& seat, int32_t& computedPoints) const;
 
+    //! \brief The room is needed when the condition asks for at least one active spot (or tile) of it.
+    virtual bool getRequiredRoom(RoomType& roomType) const override
+    {
+        if(mNbActiveSpotsMin <= 0)
+            return false;
+        roomType = mRoomType;
+        return true;
+    }
+
 private:
     RoomType mRoomType;
     int32_t mNbActiveSpotsMin;

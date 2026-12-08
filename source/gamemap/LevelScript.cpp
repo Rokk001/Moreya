@@ -169,7 +169,14 @@ bool parseOrderJob(const std::string& job)
 //! \brief Parses the saved spelling of one explicit objective state.
 bool parseObjectiveState(const std::string& text, LevelScriptObjectiveState& state);
 
-//! \brief Parses gameplay conditions and read-only goal presentation predicates, and the raid condition.
+//! \brief Parses the conditions of the tutorial and of the campaign hints (defined after parseCondition).
+bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondition& cond);
+
+//! \brief Parses the actions of the tutorial window (defined after parseAction).
+bool parseTutorialAction(const std::string& line, const std::vector<std::string>& t, LevelScriptAction& action);
+
+//! \brief Parses gameplay conditions and read-only goal presentation predicates, the raid condition and (through
+//! parseTutorialCondition) the conditions of the tutorial and the campaign hints.
 bool parseCondition(const std::vector<std::string>& t, LevelScriptCondition& cond)
 {
     // t[0] is "Cond"
@@ -256,10 +263,12 @@ bool parseCondition(const std::vector<std::string>& t, LevelScriptCondition& con
     if(type == "atlevel")
     {
         cond.mType = LevelScriptConditionType::creaturesAtLevel;
-        if(t.size() != 6)
+        if((t.size() != 6) && (t.size() != 7))
             return false;
         if(!parseOperator(t[4], cond))
             return false;
+        if(t.size() == 7)
+            cond.mName2 = t[6];
 
         return parseInt32(t[2], cond.mSeatId) && parseInt32(t[3], cond.mX1) && (cond.mX1 >= 1) &&
             parseInt(t[5], cond.mNumber);
@@ -652,9 +661,69 @@ bool parseCondition(const std::vector<std::string>& t, LevelScriptCondition& con
         cond.mName = t[2];
         return parseOperator(t[3], cond) && parseInt(t[4], cond.mNumber);
     }
-    return false;
+    return parseTutorialCondition(t, cond);
 }
 
+//! \brief Parses the conditions of the tutorial and of the campaign hints: camera, buildmenu, tutorialcontinue, ate,
+//! lootbag and trapfired. Returns false for any other type or a malformed line.
+bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondition& cond)
+{
+    const std::string& type = t[1];
+    if(type == "camera")
+    {
+        cond.mType = LevelScriptConditionType::cameraUsed;
+        if((t.size() != 4) || ((t[3] != "moved") && (t[3] != "zoomed") && (t[3] != "turned")))
+            return false;
+        cond.mName = t[3];
+        return parseNonnegativeInt32(t[2], cond.mSeatId);
+    }
+    if(type == "buildmenu")
+    {
+        cond.mType = LevelScriptConditionType::menuOpened;
+        cond.mName = "build";
+        return (t.size() == 4) && (t[3] == "open") && parseNonnegativeInt32(t[2], cond.mSeatId);
+    }
+    if(type == "tutorialcontinue")
+    {
+        cond.mType = LevelScriptConditionType::tutorialContinued;
+        if(t.size() != 4)
+            return false;
+        cond.mName = t[3];
+        return parseNonnegativeInt32(t[2], cond.mSeatId) && LevelScript::isPlayerInputEvent("continue:" + cond.mName);
+    }
+    if(type == "ate")
+    {
+        cond.mType = LevelScriptConditionType::creaturesAte;
+        if((t.size() != 5) && (t.size() != 6))
+            return false;
+        if(t.size() == 6)
+            cond.mName2 = t[5];
+        return parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[3], cond) && parseInt(t[4], cond.mNumber);
+    }
+    if(type == "trapfired")
+    {
+        cond.mType = LevelScriptConditionType::trapFired;
+        if((t.size() == 3) && (t[2] == "any"))
+        {
+            // Any trap that belongs to no keeper (the neutral seat 0) fired at least once
+            cond.mName = "any";
+            cond.mSeatId = 0;
+            cond.mNumber = 1;
+            return parseOperator(">=", cond);
+        }
+        return (t.size() == 5) && parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[3], cond) &&
+            parseInt(t[4], cond.mNumber);
+    }
+    if(type == "lootbag")
+    {
+        if((t.size() != 5) || ((t[2] != "found") && (t[2] != "seen")))
+            return false;
+        cond.mType = (t[2] == "found") ? LevelScriptConditionType::bagFound : LevelScriptConditionType::bagSeen;
+        cond.mName = t[4];
+        return parseNonnegativeInt32(t[3], cond.mSeatId);
+    }
+    return false;
+}
 //! \brief Parses a stream spelling of an explicit objective state.
 bool parseObjectiveState(const std::string& text, LevelScriptObjectiveState& state)
 {
@@ -671,7 +740,7 @@ bool parseObjectiveState(const std::string& text, LevelScriptObjectiveState& sta
 
 //! \brief Parses actions including mission door locks and the campaign shard, retaining legacy objective text and
 //! ID/state variants, the raid registry actions raidmember and raidleader, and the raid actions raidopen and
-//! raidcountdown.
+//! raidcountdown, and (through parseTutorialAction) the actions of the tutorial window.
 bool parseAction(const std::string& line, const std::vector<std::string>& t, LevelScriptAction& action)
 {
     // t[0] is "Action"
@@ -1052,10 +1121,90 @@ bool parseAction(const std::string& line, const std::vector<std::string>& t, Lev
         action.mType = LevelScriptActionType::raidCountdown;
         return (t.size() == 3) && parseInt(t[2], action.mNumber) && (action.mNumber >= 0);
     }
-    return false;
+    return parseTutorialAction(line, t, action);
 }
 
-//! \brief Writes gameplay and presentation condition syntax without changing legacy meanings, and the raid condition.
+//! \brief Reads the options of a tutorial step or hint (continue, arrow=x,y, glow=<button>, and for a hint
+//! voice=<line>) from token first on, in any order, and the text after them. Returns false if the text is missing or
+//! an option is malformed.
+bool parseTutorialOptions(const std::string& line, const std::vector<std::string>& t, uint32_t first, bool hint,
+    LevelScriptAction& action)
+{
+    uint32_t index = first;
+    for(; index < t.size(); ++index)
+    {
+        const std::string& token = t[index];
+        if(token == "continue")
+            action.mY2 = 1;
+        else if(token.compare(0, 6, "arrow=") == 0)
+        {
+            std::vector<std::pair<int32_t, int32_t> > tiles;
+            if(!parseWaypoints(token.substr(6), tiles) || (tiles.size() != 1) || (tiles[0].first < 0) ||
+               (tiles[0].second < 0))
+                return false;
+            action.mX2 = 1;
+            action.mX = tiles[0].first;
+            action.mY = tiles[0].second;
+        }
+        else if(token.compare(0, 5, "glow=") == 0)
+        {
+            action.mGlow = token.substr(5);
+            if(action.mGlow.empty())
+                return false;
+        }
+        else if(hint && (token.compare(0, 6, "voice=") == 0))
+        {
+            action.mParty = token.substr(6);
+            if(action.mParty.empty())
+                return false;
+        }
+        else
+            break;
+    }
+    if(index >= t.size())
+        return false;
+    action.mText = restOfLine(line, index);
+    return !action.mText.empty();
+}
+
+//! \brief Parses tutorialstep, tutorialtick, tutorialhint and tutorialhintclose. Returns false for any other type or a
+//! malformed line.
+bool parseTutorialAction(const std::string& line, const std::vector<std::string>& t, LevelScriptAction& action)
+{
+    const std::string& type = t[1];
+    if(type == "tutorialstep")
+    {
+        action.mType = LevelScriptActionType::tutorialStep;
+        return (t.size() >= 5) && parseInt32(t[2], action.mSeatId) && parseInt(t[3], action.mNumber) &&
+            (action.mNumber >= 1) && parseTutorialOptions(line, t, 4, false, action);
+    }
+    if(type == "tutorialtick")
+    {
+        action.mType = LevelScriptActionType::tutorialTick;
+        return (t.size() == 4) && parseInt32(t[2], action.mSeatId) && parseInt(t[3], action.mNumber) &&
+            (action.mNumber >= 1);
+    }
+    if(type == "tutorialhint")
+    {
+        action.mType = LevelScriptActionType::tutorialHint;
+        if((t.size() < 5) || !parseInt32(t[2], action.mSeatId))
+            return false;
+        action.mObjectiveId = t[3];
+        return LevelScript::isPlayerInputEvent("continue:" + action.mObjectiveId) &&
+            parseTutorialOptions(line, t, 4, true, action);
+    }
+    if(type == "tutorialhintclose")
+    {
+        action.mType = LevelScriptActionType::tutorialHintClose;
+        if(t.size() != 4)
+            return false;
+        action.mObjectiveId = t[3];
+        return parseInt32(t[2], action.mSeatId);
+    }
+    return false;
+}
+//! \brief Writes gameplay and presentation condition syntax without changing legacy meanings, the raid condition and
+//! the conditions of the tutorial and the campaign hints.
 void writeCondition(std::ostream& os, const LevelScriptCondition& c)
 {
     os << "Cond\t";
@@ -1265,6 +1414,33 @@ void writeCondition(std::ostream& os, const LevelScriptCondition& c)
             break;
         case LevelScriptConditionType::creaturesAtLevel:
             os << "atlevel\t" << c.mSeatId << "\t" << c.mX1 << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
+            if(!c.mName2.empty())
+                os << "\t" << c.mName2;
+            break;
+        case LevelScriptConditionType::cameraUsed:
+            os << "camera\t" << c.mSeatId << "\t" << c.mName;
+            break;
+        case LevelScriptConditionType::menuOpened:
+            os << "buildmenu\t" << c.mSeatId << "\topen";
+            break;
+        case LevelScriptConditionType::tutorialContinued:
+            os << "tutorialcontinue\t" << c.mSeatId << "\t" << c.mName;
+            break;
+        case LevelScriptConditionType::creaturesAte:
+            os << "ate\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
+            if(!c.mName2.empty())
+                os << "\t" << c.mName2;
+            break;
+        case LevelScriptConditionType::trapFired:
+            if(c.mName == "any")
+                os << "trapfired\tany";
+            else
+                os << "trapfired\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
+            break;
+        case LevelScriptConditionType::bagSeen:
+        case LevelScriptConditionType::bagFound:
+            os << "lootbag\t" << (c.mType == LevelScriptConditionType::bagFound ? "found" : "seen") << "\t"
+               << c.mSeatId << "\t" << c.mName;
             break;
         case LevelScriptConditionType::creaturesLost:
             os << "lost\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
@@ -1289,8 +1465,22 @@ void writeCondition(std::ostream& os, const LevelScriptCondition& c)
     os << "\n";
 }
 
+//! \brief Writes the options and the text of a tutorial step or hint in the form parseTutorialOptions reads.
+void writeTutorialOptions(std::ostream& os, const LevelScriptAction& a)
+{
+    if(a.mY2 != 0)
+        os << "\tcontinue";
+    if(a.mX2 != 0)
+        os << "\tarrow=" << a.mX << "," << a.mY;
+    if(!a.mGlow.empty())
+        os << "\tglow=" << a.mGlow;
+    if(!a.mParty.empty())
+        os << "\tvoice=" << a.mParty;
+    os << "\t" << a.mText;
+}
+
 //! \brief Serializes mission door locks, the campaign shard, goal classification and actions with legacy objective
-//! compatibility, the raid registry actions and the raid actions raidopen and raidcountdown.
+//! compatibility, the raid registry actions, the raid actions raidopen and raidcountdown and the tutorial window actions.
 void writeAction(std::ostream& os, const LevelScriptAction& a)
 {
     os << "Action\t";
@@ -1448,6 +1638,20 @@ void writeAction(std::ostream& os, const LevelScriptAction& a)
             break;
         case LevelScriptActionType::raidCountdown:
             os << "raidcountdown\t" << a.mNumber;
+            break;
+        case LevelScriptActionType::tutorialStep:
+            os << "tutorialstep\t" << a.mSeatId << "\t" << a.mNumber;
+            writeTutorialOptions(os, a);
+            break;
+        case LevelScriptActionType::tutorialTick:
+            os << "tutorialtick\t" << a.mSeatId << "\t" << a.mNumber;
+            break;
+        case LevelScriptActionType::tutorialHint:
+            os << "tutorialhint\t" << a.mSeatId << "\t" << a.mObjectiveId;
+            writeTutorialOptions(os, a);
+            break;
+        case LevelScriptActionType::tutorialHintClose:
+            os << "tutorialhintclose\t" << a.mSeatId << "\t" << a.mObjectiveId;
             break;
     }
     os << "\n";
@@ -1749,6 +1953,18 @@ bool LevelScript::importFromStream(std::istream& is)
                !parseInt(t[4], amount) || amount <= 0)
                 return false;
             mMinedGold[seatId][std::make_pair(x, y)] += amount;
+        }
+        else if(key == "BagFound")
+        {
+            int32_t seatId = -1;
+            if(inTrigger || (t.size() != 3) || !parseNonnegativeInt32(t[1], seatId))
+                return false;
+            mBagsFound[seatId].insert(t[2]);
+        }
+        else if(key == "Tutorial")
+        {
+            if(inTrigger || !importTutorialLine(line, t))
+                return false;
         }
         else if(key == "DeathTile")
         {
@@ -2084,6 +2300,22 @@ void LevelScript::exportToStream(std::ostream& os) const
            << "\t" << region.mX2 << "\t" << region.mY2 << "\n";
     }
 
+    for(const std::pair<const int32_t, std::set<std::string> >& seat : mBagsFound)
+    {
+        for(const std::string& bagName : seat.second)
+            os << "BagFound\t" << seat.first << "\t" << bagName << "\n";
+    }
+
+    for(const std::pair<const int32_t, LevelScriptTutorialState>& tutorial : mTutorialStates)
+    {
+        const LevelScriptTutorialState& state = tutorial.second;
+        os << "Tutorial\t" << tutorial.first << "\t" << (state.mShown ? 1 : 0) << "\t" << state.mStep << "\t"
+           << state.mTotal << "\t" << (state.mDone ? 1 : 0) << "\t" << (state.mContinue ? 1 : 0) << "\t" << (state.mGlow.empty() ? "-" : state.mGlow)
+           << "\t" << (state.mArrow ? 1 : 0) << "\t" << state.mArrowX << "\t" << state.mArrowY << "\t"
+           << (state.mHintId.empty() ? "-" : state.mHintId) << "\t" << (state.mVoice.empty() ? "-" : state.mVoice)
+           << "\t" << (state.mText.empty() ? "-" : state.mText) << "\n";
+    }
+
     for(const LevelScriptTrigger& trigger : mTriggers)
     {
         os << "[Trigger]\n";
@@ -2138,6 +2370,9 @@ void LevelScript::clear()
     mSlapLimit = -1;
     mStoneCarriers.clear();
     mStoneCarrierTiles.clear();
+    mBagsFound.clear();
+    mTutorialStates.clear();
+    mTutorialSent.clear();
 }
 
 bool LevelScript::isBoulderHole(int32_t x, int32_t y) const
@@ -2365,8 +2600,9 @@ bool levelScriptParseCompare(const std::string& token, LevelScriptCompare& op)
     return false;
 }
 
-//! \brief Counts an event for every watched tag it belongs to; creature events, crossings, regional attacks and
-//! projectile kills all register their tag (creature name or "Seat<n>") as watched so they are really recorded.
+//! \brief Counts an event for every watched tag it belongs to; creature events, crossings, regional attacks,
+//! projectile kills and the seat events of the tutorial conditions (camera, menu, continued, ate, trapfired) all
+//! register their tag (creature name or "Seat<n>") as watched so they are really recorded.
 void LevelScript::recordEvent(const std::string& creatureName, const std::string& eventName)
 {
     if(!mWatchedValid)
@@ -2380,8 +2616,13 @@ void LevelScript::recordEvent(const std::string& creatureName, const std::string
                    cond.mType == LevelScriptConditionType::shotKilled)
                     mWatched.insert(cond.mName);
                 else if(cond.mType == LevelScriptConditionType::crossedRegion ||
-                        cond.mType == LevelScriptConditionType::attackedRegion)
-                    mWatched.insert("Seat" + std::to_string(cond.mSeatId));
+                        cond.mType == LevelScriptConditionType::attackedRegion ||
+                        cond.mType == LevelScriptConditionType::cameraUsed ||
+                        cond.mType == LevelScriptConditionType::menuOpened ||
+                        cond.mType == LevelScriptConditionType::tutorialContinued ||
+                        cond.mType == LevelScriptConditionType::creaturesAte ||
+                        cond.mType == LevelScriptConditionType::trapFired)
+                    mWatched.insert(seatTag(cond.mSeatId));
             }
         }
         mWatchedValid = true;
@@ -2673,4 +2914,154 @@ void LevelScript::completeShotKill(const std::string& creature)
 bool LevelScript::wasShotKilled(int32_t attackingSeat, const std::string& creature) const
 {
     return getEventCount(creature, "shotkilled:" + std::to_string(attackingSeat)) > 0;
+}
+
+//! \brief Compares every field the tutorial window shows.
+bool LevelScriptTutorialState::operator==(const LevelScriptTutorialState& other) const
+{
+    return (mShown == other.mShown) && (mStep == other.mStep) && (mTotal == other.mTotal) && (mDone == other.mDone) &&
+        (mContinue == other.mContinue) && (mHintId == other.mHintId) && (mVoice == other.mVoice) &&
+        (mText == other.mText) && (mGlow == other.mGlow) && (mArrow == other.mArrow) &&
+        (mArrowX == other.mArrowX) && (mArrowY == other.mArrowY);
+}
+
+//! \brief Counts the event under the tag of the seat; recordEvent drops it when no condition watches the tag.
+void LevelScript::recordSeatEvent(int32_t seatId, const std::string& eventName)
+{
+    recordEvent(seatTag(seatId), eventName);
+}
+
+//! \brief Builds "Seat<seatId>", the tag of the cast, crossing, attack and tutorial events of a seat.
+std::string LevelScript::seatTag(int32_t seatId)
+{
+    return "Seat" + std::to_string(seatId);
+}
+
+//! \brief Accepts only the input events a client reports for its player, so a client cannot fake other events.
+bool LevelScript::isPlayerInputEvent(const std::string& eventName)
+{
+    if((eventName == "camera:moved") || (eventName == "camera:zoomed") || (eventName == "camera:turned"))
+        return true;
+
+    const std::string menuPrefix = "menu:";
+    if(eventName.compare(0, menuPrefix.size(), menuPrefix) == 0)
+    {
+        const std::string name = eventName.substr(menuPrefix.size());
+        if(name.empty())
+            return false;
+        for(char letter : name)
+        {
+            if((letter < 'a') || (letter > 'z'))
+                return false;
+        }
+        return true;
+    }
+
+    const std::string continuePrefix = "continue:";
+    if(eventName.compare(0, continuePrefix.size(), continuePrefix) == 0)
+    {
+        const std::string id = eventName.substr(continuePrefix.size());
+        if(id.empty())
+            return false;
+        for(char letter : id)
+        {
+            const bool idLetter = ((letter >= 'a') && (letter <= 'z')) || ((letter >= 'A') && (letter <= 'Z')) ||
+                ((letter >= '0') && (letter <= '9')) || (letter == '.') || (letter == '_') || (letter == '-');
+            if(!idLetter)
+                return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+//! \brief Keeps the name of the bag once per seat, so a bag taken again does not count twice.
+void LevelScript::observeBagFound(int32_t seatId, const std::string& bagName)
+{
+    if((seatId < 0) || bagName.empty())
+        return;
+    mBagsFound[seatId].insert(bagName);
+}
+
+//! \brief Looks the bag up among the bags the seat took; "any" asks for one of them.
+bool LevelScript::isBagFound(int32_t seatId, const std::string& bagName) const
+{
+    std::map<int32_t, std::set<std::string> >::const_iterator seat = mBagsFound.find(seatId);
+    if(seat == mBagsFound.end())
+        return false;
+    if(bagName == "any")
+        return !seat->second.empty();
+    return seat->second.count(bagName) > 0;
+}
+//! \brief Returns the saved window of the seat or a closed one.
+LevelScriptTutorialState LevelScript::getTutorialState(int32_t seatId) const
+{
+    std::map<int32_t, LevelScriptTutorialState>::const_iterator it = mTutorialStates.find(seatId);
+    if(it == mTutorialStates.end())
+        return LevelScriptTutorialState();
+    return it->second;
+}
+
+//! \brief Stores the window; only a real change has to be sent again.
+void LevelScript::setTutorialState(int32_t seatId, const LevelScriptTutorialState& state)
+{
+    std::map<int32_t, LevelScriptTutorialState>::iterator it = mTutorialStates.find(seatId);
+    if((it != mTutorialStates.end()) && (it->second == state))
+        return;
+    mTutorialStates[seatId] = state;
+    mTutorialSent.erase(seatId);
+}
+
+//! \brief Lists the seats with a window that their player has not got yet.
+std::vector<int32_t> LevelScript::getUnsentTutorialSeats() const
+{
+    std::vector<int32_t> seats;
+    for(const std::pair<const int32_t, LevelScriptTutorialState>& tutorial : mTutorialStates)
+    {
+        if(mTutorialSent.count(tutorial.first) == 0)
+            seats.push_back(tutorial.first);
+    }
+    return seats;
+}
+
+//! \brief Remembers that the window of the seat went to its player.
+void LevelScript::markTutorialSent(int32_t seatId)
+{
+    mTutorialSent.insert(seatId);
+}
+
+//! \brief Reads "Tutorial <seatId> <shown> <step> <total> <done> <continue> <glow|-> <arrow> <x> <y> <hintId|-> <voice|->
+//! <text>"; the text is the rest of the line ("-" for none).
+bool LevelScript::importTutorialLine(const std::string& line, const std::vector<std::string>& t)
+{
+    static const uint32_t TEXT_TOKEN = 13;
+    if(t.size() <= TEXT_TOKEN)
+        return false;
+
+    int32_t seatId = -1;
+    int64_t shown = 0;
+    int64_t done = 0;
+    int64_t continueButton = 0;
+    int64_t arrow = 0;
+    LevelScriptTutorialState state;
+    if(!parseNonnegativeInt32(t[1], seatId) || !parseInt(t[2], shown) || !parseInt(t[3], state.mStep) ||
+       !parseInt(t[4], state.mTotal) || !parseInt(t[5], done) || !parseInt(t[6], continueButton) ||
+       !parseInt(t[8], arrow) || !parseNonnegativeInt32(t[9], state.mArrowX) ||
+       !parseNonnegativeInt32(t[10], state.mArrowY) || ((shown != 0) && (shown != 1)) || ((done != 0) && (done != 1)) ||
+       ((continueButton != 0) && (continueButton != 1)) || ((arrow != 0) && (arrow != 1)) || (state.mStep < 0) ||
+       (state.mTotal < state.mStep))
+        return false;
+
+    state.mShown = (shown == 1);
+    state.mDone = (done == 1);
+    state.mContinue = (continueButton == 1);
+    state.mArrow = (arrow == 1);
+    state.mGlow = (t[7] == "-") ? std::string() : t[7];
+    state.mHintId = (t[11] == "-") ? std::string() : t[11];
+    state.mVoice = (t[12] == "-") ? std::string() : t[12];
+    state.mText = restOfLine(line, TEXT_TOKEN);
+    if(state.mText == "-")
+        state.mText.clear();
+    mTutorialStates[seatId] = state;
+    return true;
 }

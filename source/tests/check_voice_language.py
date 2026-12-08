@@ -33,7 +33,7 @@ repo = Path(__file__).resolve().parents[2]
 EXPECTED_CASES = 5
 EXPECTED_RECORDINGS = 0
 EXPECTED_FIRE_SITES = 19
-EXPECTED_PLAY_SITES = 8
+EXPECTED_PLAY_SITES = 9
 
 boost_shim = r'''
 #include <functional>

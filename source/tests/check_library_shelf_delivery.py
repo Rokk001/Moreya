@@ -259,9 +259,20 @@ enum class Quality { common, rare, epic };
 struct GameMap
 {
     bool isInEditorMode() { return true; }
+    bool isServerGameMap() { return true; }
+    int64_t getSavedTurnNumber() { return 0; }
     std::unique_ptr<ItemInstance> rollItem(Quality) { return std::unique_ptr<ItemInstance>(new ItemInstance); }
+    std::unique_ptr<ItemInstance> rollLevelLootItem() { return std::unique_ptr<ItemInstance>(new ItemInstance); }
     void registerEpic(const ItemInstance&) {}
 };
+//! \brief No campaign level runs in the probe.
+struct Campaign
+{
+    static Campaign& getSingleton() { static Campaign campaign; return campaign; }
+    bool isActive() const { return false; }
+};
+//! \brief The prefix of a level bag nobody took yet in a saved game (as in ItemBagEntity.cpp)
+const std::string LEVEL_BAG_TOKEN = "LevelBag";
 namespace Random { double Double(double,double) { return 1.0; } }
 namespace ItemDrops
 {
@@ -274,7 +285,10 @@ struct ItemBagEntity : RenderedMovableEntity
     std::unique_ptr<ItemInstance> mItem;
     uint32_t mIdleTurns=0;
     bool mResearchBookShelved=false;
+    bool mLevelBag=false;
     ItemBagEntity():mItem(new ItemInstance) { type=GameEntityType::itemBagEntity; }
+    bool isLevelBag() const { return mLevelBag; }
+    void notifyTakenBy(const Seat*) {}
     ItemInstance* getItem() { return mItem.get(); }
     std::unique_ptr<ItemInstance> takeItem() { return std::move(mItem); }
     bool isWantedByUseRoom(Creature&) { return false; }
@@ -287,7 +301,7 @@ struct ItemBagEntity : RenderedMovableEntity
     void notifyEntityCarryOff(const Ogre::Vector3&) override;
     void exportToStream(std::ostream&) const;
     bool importFromStream(std::istream&);
-    GameMap* getGameMap() { static GameMap map; return &map; }
+    GameMap* getGameMap() const { static GameMap map; return &map; }
     static std::string getSpecialMesh(const ItemInstance&) { return "Grimoire"; }
     void setMeshName(const std::string&) {}
 };

@@ -209,8 +209,28 @@ bool areGroundPointsConnected(GameMap& gameMap, const LevelScriptCondition& cond
     return false;
 }
 
-//! \brief Evaluates gameplay conditions, living captivity and read-only objective presentation predicates, and the
-//! state of the raid.
+//! \brief True if the item bag with the name of the condition (any item bag for "any") lies on open ground that the
+//! seat sees now (condition lootbag seen).
+bool isItemBagSeen(GameMap& gameMap, const LevelScriptCondition& cond)
+{
+    Seat* seat = gameMap.getSeatById(cond.mSeatId);
+    if(seat == nullptr)
+        return false;
+
+    for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
+    {
+        if((entity->getObjectType() != GameEntityType::itemBagEntity) || !entity->getIsOnMap())
+            continue;
+        if((cond.mName != "any") && (entity->getName() != cond.mName))
+            continue;
+        Tile* tile = entity->getPositionTile();
+        if((tile != nullptr) && !tile->isFullTile() && seat->hasVisionOnTile(tile))
+            return true;
+    }
+    return false;
+}
+//! \brief Evaluates gameplay conditions, living captivity and read-only objective presentation predicates, the
+//! state of the raid and the conditions of the tutorial and the campaign hints.
 //! \param gameMap The server game map.
 //! \param script The level script (flags, timers, regions).
 //! \param cond The condition to test.
@@ -569,6 +589,22 @@ bool isConditionMet(GameMap& gameMap, const LevelScript& script, const LevelScri
             return script.wasRegionCrossed(cond.mSeatId, cond.mName, cond.mName2, cond.mAfterTrigger);
         case LevelScriptConditionType::raidState:
             return gameMap.getRaid().isStateMet(cond.mName, static_cast<uint32_t>(cond.mNumber));
+        case LevelScriptConditionType::cameraUsed:
+            return script.getEventCount(LevelScript::seatTag(cond.mSeatId), "camera:" + cond.mName) > 0;
+        case LevelScriptConditionType::menuOpened:
+            return script.getEventCount(LevelScript::seatTag(cond.mSeatId), "menu:" + cond.mName) > 0;
+        case LevelScriptConditionType::tutorialContinued:
+            return script.getEventCount(LevelScript::seatTag(cond.mSeatId), "continue:" + cond.mName) > 0;
+        case LevelScriptConditionType::creaturesAte:
+            return levelScriptCompare(script.getEventCount(LevelScript::seatTag(cond.mSeatId),
+                cond.mName2.empty() ? std::string("ate") : "ate:" + cond.mName2), cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::trapFired:
+            return levelScriptCompare(script.getEventCount(LevelScript::seatTag(cond.mSeatId), "trapfired"),
+                cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::bagFound:
+            return script.isBagFound(cond.mSeatId, cond.mName);
+        case LevelScriptConditionType::bagSeen:
+            return isItemBagSeen(gameMap, cond);
         case LevelScriptConditionType::deliveredStone:
             for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
             {
@@ -727,7 +763,7 @@ bool isConditionMet(GameMap& gameMap, const LevelScript& script, const LevelScri
                     if((mood == CreatureMoodLevel::Angry) || (mood == CreatureMoodLevel::Furious))
                         ++count;
                 }
-                else if(static_cast<int32_t>(creature->getLevel()) >= cond.mX1)
+                else if((static_cast<int32_t>(creature->getLevel()) >= cond.mX1) && isClassMatching(creature, cond.mName2))
                 {
                     ++count;
                 }
@@ -828,6 +864,69 @@ void sendMessage(GameMap& gameMap, int32_t seatId, const std::string& text)
     }
 }
 
+//! \brief The highest step of the tutorialstep actions of the script: the number of steps the tutorial window shows.
+int64_t getTutorialStepCount(const LevelScript& script)
+{
+    int64_t total = 0;
+    for(const LevelScriptTrigger& trigger : script.getTriggers())
+    {
+        for(const LevelScriptAction& action : trigger.mActions)
+        {
+            if(action.mType == LevelScriptActionType::tutorialStep)
+                total = std::max(total, action.mNumber);
+        }
+    }
+    return total;
+}
+
+//! \brief Changes the tutorial window of the seat by a tutorial action: a step or a hint opens it with its text, its
+//! "Continue" button, arrow and glowing HUD button; a tick marks the shown step as done; closing a hint marks it done
+//! and closes the window (the client shows the green tick before it disappears).
+void changeTutorialWindow(LevelScript& script, int32_t seatId, const LevelScriptAction& action)
+{
+    LevelScriptTutorialState state = script.getTutorialState(seatId);
+    switch(action.mType)
+    {
+        case LevelScriptActionType::tutorialStep:
+        case LevelScriptActionType::tutorialHint:
+        {
+            const bool step = (action.mType == LevelScriptActionType::tutorialStep);
+            state = LevelScriptTutorialState();
+            state.mShown = true;
+            state.mStep = step ? action.mNumber : 0;
+            state.mTotal = step ? std::max(action.mNumber, getTutorialStepCount(script)) : 0;
+            state.mContinue = (action.mY2 != 0);
+            state.mHintId = step ? std::string() : action.mObjectiveId;
+            state.mVoice = step ? std::string() : action.mParty;
+            state.mText = action.mText;
+            state.mGlow = action.mGlow;
+            state.mArrow = (action.mX2 != 0);
+            state.mArrowX = state.mArrow ? action.mX : 0;
+            state.mArrowY = state.mArrow ? action.mY : 0;
+            break;
+        }
+        case LevelScriptActionType::tutorialTick:
+            if(!state.mShown || (state.mStep != action.mNumber))
+                return;
+            state.mDone = true;
+            state.mContinue = false;
+            state.mGlow.clear();
+            state.mArrow = false;
+            break;
+        case LevelScriptActionType::tutorialHintClose:
+            if(!state.mShown || (state.mStep != 0) || (state.mHintId != action.mObjectiveId))
+                return;
+            state.mDone = true;
+            state.mShown = false;
+            state.mContinue = false;
+            state.mGlow.clear();
+            state.mArrow = false;
+            break;
+        default:
+            return;
+    }
+    script.setTutorialState(seatId, state);
+}
 //! \brief Spawns the existing group unchanged and optionally observes actual instances for a goal condition.
 //! Announces each class only after its first successful arrival for the receiving human seat. The creatures of one
 //! spawn action are registered as one hero wave (combat system H1: heroes form their own groups of five).
@@ -1341,7 +1440,8 @@ void removeCreature(GameMap& gameMap, const std::string& name)
 //! \brief Executes actions, mission door locks, campaign shards and identified goal updates without objective notices; stone attachment requires a living carrier.
 //! A scripted objective that is reached or failed plays the keeper line GoalMet or GoalFailed (no text notice).
 //! The raid registry actions register the named creatures and the leader of a raid group. raidopen opens the Moreya
-//! gate early and raidcountdown sets the time until the next raid group.
+//! gate early and raidcountdown sets the time until the next raid group. The tutorial actions change the tutorial window
+//! of the target seats.
 void runAction(GameMap& gameMap, LevelScript& script, const LevelScriptAction& action,
     const std::string& sourceTrigger, int64_t sourceAction)
 {
@@ -1531,6 +1631,32 @@ void runAction(GameMap& gameMap, LevelScript& script, const LevelScriptAction& a
         case LevelScriptActionType::raidCountdown:
             gameMap.getRaid().setSecondsToNextGroup(static_cast<double>(action.mNumber));
             break;
+        case LevelScriptActionType::tutorialStep:
+        case LevelScriptActionType::tutorialTick:
+        case LevelScriptActionType::tutorialHint:
+        case LevelScriptActionType::tutorialHintClose:
+            for(Player* player : getTargetPlayers(gameMap, action.mSeatId))
+                changeTutorialWindow(script, player->getSeat()->getId(), action);
+            break;
+    }
+}
+
+//! \brief Sends the tutorial window of every seat whose window changed (or every window after a load) to the human
+//! player of the seat (ServerNotificationType::tutorialWindow).
+void sendTutorialWindows(GameMap& gameMap, LevelScript& script)
+{
+    for(int32_t seatId : script.getUnsentTutorialSeats())
+    {
+        script.markTutorialSent(seatId);
+        Player* player = gameMap.getPlayerBySeatId(seatId);
+        if((player == nullptr) || !player->getIsHuman())
+            continue;
+
+        const LevelScriptTutorialState state = script.getTutorialState(seatId);
+        ServerNotification* notification = new ServerNotification(ServerNotificationType::tutorialWindow, player);
+        notification->mPacket << state.mShown << state.mStep << state.mTotal << state.mDone << state.mContinue << state.mHintId
+            << state.mVoice << state.mText << state.mGlow << state.mArrow << state.mArrowX << state.mArrowY;
+        ODServer::getSingleton().queueServerNotification(notification);
     }
 }
 
@@ -1550,7 +1676,8 @@ void LevelScriptRunner::dropCarriedStone(Creature& creature)
 }
 
 //! \brief Runs existing triggers in order and passes stable source identities to presentation observers.
-//! \brief Evaluates triggers, then retries original victories after all objective observers have run.
+//! \brief Evaluates triggers, sends the changed tutorial windows, then retries original victories after all objective
+//! observers have run.
 void LevelScriptRunner::doTurn(GameMap& gameMap)
 {
     LevelScript& script = gameMap.getLevelScript();
@@ -1610,6 +1737,8 @@ void LevelScriptRunner::doTurn(GameMap& gameMap)
             ++actionIndex;
         }
     }
+    // The tutorial windows changed by the triggers of this turn go to their players
+    sendTutorialWindows(gameMap, script);
     // Observers later in the trigger list may complete a goal after the original win action ran.
     // Retry only an actual prior victory request, never invent a new win condition.
     for(Seat* seat : gameMap.getSeats())

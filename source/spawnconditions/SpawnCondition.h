@@ -24,6 +24,7 @@
 
 class GameMap;
 class Seat;
+enum class RoomType;
 
 class SpawnCondition
 {
@@ -40,6 +41,14 @@ public:
     //! \brief Checks if this spawning condition is met for the given gameMap/Seat. Returns true if the conditions are met and
     //! false otherwise. If true, computedPoints will be set to the additional points (can be < 0).
     virtual bool computePointsForSeat(const GameMap& gameMap, const Seat& seat, int32_t& computedPoints) const = 0;
+
+    //! \brief True if the condition needs a room of the keeper (the room type is written to roomType); a condition
+    //! on gold or creatures needs none.
+    virtual bool getRequiredRoom(RoomType& roomType) const
+    {
+        (void)roomType;
+        return false;
+    }
 
     static const std::vector<const SpawnCondition*> EMPTY_SPAWNCONDITIONS;
 };

@@ -26,7 +26,9 @@
 #include "rooms/Room.h"
 #include "game/CombatGroupManager.h"
 #include "game/CreatureRelationships.h"
+#include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "gamemap/Pathfinding.h"
 #include "gamemap/RoomObjectNavigation.h"
 #include "utils/ConfigManager.h"
@@ -70,7 +72,7 @@ std::function<bool()> CreatureActionEatChicken::action()
         std::ref(mCreature), mChicken);
 }
 
-//! \brief Handles chicken eating, including urgent toilet needs and healing.
+//! \brief Handles chicken eating, including urgent toilet needs and healing; a meal is counted for the level script.
 bool CreatureActionEatChicken::handleEatChicken(Creature& creature, ChickenEntity* chicken)
 {
     if(creature.needInterrupt(true))
@@ -175,6 +177,14 @@ bool CreatureActionEatChicken::handleEatChicken(Creature& creature, ChickenEntit
     Room::addUseDirt(creature, creature.getPositionTile(), "HatcheryDirtPerMeal");
     // Eaten chickens count for the reset of the skills
     creature.registerChickenEaten();
+    // The meal counts for the level script (event ate of the creature, condition ate of its seat)
+    LevelScript& script = creature.getGameMap()->getLevelScript();
+    script.recordEvent(creature.getName(), "ate");
+    if(creature.getSeat() != nullptr)
+    {
+        script.recordSeatEvent(creature.getSeat()->getId(), "ate");
+        script.recordSeatEvent(creature.getSeat()->getId(), "ate:" + creature.getDefinition()->getClassName());
+    }
     // Eating together with a friend is more pleasant
     creature.reportEatingWithFriends();
     creature.setJobCooldown(Random::Int(ConfigManager::getSingleton().getRoomConfigUInt32("HatcheryCooldownChickenMin"),

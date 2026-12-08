@@ -134,6 +134,9 @@ public:
     //! should be done on server side to avoid cheating
     static bool isRoomAvailable(RoomType type, const Seat* seat);
 
+    //! \brief The research entry (skill) of the room type, nullSkillType for a room type without one.
+    static SkillType getRoomSkill(RoomType type);
+
     //! \brief Checks if the given spell is available for the given seat. This check
     //! should be done on server side to avoid cheating
     static bool isSpellAvailable(SpellType type, const Seat* seat);

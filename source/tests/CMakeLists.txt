@@ -379,6 +379,21 @@ add_boost_test(00-HandLimitRules
         ${Boost_SYSTEM_LIBRARY_RELEASE}
         Threads::Threads)
 
+# Creature limit, research level cap and random loot bags of a campaign level, and the targets of unowned traps
+add_boost_test(00-CampaignLevelRules
+        SOURCES
+        test_CampaignLevelRules.cpp
+        ${SRC}/game/CampaignLevelRules.h
+        ${SRC}/game/CampaignLevelRules.cpp
+        ${SRC}/traps/TrapTargetRules.h)
+
+# Recording families of the campaign story, end, tutorial and hint texts
+add_boost_test(00-CampaignVoice
+        SOURCES
+        test_CampaignVoice.cpp
+        ${SRC}/sound/CampaignVoice.h
+        ${SRC}/sound/CampaignVoice.cpp)
+
 add_boost_test(00-PossessionBarRules
         SOURCES
         test_PossessionBarRules.cpp

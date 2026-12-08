@@ -249,40 +249,71 @@ BOOST_AUTO_TEST_CASE(test_champion_by_wing_and_shards)
     BOOST_CHECK(!campaign.isLevelChampionAvailable());
 }
 
-//! \brief A bonus level stays hidden until the first story level of its wing finds it, does not block the story
-//! levels, has no raid, and its discovery is saved
+//! Two wings of three story levels and a bonus level each; wing 1 starts with the tutorial (its Bonus and Shard keys
+//! are ignored).
+static const std::string sampleStoneWings =
+    "[Level]\nFile=campaign/Tut.level\nWing=1\nTutorial=1\nBonus=1\nShard=1\nGuild=Nobody\n"
+    "[Level]\nFile=campaign/W1L1.level\nWing=1\n"
+    "[Level]\nFile=campaign/W1L2.level\nWing=1\n"
+    "[Level]\nFile=campaign/W1L3.level\nWing=1\n"
+    "[Level]\nFile=campaign/W1Bonus.level\nWing=1\nBonus=1\n"
+    "[Level]\nFile=campaign/W2L1.level\nWing=2\n"
+    "[Level]\nFile=campaign/W2L2.level\nWing=2\n"
+    "[Level]\nFile=campaign/W2L3.level\nWing=2\n"
+    "[Level]\nFile=campaign/W2Bonus.level\nWing=2\nBonus=1\n";
+
+//! \brief Loads sampleStoneWings into the campaign with an empty progress and no level played.
+//! \param campaign The campaign to fill.
+static void loadStoneWings(Campaign& campaign)
+{
+    std::istringstream is(sampleStoneWings);
+    BOOST_REQUIRE(campaign.importDefinition(is));
+    campaign.setProgressPath("");
+    campaign.resetProgress();
+    campaign.stopCampaign();
+}
+
+//! \brief A bonus level stays hidden until the third story level of its wing (the tutorial not counted) finds it, does
+//! not block the story levels, has no raid, and its discovery is saved
 BOOST_AUTO_TEST_CASE(test_bonus_discovery_by_wing)
 {
     Campaign& campaign = Campaign::getSingleton();
-    loadWings(campaign);
-    BOOST_CHECK(!campaign.isUnlocked(2));
+    loadStoneWings(campaign);
+    BOOST_CHECK(!campaign.isUnlocked(4));
 
-    // Only while a level is played, and only in the first story level of the bonus level's wing
+    // Only while a level is played, and only in the third story level of the bonus level's wing
+    BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1Bonus.level"));
+    campaign.startLevel(0);
     BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1Bonus.level"));
     campaign.startLevel(1);
     BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1Bonus.level"));
-    campaign.startLevel(3);
+    campaign.startLevel(2);
     BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1Bonus.level"));
-    campaign.startLevel(0);
+    campaign.startLevel(7);
+    BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1Bonus.level"));
+    campaign.startLevel(3);
     BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W2Bonus.level"));
     BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1L2.level"));
     BOOST_CHECK(!campaign.discoverBonusLevel("campaign/Unknown.level"));
     BOOST_CHECK(campaign.discoverBonusLevel("campaign/W1Bonus.level"));
     BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1Bonus.level"));
-    BOOST_CHECK(campaign.isUnlocked(2));
-    BOOST_CHECK(!campaign.isUnlocked(5));
+    BOOST_CHECK(campaign.isUnlocked(4));
+    BOOST_CHECK(!campaign.isUnlocked(8));
     BOOST_CHECK_EQUAL(campaign.getHeartstonePieces(), 0u);
-    campaign.startLevel(3);
+    campaign.startLevel(5);
+    BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W2Bonus.level"));
+    campaign.startLevel(7);
     BOOST_CHECK(!campaign.isPlayedLevelBonus());
     BOOST_CHECK(campaign.discoverBonusLevel("campaign/W2Bonus.level"));
 
     // Bonus levels do not block the story levels; a bonus level is played without a raid
     completeLevel(campaign, 0);
-    BOOST_CHECK(campaign.isUnlocked(1));
     completeLevel(campaign, 1);
-    BOOST_CHECK(campaign.isUnlocked(3));
-    BOOST_CHECK_EQUAL(campaign.getCurrentLevel(), 3u);
-    campaign.startLevel(2);
+    completeLevel(campaign, 2);
+    completeLevel(campaign, 3);
+    BOOST_CHECK(campaign.isUnlocked(5));
+    BOOST_CHECK_EQUAL(campaign.getCurrentLevel(), 5u);
+    campaign.startLevel(4);
     BOOST_CHECK(campaign.isPlayedLevelBonus());
 
     // The discovery is saved
@@ -291,18 +322,65 @@ BOOST_AUTO_TEST_CASE(test_bonus_discovery_by_wing)
     std::ostringstream os;
     campaign.exportProgress(os);
     BOOST_CHECK(os.str().find("Discovered campaign/W1Bonus.level campaign/W2Bonus.level\n") != std::string::npos);
-    loadWings(campaign);
-    BOOST_CHECK(!campaign.isDiscovered(2));
+    loadStoneWings(campaign);
+    BOOST_CHECK(!campaign.isDiscovered(4));
     std::istringstream progress(os.str());
     BOOST_REQUIRE(campaign.importProgress(progress));
-    BOOST_CHECK(campaign.isDiscovered(2));
-    BOOST_CHECK(campaign.isDiscovered(5));
+    BOOST_CHECK(campaign.isDiscovered(4));
+    BOOST_CHECK(campaign.isDiscovered(8));
 
     // The campaign can be finished without completing a bonus level
-    completeLevel(campaign, 3);
-    completeLevel(campaign, 4);
+    completeLevel(campaign, 5);
+    completeLevel(campaign, 6);
+    completeLevel(campaign, 7);
     BOOST_CHECK(campaign.isFinished());
-    BOOST_CHECK(!campaign.isCompleted(2));
+    BOOST_CHECK(!campaign.isCompleted(4));
+}
+
+//! \brief The tutorial comes before the first story level, is no story level of its wing (cave order, stone, shard,
+//! guild), locks the first story level until it is won or skipped, and skipping counts as completed and is saved
+BOOST_AUTO_TEST_CASE(test_tutorial_order_and_skip)
+{
+    Campaign& campaign = Campaign::getSingleton();
+    loadStoneWings(campaign);
+    BOOST_REQUIRE_EQUAL(campaign.findTutorialLevel(), 0u);
+    BOOST_CHECK(campaign.getLevel(0).mTutorial);
+    BOOST_CHECK(!campaign.getLevel(0).mBonus);
+    BOOST_CHECK(!campaign.getLevel(0).mShard);
+    BOOST_CHECK(campaign.getLevel(0).mGuild.mName.empty());
+    BOOST_CHECK_EQUAL(campaign.getHeartstoneTotal(), 0u);
+
+    // The caves of wing 1 are its three story levels and its bonus level; the tutorial has its own cave
+    BOOST_CHECK_EQUAL(campaign.findLevelInWing(1, false, 0), 1u);
+    BOOST_CHECK_EQUAL(campaign.findLevelInWing(1, false, 2), 3u);
+    BOOST_CHECK_EQUAL(campaign.findLevelInWing(1, false, 3), campaign.getNumLevels());
+    BOOST_CHECK_EQUAL(campaign.findLevelInWing(1, true, 0), 4u);
+
+    // The tutorial is the current level and the first story level waits for it
+    BOOST_CHECK_EQUAL(campaign.getCurrentLevel(), 0u);
+    BOOST_CHECK(campaign.isUnlocked(0));
+    BOOST_CHECK(!campaign.isUnlocked(1));
+
+    // Skipping counts as completed, once, and the first story level can be started at once
+    BOOST_CHECK(campaign.skipTutorial());
+    BOOST_CHECK(campaign.isCompleted(0));
+    BOOST_CHECK(campaign.isUnlocked(1));
+    BOOST_CHECK_EQUAL(campaign.getCurrentLevel(), 1u);
+    BOOST_CHECK(!campaign.skipTutorial());
+    std::ostringstream os;
+    campaign.exportProgress(os);
+    BOOST_CHECK(os.str().find("Completed campaign/Tut.level\n") != std::string::npos);
+
+    // A won tutorial counts the same way
+    loadStoneWings(campaign);
+    completeLevel(campaign, 0);
+    BOOST_CHECK(campaign.isUnlocked(1));
+    BOOST_CHECK(!campaign.skipTutorial());
+
+    // A campaign without tutorial has nothing to skip
+    loadWings(campaign);
+    BOOST_CHECK_EQUAL(campaign.findTutorialLevel(), campaign.getNumLevels());
+    BOOST_CHECK(!campaign.skipTutorial());
 }
 
 //! \brief The first completion of a bonus level unlocks one item per quality from the candidates, a replay unlocks
@@ -665,9 +743,12 @@ BOOST_AUTO_TEST_CASE(test_world_map_progress)
     BOOST_CHECK_EQUAL(world.findCurrentCave(campaign), 0u);
     BOOST_CHECK_EQUAL(world.getDefeatedInWing(campaign, 1), 0u);
 
-    // The stone of wing 1 is found in its first level, then that level is won
+    // The stone of wing 1 lies in its third level, not in its first one; then the first level is won
     campaign.startLevel(0);
+    BOOST_CHECK(!campaign.discoverBonusLevel("campaign/W1B.level"));
+    campaign.startLevel(2);
     BOOST_CHECK(campaign.discoverBonusLevel("campaign/W1B.level"));
+    campaign.startLevel(0);
     BOOST_CHECK(campaign.onLevelWon());
     BOOST_CHECK(world.getCaveState(campaign, 0, level) == CampaignCaveState::defeated);
     BOOST_CHECK(world.getCaveState(campaign, 1, level) == CampaignCaveState::current);
@@ -857,4 +938,42 @@ BOOST_AUTO_TEST_CASE(test_wing_packages)
     BOOST_CHECK_EQUAL(campaign.getCurrentLevel(), campaign.getNumLevels());
     BOOST_CHECK(!campaign.isFinished());
     campaign.resetProgress();
+}
+
+//! \brief The optional tutorial cave of the campaign map shows the tutorial: current first, defeated once it is won or
+//! skipped, never counted among the defeated story caves of wing 1; a malformed tutorial cave makes the map invalid
+BOOST_AUTO_TEST_CASE(test_world_map_tutorial_cave)
+{
+    std::string mapText = moreyaMap(6, 3);
+    mapText = mapText.substr(0, mapText.size() - 1) + ",\"tutorial\":{\"pos\":[60,50],\"size\":10,\"label\":[55,60,10,5]}}";
+    CampaignWorld world;
+    std::istringstream map(mapText);
+    BOOST_REQUIRE(world.importDefinition(map));
+    BOOST_REQUIRE_EQUAL(world.getCaves().size(), 25u);
+    BOOST_CHECK(world.getCaves()[24].mTutorial);
+    BOOST_CHECK_EQUAL(world.getCaves()[24].mWing, 1u);
+
+    Campaign& campaign = Campaign::getSingleton();
+    std::istringstream definition("[Level]\nFile=campaign/Tut.level\nWing=1\nTutorial=1\n" + moreyaCampaign());
+    BOOST_REQUIRE(campaign.importDefinition(definition));
+    campaign.setProgressPath("");
+    campaign.resetProgress();
+    campaign.stopCampaign();
+    size_t level = 0;
+    BOOST_CHECK(world.getCaveState(campaign, 24, level) == CampaignCaveState::current);
+    BOOST_CHECK_EQUAL(level, 0u);
+    BOOST_CHECK(world.getCaveState(campaign, 0, level) == CampaignCaveState::locked);
+    BOOST_CHECK_EQUAL(level, 1u);
+    BOOST_CHECK_EQUAL(world.findCurrentCave(campaign), 24u);
+
+    BOOST_CHECK(campaign.skipTutorial());
+    BOOST_CHECK(world.getCaveState(campaign, 24, level) == CampaignCaveState::defeated);
+    BOOST_CHECK(world.getCaveState(campaign, 0, level) == CampaignCaveState::current);
+    BOOST_CHECK_EQUAL(world.getDefeatedInWing(campaign, 1), 0u);
+
+    std::string badText = moreyaMap(6, 3);
+    badText = badText.substr(0, badText.size() - 1) + ",\"tutorial\":{\"size\":10}}";
+    CampaignWorld bad;
+    std::istringstream badMap(badText);
+    BOOST_CHECK(!bad.importDefinition(badMap));
 }

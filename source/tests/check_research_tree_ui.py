@@ -112,6 +112,7 @@ struct CreatureDefinition {std::string getMeshName()const{return "Ziv.mesh";}};
 const CEGUI::Image& getCreatureHandIconImage(const std::string&){return CEGUI::ImageManager::getSingleton().get("OpenDungeonsIcons/WorkerButton");}
 struct Seat {bool gate=true;uint32_t level=0,queue=0;bool current=false;std::vector<SkillType> denied;std::map<SkillType,uint32_t> levels;SkillType currentType=SkillType::roomTrainingHall;
  uint32_t getSkillLevel(SkillType t)const{auto i=levels.find(t);return i==levels.end()?level:i->second;}
+ uint32_t getResearchLevelMax()const{return 3;}
  const CreatureDefinition* getWorkerClassToSpawn(){return nullptr;}
  const std::vector<SkillType>& getSkillNotAllowed()const{return denied;}
  uint32_t isSkillPending(SkillType)const{return queue;}

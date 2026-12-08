@@ -39,6 +39,7 @@
 #include "game/Skill.h"
 #include "game/SkillType.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "gamemap/DraggableTileContainer.h"
 #include "modes/EditorMode.h"
 #include "modes/GameMode.h"
@@ -179,6 +180,14 @@ void ODClient::sendWorkerJobSettings(const WorkerJobSettings& settings)
     ClientNotification* notification = new ClientNotification(ClientNotificationType::askWorkerSettings);
     notification->mPacket << static_cast<uint32_t>(1);
     SeatData::writeWorkerJobSettings(notification->mPacket, settings);
+    queueClientNotification(notification);
+}
+
+//! \brief Sends askTutorialInput with the input of the keeper.
+void ODClient::sendTutorialInput(const std::string& inputEvent)
+{
+    ClientNotification* notification = new ClientNotification(ClientNotificationType::askTutorialInput);
+    notification->mPacket << inputEvent;
     queueClientNotification(notification);
 }
 
@@ -404,6 +413,10 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             bool isSandbox;
             OD_ASSERT_TRUE(packetReceived >> isSandbox);
             gameMap->setSandbox(isSandbox);
+
+            uint32_t researchLevelCap = 0;
+            OD_ASSERT_TRUE(packetReceived >> researchLevelCap);
+            gameMap->setResearchLevelCap(researchLevelCap);
 
             int32_t nb;
             // Seats
@@ -2819,6 +2832,24 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
             {
                 GameMode* gm = static_cast<GameMode*>(frameListener->getModeManager()->getCurrentMode());
                 gm->setPossessionSkillBar(slots);
+            }
+            break;
+        }
+
+        case ServerNotificationType::tutorialWindow:
+        {
+            // The tutorial window of the keeper: a step or a hint, its glowing HUD button and the arrow over a tile
+            LevelScriptTutorialState state;
+            if(!(packetReceived >> state.mShown >> state.mStep >> state.mTotal >> state.mDone >> state.mContinue >> state.mHintId
+                >> state.mVoice >> state.mText >> state.mGlow >> state.mArrow >> state.mArrowX >> state.mArrowY))
+            {
+                OD_LOG_ERR("Invalid tutorialWindow packet");
+                break;
+            }
+            if(frameListener->getModeManager()->getCurrentModeType() == ModeManager::ModeType::GAME)
+            {
+                GameMode* gm = static_cast<GameMode*>(frameListener->getModeManager()->getCurrentMode());
+                gm->setTutorialWindow(state);
             }
             break;
         }

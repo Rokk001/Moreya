@@ -345,7 +345,8 @@ OfficialLevels::EditorSaveTarget resolveEditorSaveTarget(const std::string& targ
 //! [CombatGroups] section (raid registry and running combat groups) and the optional [Raid] section (gate, countdown
 //! and raid groups) come last. A shipped level is first compared with the checksum compiled into the game. The
 //! creatures and ghosts of a file without the CreatureRoster line of the [Info] block are read as those of an older
-//! roster.
+//! roster. The [Info] block of a campaign level may set its keeper creature limit (CreatureLimit) and its highest
+//! research level (ResearchLevelCap).
 bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool strictOfficialCheck)
 {
     lastLoadError.clear();
@@ -501,6 +502,20 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
             continue;
         }
 
+        // A campaign level sets its keeper creature limit and its highest research level (CampaignLevelRules)
+        param = "CreatureLimit\t";
+        if (nextParam.compare(0, param.size(), param) == 0)
+        {
+            gameMap.setLevelCreatureLimit(static_cast<uint32_t>(std::max(0, Helper::toInt(nextParam.substr(param.size())))));
+            continue;
+        }
+
+        param = "ResearchLevelCap\t";
+        if (nextParam.compare(0, param.size(), param) == 0)
+        {
+            gameMap.setResearchLevelCap(static_cast<uint32_t>(std::max(0, Helper::toInt(nextParam.substr(param.size())))));
+            continue;
+        }
         param = "Relationships\t";
         if (nextParam.compare(0, param.size(), param) == 0)
         {
@@ -1406,7 +1421,8 @@ static void writeDirtSections(std::ostream& levelFile, GameMap& gameMap)
 //! \brief The raid registry and, in a saved game, the running combat groups are written last ([CombatGroups]),
 //! followed by the raid with, in a saved game, its running state ([Raid]).
 //! \brief Returns true only when the file was closed without an error, the flush of the last buffer included.
-//! \brief The [Info] block names the creature roster the file is written with (CreatureRoster).
+//! \brief The [Info] block names the creature roster the file is written with (CreatureRoster) and keeps the creature
+//! limit and the research level cap of a campaign level.
 bool writeGameMapToFile(const std::string& fileName, GameMap& gameMap)
 {
     std::ofstream levelFile(fileName.c_str(), std::ifstream::out);
@@ -1437,6 +1453,11 @@ bool writeGameMapToFile(const std::string& fileName, GameMap& gameMap)
         levelFile << "Sandbox\t1" << std::endl;
         gameMap.getSandboxMode().exportInfo(levelFile);
     }
+    // The keeper creature limit and the highest research level of a campaign level stay with its saved games
+    if(gameMap.getLevelCreatureLimit() > 0)
+        levelFile << "CreatureLimit\t" << gameMap.getLevelCreatureLimit() << std::endl;
+    if(gameMap.getResearchLevelCap() > 0)
+        levelFile << "ResearchLevelCap\t" << gameMap.getResearchLevelCap() << std::endl;
     // Levels and saved games are written with the current creature roster
     levelFile << CREATURE_ROSTER_INFO_KEY << CREATURE_ROSTER_VERSION << std::endl;
 

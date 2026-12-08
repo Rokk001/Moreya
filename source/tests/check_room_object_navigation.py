@@ -133,9 +133,17 @@ struct RoomInfirmary : Room {
  const std::map<size_t,PatientInfo>& getPatients()const{return patients;}
 };
 enum class RelationshipEvent{chickenSnatched};
+//! \brief Counts nothing: the meals of the fixture are not watched by a level script.
+struct LevelScript {void recordEvent(const std::string&,const std::string&){}void recordSeatEvent(int,const std::string&){}};
+//! \brief The fixture creature belongs to no seat.
+struct Seat {int getId()const{return 1;}};
+//! \brief Names the class of the fixture creature.
+struct NavigationDefinition {std::string getClassName()const{return "Walker";}};
 //! \brief Supplies navigation terrain, rooms and explicitly registered creature bodies.
 struct GameMap {
- int sizeX,sizeY;
+ int sizeX,sizeY;LevelScript script;
+ //! \brief The level script the meal of a creature is counted for.
+ LevelScript& getLevelScript(){return script;}
  Creature* getCreature(const std::string&){return nullptr;}
  std::vector<Tile> tiles;std::vector<Room*> rooms;
  std::vector<Creature*> creatures;
@@ -173,6 +181,8 @@ struct Creature {
  }
  bool decreaseJobCooldown(){if(cooldown>0){--cooldown;return false;}return true;}
  void popAction(){++popped;}void foodEaten(double value){food+=value;}void registerChickenEaten(){}
+ //! \brief The fixture creature has no seat and one class.
+ Seat* getSeat()const{return nullptr;}const NavigationDefinition* getDefinition()const{static NavigationDefinition d;return &d;}
  void setJobCooldown(int value){cooldown=value;}double getHP()const{return hp;}void setHP(double value){hp=value;}
  //! \brief Supplies the max HP the chicken heal is a share of (one chicken heals 10 of 100 here).
  double getMaxHp()const{return 100;}
