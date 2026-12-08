@@ -1,31 +1,36 @@
 #!/usr/bin/env python3
-"""Non-compiling check of the rooms of the four wing 1 levels (wing 1 rooms plan WR1-WR3, WR5, WR6, WR7).
+"""Non-compiling check of the rooms, research and start conditions of the five wing 1 levels (wing 1 plan D1-D3, E2;
+it replaces the rules WR1-WR3, WR5-WR7 of the former wing 1 rooms plan, whose maps are gone).
 
-1. WR1-WR3: for each level the rooms the keeper (seat 1) can build from the start, can research and may never build
-   equal the fixed tables below. The start rooms are the [SkillDone] rooms of the seat plus the free level one entries
-   of config/skills.cfg that the level neither forbids ([SkillNotAllowed]) nor withholds ([SkillNotFree]); a forbidden
-   room is listed in [SkillNotAllowed]; every other room can be researched (a parent the level forbids counts as
-   fulfilled, so every allowed room can be reached). Each level withholds exactly the free Tavern.
-2. The Tavern stays a free level one entry everywhere else: it is in [FreeLevelOne] of config/skills.cfg and no level
-   file outside levels/campaign/wing1 has a [SkillNotFree] section (skirmish and multiplayer levels unchanged).
+1. D2: for each level the skills the keeper (seat 1) has from the start, can research and may never use equal the
+   fixed rows. The start skills are the [SkillDone] entries of the seat plus the free level one entries of
+   config/skills.cfg that the level neither forbids ([SkillNotAllowed]) nor withholds ([SkillNotFree]); a forbidden
+   skill is listed in [SkillNotAllowed]; every other skill can be researched. All skills of SkillType count (rooms,
+   traps, doors, spells, keeper skills) except Summon champion, which the campaign code gives from wing 4 on. No room
+   can be researched in wing 1 (the rooms of a level are given at its start); each level withholds exactly its fixed
+   free level one entries (Summon Ziv in level 2, where it is researched).
+2. The free level one entries stay free everywhere else: no level file outside levels/campaign/wing1 and the wing 1
+   package has a [SkillNotFree] section (skirmish and multiplayer levels unchanged), and the Tavern stays in
+   [FreeLevelOne] of config/skills.cfg.
 3. The engine applies [SkillNotFree] (static wiring): the free level one start skips a withheld entry, its level 1 costs
    the full research points (Seat::getSkillCost in the research, the research tooltip and the AI order), the seat
    reads and writes the section in level and save files and sends it to the clients. The behaviour (no free start,
    full cost, save and load) is run by the compiled probe of source/tests/check_research_progression.py.
-4. WR6: start gold and every non-room skill entry of the keeper seat are the values of the levels before the change
-   (counted once on feature/raid-campaign at f3dc7d946).
-5. WR5: on Brackenford the neutral portal is the fixed 3x3 room next to the heart; the keeper's workers
-   walk from the heart to it without digging in the fixed number of steps, and no creature or trap of another seat
-   stands on the open tiles joined to heart and portal.
-6. WR7: every room a trigger condition of a level waits for can be built by the keeper there, no condition waits for
-   a keeper trap or door, the goal doors are destroyed by creatures (trapgone), the four crossings of Ravensledge lie
-   on its four neutral bridges (no bridge has to be built) and Mossgate keeps its fixed gold tiles to mine.
-   The static winning paths of all four levels are checked by source/tests/check_campaign_playability.py, the
-   sealing of the start by scripts/check-campaign-opening.py and the keeper rooms of WR9 by
+4. D1, D3, E2: every level starts with the heart only (no other room of the keeper), the 4 Zivs and no other keeper
+   creature, 0 gold, 0 mined gold and 0 mana; its [Info] block sets the highest research level 1 and the fixed keeper
+   creature limit.
+5. The neutral portal of every level is the fixed 3x3 room, and no creature or trap of another seat stands on the open
+   tiles joined to the heart and the portal.
+6. Every room a trigger condition of a level waits for can be built by the keeper there or stands on the map as a
+   neutral room he claims (the portal), no condition waits for a keeper trap or door, a goal door is destroyed by
+   creatures (trapgone), and the bonus level keeps its fixed gold tiles to mine.
+   The goals, raids and marked tiles of the sketches are checked by source/tests/check_wing1_campaign_levels.py, the
+   sealing of the start by scripts/check-campaign-opening.py and the keeper rooms of the raid levels by
    source/tests/check_raid_maps.py.
 
 All expected values are fixed (here, and the per-level rows of the wing 1 levels in checks/wing1_rooms.json of the
-content repository) and were counted once on feature/raid-campaign-r17; nothing is derived from the files under test. The game is not started and nothing is compiled.
+content repository) and were counted once on feature/wing1-campaign-levels (a7ed454b); nothing is derived from the files
+under test. The game is not started and nothing is compiled.
 
 The wing 1 levels lie in the wing package and the other levels in the content packages (scripts/campaign_packages.py,
 scripts/content_packages.py); without the content the engine items run on the public levels and the wing 1 levels are
@@ -46,7 +51,7 @@ import content_packages  # noqa: E402
 START = time.perf_counter()
 FAILURES = []
 
-LEVELS = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate")
+LEVELS = ("Tutorial", "MoldPit", "DrownedLarder", "RatWarren", "ForgottenPit")
 KEEPER = 1
 
 # The 23 rooms of the research tree (room skills of SkillType)
@@ -54,34 +59,36 @@ ROOMS = ("roomAlchemyLab", "roomArena", "roomBridgeStone", "roomBridgeWooden", "
          "roomDormitory", "roomGhostRoom", "roomGuardRoom", "roomHatchery", "roomHerbGarden", "roomInfirmary",
          "roomLibrary", "roomMerchant", "roomPrison", "roomSpa", "roomTavern", "roomTemple", "roomToilet",
          "roomTorture", "roomTrainingHall", "roomTreasury", "roomWorkshop")
+# The skills of SkillType (72 without nullSkillType and the counter countSkill) that a level decides on: all but
+# Summon champion, which the campaign code gives with all Heartstone shards from wing 4 on (check_summon_champion.py)
+SKILL_COUNT = 72
+CAMPAIGN_SKILLS = ("spellSummonChampion",)
+# The Tavern stays a free level one entry of config/skills.cfg (skirmish and multiplayer unchanged)
+FREE_TAVERN = "roomTavern"
+# The keeper's start in every wing 1 level (D1): 4 Zivs, nothing else; no gold, no mined gold, no mana
+WORKER_CLASS = "DefaultWorker"
+WORKERS = 4
+ROOM_TEMPLE = 1
+ROOM_PORTAL = 4
 
-# WR1: the start rooms of every level; WR2: the researchable rooms per level; WR3: every other room is forbidden.
-# Counted again on feature/creature-roster: the required rooms of the portal creatures are released (owner decision
-# of 2026-11-27; the released rooms per level are content rows, see WING1_ROWS below).
-START_ROOMS = ("roomDormitory", "roomHatchery", "roomLibrary", "roomTreasury")
-NOT_FREE = ("roomTavern",)
-
-# The fixed per-level rows of the wing 1 levels (WR2 researchable rooms, WR6 start gold and non-room skill entries of
-# the keeper seat before the change, WR5 the neutral portal of Brackenford next to the heart and the shortest walk in
-# steps from a heart tile to it, WR7 the neutral bridges and crossing regions of Ravensledge and the gold tiles of
-# Mossgate) are content: they lie in checks/wing1_rooms.json of the content repository (scripts/campaign_packages.py:
-# content_data), with the values counted once on feature/raid-campaign-r17 and at f3dc7d946; None without content.
+# The fixed per-level rows of the wing 1 levels (D2 start and researchable skills and the withheld free level one
+# entries, E2 keeper creature limit, D3 highest research level, the neutral portal tiles and the gold tiles of the bonus
+# level) are content: they lie in checks/wing1_rooms.json of the content repository (scripts/campaign_packages.py:
+# content_data), with the values counted once on feature/wing1-campaign-levels; None without content.
 WING1_ROWS = campaign_packages.content_data(ROOT, "wing1_rooms")
 if WING1_ROWS is not None:
-    RESEARCH_ROOMS = {name: tuple(rooms) for name, rooms in WING1_ROWS["research_rooms"].items()}
-    KEEPER_GOLD = WING1_ROWS["keeper_gold"]
-    KEEPER_OTHER_SKILLS = {name: {section: tuple(entries) for section, entries in sections.items()}
-                           for name, sections in WING1_ROWS["keeper_other_skills"].items()}
-    MOLD_PIT_PORTAL = tuple(tuple(tile) for tile in WING1_ROWS["portal"])
-    MOLD_PIT_WALK_STEPS = WING1_ROWS["portal_walk_steps"]
-    RAVENSLEDGE_BRIDGES = tuple(WING1_ROWS["bridges"])
-    RAVENSLEDGE_CROSSINGS = tuple(WING1_ROWS["crossings"])
-    MOSSGATE_GOLD_TILES = WING1_ROWS["bonus_gold_tiles"]
+    START_SKILLS = {name: tuple(skills) for name, skills in WING1_ROWS["start_skills"].items()}
+    RESEARCH_SKILLS = {name: tuple(skills) for name, skills in WING1_ROWS["research_skills"].items()}
+    WITHHELD = {name: tuple(skills) for name, skills in WING1_ROWS["withheld"].items()}
+    CREATURE_LIMIT = WING1_ROWS["creature_limit"]
+    RESEARCH_LEVEL_CAP = WING1_ROWS["research_level_cap"]
+    PORTALS = {name: tuple(tuple(tile) for tile in tiles) for name, tiles in WING1_ROWS["portal"].items()}
+    BONUS_LEVEL = WING1_ROWS["bonus_level"]
+    BONUS_GOLD_TILES = WING1_ROWS["bonus_gold_tiles"]
 
 TILE_DIRT = 1
 TILE_GOLD = 2
 TILE_GEM = 6
-ROOM_TEMPLE = 1
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
@@ -138,19 +145,19 @@ def rooms(text):
     """Returns the rooms of the level as (type, name, seat, [tiles])."""
     result = []
     for body in re.findall(r"^\[Room\]\n(.*?)^\[/Room\]", block(text, "Rooms") or "", re.S | re.M):
-        lines = [line.split() for line in body.split("\n") if line.strip()]
+        lines = [line.split() for line in body.split("\n") if line.strip() and not line.startswith("#")]
         kind, name, seat, count = int(lines[0][0]), lines[0][1], int(lines[0][2]), int(lines[0][3])
         result.append((kind, name, seat, [(int(fields[0]), int(fields[1])) for fields in lines[1:count + 1]]))
     return result
 
 
-def creature_positions(text, seat):
-    """Returns the tiles of the creatures in [Creatures] that do not belong to the given seat."""
+def creatures(text):
+    """Returns the creatures in [Creatures] as (seat, class name, tile)."""
     result = []
     for line in (block(text, "Creatures") or "").split("\n"):
         fields = line.split("#", 1)[0].split()
-        if len(fields) >= 6 and int(fields[0]) != seat:
-            result.append((int(round(float(fields[3]))), int(round(float(fields[4])))))
+        if len(fields) >= 7:
+            result.append((int(fields[0]), fields[6], (int(round(float(fields[3]))), int(round(float(fields[4]))))))
     return result
 
 
@@ -169,48 +176,77 @@ def conditions(text):
     return [line.split("\t") for line in (block(text, "Triggers") or "").split("\n") if line.startswith("Cond\t")]
 
 
-def check_rooms(name, text, free):
-    """Item 1 (WR1-WR3) for one level."""
+def skill_names():
+    """Returns the skills of SkillType that a level decides on (without nullSkillType, the counter countSkill and the
+    campaign skills)."""
+    header = read("source/game/SkillType.h")
+    body = header[header.index("enum class SkillType"):]
+    body = body[:body.index("};")]
+    names = [name for name in re.findall(r"^\s*(\w+),?\s*$", body, re.M) if name not in ("nullSkillType", "countSkill")]
+    check(len(names) == SKILL_COUNT, "SkillType must hold %d skills, found %d" % (SKILL_COUNT, len(names)))
+    return [name for name in names if name not in CAMPAIGN_SKILLS]
+
+
+def check_skills(name, text, free, skills):
+    """Item 1 (D2) for one level; returns the rooms the keeper can build there."""
     seat = keeper_seat(text)
     done = set(seat_list(seat, "SkillDone"))
     forbidden = set(seat_list(seat, "SkillNotAllowed"))
     withheld = set(seat_list(seat, "SkillNotFree"))
-    check(sorted(withheld) == sorted(NOT_FREE), name + ": the level must withhold exactly the free Tavern, found %s"
-          % sorted(withheld))
-    start = set(room for room in ROOMS if room in done or (room in free and room not in forbidden and
-                                                            room not in withheld))
-    forbidden_rooms = set(room for room in ROOMS if room in forbidden)
-    research = set(ROOMS) - start - forbidden_rooms
-    check(sorted(start) == sorted(START_ROOMS), name + ": start rooms %s, expected %s"
-          % (sorted(start), sorted(START_ROOMS)))
-    check(sorted(research) == sorted(RESEARCH_ROOMS[name]), name + ": researchable rooms %s, expected %s"
-          % (sorted(research), sorted(RESEARCH_ROOMS[name])))
-    expected_forbidden = set(ROOMS) - set(START_ROOMS) - set(RESEARCH_ROOMS[name])
-    check(forbidden_rooms == expected_forbidden, name + ": forbidden rooms %s, expected %s"
-          % (sorted(forbidden_rooms), sorted(expected_forbidden)))
-    check(not (done & forbidden_rooms) and not (withheld & done), name + ": a room is both given and forbidden")
+    check(sorted(withheld) == sorted(WITHHELD[name]), name + ": the level must withhold exactly %s, found %s"
+          % (sorted(WITHHELD[name]), sorted(withheld)))
+    start = set(skill for skill in skills if skill in done or (skill in free and skill not in forbidden and
+                                                               skill not in withheld))
+    forbidden_skills = set(skill for skill in skills if skill in forbidden)
+    research = set(skills) - start - forbidden_skills
+    check(sorted(start) == sorted(START_SKILLS[name]), name + ": start skills %s, expected %s"
+          % (sorted(start), sorted(START_SKILLS[name])))
+    check(sorted(research) == sorted(RESEARCH_SKILLS[name]), name + ": researchable skills %s, expected %s"
+          % (sorted(research), sorted(RESEARCH_SKILLS[name])))
+    check(not (research & set(ROOMS)), name + ": no room can be researched in wing 1, found %s"
+          % sorted(research & set(ROOMS)))
+    expected_forbidden = set(skills) - set(START_SKILLS[name]) - set(RESEARCH_SKILLS[name])
+    check(forbidden_skills == expected_forbidden, name + ": forbidden skills %s, expected %s"
+          % (sorted(forbidden_skills), sorted(expected_forbidden)))
+    check(not (done & forbidden) and not (withheld & done) and not (withheld & forbidden),
+          name + ": a skill is both given and forbidden or withheld")
+    check(set(CAMPAIGN_SKILLS).isdisjoint(done | forbidden | withheld),
+          name + ": Summon champion is left to the campaign code")
+    return set(room for room in ROOMS if room in start)
 
 
-def check_unchanged(name, text):
-    """Item 4 (WR6) for one level."""
+def check_start(name, text):
+    """Item 4 (D1, D3, E2) for one level."""
     seat = keeper_seat(text)
-    gold = re.search(r"^gold\t(\d+)$", seat, re.M)
-    check(gold is not None and int(gold.group(1)) == KEEPER_GOLD[name], name + ": the start gold changed")
-    for section_name, expected in KEEPER_OTHER_SKILLS[name].items():
-        found = sorted(entry for entry in seat_list(seat, section_name) if not entry.startswith("room"))
-        check(found == sorted(expected), name + ": the non-room entries of [%s] changed: %s" % (section_name, found))
+    for key in ("gold", "goldMined", "mana"):
+        value = re.search(r"^%s\t(\S+)$" % key, seat, re.M)
+        check(value is not None and value.group(1) == "0", name + ": the keeper must start with %s 0" % key)
+    keeper_rooms = [(kind, room) for kind, room, seat_id, _ in rooms(text) if seat_id == KEEPER]
+    check(keeper_rooms == [(ROOM_TEMPLE, "DungeonTemple1")],
+          name + ": the keeper must own no room besides the dungeon heart at the start, found %s" % keeper_rooms)
+    own = [class_name for seat_id, class_name, _ in creatures(text) if seat_id == KEEPER]
+    check(own == [WORKER_CLASS] * WORKERS, name + ": the keeper must start with exactly %d Zivs, found %s"
+          % (WORKERS, own))
+    info = block(text, "Info") or ""
+    limit = re.search(r"^CreatureLimit\t(\S+)$", info, re.M)
+    check(limit is not None and limit.group(1) == str(CREATURE_LIMIT[name]),
+          name + ": the keeper creature limit must be %d" % CREATURE_LIMIT[name])
+    cap = re.search(r"^ResearchLevelCap\t(\S+)$", info, re.M)
+    check(cap is not None and cap.group(1) == str(RESEARCH_LEVEL_CAP),
+          name + ": the highest research level must be %d" % RESEARCH_LEVEL_CAP)
 
 
-def check_mold_pit_portal(text):
-    """Item 5 (WR5) on Brackenford."""
-    portals = [(name, seat, fields) for kind, name, seat, fields in rooms(text) if kind == 4]
-    check([(name, seat, sorted(fields)) for name, seat, fields in portals] ==
-          [("Portal1", 0, sorted(MOLD_PIT_PORTAL))], "Brackenford: the neutral portal must be the fixed room next to "
-          "the heart, found %s" % portals)
+def check_portal(name, text):
+    """Item 5 for one level: the fixed neutral portal and no foreign creature or trap on the open tiles joined to the
+    heart and the portal."""
+    portals = [(room, seat, fields) for kind, room, seat, fields in rooms(text) if kind == ROOM_PORTAL]
+    check([(room, seat, sorted(fields)) for room, seat, fields in portals] ==
+          [("Portal1", 0, sorted(PORTALS[name]))], name + ": the neutral portal must be the fixed 3x3 room, found %s"
+          % portals)
     listed = tiles(text)
-    heart = set(tile for kind, _, seat, fields in rooms(text) if kind == ROOM_TEMPLE and seat == KEEPER
-                for tile in fields)
     room_tiles = set(tile for _, _, _, fields in rooms(text) for tile in fields)
+    start = set(tile for kind, _, seat, fields in rooms(text) if kind in (ROOM_TEMPLE, ROOM_PORTAL)
+                and seat in (KEEPER, 0) for tile in fields)
 
     def open_tile(tile):
         """A tile the workers walk on without digging: a room tile or dug dirt, gold or gem."""
@@ -219,31 +255,29 @@ def check_mold_pit_portal(text):
         kind, fullness, _ = listed.get(tile, (TILE_DIRT, 100.0, None))
         return kind in (TILE_DIRT, TILE_GOLD, TILE_GEM) and fullness == 0.0
 
-    steps = {tile: 0 for tile in heart}
-    queue = list(heart)
+    joined = set(start)
+    queue = list(start)
     while queue:
         tile = queue.pop(0)
         for dx, dy in NEIGHBOURS:
             other = (tile[0] + dx, tile[1] + dy)
-            if other not in steps and open_tile(other):
-                steps[other] = steps[tile] + 1
+            if other not in joined and open_tile(other):
+                joined.add(other)
                 queue.append(other)
-    walk = min([steps[tile] for tile in MOLD_PIT_PORTAL if tile in steps] or [None], key=lambda value: value or 0)
-    check(walk == MOLD_PIT_WALK_STEPS, "Brackenford: the workers must walk from the heart to the portal without "
-          "digging in %d steps, found %s" % (MOLD_PIT_WALK_STEPS, walk))
-    joined = set(steps)
-    enemies = [tile for tile in creature_positions(text, KEEPER) if tile in joined]
-    check(not enemies, "Brackenford: creatures of another seat stand between heart and portal: %s" % enemies)
+    enemies = [tile for seat, _, tile in creatures(text) if seat != KEEPER and tile in joined]
+    check(not enemies, name + ": creatures of another seat stand on the open tiles of heart and portal: %s" % enemies)
     traps = [tile for tile in trap_tiles(text, KEEPER) if tile in joined]
-    check(not traps, "Brackenford: traps of another seat lie between heart and portal: %s" % traps)
+    check(not traps, name + ": traps of another seat lie on the open tiles of heart and portal: %s" % traps)
 
 
 def check_winnable(name, text, built):
-    """Item 6 (WR7) for one level; built is the set of rooms the keeper can build there."""
+    """Item 6 for one level; built is the set of rooms the keeper can build there."""
+    # Neutral rooms of the map (the portal) are claimed by the keeper; a condition may wait for them as well
+    neutral = set(re.sub(r"\d+$", "", room) for _, room, seat, _ in rooms(text) if seat == 0)
     for fields in conditions(text):
         if fields[1] == "room" and fields[2] == str(KEEPER):
-            check("room" + fields[3] in built, name + ": a trigger waits for the room %s that the keeper cannot "
-                  "build" % fields[3])
+            check("room" + fields[3] in built or fields[3] in neutral, name + ": a trigger waits for the room %s that "
+                  "the keeper can neither build nor claim" % fields[3])
         check(fields[1] not in ("trap", "traps"), name + ": a trigger waits for a keeper trap or door")
         if fields[1] == "trapgone":
             owners = [seat for body in re.findall(r"^\[Trap\]\n(.*?)^\[/Trap\]", block(text, "Traps") or "",
@@ -251,35 +285,18 @@ def check_winnable(name, text, built):
                       if trap == fields[2]]
             check(len(owners) == 1 and owners[0] != str(KEEPER), name + ": the goal door %s must be a door of "
                   "another seat that creatures destroy" % fields[2])
-    if name == "Ravensledge":
-        bridges = [(room, seat, fields) for kind, room, seat, fields in rooms(text) if room.startswith("WoodenBridge")]
-        check(sorted(room for room, seat, _ in bridges if seat == 0) == sorted(RAVENSLEDGE_BRIDGES),
-              "Ravensledge: the four neutral wooden bridges must stay on the map")
-        bridge_tiles = set(tile for _, _, fields in bridges for tile in fields)
-        regions = {}
-        for line in (block(text, "Triggers") or "").split("\n"):
-            fields = line.split("\t")
-            if fields[0] == "Region" and len(fields) == 6:
-                regions[fields[1]] = tuple(int(value) for value in fields[2:])
-        crossed = [fields[3] for fields in conditions(text) if fields[1] == "crossed"]
-        check(sorted(crossed) == sorted(RAVENSLEDGE_CROSSINGS), "Ravensledge: the crossings changed: %s" % crossed)
-        for region in RAVENSLEDGE_CROSSINGS:
-            x1, y1, x2, y2 = regions.get(region, (0, 0, -1, -1))
-            area = set((x, y) for x in range(x1, x2 + 1) for y in range(y1, y2 + 1))
-            check(area and area <= bridge_tiles, "Ravensledge: the crossing %s must lie on a neutral bridge" % region)
-    if name == "Mossgate":
+    if name == BONUS_LEVEL:
         gold = [tile for tile, (kind, fullness, _) in tiles(text).items() if kind == TILE_GOLD and fullness > 0.0]
-        check(len(gold) == MOSSGATE_GOLD_TILES, "Mossgate: %d gold tiles, expected %d" % (len(gold),
-                                                                                         MOSSGATE_GOLD_TILES))
+        check(len(gold) == BONUS_GOLD_TILES, "%s: %d gold tiles, expected %d" % (name, len(gold), BONUS_GOLD_TILES))
 
 
 def check_engine():
-    """Items 2 and 3: the Tavern stays free elsewhere and the engine applies [SkillNotFree]."""
+    """Items 2 and 3: the free level one entries stay free elsewhere and the engine applies [SkillNotFree]."""
     # [FreeLevelOne] is an own row block of config/skills.cfg (content package core-config)
     if content_packages.has_content(ROOT):
         skills = read("config/skills.cfg")
         free = block(skills, "FreeLevelOne").split()
-        check("roomTavern" in free, "the Tavern must stay a free level one entry of config/skills.cfg")
+        check(FREE_TAVERN in free, "the Tavern must stay a free level one entry of config/skills.cfg")
     else:
         free = []
         content_packages.unchecked("check_wing1_rooms", ["[FreeLevelOne] of config/skills.cfg"])
@@ -318,21 +335,25 @@ def main():
     """Runs every item of the check and prints the result."""
     room_skills = re.findall(r"^\s*(room[A-Z]\w*),", read("source/game/SkillType.h"), re.M)
     check(sorted(room_skills) == sorted(ROOMS), "the room skills changed: %s" % sorted(room_skills))
+    skills = skill_names()
     free = check_engine()
     missing = [name for name in LEVELS if wing1_level(name) is None or WING1_ROWS is None]
     check(not missing or not content_packages.has_content(ROOT), "wing 1 levels or rows missing although the content "
           "is present: %s" % missing)
     content_packages.unchecked("check_wing1_rooms", ["wing 1 level " + name for name in missing])
+    if WING1_ROWS is not None:
+        check(sorted(START_SKILLS) == sorted(RESEARCH_SKILLS) == sorted(WITHHELD) == sorted(CREATURE_LIMIT) ==
+              sorted(PORTALS) == sorted(LEVELS), "the rows of checks/wing1_rooms.json must name the %d levels"
+              % len(LEVELS))
     for name in LEVELS:
         if name in missing:
             continue
         with open(wing1_level(name), encoding="utf-8") as handle:
             text = handle.read().replace("\r\n", "\n")
-        check_rooms(name, text, free)
-        check_unchanged(name, text)
-        check_winnable(name, text, set(START_ROOMS) | set(RESEARCH_ROOMS[name]))
-        if name == "Brackenford":
-            check_mold_pit_portal(text)
+        built = check_skills(name, text, free, skills)
+        check_start(name, text)
+        check_portal(name, text)
+        check_winnable(name, text, built)
     print('ODP_TEST_PHASE {"name":"check","seconds":%.3f}' % (time.perf_counter() - START))
     for failure in FAILURES:
         print("FAIL " + failure)
