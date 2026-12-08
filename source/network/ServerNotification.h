@@ -269,11 +269,11 @@ enum class ServerNotificationType
     //! bool usable (the creature has the mana). Appended after startGameRefused so that no existing numeric value
     //! changes.
     possessionSkillBar,
-    //! \brief The tutorial window of the human keeper (level script actions tutorialstep, tutorialhint, tutorialglow,
-    //! tutorialarrow, tutorialclose), sent when it changes and when a saved game is loaded: + bool shown, int64_t step,
-    //! int64_t total, bool continue, string hintId, string voice, string text, string glow (HUD button, empty for none),
-    //! bool arrow, int32_t arrowX, int32_t arrowY. Appended after possessionSkillBar so that no existing numeric value
-    //! changes.
+    //! \brief The tutorial window of the human keeper (level script actions tutorialstep, tutorialtick, tutorialhint,
+    //! tutorialhintclose), sent when it changes and when a saved game is loaded: + bool shown, int64_t step,
+    //! int64_t total, bool done, bool continue, string hintId, string voice, string text, string glow (HUD button,
+    //! empty for none), bool arrow, int32_t arrowX, int32_t arrowY. Appended after possessionSkillBar so that no
+    //! existing numeric value changes.
     tutorialWindow
 };
 

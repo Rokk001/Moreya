@@ -74,8 +74,8 @@ check('clientSocket->setState("ready");' in SERVER, "setNick still sets the read
 enum_body = re.search(r"enum class ClientNotificationType\s*\{(.*?)\};", NOTIFICATION_H, re.S).group(1)
 enum_names = [re.sub(r"//.*", "", line).strip().rstrip(",") for line in enum_body.split("\n")]
 enum_names = [name for name in enum_names if name]
-check(enum_names[-1] == "askCombatGroupEdit", "last ClientNotificationType is " + enum_names[-1])
-check("LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askCombatGroupEdit;" in GUARDS,
+check(enum_names[-1] == "askTutorialInput", "last ClientNotificationType is " + enum_names[-1])
+check("LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askTutorialInput;" in GUARDS,
       "LAST_CLIENT_NOTIFICATION_TYPE is the last ClientNotificationType")
 mode_body = re.search(r"enum class ServerMode\s*\{(.*?)\};", SERVER_MODE_H, re.S).group(1)
 mode_names = [name.strip() for name in mode_body.split(",") if name.strip()]
@@ -157,7 +157,7 @@ check("LAST_REASON = Reason::wrongState;" in REFUSAL, "LAST_REASON is the last r
 notification_body = re.search(r"enum class ServerNotificationType\s*\{(.*?)\};", SERVER_NOTIFICATION_H, re.S).group(1)
 notification_names = [re.sub(r"//.*", "", line).strip().rstrip(",") for line in notification_body.split("\n")]
 notification_names = [name for name in notification_names if name]
-check(notification_names[-3:] == ["setHandCooldown", "startGameRefused", "possessionSkillBar"],
+check(notification_names[-4:] == ["setHandCooldown", "startGameRefused", "possessionSkillBar", "tutorialWindow"],
       "startGameRefused is appended last: " + repr(notification_names[-2:]))
 check('WIRE_SCHEMA_SUFFIX = " / wire-7";' in PACKET_H, "the wire suffix is wire-7 since the server texts are text references")
 check("void sendStartGameRefused(ODSocketClient* clientSocket, StartGameRefusal::Reason reason);" in SERVER_H,

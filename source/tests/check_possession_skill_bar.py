@@ -136,7 +136,7 @@ notification_h = read('source/network/ServerNotification.h')
 enum_body = notification_h[notification_h.index('enum class ServerNotificationType'):]
 enum_body = enum_body[:enum_body.index('};')]
 names = re.findall(r'^\s*([A-Za-z_]\w*)\s*,?\s*(?://.*)?$', enum_body, re.M)
-need(names[-2:] == ['startGameRefused', 'possessionSkillBar'], 'possessionSkillBar must be appended last: %s' % names[-2:])
+need(names[-3:] == ['startGameRefused', 'possessionSkillBar', 'tutorialWindow'], 'possessionSkillBar must be appended last: %s' % names[-3:])
 need('return "possessionSkillBar";' in read('source/network/ServerNotification.cpp'),
      'ServerNotification.cpp: the name of possessionSkillBar is missing')
 

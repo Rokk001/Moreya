@@ -167,10 +167,10 @@ script_header = read("source/gamemap/LevelScript.h")
 check("Action  shard " in script_header and "Heartstone shard brought home" in script_header,
       "the shard action and its recipe must be documented in LevelScript.h")
 
-# CS4, CS5: discovery in the first story level of the wing; bonus levels have no raid
+# CS4, CS5: discovery in the third story level of the wing (wing 1 plan A2, J6); bonus levels have no raid
 discover = body(campaign, "bool Campaign::discoverBonusLevel(")
-check("findFirstStoryLevelOfWingNoLock(wing) != mPlayedLevel" in discover,
-      "a bonus level is found only in the first story level of its wing")
+check("findStoryLevelOfWingNoLock(wing, STONE_LEVEL_ORDER) != mPlayedLevel" in discover,
+      "a bonus level is found only in the third story level of its wing")
 check("bool isPlayedLevelBonus() const;" in header and "Bonus levels have no raid." in header,
       "the raid hook for bonus levels must exist")
 
