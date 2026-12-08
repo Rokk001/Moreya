@@ -65,6 +65,10 @@ BROOM_FORWARD, BROOM_END_DROP, BROOM_MIN_REACH, BROOM_TIP_HEIGHT, BROOM_MIN_HAND
 CLIP_COUNTS = {'Ziv': 45, 'DwarfWorker': 53}
 # Length of the Clean clip per worker rig: Ziv's approved broom clip has 95 frames at 24 fps (2026-12-08)
 CLEAN_SECONDS = {'Ziv': 95 / 24.0, 'DwarfWorker': 119 / 30.0}
+# A rig with its own broom model (models/<rig>Broom.mesh, the model its Clean clip was animated with): the lowest broom
+# point stays within this band (x height) in every key of Clean. Counted once for Ziv's approved clip (2026-12-08):
+# 0.0286 to 0.0537, the twigs about 2 cm (Blender) below the lowest point of the feet
+OWN_BROOM_LOWEST = (-0.02, 0.06)
 fails = []
 converter = os.environ.get('OGRE_XML_CONVERTER', 'OgreXMLConverter')
 work = Path(tempfile.mkdtemp(prefix='cleaning_broom_'))
@@ -320,6 +324,36 @@ for rig in ('Ziv', 'DwarfWorker'):
     zs = [p[2] for p in positions(mesh_root)]
     height = max(zs) - min(zs)
     info = {'height': round(height, 4), 'keys': 0, 'on_floor': 0}
+    own_broom = convert(rig + 'Broom.mesh')
+    if own_broom is not None:
+        # The rig's own broom (the model its Clean clip was animated with) hangs on Weapon_R with the weapon mount
+        # (RenderManager::attachOwnCleaningBroom, getWeaponMount: -90 degrees about x): pose it at every key
+        own_points = positions(own_broom)
+        info['own_broom_triangles'] = triangles(own_broom)
+        if info['own_broom_triangles'] > 2500:
+            fail('%s: its own broom has %d triangles (at most 2500)' % (rig, info['own_broom_triangles']))
+        if sorted({s.get('material') for s in own_broom.iter('submesh')}) != ['CleaningBroom/Twigs']:
+            fail('%s: its own broom does not use the material CleaningBroom/Twigs' % rig)
+        mount = (math.cos(math.radians(-45.0)), math.sin(math.radians(-45.0)), 0.0, 0.0)
+        lows, floor_x = [], []
+        for t in skeleton.key_times('Clean'):
+            bone_position, bone_turn, bone_scale = skeleton.pose('Clean', t)['Weapon_R']
+            turn = qmul(bone_turn, mount)
+            placed = [add(bone_position, qrot(turn, (p[0] * bone_scale[0], p[1] * bone_scale[1], p[2] * bone_scale[2])))
+                      for p in own_points]
+            low = min(placed, key=lambda p: p[2])
+            lows.append(low[2] / height)
+            if low[2] <= 0.01 * height:
+                floor_x.append(low[0] / height)
+            info['keys'] += 1
+        info.update({'lowest_min': round(min(lows), 4), 'lowest_max': round(max(lows), 4), 'on_floor': len(floor_x),
+                     'floor_sweep': round(max(floor_x) - min(floor_x), 3) if floor_x else 0})
+        if min(lows) < OWN_BROOM_LOWEST[0]:
+            fail('%s: its own broom goes %.3f x height into the floor' % (rig, -min(lows)))
+        if max(lows) > OWN_BROOM_LOWEST[1]:
+            fail('%s: its own broom is lifted %.3f x height off the floor' % (rig, max(lows)))
+        rig_info[rig] = info
+        continue
     lows, floor_x, left_off, left_along, pick_scale = [], [], [], [], []
     right_off, right_along, end_under_head, hidden = [], [], [], 0
     for t in skeleton.key_times('Clean'):
@@ -379,6 +413,11 @@ for rig in ('Ziv', 'DwarfWorker'):
         if not floor_x or max(floor_x) - min(floor_x) < 0.30:
             fail('%s: on the floor the twigs travel sideways over %.3f x height (at least 0.30)' %
                  (rig, (max(floor_x) - min(floor_x)) if floor_x else 0.0))
+    if not info['keys']:
+        # The broom is hidden in every key: nothing else can be measured
+        fail('%s: the broom is hidden in all %d keys of Clean' % (rig, hidden))
+        rig_info[rig] = info
+        continue
     info.update({'left_off_max': round(max(left_off), 4), 'left_along': [round(min(left_along), 3), round(max(left_along), 3)],
                  'right_off_max': round(max(right_off), 4), 'right_along': [round(min(right_along), 3), round(max(right_along), 3)],
                  'end_under_head_min': round(min(end_under_head), 4), 'hidden_keys': hidden})
@@ -433,9 +472,16 @@ for token, what in (('createEntity(broomName, CLEANING_BROOM_MESH)', 'the broom 
                     ('createChildSceneNode(broomName + CLEANING_BROOM_NODE_SUFFIX)', 'a node of the creature for the broom'),
                     ('placeCleaningBroom(objectName, creature->getName());', 'the broom put into the hands'),
                     ('mSceneManager->getEntity(toolName)->setVisible(!sweeping);', 'the worker tool hidden'),
-                    ('removeCreatureCleaningBroom(creature);', 'the broom taken away after sweeping')):
+                    ('removeCreatureCleaningBroom(creature);', 'the broom taken away after sweeping'),
+                    ('attachOwnCleaningBroom(objectEntity, broomName)', 'the own broom model of the worker')):
     if token not in update:
         fail('wiring: updateCreatureCleaningBroom lacks ' + what)
+own = body(render, 'bool RenderManager::attachOwnCleaningBroom(')
+for token, what in (('getWeaponMount(skeleton, "R", ownBroomMesh, mount)', 'the weapon mount of the right hand'),
+                    ('attachObjectToBone(mount.mBoneName, broomEntity, mount.mRotation, mount.mOffset)',
+                     'the broom on the weapon bone')):
+    if token not in own:
+        fail('wiring: attachOwnCleaningBroom lacks ' + what)
 place = body(render, 'void RenderManager::placeCleaningBroom(')
 for token, what in (('getBone("RightHand")', 'the upper hand'), ('getBone("LeftHand")', 'the lower hand'),
                     ('CLEANING_BROOM_HEIGHT_SHARE * objectEntity->getMesh()->getBounds().getSize().z', 'the size')):
