@@ -4,11 +4,14 @@
 Every story level of the wing packages must have the Moreya gate at its fixed tile (the central tile of the only hero
 portal room, owned by the raid seat), a [Raid] section whose groups have the fixed sizes of the structure table, the
 named leader(s) of the structure table, members with a fixed skill template each, the attacked keeper as target, a
-treasury of that keeper (on Brackenford, Coldwell and Ravensledge: no keeper room besides the heart, the former room
-tiles claimable floor, a treasury buildable from the start that the raid plunders by room type), a main goal completed by "Cond raid defeated", exactly its fixed main goals and victory
-triggers, every victory requiring "Cond raid defeated" and the reached state of every main goal (RA9), and no more creatures or spawns for the keeper than the level had before the rebuild. Heartstone shards are
-found (brought home) in exactly Coldwell, Greywater and Saltmere; the stone to a bonus level is found in exactly the
-first story level of its wing. Bonus levels have no raid, no shard, no discovery and no kept minion.
+treasury of that keeper (on the wing 1 story levels MoldPit, DrownedLarder and RatWarren: no keeper room besides the
+heart, the former room tiles, if any, claimable floor, a treasury buildable from the start that the raid plunders by
+room type), a main goal completed by "Cond raid defeated", exactly its fixed main goals and victory triggers, every
+victory requiring "Cond raid defeated" and the reached state of every main goal (RA9), and no more creatures or spawns
+for the keeper than the level had before the rebuild (wing 1: the 4 Zivs of the start conditions and no spawn).
+Heartstone shards are found (brought home) in exactly DrownedLarder, Greywater and Saltmere; the stone to a bonus level
+is found in exactly one story level of its wing (level 3 RatWarren in wing 1, the first story level in wings 2 to 6).
+Bonus levels and the tutorial of wing 1 have no raid, no shard, no discovery and no kept minion.
 
 All expected values are fixed here from the plan's tables (structure table, guild table, table "Gate, path and
 phase-1 area per story map") and from the level files before the rebuild (keeper creatures and spawns, counted once on
@@ -35,11 +38,12 @@ FAILURES = []
 
 # Story levels in campaign order: (map, gate tile, raid group sizes, leader of each group (None: not fixed),
 # accepted names of the named leader of the last group). Wing 6 level 3: Sabine Rook leads the first raid.
-# Wing 1: the gates stand in the outer wall of the map (owner's decision of 2026-11-23, check_moreya_gate_wall.py).
+# Wing 1: the gates stand in the outer wall of the map (owner's decision of 2026-11-23, check_moreya_gate_wall.py); the
+# rows of the rebuilt wing 1 are counted once on feature/wing1-campaign-levels (a7ed454b).
 STORY = (
-    ("Brackenford", (53, 8), (5,), (None,), ("ElsaBrack",)),
-    ("Coldwell", (52, 27), (5,), (None,), ("HugoCole",)),
-    ("Ravensledge", (2, 33), (10,), (None,), ("RolfScarrow",)),
+    ("MoldPit", (20, 39), (5,), (None,), ("HinnerkHumpen",)),
+    ("DrownedLarder", (0, 22), (5,), (None,), ("GesineGruetze",)),
+    ("RatWarren", (23, 0), (10,), (None,), ("KalleKrummbogen",)),
     ("Tinmoor", (24, 12), (5, 5), (None, None), ("MerrinTay",)),
     ("Greywater", (38, 24), (5, 5), (None, None), ("CorwinGray",)),
     ("Highcairn", (62, 45), (10, 10), (None, None), ("HildeCairn",)),
@@ -58,9 +62,10 @@ STORY = (
     ("HollowmarkCitadel", (13, 43), (40, 40), (("SabineRook",), None), ("HighKingCastellan", "CastellanKing")),
 )
 
-# Bonus levels in campaign order with the first story level of their wing, whose hidden stone discovers them.
+# Bonus levels in campaign order with the story level of their wing whose hidden stone discovers them: level 3 in the
+# rebuilt wing 1 (wing 1 plan A2), the first story level in wings 2 to 6.
 BONUS = (
-    ("Mossgate", "Brackenford"),
+    ("ForgottenPit", "RatWarren"),
     ("CrowshotGallery", "Tinmoor"),
     ("SkittleCavern", "Lanternhill"),
     ("SwarmNight", "Cinderhollow"),
@@ -68,28 +73,32 @@ BONUS = (
     ("TwistingHalls", "VarnsCrossing"),
 )
 
+# The tutorial of the campaign (wing 1 package, Tutorial=1): no story level, no raid, no shard, no discovery.
+TUTORIALS = ("Tutorial",)
+
 # The levels that hide a Heartstone shard: level 2 of wings 1 to 3.
-SHARD_LEVELS = ("Coldwell", "Greywater", "Saltmere")
+SHARD_LEVELS = ("DrownedLarder", "Greywater", "Saltmere")
 
 # Keeper seat creatures in [Creatures] and creatures spawned or generated for the keeper seat by the level script,
-# counted once before the rebuild; the rebuild adds none (MAP7, no extra troops for the keeper).
+# counted once before the rebuild; the rebuild adds none (MAP7, no extra troops for the keeper). The rebuilt wing 1
+# starts with the 4 Zivs and spawns nothing for the keeper (wing 1 plan D1, counted on feature/wing1-campaign-levels).
 KEEPER_BEFORE = {
-    "Brackenford": (3, 3), "Coldwell": (3, 0), "Ravensledge": (3, 0), "Tinmoor": (3, 2), "Greywater": (3, 6),
+    "MoldPit": (4, 0), "DrownedLarder": (4, 0), "RatWarren": (4, 0), "Tinmoor": (3, 2), "Greywater": (3, 6),
     "Highcairn": (3, 3), "Lanternhill": (3, 6), "Saltmere": (3, 5), "HollinFen": (12, 2), "Cinderhollow": (7, 3),
     "Ashcombe": (9, 0), "Ironbridge": (9, 0), "Bellwick": (11, 3), "Goldspire": (4, 2), "Kingsfall": (5, 0),
     "VarnsCrossing": (5, 0), "Wraithwood": (6, 0), "HollowmarkCitadel": (5, 0),
 }
 
 # RA9: the main goals of each story level (the kept main goals of the table "Per-map goals after the rebuild" plus
-# the raid goal) and the triggers that may win it, counted once on feature/raid-campaign-r5 after the RA9 repair:
-# 18 levels, 75 main goals, 27 victory triggers. Every victory trigger must require "Cond raid defeated" and the
-# reached state of every main goal of its level.
+# the raid goal) and the triggers that may win it, counted once on feature/raid-campaign-r5 after the RA9 repair, the
+# rebuilt wing 1 (goals of the wing 1 plan G1-goals) on feature/wing1-campaign-levels: 18 levels, 71 main goals, 27
+# victory triggers. Every victory trigger must require "Cond raid defeated" and the reached state of every main goal of
+# its level.
 MAIN_GOALS = {
-    "Brackenford": (("brackenford-main-home", "brackenford-main-grove", "brackenford-main-ford", "brackenford-main-keep",
-                     "brackenford-main-raid"), ("mainVictory",)),
-    "Coldwell": (("coldwell-main-heart", "coldwell-main-plaza", "coldwell-main-gate", "coldwell-main-raid"), ("mainVictory",)),
-    "Ravensledge": (("ravensledge-main-heart", "ravensledge-main-shelf", "ravensledge-main-gate", "ravensledge-main-raid"),
-                    ("mainVictory",)),
+    "MoldPit": (("moldpit-main-rooms", "moldpit-main-raid"), ("victory",)),
+    "DrownedLarder": (("drownedlarder-main-library", "drownedlarder-main-research", "drownedlarder-main-healer",
+                       "drownedlarder-main-raid"), ("victory",)),
+    "RatWarren": (("ratwarren-main-hall", "ratwarren-main-training", "ratwarren-main-raid"), ("victory",)),
     "Tinmoor": (("tinmoor-main-heart", "tinmoor-main-seams", "tinmoor-main-posts", "tinmoor-main-raid"), ("mainVictory",)),
     "Greywater": (("greywater-main-heart", "greywater-main-gold", "greywater-main-siege", "greywater-main-raid"),
                   ("mainVictory",)),
@@ -127,15 +136,14 @@ TEMPLATES = frozenset((
     "Sparkcaller", "Witherer", "Pyromancer",
 ))
 
-# Wing 1 rooms plan WR9: on these story maps the keeper starts with no room besides the dungeon heart and builds every
-# treasury himself; the raid plunders the treasuries he built (MAP2). Fixed per map: the tiles of the keeper rooms
-# removed from the map, which are claimable floor now (dug, owned by no seat), counted once on feature/raid-campaign-r17
-# (TreasuryRaidRoute on all three maps, Prison1 on Ravensledge).
+# Wing 1 plan D1 (formerly wing 1 rooms plan WR9): on these story maps the keeper starts with no room besides the
+# dungeon heart and builds every treasury himself; the raid plunders the treasuries he built (MAP2). Fixed per map: the
+# tiles of the keeper rooms removed from the map, which are claimable floor now (dug, owned by no seat). The rebuilt
+# wing 1 maps were drawn new without such rooms, so no tile is left over (counted on feature/wing1-campaign-levels).
 BUILT_TREASURY_MAPS = {
-    "Brackenford": tuple((x, y) for x in range(10, 13) for y in range(31, 34)),
-    "Coldwell": tuple((x, y) for x in range(15, 18) for y in range(10, 13)),
-    "Ravensledge": tuple((x, y) for x in range(41, 44) for y in range(56, 59)) +
-    tuple((x, y) for x in range(43, 46) for y in range(52, 54)),
+    "MoldPit": (),
+    "DrownedLarder": (),
+    "RatWarren": (),
 }
 
 PORTAL_WAVE_ROOM = 10
@@ -407,15 +415,17 @@ def check_victory(name, text, human):
 
 def main():
     """Runs every item of the check and prints the result."""
-    # The wing packages: all 24 levels with the content repository, the 4 of wing 1 without it
+    # The wing packages: all 25 levels (the tutorial included) with the content repository, none without it
     campaign = campaign_packages.definition_text(ROOT)
     configured = re.findall(r"^File=campaign/(\w+)\.level\s*$", campaign, re.M)
     story_names = campaign_packages.checked_names(ROOT, [entry[0] for entry in STORY])
     bonus_names = campaign_packages.checked_names(ROOT, [entry[0] for entry in BONUS])
+    tutorial_names = campaign_packages.checked_names(ROOT, list(TUTORIALS))
     content_packages.unchecked("check_raid_maps", [entry[0] for entry in STORY + BONUS
-                                                   if entry[0] not in story_names + bonus_names])
-    check(sorted(configured) == sorted(story_names + bonus_names),
-          "the packages must list exactly the story and bonus levels of the structure table")
+                                                   if entry[0] not in story_names + bonus_names] +
+                               [name for name in TUTORIALS if name not in tutorial_names])
+    check(sorted(configured) == sorted(story_names + bonus_names + tutorial_names),
+          "the packages must list exactly the story and bonus levels of the structure table and the tutorial")
     discover_expected = {first: "campaign/%s.level" % bonus for bonus, first in BONUS}
 
     for name, gate, sizes, fixed_leaders, leader_names in STORY:
@@ -439,7 +449,7 @@ def main():
         check(spawned <= before[1], name + ": %d keeper creatures spawned by script, at most %d allowed"
               % (spawned, before[1]))
 
-    for name in story_names + bonus_names:
+    for name in story_names + bonus_names + tutorial_names:
         text = campaign_packages.read_level(ROOT, name).replace("\r\n", "\n")
         human = human_seat(text)
         all_triggers = triggers(text)
@@ -450,7 +460,7 @@ def main():
         if name in SHARD_LEVELS:
             check(len(shards) > 0, name + ": the Heartstone shard is missing (Action shard)")
         else:
-            check(not shards, name + ": only Coldwell, Greywater and Saltmere hide a Heartstone shard")
+            check(not shards, name + ": only DrownedLarder, Greywater and Saltmere hide a Heartstone shard")
         for trigger, conditions in shards:
             check(brought_home(conditions, human), name + ": the shard of trigger %s must be brought home" % trigger)
         targets = {target for _, _, target in discovers}
@@ -458,14 +468,15 @@ def main():
             check(targets == {discover_expected[name]}, name + ": the hidden stone must discover exactly "
                   + discover_expected[name] + ", found " + ", ".join(sorted(targets)))
         else:
-            check(not targets, name + ": only the first story level of a wing discovers a bonus level, found "
+            check(not targets, name + ": only the story level of the stone of a wing discovers a bonus level, found "
                   + ", ".join(sorted(targets)))
         for trigger, conditions, _ in discovers:
             check(brought_home(conditions, human), name + ": the stone of trigger %s must be brought home" % trigger)
         check(not any(fields[1:2] == ["keepminion"] for _, _, actions in all_triggers for fields in actions),
               name + ": nothing is carried to the next level (keepminion)")
 
-    for name in bonus_names:
+    # Bonus levels and the tutorial have no raid
+    for name in bonus_names + tutorial_names:
         text = campaign_packages.read_level(ROOT, name).replace("\r\n", "\n")
         check(section(text, "Raid") is None, name + ": a bonus level has no raid ([Raid] section)")
         groups = section(text, "CombatGroups")

@@ -14,8 +14,7 @@ with a [Raid] section that ships in this repository the check holds, with values
 - the three tiles in front of the gate room are dug floor (the only opening); the two front corners are rock or
   floor, never an earth wall that could be dug or claimed;
 - walking over floor, room and bridge tiles, the raid reaches the fixed route tile of the level from the gate (the
-  keeper's dungeon heart, or on Brackenford, whose heart lies behind earth the keeper digs, the old gate tile where the
-  former route began);
+  keeper's dungeon heart);
 - the game code keeps rock walls undiggable and unclaimable and the hero portal room unclaimable;
 - the passage behind the bars (material MoreyaGateDepth) is textured stone with a faint green glow, not flat black.
 
@@ -45,11 +44,13 @@ WITH_CONTENT = content_packages.has_content(ROOT)
 NOT_CHECKED = []
 
 # Level file, gate tile, rotation in degrees, open side of the gate (front direction) and the route tile the raid
-# must reach from the gate, fixed on fix/ingame-ui-findings for the owner's decision of 2026-11-23.
+# must reach from the gate, fixed on fix/ingame-ui-findings for the owner's decision of 2026-11-23; the wing 1 rows
+# (gate tile and rotation of the [Raid] section, route tile the centre of the keeper's dungeon heart) counted once on
+# feature/wing1-campaign-levels (a7ed454b) for the rebuilt wing 1.
 LEVELS = (
-    ("levels/campaign/wing1/Brackenford.level", (53, 8), 270, (-1, 0), (38, 12)),
-    ("levels/campaign/wing1/Coldwell.level", (52, 27), 270, (-1, 0), (10, 9)),
-    ("levels/campaign/wing1/Ravensledge.level", (2, 33), 90, (1, 0), (48, 56)),
+    ("levels/campaign/wing1/MoldPit.level", (20, 39), 0, (0, -1), (20, 20)),
+    ("levels/campaign/wing1/DrownedLarder.level", (0, 22), 90, (1, 0), (32, 22)),
+    ("levels/campaign/wing1/RatWarren.level", (23, 0), 180, (0, 1), (23, 40)),
     ("levels/skirmish/TestRaid.level", (33, 38), 0, (0, -1), (7, 7)),
 )
 

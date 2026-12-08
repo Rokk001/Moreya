@@ -84,8 +84,8 @@ Tiles that the level file does not list are treated like the game does: full dir
 (fullness 100), diggable but not walkable until dug. This applies to every rule above.
 
 Scope of the stricter wing 1 measurement (owner decision: wing 1 only for now). Only the
-levels of STRICT_LEVELS (the wing 1 levels Brackenford, Coldwell, Ravensledge and Mossgate)
-are measured with these parts:
+levels of STRICT_LEVELS (the wing 1 levels Tutorial, MoldPit, DrownedLarder, RatWarren and
+ForgottenPit) are measured with these parts:
 - rule 1 walk-tests the spawn of every trigger, not only the level start spawns;
 - shortest_dig_path, the rule 3 safe zone and the keeper's dig path of rule 4 pass water and
   lava by the movement of the creatures concerned;
@@ -131,11 +131,9 @@ SAFE_RADIUS = 20
 MAX_EXAMPLES = 5
 # Rule 4, portal start of the wing 1 levels (fixed, counted once on the levels):
 # level file -> (first tile of the portal the keeper claims, tiles to dig from the heart to it,
-# fighter classes the portal can bring). Brackenford: the portal lies next to the heart and is
-# reached without digging (wing 1 rooms plan WR5, counted on the level on feature/raid-campaign-r17; counted
-# again on fix/wing1-level1-no-river with water walked by the keeper's classes: all values unchanged).
-# Fighter sets counted again on feature/creature-roster, where every portal creature needs only its required room
-# (the rows and the rooms released per level are content).
+# fighter classes the portal can bring), counted once on the rebuilt wing 1 (feature/wing1-campaign-levels): the
+# Ghoul comes with the Hatchery, the Orc with the Tavern and the Cultist with the Library (wing 1 plan E1); every
+# portal creature needs only its required room (the rows and the rooms of each level are content).
 # The wing 1 levels are content: the rows lie in checks/campaign_opening.json of the content repository
 # (scripts/campaign_packages.py: content_data); without content there are no wing 1 levels to check.
 def load_wing1_portals():
@@ -152,8 +150,8 @@ def load_wing1_portals():
 WING1_PORTALS = load_wing1_portals()
 
 # Levels measured by the stricter wing 1 rules (see the docstring, "Scope"); every other level is
-# measured as before. Fixed: the four wing 1 levels.
-STRICT_LEVELS = ("Brackenford.level", "Coldwell.level", "Ravensledge.level", "Mossgate.level")
+# measured as before. Fixed: the five wing 1 levels of the rebuilt wing 1.
+STRICT_LEVELS = ("Tutorial.level", "MoldPit.level", "DrownedLarder.level", "RatWarren.level", "ForgottenPit.level")
 
 TILE_DIRT = 1
 TILE_GOLD = 2
@@ -1638,8 +1636,8 @@ def self_test():
                 if expected == "FAIL" and not any("enemy spawn" in r for r in reasons):
                     ok = False
         # the strict measurement is chosen by the file name: the wing 1 levels only
-        if not (is_strict_level(os.path.join("wing1", "Brackenford.level"))
-                and is_strict_level("Mossgate.level")
+        if not (is_strict_level(os.path.join("wing1", "MoldPit.level"))
+                and is_strict_level("ForgottenPit.level")
                 and not is_strict_level(os.path.join("wing3", "CrowshotGallery.level"))
                 and not is_strict_level("safe_water.level")):
             print("FAIL strict level selection")
