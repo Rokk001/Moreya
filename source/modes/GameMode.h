@@ -57,6 +57,8 @@ class MenuModeLoad;
 class SocialWindow;
 class WorkersWindow;
 class GroupsWindow;
+class TutorialWindow;
+struct LevelScriptTutorialState;
 class ODPacket;
 
 enum class SpellType;
@@ -463,6 +465,10 @@ class GameMode final : public GameEditorModeBase, public InputCommand
     //! one slot per skill key in key order. The bar shows it while the possession view is open.
     void setPossessionSkillBar(const std::vector<PossessionBarRules::Slot>& slots);
 
+    //! \brief Called on client side with the tutorial window the server sent (tutorialWindow): a step or hint of a
+    //! campaign level, its glowing HUD button and its arrow.
+    void setTutorialWindow(const LevelScriptTutorialState& state);
+
 protected:
     //! \brief Leaves the game: starts the level again when that was asked, to the desktop, to the campaign menu while a campaign level is played, otherwise to the main menu
     bool onClickYesQuitMenu(const CEGUI::EventArgs& /*arg*/);
@@ -516,6 +522,18 @@ private:
     std::unique_ptr<WorkersWindow> mWorkersWindow;
     //! The group window of the keeper (key U and the HUD button)
     std::unique_ptr<GroupsWindow> mGroupsWindow;
+    //! \brief The tutorial window of a campaign level (steps of the tutorial, hints of the later levels)
+    std::unique_ptr<TutorialWindow> mTutorialWindow;
+    //! \brief The inputs of the keeper already reported for the tutorial (camera:moved, menu:build, ...): each kind is
+    //! sent to the server once per game
+    std::set<std::string> mTutorialInputsSent;
+
+    //! \brief Reports an input of the keeper that the tutorial and the hints wait for, once per kind and game.
+    void reportTutorialInput(const std::string& inputEvent);
+    //! \brief The "Continue" button of the tutorial window: reports the step number or the hint id to the server.
+    void onTutorialContinue(const std::string& stepOrHint);
+    //! \brief The skip button of the tutorial window: the tutorial counts as done and the campaign table opens.
+    void onTutorialSkip();
     std::vector<CEGUI::Window*> mHeldCreatureIcons;
     //! \brief The crossed-out hand over the hovered creature while the hand cooldown runs (K5), created on first use.
     CEGUI::Window* mHandCooldownIcon = nullptr;

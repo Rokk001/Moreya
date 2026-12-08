@@ -3,9 +3,11 @@
 #include "entities/Creature.h"
 #include "entities/GameEntityType.h"
 #include "entities/Tile.h"
+#include "game/Campaign.h"
 #include "game/ItemDrops.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "network/ODPacket.h"
 #include "render/RenderManager.h"
 #include "rooms/Room.h"
@@ -20,6 +22,8 @@
 
 namespace
 {
+//! The prefix of a level bag nobody took yet in a saved game
+const std::string LEVEL_BAG_TOKEN = "LevelBag";
 // Meshes of the ghost room goods. The research book keeps the look of today's Grimoire and the level crystal is today's
 // soul crystal.
 const std::string ECTOPLASM_MESH = "Ectoplasm";
@@ -71,7 +75,7 @@ bool ItemBagEntity::isWantedByUseRoom(Creature& carrier)
 //! \brief Creates a crystal or ghost good mesh, or the common two-material bag for the owned instance.
 ItemBagEntity::ItemBagEntity(GameMap* map, std::unique_ptr<ItemInstance> item) :
     RenderedMovableEntity(map, "ItemBag_", "ItemBag", 0.0f, false),
-    mItem(std::move(item)), mIdleTurns(0), mResearchBookShelved(false)
+    mItem(std::move(item)), mIdleTurns(0), mResearchBookShelved(false), mLevelBag(false)
 {
     if(mItem.get() != nullptr)
     {
@@ -81,7 +85,8 @@ ItemBagEntity::ItemBagEntity(GameMap* map, std::unique_ptr<ItemInstance> item) :
 }
 
 //! \brief Creates an empty bag for a complete saved or network record.
-ItemBagEntity::ItemBagEntity(GameMap* map) : RenderedMovableEntity(map), mIdleTurns(0), mResearchBookShelved(false) {}
+ItemBagEntity::ItemBagEntity(GameMap* map) : RenderedMovableEntity(map), mIdleTurns(0), mResearchBookShelved(false),
+    mLevelBag(false) {}
 
 //! \brief Releases the bag; its item goes with it.
 ItemBagEntity::~ItemBagEntity()
@@ -165,10 +170,13 @@ EntityCarryType ItemBagEntity::getEntityCarryType(Creature* carrier)
     return EntityCarryType::itemBag;
 }
 
-//! \brief Clears shelf delivery and removes ground occupancy while a worker carries this bag.
+//! \brief Clears shelf delivery and removes ground occupancy while a worker carries this bag; a bag of the level file
+//! counts as found by the worker's keeper.
 void ItemBagEntity::notifyEntityCarryOn(Creature* carrier)
 {
     mResearchBookShelved = false;
+    if(carrier != nullptr)
+        notifyTakenBy(carrier->getSeat());
     removeEntityFromPositionTile();
 }
 //! \brief Releases a floor bag; the library separately confirms successful shelf delivery.
@@ -195,16 +203,20 @@ ItemBagEntity* ItemBagEntity::loadFromPacket(GameMap* map, ODPacket& packet)
     return bag;
 }
 
-//! \brief Writes placement and an optional shelf-delivery prefix before the contained instance.
+//! \brief Writes placement, the mark of a level bag nobody took yet (saved games), an optional shelf-delivery prefix
+//! and the contained instance.
 void ItemBagEntity::exportToStream(std::ostream& stream) const
 {
     RenderedMovableEntity::exportToStream(stream);
+    if(isLevelBag() && getGameMap()->isServerGameMap() && !getGameMap()->isInEditorMode())
+        stream << LEVEL_BAG_TOKEN << " ";
     if(mResearchBookShelved)
         stream << "ShelvedResearchBook ";
     mItem->exportToStream(stream);
 }
 
-//! \brief Reads delivery state and an instance; legacy unmarked books remain recoverable floor goods.
+//! \brief Reads delivery state and an instance; legacy unmarked books remain recoverable floor goods. RandomCommon of a
+//! campaign level is rolled for the keeper creature types of the level; every bag of a level file is a level bag.
 bool ItemBagEntity::importFromStream(std::istream& stream)
 {
     if(!RenderedMovableEntity::importFromStream(stream))
@@ -212,12 +224,27 @@ bool ItemBagEntity::importFromStream(std::istream& stream)
     std::string id;
     if(!(stream >> id))
         return false;
+    // A saved game marks a level bag nobody took yet; in a level file every bag is one
+    if(id == LEVEL_BAG_TOKEN)
+    {
+        mLevelBag = true;
+        if(!(stream >> id))
+            return false;
+    }
+    else if(!getGameMap()->isInEditorMode() && (getGameMap()->getSavedTurnNumber() == 0))
+        mLevelBag = true;
     mResearchBookShelved = id == "ShelvedResearchBook";
     if(mResearchBookShelved && !(stream >> id))
         return false;
     const bool randomBag = id == "RandomEpic" || id == "RandomRare" || id == "RandomCommon";
+    // A loot bag of a campaign level (RandomCommon) holds a Common weapon or armour piece for a keeper creature type
+    // of the level, rolled again at every start of the level; skirmish and multiplayer maps keep their rule
+    const bool campaignLootBag = (id == "RandomCommon") && !getGameMap()->isInEditorMode() &&
+        getGameMap()->isServerGameMap() && Campaign::getSingleton().isActive();
+    if(campaignLootBag)
+        mItem = getGameMap()->rollLevelLootItem();
     // A random item bag of a map holds one of the three ghost products instead of its item with GhostProductBoxChance
-    if(randomBag && !getGameMap()->isInEditorMode() &&
+    else if(randomBag && !getGameMap()->isInEditorMode() &&
         Random::Double(0.0, 1.0) < ConfigManager::getSingleton().getRoomConfigDouble("GhostProductBoxChance"))
         mItem = ItemDrops::randomGhostProduct(Random::Double(0.0, 1.0));
     else if(id == "RandomEpic") mItem = getGameMap()->rollItem(Quality::epic);
@@ -265,4 +292,13 @@ void ItemBagEntity::createMeshLocal(NodeType type)
     RenderedMovableEntity::createMeshLocal(type);
     if(!getIsOnServerMap() && mItem.get() != nullptr && getSpecialMesh(*mItem).empty())
         RenderManager::getSingleton().rrRefreshItemBag(this);
+}
+
+//! \brief Hands the name of a bag of the level file to the level script once, then it is an ordinary bag.
+void ItemBagEntity::notifyTakenBy(const Seat* seat)
+{
+    if(!isLevelBag() || (seat == nullptr) || !getGameMap()->isServerGameMap() || getGameMap()->isInEditorMode())
+        return;
+    getGameMap()->getLevelScript().observeBagFound(seat->getId(), getName());
+    mLevelBag = false;
 }

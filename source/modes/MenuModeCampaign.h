@@ -66,6 +66,8 @@ public:
 private:
     //! \brief Debriefing text of the level that was played last (empty if none)
     std::string mResultText;
+    //! \brief The narrator recording of the end text shown in mResultText (CampaignVoice), empty for none
+    std::string mResultVoice;
     //! The map of Moreya: wings, caves, guilds and panels
     CampaignWorld mWorld;
     bool mWorldLoaded;
@@ -151,6 +153,13 @@ private:
     void showBriefing(size_t level);
     //! \brief Shows the last level result fitted to its text without a preview or goal list.
     void showDebriefing();
+    //! \brief Puts the buttons of the tutorial on the campaign table while it is neither won nor skipped: one opens
+    //! its story window (as a click on its cave), one skips it.
+    void fillTutorialButtons();
+    //! \brief The tutorial button of the campaign table: opens the story window of the tutorial.
+    bool tutorialButtonPressed(const CEGUI::EventArgs& e);
+    //! \brief The skip button of the campaign table: the tutorial counts as completed and the map is drawn again.
+    bool skipTutorialPressed(const CEGUI::EventArgs& e);
     //! \brief Fits a visible debriefing to rendered text and existing margins, limited to the screen.
     void fitDebriefingPanel();
     //! \brief Shows or hides the preview and registers scaled panel and text areas.

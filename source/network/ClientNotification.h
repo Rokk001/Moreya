@@ -149,7 +149,11 @@ enum class ClientNotificationType
     //! then setMode: bool manual; moveMember: std::string creature, uint32_t groupId (0 = out of its group);
     //! createGroup: nothing; removeGroup: uint32_t groupId; setLeader: uint32_t groupId, std::string creature. The
     //! groups come back with the next seat update.
-    askCombatGroupEdit
+    askCombatGroupEdit,
+    //! \brief An input of the keeper that the tutorial and the campaign hints wait for: + string event (camera:moved,
+    //! camera:zoomed, camera:turned, menu:<name> or continue:<step>, see LevelScript::isPlayerInputEvent). The server
+    //! counts it for the level script under the tag of the keeper's seat.
+    askTutorialInput
 };
 
 //! \brief What an askCombatGroupEdit message asks the server to do with the groups of the keeper's seat.

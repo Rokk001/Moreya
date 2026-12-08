@@ -1558,6 +1558,8 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
 
             packet << gameMap->getTileSetName();
             packet << gameMap->isSandbox();
+            // The research level cap of a campaign level, so the research tree of the client shows the same maximum
+            packet << gameMap->getResearchLevelCap();
 
             int32_t nb;
             // Seats
@@ -2942,6 +2944,22 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                clientSocket->getPlayer()->getSeat() == nullptr)
                 break;
             gameMap->getRaid().openGateEarly(clientSocket->getPlayer()->getSeat()->getId());
+            break;
+        }
+
+        case ClientNotificationType::askTutorialInput:
+        {
+            // An input of the keeper for the tutorial and the campaign hints: only the known inputs of the own seat count
+            std::string inputEvent;
+            if(mServerState != ServerState::StateGame || clientSocket->getPlayer() == nullptr ||
+               clientSocket->getPlayer()->getSeat() == nullptr || !(packetReceived >> inputEvent))
+                break;
+            if(!LevelScript::isPlayerInputEvent(inputEvent))
+            {
+                OD_LOG_WRN("Ignored askTutorialInput with the unknown input " + inputEvent);
+                break;
+            }
+            gameMap->getLevelScript().recordSeatEvent(clientSocket->getPlayer()->getSeat()->getId(), inputEvent);
             break;
         }
 

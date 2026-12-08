@@ -67,6 +67,8 @@
 #include "render/SocialWindow.h"
 #include "render/WorkersWindow.h"
 #include "render/GroupsWindow.h"
+#include "render/TutorialWindow.h"
+#include "gamemap/LevelScript.h"
 #include "render/TextRenderer.h"
 #include "social/PostLog.h"
 #include "social/CreatureProfile.h"
@@ -576,6 +578,7 @@ const float SKILL_BADGE_WIDTH_PADDING = 8.0f;
 //! \brief Connects game controls, including the scroll button for the existing objectives window.
 //! \brief Connects game controls, objectives scrolling and stored specials excluding item boxes.
 //! \brief Connects the button of the raid countdown that opens the Moreya gate early.
+//! \brief Creates the tutorial window of a campaign level.
 GameMode::GameMode(ModeManager *modeManager):
     GameEditorModeBase(modeManager, ModeManager::GAME, modeManager->getGui().getGuiSheet(Gui::guiSheet::inGameMenu)),
     mDigSetBool(false),
@@ -975,6 +978,11 @@ GameMode::GameMode(ModeManager *modeManager):
     mWorkersWindow.reset(new WorkersWindow(mRootWindow, *mGameMap));
     // Group window: groups, members, unassigned fighters, automatic or manual mode and the manual editing
     mGroupsWindow.reset(new GroupsWindow(mRootWindow, *mGameMap));
+    // Tutorial window of a campaign level: the server sends its steps and hints, the buttons report back
+    std::function<void(const std::string&)> tutorialContinue = std::bind(&GameMode::onTutorialContinue, this,
+        std::placeholders::_1);
+    std::function<void()> tutorialSkip = std::bind(&GameMode::onTutorialSkip, this);
+    mTutorialWindow.reset(new TutorialWindow(mRootWindow, tutorialContinue, tutorialSkip));
 
     addEventConnection(mRootWindow->getChild("RoomManagerWindow/Pages/AlchemyPage/ModeButton")->subscribeEvent(
         CEGUI::PushButton::EventClicked, CEGUI::Event::Subscriber(&GameMode::cycleLabMode, this)));
@@ -985,7 +993,8 @@ GameMode::GameMode(ModeManager *modeManager):
     // The filters, the creature list, the arrows and the navigation bar of the book are connected by the book itself
 }
 
-//! \brief Ends the possession view, then releases the windows, pictures and states that belong to this game.
+//! \brief Ends the possession view, then releases the windows (the tutorial window included), pictures and states that
+//! belong to this game.
 GameMode::~GameMode()
 {
     Translation::removeListener(mLanguageListener);
@@ -1017,6 +1026,7 @@ GameMode::~GameMode()
         CEGUI::WindowManager::getSingleton().destroyWindow(mHandCooldownIcon);
     if(mSelectionSizeLabel != nullptr)
         CEGUI::WindowManager::getSingleton().destroyWindow(mSelectionSizeLabel);
+    mTutorialWindow.reset();
     // Remove tile listeners before the base destructor clears the game map.
     mFullMap.reset();
     CEGUI::ToggleButton* checkBox =
@@ -1221,7 +1231,8 @@ bool GameMode::findDigEdgePlaceFromMouse(const OIS::MouseEvent& arg, int& x, int
     return true;
 }
 
-//! \brief Updates pointer targeting and selection as the mouse moves.
+//! \brief Updates pointer targeting and selection as the mouse moves; zooming and turning the camera with the mouse
+//! is reported to the tutorial.
 bool GameMode::mouseMoved(const OIS::MouseEvent &arg)
 {
     resetIdleHand();
@@ -1262,12 +1273,25 @@ bool GameMode::mouseMoved(const OIS::MouseEvent &arg)
         CEGUI::System::getSingleton().getDefaultGUIContext().getWindowContainingMouse()))
     {
         CameraManager* camera = ODFrameListener::getSingleton().getCameraManager();
+        const bool mouseMoved = (mouseDelta.x != 0) || (mouseDelta.y != 0);
         if(getKeyboard()->isKeyDown(OIS::KC_X))
+        {
             camera->orbitBy(mouseDelta.x * MOUSE_ORBIT_DEGREES_PER_PIXEL, 0.0f);
+            if(mouseMoved)
+                reportTutorialInput("camera:turned");
+        }
         else if(getKeyboard()->isKeyDown(OIS::KC_Z))
+        {
             camera->zoomBy(-mouseDelta.y * MOUSE_ZOOM_PER_PIXEL);
+            if(mouseMoved)
+                reportTutorialInput("camera:zoomed");
+        }
         else if(inputManager.mMMouseDown)
+        {
             camera->orbitBy(mouseDelta.x * MOUSE_ORBIT_DEGREES_PER_PIXEL, mouseDelta.y * MOUSE_ORBIT_DEGREES_PER_PIXEL);
+            if(mouseMoved)
+                reportTutorialInput("camera:turned");
+        }
     }
 
     // If we have a room/trap/spell selected, show it
@@ -1325,6 +1349,7 @@ bool GameMode::mouseMoved(const OIS::MouseEvent &arg)
     return true;
 }
 
+//! \brief Zooms the camera (or turns the hand with Ctrl) by the wheel notches; a zoom is reported to the tutorial.
 void GameMode::handleMouseWheel(const MouseWheelEvent &arg)
 {
     if(isMouseWheelOnCEGUIWindow())
@@ -1352,6 +1377,7 @@ void GameMode::handleMouseWheel(const MouseWheelEvent &arg)
         else
         {
             frameListener.getCameraManager()->zoomStep(wheelNotches > 0.0f ? -wheelStepCount : wheelStepCount);
+            reportTutorialInput("camera:zoomed");
         }
     }
     else if (arg.delta < 0)
@@ -1363,6 +1389,7 @@ void GameMode::handleMouseWheel(const MouseWheelEvent &arg)
         else
         {
             frameListener.getCameraManager()->zoomStep(wheelNotches > 0.0f ? -wheelStepCount : wheelStepCount);
+            reportTutorialInput("camera:zoomed");
         }
     }
 }
@@ -2204,12 +2231,16 @@ bool GameMode::keyPressedChat(const OIS::KeyEvent &arg)
     return true;
 }
 
+//! \brief Opens or closes the build panel of the HUD; opening it is reported to the tutorial.
 bool GameMode::toggleControlPanel(const CEGUI::EventArgs&)
 {
     CEGUI::Window* tabs = mRootWindow->getChild(Gui::MAIN_TABCONTROL);
     CEGUI::Window* content = tabs->getChild("__auto_TabPane__");
     content->setVisible(!content->isVisible());
     tabs->setMousePassThroughEnabled(!content->isVisible());
+    // The tutorial waits for the keeper to open the build panel
+    if(content->isVisible())
+        reportTutorialInput("menu:build");
     return true;
 }
 
@@ -2369,7 +2400,8 @@ void GameMode::handleHotkeys(OIS::KeyCode keycode)
     }
 }
 
-//! \brief Updates camera controls while suppressing movement behind the load browser.
+//! \brief Updates camera controls while suppressing movement behind the load browser; moving, zooming and turning
+//! the camera with the keys or the screen edge is reported to the tutorial.
 void GameMode::updateCameraControls(float elapsed)
 {
     CameraManager* camera = ODFrameListener::getSingleton().getCameraManager();
@@ -2412,6 +2444,13 @@ void GameMode::updateCameraControls(float elapsed)
         }
     }
     camera->setControls(Ogre::Vector2(input.x, input.y), input.zoom, input.swivel, input.fast);
+    // The tutorial waits for the keeper to move, zoom and turn the camera
+    if((input.x != 0.0f) || (input.y != 0.0f))
+        reportTutorialInput("camera:moved");
+    if(input.zoom != 0.0f)
+        reportTutorialInput("camera:zoomed");
+    if(input.swivel != 0.0f)
+        reportTutorialInput("camera:turned");
 }
 
 bool GameMode::toggleMap(const CEGUI::EventArgs&)
@@ -2681,7 +2720,7 @@ void GameMode::updateCreatureIndicatorAlt(OIS::KeyCode key, bool pressed)
 //! \brief Refreshes frame controls and the availability of room-specific panels, and the countdown of the raid, and
 //! sets the item names of the merchant and laboratory tooltips again after a language change. The last seconds of a
 //! time limit tick, and a horn warns shortly before a hero wave; the heartbeat of a possession follows the creature and
-//! the creatures near the listener make their footsteps.
+//! the creatures near the listener make their footsteps. The tutorial window moves its glow and arrow.
 void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
 {
     updatePossessionSound(mGameMap, mPossessionViewActive, mPossessionViewCreatureName);
@@ -2747,6 +2786,11 @@ void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
     mSocialWindow->update(evt.timeSinceLastFrame);
     mWorkersWindow->update();
     mGroupsWindow->update();
+    Ogre::Viewport* tutorialViewport = RenderManager::getSingleton().getViewport();
+    const CEGUI::Sizef tutorialScreen = CEGUI::System::getSingleton().getDefaultGUIContext().getSurfaceSize();
+    mTutorialWindow->update(evt.timeSinceLastFrame,
+        (tutorialViewport != nullptr) ? tutorialViewport->getCamera() : nullptr, tutorialScreen.d_width,
+        tutorialScreen.d_height);
 
     HeartHealthRing::BadgeState& heartBadge = ODClient::getSingleton().getHeartBadge();
     heartBadge.update(evt.timeSinceLastFrame);
@@ -2969,6 +3013,40 @@ bool GameMode::onClickYesQuitMenu(const CEGUI::EventArgs& /*arg*/)
     else
         mModeManager->requestMode(AbstractModeManager::MENU_MAIN);
     return true;
+}
+
+//! \brief Hands the tutorial window the state the server sent.
+void GameMode::setTutorialWindow(const LevelScriptTutorialState& state)
+{
+    mTutorialWindow->setState(state);
+}
+
+//! \brief Sends an input kind once per game; the server counts it for the level script of the keeper's seat.
+void GameMode::reportTutorialInput(const std::string& inputEvent)
+{
+    if(!isConnected() || !mTutorialInputsSent.insert(inputEvent).second)
+        return;
+    ODClient::getSingleton().sendTutorialInput(inputEvent);
+}
+
+//! \brief Reports the pressed "Continue" button (every press counts, so it is not limited to once per game).
+void GameMode::onTutorialContinue(const std::string& stepOrHint)
+{
+    if(isConnected())
+        ODClient::getSingleton().sendTutorialInput("continue:" + stepOrHint);
+}
+
+//! \brief Skipping counts as completing the tutorial (Campaign::skipTutorial); the campaign table opens without a
+//! message about the left level, and the first story level can be started at once.
+void GameMode::onTutorialSkip()
+{
+    Campaign& campaign = Campaign::getSingleton();
+    if(!campaign.isActive() || (campaign.getPlayedLevel() != campaign.findTutorialLevel()))
+        return;
+    campaign.skipTutorial();
+    campaign.clearPlayedLevel();
+    mTutorialWindow->close();
+    mModeManager->requestMode(AbstractModeManager::MENU_CAMPAIGN);
 }
 
 //! \brief Runs the quit dialog's Yes handler, so the test run takes the player's own way out of the game.
@@ -3586,6 +3664,7 @@ void GameMode::syncPlayerSettings()
     mSettings.syncKoCreaturesSetting();
 }
 
+//! \brief Opens the research tree on its Rooms tab; opening it is reported to the tutorial.
 bool GameMode::showSkillWindow(const CEGUI::EventArgs&)
 {
     while(closeTopWindow())
@@ -3598,6 +3677,8 @@ bool GameMode::showSkillWindow(const CEGUI::EventArgs&)
     static_cast<CEGUI::TabControl*>(mRootWindow->getChild("SkillTreeWindow/Skills/SkillTabs"))->setSelectedTab("Rooms");
     mRootWindow->getChild("SkillTreeWindow")->show();
     mRootWindow->getChild("SkillTreeWindow")->moveToFront();
+    // A hint may wait for the keeper to open the research tree
+    reportTutorialInput("menu:research");
     return true;
 }
 
@@ -4710,6 +4791,7 @@ void GameMode::setHelpWindowText()
 //! question mark; traps and doors stay hidden while the keeper has no built Workshop. Skirmish and multiplayer keep
 //! the navigation and tree of before.
 //! The skill of a room whose room package is missing is shown not allowed and its build button stays hidden.
+//! An entry at the research level cap of the level shows its maximum.
 void GameMode::refreshSkillButtonState(const std::string& skillButtonName, const std::string& castButtonName,
         const std::string& skillProgressBarName, SkillType resType)
 {
@@ -4913,7 +4995,7 @@ void GameMode::refreshSkillButtonState(const std::string& skillButtonName, const
         description += "\n" + Translation::tr("mode.game.research.not_allowed");
     else if(isLockedByLibrary)
         description += "\n" + Translation::tr("mode.game.research.library_lost");
-    else if(level >= 3)
+    else if(level >= localPlayerSeat->getResearchLevelMax())
     {
         researchValues["description"] = SkillManager::getResearchDescription(resType, level);
         description += "\n" + Translation::tr("mode.game.research.maximum", researchValues);
@@ -4967,7 +5049,7 @@ void GameMode::refreshSkillButtonState(const std::string& skillButtonName, const
         description += "\n" + Translation::tr("mode.game.research.none");
     // Levels 2 and 3 of an entry wait until enough entries of its tab have level 1
     const std::vector<std::pair<SkillType, int> > nothingQueued;
-    const bool isTabLocked = (level >= 1) && (level < 3) && isAllowed &&
+    const bool isTabLocked = (level >= 1) && (level < localPlayerSeat->getResearchLevelMax()) && isAllowed &&
         !localPlayerSeat->canResearchLevel(resType, static_cast<int>(level) + 1, nothingQueued);
     if(isTabLocked)
     {
@@ -6781,12 +6863,13 @@ void GameMode::dropInvalidPendingSkills()
     mSkillPending = validSkills;
 }
 
+//! \brief Queues or unqueues a research entry; an entry at the research level cap of the level cannot be queued.
 bool GameMode::skillButtonTreeClicked(SkillType type)
 {
     // Fully upgraded or map-disabled skills cannot be queued.
     Seat* seat = mGameMap->getLocalPlayer()->getSeat();
     const std::vector<SkillType>& skillDone = seat->getSkillDone();
-    if(seat->getSkillLevel(type) >= 3)
+    if(seat->getSkillLevel(type) >= seat->getResearchLevelMax())
         return false;
     const std::vector<SkillType>& skillNotAllowed = seat->getSkillNotAllowed();
     if(std::find(skillNotAllowed.begin(), skillNotAllowed.end(), type) != skillNotAllowed.end())

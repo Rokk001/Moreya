@@ -63,10 +63,11 @@ struct CampaignGuild
 //! level scripts use; the level file itself lies in the folder of the wing package (mPath).
 struct CampaignLevel
 {
-    //! \brief Creates a story level (no bonus level) of no wing that hides no Heartstone shard, offers no Summon
-    //! champion and unlocks no item
+    //! \brief Creates a story level (no bonus level, no tutorial) of no wing that hides no Heartstone shard, offers no
+    //! Summon champion and unlocks no item
     CampaignLevel():
         mBonus(false),
+        mTutorial(false),
         mShard(false),
         mChampion(false),
         mWing(0)
@@ -81,8 +82,11 @@ struct CampaignLevel
     //! else relative to gui/campaign; empty means text only.
     std::string mPreview;
     //! A bonus (secret) level does not block the story levels. It is found by the hidden stone in the
-    //! first story level of its wing, and its first completion unlocks items for the merchant.
+    //! third story level of its wing, and its first completion unlocks items for the merchant.
     bool mBonus;
+    //! The tutorial of the campaign (Tutorial=1): played before the first story level of wing 1, it is no story level
+    //! of its wing (no cave order, no stone, no raid) but has to be completed or skipped before the story levels.
+    bool mTutorial;
     //! True for a story level that hides a shard of the Heartstone. Bonus levels never carry one.
     bool mShard;
     //! True if the level offers Summon champion once every Heartstone shard was found
@@ -165,6 +169,8 @@ struct CampaignSave
 //!   Preview=previews/wing1-level1.png (optional) briefing image relative to the package folder, else gui/campaign.
 //!   Wing=1 the wing of Moreya the level belongs to (bonus levels too).
 //!   Bonus=1 (optional) marks a bonus level.
+//!   Tutorial=1 (optional) marks the tutorial: it comes before the first story level, has no raid, shard or stone,
+//!   is not counted as a story level of its wing and can be skipped (skipping counts as completed).
 //!   Shard=1 (optional) the story level hides a shard of the Heartstone.
 //!   Champion=1 (optional) the level offers Summon champion once every shard was found.
 //!   Unlock=Epic Rare Common (optional, bonus levels) the qualities of the items its first
@@ -175,7 +181,7 @@ struct CampaignSave
 //! The keys of the former world map campaign (Province, Branch, Heartstone) and the former per-level Difficulty
 //! key are ignored; the only difficulty is the one chosen for the whole campaign.
 //!
-//! A bonus level is hidden until the level script of the first story level of its wing
+//! A bonus level is hidden until the level script of the third story level of its wing (the tutorial not counted)
 //! finds it (action "discover", the level file name as argument). It is not needed to
 //! finish the campaign. Its first completion unlocks one item per Unlock quality,
 //! drawn from config/items.cfg; a replay unlocks nothing more. Every unlocked item is put
@@ -226,8 +232,18 @@ public:
     //! \brief True if a wing of 1 to NUM_WINGS has no package (read with importPackages)
     bool hasMissingWings() const;
     //! \brief Index of the level on a cave of the campaign map: the bonus level of the wing, or its story level with that
-    //! order (0 for the first). The number of levels if there is none, e.g. while the wing's package is missing.
+    //! order (0 for the first; the tutorial is not counted). The number of levels if there is none, e.g. while the
+    //! wing's package is missing.
     size_t findLevelInWing(uint32_t wing, bool bonus, size_t order) const;
+    //! \brief Index of the tutorial (Tutorial=1), or the number of levels if the campaign has none.
+    size_t findTutorialLevel() const;
+    //! \brief The player skips the tutorial (from the campaign table or the tutorial window): it counts as completed
+    //! and the progress is saved, so the first story level can be started at once. Returns false when there is no
+    //! tutorial or it was completed already.
+    bool skipTutorial();
+    //! The order of the story level of a wing that hides the stone of the wing's bonus level: the third story level
+    //! (the tutorial not counted)
+    static const size_t STONE_LEVEL_ORDER = 2;
     //! \brief Reads the saved progress. Unknown level files are ignored; a file without a Version line keeps
     //! only its difficulty.
     bool importProgress(std::istream& is);
@@ -260,7 +276,7 @@ public:
     //! \brief True if every story level was won and no wing is missing
     bool isFinished() const;
     //! \brief A level script found the bonus level with that file name. Only
-    //! counts while the first story level of the bonus level's wing is played (any campaign level
+    //! counts while the third story level of the bonus level's wing is played (any campaign level
     //! for a bonus level without a wing). Returns true if it is newly discovered (progress is saved).
     bool discoverBonusLevel(const std::string& file);
     //! \brief True if the bonus level was found by a level script
@@ -397,8 +413,9 @@ private:
     size_t findSavedLevelNoLock(const CampaignSave& saved, const std::string& saveFilename) const;
     //! \brief Index of the level with that file, or the number of levels. The mutex is held by the caller.
     size_t findLevelByFileNoLock(const std::string& file) const;
-    //! \brief Index of the first story level of the wing, or the number of levels. The mutex is held by the caller.
-    size_t findFirstStoryLevelOfWingNoLock(uint32_t wing) const;
+    //! \brief Index of the story level of the wing with that order (the tutorial not counted), or the number of levels.
+    //! The mutex is held by the caller.
+    size_t findStoryLevelOfWingNoLock(uint32_t wing, size_t order) const;
     //! \brief Number of found shards. The mutex is held by the caller.
     size_t getHeartstonePiecesNoLock() const;
     //! \brief Number of shard levels. The mutex is held by the caller.

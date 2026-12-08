@@ -829,6 +829,16 @@ bool SkillManager::isRoomAvailable(RoomType type, const Seat* seat)
     return seat->isSkillDone(resType);
 }
 
+//! \brief Looks the room type up in the room family of the research entries.
+SkillType SkillManager::getRoomSkill(RoomType type)
+{
+    uint32_t index = static_cast<uint32_t>(SkillFamily::rooms);
+    std::vector<SkillType>& family = getSkillManager().mSkillsFamily[index];
+    index = static_cast<uint32_t>(type);
+    if(index >= family.size())
+        return SkillType::nullSkillType;
+    return family.at(index);
+}
 bool SkillManager::isSpellAvailable(SpellType type, const Seat* seat)
 {
     uint32_t index = static_cast<uint32_t>(SkillFamily::spells);
@@ -889,6 +899,7 @@ bool SkillManager::isTrapAvailable(TrapType type, const Seat* seat)
     return seat->isSkillDone(resType);
 }
 
+//! \brief True when no entry can reach its next level any more (the research level cap of the level included).
 bool SkillManager::isAllSkillsDoneForSeat(const Seat* seat)
 {
     if(seat->isSkilling())
@@ -904,7 +915,7 @@ bool SkillManager::isAllSkillsDoneForSeat(const Seat* seat)
         if(Skills::isRewardSkill(skill->mSkill->getType()))
             continue;
         const uint32_t level = seat->getSkillLevel(skill->mSkill->getType());
-        if(level >= 3)
+        if(level >= seat->getResearchLevelMax())
             continue;
         if(!seat->canResearchLevel(skill->mSkill->getType(), static_cast<int>(level) + 1, nothingQueued))
             continue;

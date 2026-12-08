@@ -188,6 +188,8 @@ std::string ClientNotification::typeString(ClientNotificationType type)
             return "askOpenRaidGate";
         case ClientNotificationType::askCombatGroupEdit:
             return "askCombatGroupEdit";
+        case ClientNotificationType::askTutorialInput:
+            return "askTutorialInput";
         default:
             OD_LOG_ERR("Unknown enum for ClientNotificationType="
                 + Helper::toString(static_cast<int>(type)));

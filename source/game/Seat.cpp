@@ -16,6 +16,7 @@
  */
 
 #include "game/Seat.h"
+#include "game/CampaignLevelRules.h"
 #include "ODApplication.h"
 
 #include "ai/KeeperAIType.h"
@@ -1241,7 +1242,8 @@ Seat* Seat::createRogueSeat(GameMap* gameMap)
 
 
 //! \brief Loads seat state, including tile knowledge, arrival history, shared room settings, running reveals and the
-//! running hand cooldown of a campaign level (optional block, older saves have none).
+//! running hand cooldown of a campaign level (optional block, older saves have none). A pending entry already at the
+//! research level cap of the level is dropped.
 bool Seat::importSeatFromStream(std::istream& is)
 {
     std::string str;
@@ -1666,8 +1668,8 @@ bool Seat::importSeatFromStream(std::istream& is)
             if(str.compare(Skills::toString(type)) != 0)
                 continue;
 
-            // Completed unlocks can have their next upgrade queued.
-            if(getSkillLevel(type) >= 3)
+            // Completed unlocks can have their next upgrade queued, up to the research level cap of the level.
+            if(getSkillLevel(type) >= getResearchLevelMax())
                 break;
             if(Skills::isRewardSkill(type))
                 break;
@@ -2197,6 +2199,12 @@ bool Seat::isSkillDone(SkillType type) const
     return false;
 }
 
+//! \brief The highest level research can give an entry in this level: the cap of a campaign level or 3.
+uint32_t Seat::getResearchLevelMax() const
+{
+    return CampaignLevelRules::researchLevelMax(mGameMap->getResearchLevelCap());
+}
+
 uint32_t Seat::getSkillLevel(SkillType type) const
 {
     if(!isSkillDone(type))
@@ -2224,7 +2232,8 @@ std::vector<std::pair<SkillType, int> > Seat::getQueuedLevels(const std::vector<
     return levels;
 }
 
-//! \brief Returns the reason research is blocked, using the configured tab shares.
+//! \brief Returns the reason research is blocked, using the configured tab shares and the research level cap of the
+//! level.
 const char* Seat::getResearchGateFailure(SkillType type, int level, const std::vector<std::pair<SkillType, int> >& queuedBefore) const
 {
     static const char* const REASON_NOT_ALLOWED = "not allowed by the level";
@@ -2232,7 +2241,9 @@ const char* Seat::getResearchGateFailure(SkillType type, int level, const std::v
     static const char* const REASON_TAB_NEEDS_MORE = "tab needs more entries at level 1";
 
     const Skill* skill = SkillManager::getSkill(type);
-    if((skill == nullptr) || Skills::isRewardSkill(type) || isSkillNotAllowed(type) || (level < 1) || (level > RESEARCH_LEVEL_MAX))
+    // A campaign level can cap the research level (ResearchLevelCap, CampaignLevelRules)
+    if((skill == nullptr) || Skills::isRewardSkill(type) || isSkillNotAllowed(type) ||
+       !CampaignLevelRules::isResearchLevelAllowed(level, mGameMap->getResearchLevelCap()))
         return REASON_NOT_ALLOWED;
 
     // The entry has to be at the level before the asked one
@@ -2563,6 +2574,8 @@ void Seat::setSkillsDone(const std::vector<SkillType>& skills)
     }
 }
 
+//! \brief Sets the research queue; on the server every entry is checked in order (research level cap of the level,
+//! parents and tab gates) and an invalid entry is dropped.
 void Seat::setSkillTree(const std::vector<SkillType>& skills)
 {
     if(mGameMap->isServerGameMap())
@@ -2574,7 +2587,7 @@ void Seat::setSkillTree(const std::vector<SkillType>& skills)
         for(SkillType skillType : skills)
         {
             const int level = static_cast<int>(getSkillLevel(skillType)) + 1;
-            if((level > RESEARCH_LEVEL_MAX) || (getQueuedSkillLevel(skillType, queuedBefore) >= static_cast<uint32_t>(level)))
+            if((level > static_cast<int>(getResearchLevelMax())) || (getQueuedSkillLevel(skillType, queuedBefore) >= static_cast<uint32_t>(level)))
             {
                 OD_LOG_WRN("Skill " + Skills::toString(skillType) + " dropped from the research queue: duplicate or maximum level");
                 continue;

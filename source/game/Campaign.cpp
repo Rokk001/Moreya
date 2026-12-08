@@ -102,6 +102,8 @@ void CampaignSave::exportInfo(std::ostream& os) const
     os << "Campaign\t2 " << mLevelFile << " " << mDifficulty << " " << (mChampionAvailable ? 1 : 0) << "\n";
 }
 
+const size_t Campaign::STONE_LEVEL_ORDER;
+
 //! \brief Creates campaign progress and inactive level context.
 Campaign::Campaign():
     mActive(false),
@@ -223,14 +225,15 @@ bool Campaign::hasMissingWings() const
     return !mMissingWings.empty();
 }
 
-//! \brief Finds the bonus level of the wing, or the story level of the wing with that order in the definition.
+//! \brief Finds the bonus level of the wing, or the story level of the wing with that order in the definition (the
+//! tutorial is not counted).
 size_t Campaign::findLevelInWing(uint32_t wing, bool bonus, size_t order) const
 {
     std::lock_guard<std::mutex> lock(mMutex);
     size_t story = 0;
     for(size_t i = 0; i < mLevels.size(); ++i)
     {
-        if(mLevels[i].mWing != wing)
+        if((mLevels[i].mWing != wing) || mLevels[i].mTutorial)
             continue;
         if(bonus && mLevels[i].mBonus)
             return i;
@@ -241,6 +244,40 @@ size_t Campaign::findLevelInWing(uint32_t wing, bool bonus, size_t order) const
         ++story;
     }
     return mLevels.size();
+}
+
+//! \brief Finds the level marked Tutorial=1.
+size_t Campaign::findTutorialLevel() const
+{
+    std::lock_guard<std::mutex> lock(mMutex);
+    for(size_t i = 0; i < mLevels.size(); ++i)
+    {
+        if(mLevels[i].mTutorial)
+            return i;
+    }
+    return mLevels.size();
+}
+
+//! \brief Marks the tutorial as completed without playing it and saves the progress.
+bool Campaign::skipTutorial()
+{
+    {
+        std::lock_guard<std::mutex> lock(mMutex);
+        size_t index = mLevels.size();
+        for(size_t i = 0; i < mLevels.size(); ++i)
+        {
+            if(mLevels[i].mTutorial)
+            {
+                index = i;
+                break;
+            }
+        }
+        if((index >= mLevels.size()) || mCompleted[index])
+            return false;
+        mCompleted[index] = true;
+    }
+    saveProgress();
+    return true;
 }
 
 //! \brief Sets up the progress of freshly read levels: nothing completed, found or discovered; when no campaign level
@@ -259,8 +296,9 @@ void Campaign::resetLevelStateNoLock()
     }
 }
 
-//! \brief Reads the [Level] entries of a definition with their texts, images, wing, shard, Summon champion, item
-//! unlocks, warden and guild. Bonus levels carry no shard and only bonus levels unlock items, whatever the file says.
+//! \brief Reads the [Level] entries of a definition with their texts, images, wing, tutorial mark, shard, Summon
+//! champion, item unlocks, warden and guild. Bonus levels and the tutorial carry no shard and only bonus levels unlock
+//! items, whatever the file says.
 void Campaign::parseLevels(std::istream& is, std::vector<CampaignLevel>& levels)
 {
     CampaignLevel level;
@@ -301,6 +339,8 @@ void Campaign::parseLevels(std::istream& is, std::vector<CampaignLevel>& levels)
             level.mPreview = value;
         else if(key == "Bonus")
             level.mBonus = (value == "1");
+        else if(key == "Tutorial")
+            level.mTutorial = (value == "1");
         else if(key == "Shard")
             level.mShard = (value == "1");
         else if(key == "Champion")
@@ -347,9 +387,16 @@ void Campaign::parseLevels(std::istream& is, std::vector<CampaignLevel>& levels)
     if(inLevel && !level.mFile.empty())
         levels.push_back(level);
 
-    // Bonus levels carry no shard and no guild, and only bonus levels unlock items, whatever the file says
+    // Bonus levels carry no shard and no guild, and only bonus levels unlock items, whatever the file says; the tutorial
+    // is no bonus level and has no shard and no guild either
     for(CampaignLevel& entry : levels)
     {
+        if(entry.mTutorial)
+        {
+            entry.mBonus = false;
+            entry.mShard = false;
+            entry.mGuild = CampaignGuild();
+        }
         if(entry.mBonus)
         {
             entry.mShard = false;
@@ -577,13 +624,18 @@ size_t Campaign::findLevelByFileNoLock(const std::string& file) const
     return mLevels.size();
 }
 
-//! \brief Finds the first story level of a wing, the level that hides the stone of the wing's bonus level.
-size_t Campaign::findFirstStoryLevelOfWingNoLock(uint32_t wing) const
+//! \brief Finds the story level of a wing with that order (0 for the first, the tutorial not counted); the level of
+//! order STONE_LEVEL_ORDER hides the stone of the wing's bonus level.
+size_t Campaign::findStoryLevelOfWingNoLock(uint32_t wing, size_t order) const
 {
+    size_t story = 0;
     for(size_t i = 0; i < mLevels.size(); ++i)
     {
-        if(!mLevels[i].mBonus && (mLevels[i].mWing == wing))
+        if(mLevels[i].mBonus || mLevels[i].mTutorial || (mLevels[i].mWing != wing))
+            continue;
+        if(story == order)
             return i;
+        ++story;
     }
     return mLevels.size();
 }
@@ -640,8 +692,8 @@ bool Campaign::isUnlocked(size_t index) const
     return isUnlockedNoLock(index);
 }
 
-//! \brief Records a bonus level found by the hidden stone; only the first story level of the bonus
-//! level's wing can find it.
+//! \brief Records a bonus level found by the hidden stone; only the third story level of the bonus
+//! level's wing (the tutorial not counted) can find it.
 bool Campaign::discoverBonusLevel(const std::string& file)
 {
     {
@@ -653,9 +705,9 @@ bool Campaign::discoverBonusLevel(const std::string& file)
         if((index >= mLevels.size()) || !mLevels[index].mBonus || mDiscovered[index])
             return false;
 
-        // The hidden stone of a bonus level lies in the first story level of its wing
+        // The hidden stone of a bonus level lies in the third story level of its wing
         uint32_t wing = mLevels[index].mWing;
-        if((wing != 0) && (findFirstStoryLevelOfWingNoLock(wing) != mPlayedLevel))
+        if((wing != 0) && (findStoryLevelOfWingNoLock(wing, STONE_LEVEL_ORDER) != mPlayedLevel))
             return false;
 
         mDiscovered[index] = true;

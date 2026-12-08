@@ -140,6 +140,17 @@ public:
     //! random among the lines of those moments.
     void playRelativeSound(const std::string& familyOrMoments);
 
+    //! \brief Plays the keeper voice recording of a campaign text family ("Keeper/Campaign/<key>", see CampaignVoice.h)
+    //! or an existing keeper line through the keeper line queue. Returns false, silently, when there is no recording.
+    bool playKeeperVoiceLine(const std::string& family);
+
+    //! \brief Plays the narrator recording of a campaign text family ("Campaign/<key>", see CampaignVoice.h) and stops the
+    //! one that played before. Returns false, silently, when there is no recording.
+    bool playNarratorLine(const std::string& family);
+
+    //! \brief Stops the narrator recording that plays, if any.
+    void stopNarratorLine();
+
     //! \brief Gives every loaded sound and every running loop the volume of its group (SoundVolumes), so a slider of
     //! the settings changes the sounds that play at once. Called after a volume group changed.
     void applyVolumes();
@@ -170,6 +181,17 @@ private:
     //! \brief Stores the keeper lines to play with their families, the playing one first. Once a line has stopped
     //! playing, the next one will start
     std::vector<std::pair<std::string, GameSound*>> mRelativeSoundQueue;
+
+    //! \brief The files of the campaign recordings by sound key; they are loaded into mRelativeSounds when they are
+    //! played the first time (CampaignVoice::isCampaignSoundKey)
+    std::map<std::string, std::vector<std::string>> mCampaignVoiceFiles;
+
+    //! \brief The narrator recording that plays (borrowed from the sound cache), nullptr when none plays
+    GameSound* mNarratorSound;
+
+    //! \brief Finds the recordings of the family in the voice (chosen language, then English), loading campaign
+    //! recordings on their first use. Returns the sound key, empty when the family has no recording.
+    std::string findVoiceRecordings(const std::string& voice, const std::string& family);
 
     //! \brief Decides which keeper lines are queued and which are dropped (no constant talk)
     KeeperLineGate mKeeperLineGate;

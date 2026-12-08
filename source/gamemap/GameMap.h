@@ -717,7 +717,33 @@ public:
     //! \brief Searches for a worker owned by the seat for path finding
     Creature* getWorkerForPathFinding(Seat* seat);
 
+    //! \brief The number of fighters the seat can control: the creature limit of the level when it sets one, else the
+    //! default or skirmish setting plus its portals; the Dominion research raises it, at most the absolute limit.
     uint32_t getMaxNumberCreatures(Seat* seat) const;
+
+    //! \brief The keeper creature limit of the level (line CreatureLimit of the [Info] block of a campaign level,
+    //! workers not counted), 0 when the level sets none and the default limit applies.
+    inline uint32_t getLevelCreatureLimit() const
+    { return mLevelCreatureLimit; }
+
+    //! \brief Sets the keeper creature limit of the level, 0 for none.
+    inline void setLevelCreatureLimit(uint32_t limit)
+    { mLevelCreatureLimit = limit; }
+
+    //! \brief The highest research level of the level (line ResearchLevelCap of the [Info] block of a campaign level),
+    //! 0 when the level sets none and every research level can be reached. The client gets it with the level.
+    inline uint32_t getResearchLevelCap() const
+    { return mResearchLevelCap; }
+
+    //! \brief Sets the highest research level of the level, 0 for none.
+    inline void setResearchLevelCap(uint32_t cap)
+    { mResearchLevelCap = cap; }
+
+    //! \brief Rolls the item of a random loot bag of a campaign level (RandomCommon in the [ItemBags] section): one Common
+    //! weapon or Common armour line made for a keeper creature type the level offers to its human keepers (the classes
+    //! of their faction, a fighter only when the level allows every room its spawn conditions need). Falls back to any
+    //! Common item when no line fits.
+    std::unique_ptr<ItemInstance> rollLevelLootItem();
 
     //! \brief Skirmish game settings, chosen by the host in the seat configuration. They are
     //! only used on the server game map. The percentages scale the base value (100 = unchanged).
@@ -1025,6 +1051,10 @@ private:
     uint32_t mGoldDensityPercent;
     uint32_t mManaRegenerationPercent;
     uint32_t mMaxCreaturesSetting;
+    //! The keeper creature limit of the level, 0 for none (see getLevelCreatureLimit)
+    uint32_t mLevelCreatureLimit;
+    //! The highest research level of the level, 0 for none (see getResearchLevelCap)
+    uint32_t mResearchLevelCap;
     uint32_t mGameSpeedPercent;
     uint32_t mGameDurationMinutes;
     uint32_t mHeartDestroyedReward;

@@ -58,8 +58,8 @@
 //!   Slaps   <seatId> <count>                  # written by the game: slaps a player has tried so far
 //!   Order   <creatureName> <job> <seatId> <index> <x,y;x,y;...|->   # written by the game: the standing order of a creature (action order), index is the waypoint it walks to
 //!   Region  <name> <x1> <y1> <x2> <y2>        # a named rectangle of tiles (placed in the level editor)
-//!   BagFound <seatId> <x> <y>                 # written by the game: the seat took the item bag of the level file that lay on that tile
-//!   Tutorial <seatId> <shown 0|1> <step> <total> <continue 0|1> <glow|-> <arrow 0|1> <x> <y> <hintId|-> <voice|-> <text>   # written by the game: the tutorial window of the seat
+//!   BagFound <seatId> <bagName>               # written by the game: the seat took that item bag of the level file
+//!   Tutorial <seatId> <shown 0|1> <step> <total> <done 0|1> <continue 0|1> <glow|-> <arrow 0|1> <x> <y> <hintId|-> <voice|-> <text>   # written by the game: the tutorial window of the seat
 //!   [Trigger]
 //!   Name    <name>
 //!   Mode    once | repeat <cooldownSeconds>
@@ -128,12 +128,13 @@
 //!   Cond    flag <name> <op> <value>          # op is == != < <= > >=; value may be @<otherFlag>
 //!   Cond    timer <name> <op> <seconds>       # a timer started by "Action timer" has run that long (a timer that was never started counts 0)
 //!   Cond    camera <seatId> moved | zoomed | turned   # the player of the seat moved, zoomed or turned the camera (counted once the client reports it)
-//!   Cond    menu <seatId> <menuName>          # the player of the seat opened that menu of the HUD: build (the build panel) or research (the research tree)
-//!   Cond    continued <seatId> <step>         # the player of the seat pressed "Continue" of that step of the tutorial window
+//!   Cond    buildmenu <seatId> open           # the player of the seat opened the build panel of the HUD
+//!   Cond    tutorialcontinue <seatId> <step|hintId>   # the player of the seat pressed "Continue" of that step or hint of the tutorial window
 //!   Cond    ate <seatId> <op> <count> [<class>]   # meals (chickens) eaten by creatures of the seat (of that class) since the level start
-//!   Cond    bagseen <seatId> [<regionName>]   # an item bag lies on open ground the seat sees now (inside the region)
-//!   Cond    bagfound <seatId> <op> <count> [<regionName>]   # item bags of the level file (their start tile inside the region) that the seat took: picked up with the hand, carried by a worker or taken by a creature
+//!   Cond    lootbag seen <seatId> <bagName> | any   # that item bag (any item bag) lies on open ground the seat sees now
+//!   Cond    lootbag found <seatId> <bagName> | any   # the seat took that item bag of the level file (any of them): picked up with the hand, carried by a worker or taken by a creature
 //!   Cond    trapfired <seatId> <op> <count>   # shots of the traps of the seat (0: the traps that belong to no keeper); doors do not count
+//!   Cond    trapfired any                     # a trap that belongs to no keeper fired (the same as trapfired 0 >= 1)
 //!   Cond    raid <state> [<raidGroupId>]       # the raid of the [Raid] section (whole raid, or one raid group): arrived (every group came through the gate), defeated (every group came and no member stands any more: dead, imprisoned or won over, and no leader escaped), escaped (a raid leader got out through the gate; the level is already lost), fleeing (a raid leader runs to the gate), open (the gate is open)
 //!
 //! Every comparison of a number accepts the operators >= <= == != > < (the older conditions
@@ -186,15 +187,16 @@
 //!           # The same registry can be written in the [CombatGroups] section of the level file: RaidGroup <raidGroupId> <leaderName> and RaidMember <creatureName> <raidGroupId> <template|->
 //!   Action  raidopen                          # the Moreya gate opens now, as when the attacked keeper opens it early with the button of the HUD: the first raid group comes at once (only while the gate is closed)
 //!   Action  raidcountdown <seconds>           # the next raid group of the [Raid] section comes in that many seconds (the HUD countdown shows them)
-//!   Action  tutorialstep <seatId> <step> <total> continue | wait <text>   # the tutorial window (top centre) shows step <step> of <total> with the text;
-//!           # continue adds the "Continue" button (Cond continued), wait has none. A step shown before gets its green tick first.
-//!           # The keeper voice reads the text when a recording of its text key exists (see sound/CampaignVoice.h).
-//!   Action  tutorialhint <seatId> <hintId> [voice=<family>] <text>   # the tutorial window shows a hint (no step number); voice= plays that
-//!           # existing keeper line instead of the recording of the text key
-//!   Action  tutorialglow <seatId> <buttonName> | -   # a glowing frame around that HUD button (the name of the window in the HUD sheet), - removes it
-//!   Action  tutorialarrow <seatId> <x> <y> | -   # an arrow above that map tile, - removes it
-//!   Action  tutorialclose <seatId>            # the step or hint shown is done: its green tick, then the window, its glow and arrow disappear
-//!   State   <timesFired> <lastFiredTurn>      # written by the game, only needed in savegames
+//!   Action  tutorialstep <seatId> <step> [continue] [arrow=<x>,<y>] [glow=<button>] <text>   # the tutorial window (top centre) shows
+//!           # step <step> (of the highest step of the script) with the text; continue adds the "Continue" button (Cond
+//!           # tutorialcontinue), arrow points at that map tile, glow puts a glowing frame around that HUD button (buildmenu,
+//!           # research, spells, or the name of a window of the HUD sheet). The keeper voice reads the text when a
+//!           # recording of its text key exists (see sound/CampaignVoice.h).
+//!   Action  tutorialtick <seatId> <step>      # the step is done: it gets its green tick (the next step follows with its own action)
+//!   Action  tutorialhint <seatId> <hintId> [continue] [arrow=<x>,<y>] [glow=<button>] [voice=<line>] <text>   # the tutorial window shows
+//!           # a hint (no step number); voice= plays an existing keeper line instead of the recording of the text key
+//!           # (K08 the fleeing leader, K41 a new spell, or a keeper family "Keeper/...")
+//!   Action  tutorialhintclose <seatId> <hintId>   # the hint is done: its green tick, then the window closes (only if that hint is shown)//!   State   <timesFired> <lastFiredTurn>      # written by the game, only needed in savegames
 //!   [/Trigger]
 //!   [/Triggers]
 //!
@@ -383,10 +385,9 @@ enum class LevelScriptActionType
     raidOpen,
     raidCountdown,
     tutorialStep,
+    tutorialTick,
     tutorialHint,
-    tutorialGlow,
-    tutorialArrow,
-    tutorialClose
+    tutorialHintClose
 };
 
 //! \brief One condition of a trigger. The fields that are used depend on the type.
@@ -448,26 +449,27 @@ struct LevelScriptAction
 
     LevelScriptActionType mType;
     int32_t mSeatId;
+    //! \brief spawn, golfball, stonecreate, roomowner: the tile; tutorialStep, tutorialHint: the tile of the arrow
     int32_t mX;
     int32_t mY;
-    //! \brief terrain: second corner of the rectangle
+    //! \brief terrain: second corner of the rectangle; tutorialStep, tutorialHint: mX2 1 when the arrow is shown, mY2 1
+    //! for the "Continue" button
     int32_t mX2;
     int32_t mY2;
     //! \brief spawn: seat whose dungeon the spawned group attacks (-1: none)
     int32_t mTargetSeatId;
     //! \brief Gold amount (gold), flag value (setflag), amount added to a flag (addflag) or
     //! seconds (timeLimit, raidCountdown), or the LevelScriptObjectiveState value (objectiveState), or the raid group
-    //! (raidMember, raidLeader), the step (tutorialStep: mX holds the number of steps, mY 1 for the "Continue"
-    //! button), or 1 when the arrow is shown (tutorialArrow, at mX mY)
+    //! (raidMember, raidLeader), or the step (tutorialStep, tutorialTick)
     int64_t mNumber;
     //! \brief Message text (message, objective, hint, tutorialStep, tutorialHint), flag name (setflag), region name
     //! (reveal), level file (discoverLevel) or skill type name (make), fixed template (raidMember, empty for none)
-    //! or leader name (raidLeader), the HUD button (tutorialGlow, empty to remove the glow)
+    //! or leader name (raidLeader)
     std::string mText;
     //! \brief Required, optional or legacy classification of an objective description.
     LevelScriptObjectiveGroup mObjectiveGroup;
-    //! \brief Stable objective ID; empty for legacy objective text without individual tracking. tutorialHint: the
-    //! ID of the hint.
+    //! \brief Stable objective ID; empty for legacy objective text without individual tracking. tutorialHint,
+    //! tutorialHintClose: the ID of the hint.
     std::string mObjectiveId;
     //! \brief spawn: creature class name and level
     std::vector<std::pair<std::string, uint32_t> > mCreatures;
@@ -479,6 +481,8 @@ struct LevelScriptAction
     std::string mParty;
     //! \brief order: the waypoints (tile coordinates) of a goto order
     std::vector<std::pair<int32_t, int32_t> > mWaypoints;
+    //! \brief tutorialStep, tutorialHint: the HUD button with the glowing frame (glow=), empty for none
+    std::string mGlow;
 };
 
 //! \brief A named rectangle of tiles, both corners included. The level editor places them
@@ -600,6 +604,7 @@ struct LevelScriptTutorialState
         mShown(false),
         mStep(0),
         mTotal(0),
+        mDone(false),
         mContinue(false),
         mArrow(false),
         mArrowX(0),
@@ -613,8 +618,10 @@ struct LevelScriptTutorialState
     bool mShown;
     //! The step shown (1 to mTotal), 0 for a hint
     int64_t mStep;
-    //! The number of steps of the tutorial, 0 for a hint
+    //! The number of steps of the tutorial (the highest step of the script), 0 for a hint
     int64_t mTotal;
+    //! True once the step or hint shown is done: it shows its green tick
+    bool mDone;
     //! True if the step waits for the "Continue" button
     bool mContinue;
     //! The ID of the hint shown, empty for a step
@@ -801,14 +808,13 @@ public:
     static std::string seatTag(int32_t seatId);
 
     //! \brief True if a client may report the event of its player: camera:moved, camera:zoomed, camera:turned,
-    //! menu:<name> (lower case letters) or continue:<step> (a step of 1 or more).
+    //! menu:<name> (lower case letters) or continue:<step or hint id> (letters, digits, '.', '_' and '-').
     static bool isPlayerInputEvent(const std::string& eventName);
 
-    //! \brief Records that the seat took the item bag of the level file whose start tile is x, y (once per bag).
-    void observeBagFound(int32_t seatId, int32_t x, int32_t y);
-    //! \brief The number of item bags of the level file the seat took whose start tile lies in the region (every bag
-    //! with an empty region name; 0 for an unknown region).
-    int64_t getBagsFound(int32_t seatId, const std::string& regionName) const;
+    //! \brief Records that the seat took the item bag of the level file with that name (once per bag).
+    void observeBagFound(int32_t seatId, const std::string& bagName);
+    //! \brief True if the seat took the item bag of the level file with that name, or with "any" any of them.
+    bool isBagFound(int32_t seatId, const std::string& bagName) const;
 
     //! \brief The tutorial window of the seat (a closed window if the script never opened one).
     LevelScriptTutorialState getTutorialState(int32_t seatId) const;
@@ -984,8 +990,8 @@ private:
     int64_t mSlapLimit;
     std::set<std::string> mStoneCarriers;
     std::map<std::string, std::pair<int32_t, int32_t> > mStoneCarrierTiles;
-    //! The start tiles of the item bags of the level file each seat took
-    std::map<int32_t, std::set<std::pair<int32_t, int32_t> > > mBagsFound;
+    //! The names of the item bags of the level file each seat took
+    std::map<int32_t, std::set<std::string> > mBagsFound;
     //! The tutorial window of each seat that the script opened once
     std::map<int32_t, LevelScriptTutorialState> mTutorialStates;
     //! The seats whose tutorial window was sent to their player (not saved: a loaded game sends every window again)

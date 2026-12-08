@@ -451,6 +451,7 @@ void Player::playHandSound(const GameEntity* entity, bool pickedUp)
 
 //! \brief Puts the entity into the hand; on the server the hand limit of a campaign level (HL1) can refuse a
 //! fighting creature, for human and computer keepers alike. The local keeper hears the hand take gold, a bag or a hen.
+//! A bag of the level file taken on the server counts as found for the level script.
 void Player::pickUpEntity(GameEntity *entity)
 {
     if(!entity->tryPickup(getSeat()))
@@ -484,6 +485,9 @@ void Player::pickUpEntity(GameEntity *entity)
 
     if (mGameMap->isServerGameMap())
     {
+        // A bag of the level file taken with the hand counts as found (level script condition bagfound)
+        if(entity->getObjectType() == GameEntityType::itemBagEntity)
+            static_cast<ItemBagEntity*>(entity)->notifyTakenBy(getSeat());
         entity->firePickupEntity(this);
         return;
     }
