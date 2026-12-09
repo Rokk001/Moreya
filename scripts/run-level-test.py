@@ -67,6 +67,12 @@ def campaign_levels():
     return [str(entry["_path"]) for entry in campaign_packages.entries(REPO)]
 
 
+#: The game writes its log to stdout in UTF-8 (the language names of the translation log, e.g. Russian); reading it in the
+#: Windows code page stopped the reader thread at the first such byte and lost the rest of the output, e.g. the MENUTEST
+#: line of the menu test
+GAME_OUTPUT_ENCODING = "utf-8"
+
+
 def game_environment():
     """Environment of a game process: MOREYA_CONTENT_DIR names the content packages when they are present."""
     return content_packages.game_environment(REPO)
@@ -161,14 +167,15 @@ def run_menu_test(exe, seconds, port=None):
     A --run-level run starts its level while the menu opens, before a single menu frame is rendered, so
     the menu textures and materials are never loaded there. Returns (passed, text); the text is
     "PASS MainMenu ..." or "FAIL MainMenu : reason" (it does not end in .level). port selects the server
-    port of the game (None = game default).
+    port of the game (None = game default). The game output is read as UTF-8 (GAME_OUTPUT_ENCODING).
     """
     appdata = tempfile.mkdtemp(prefix="od-menu-test-")
     limit = 2 * seconds + STARTUP_AND_SHUTDOWN_SECONDS
     command = [exe, "--menu-test", str(seconds), "--appData", appdata] + port_arguments(port)
     process = subprocess.Popen(command, cwd=os.path.dirname(os.path.abspath(exe)),
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               universal_newlines=True, env=game_environment())
+                               universal_newlines=True, encoding=GAME_OUTPUT_ENCODING, errors="replace",
+                               env=game_environment())
     process_diagnostic(process, command, port)
     try:
         output, _ = process.communicate(timeout=limit)
@@ -209,14 +216,16 @@ def run_level(exe, level, seconds, port=None):
 def run_level_with_frame_time(exe, level, seconds, port=None):
     """Runs one level. Returns (passed, text, frame_time), frame_time is (frames, avg_ms) or None.
 
-    port selects the server port of the game (None = game default); parallel instances need different ports.
+    port selects the server port of the game (None = game default); parallel instances need different ports. The game
+    output is read as UTF-8 (GAME_OUTPUT_ENCODING).
     """
     appdata = tempfile.mkdtemp(prefix="od-run-level-")
     limit = 2 * seconds + STARTUP_AND_SHUTDOWN_SECONDS
     command = [exe, "--run-level", level, "--seconds", str(seconds), "--appData", appdata] + port_arguments(port)
     process = subprocess.Popen(command, cwd=os.path.dirname(os.path.abspath(exe)),
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               universal_newlines=True, env=game_environment())
+                               universal_newlines=True, encoding=GAME_OUTPUT_ENCODING, errors="replace",
+                               env=game_environment())
     process_diagnostic(process, command, port)
     try:
         output, _ = process.communicate(timeout=limit)
