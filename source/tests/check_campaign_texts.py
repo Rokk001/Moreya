@@ -59,8 +59,8 @@ EXPECTED_CONTENT_REFERENCES = {'Name': 45, 'Description': 45, 'message': 526, 'm
 EXPECTED_KEYS = 1011
 #: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed (counted
 #: once on feature/wing1-campaign-texts with the approved and translated wing 1 texts and without the unused keys of the
-#: old wing 1 levels)
-ENGLISH_DIGEST = 'f5a8f3ca73071d9dde25058c08f158f687869025ca9ffb1ea873dfe7677b8313'
+#: old wing 1 levels; the L1 raid goal shortened to fit the goal list)
+ENGLISH_DIGEST = 'bfb9c8322818d09c69a32dd1a402d11d5f745e20397f79f016c734953fe63074'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')
 #: Prefix of the texts the campaign code shows itself (end message, missing wing, guild details; area of the world
