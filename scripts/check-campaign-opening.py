@@ -57,7 +57,9 @@ For every level the state at the START of the game is checked (no trigger has fi
    Inside the zone there must be no creature of an enemy seat (other team; neutral seat 0
    does not count), no trap or door of an enemy seat, no room of an enemy seat, no wave
    portal of an enemy seat and no script spawn action of an enemy seat whose spawn position
-   lies in the zone (triggered or not). A level without such a portal is only
+   lies in the zone (triggered or not). The Moreya gate in gate mode (see rule 1) is the
+   exception and may lie in the zone, because nothing comes through it before its countdown
+   ends (owner decision 2026-12-09). A level without such a portal is only
    checked around the heart. Applies to every level with a human (or, failing that,
    a choice) seat, campaign or not.
 
@@ -879,13 +881,16 @@ def safe_zone(level, seat_id, radius, moves=(False, False)):
     return dict((pos, d) for pos, d in zone.items() if d <= radius), portal_text
 
 
-def check_safe_zone(level, seat_id, radius, movement=None):
+def check_safe_zone(level, seat_id, radius, movement=None, raid_default=None):
     """Returns (violations, portal_text); violations are (kind, text) tuples. On a strict level
     every enemy is tested in the zone of its own water and lava movement (movement: the table
     of load_movement, None: read from the repository); on any other level water and lava
-    block the zone for every enemy."""
+    block the zone for every enemy. The Moreya gate in gate mode (gate_mode_room with
+    raid_default) may lie in the zone, because nothing comes through it before its countdown
+    ends (owner decision 2026-12-09)."""
     if movement is None:
         movement = load_movement(repo_root())
+    gate = gate_mode_room(level, raid_default)
     zones = {}
 
     def zone_for(moves):
@@ -923,6 +928,8 @@ def check_safe_zone(level, seat_id, radius, movement=None):
             found.append((kind, "%s:%d seat %d %s at %d,%d (%d tiles)" % (
                 name, line, owner, trap_name, x, y, zone[(x, y)])))
     for number, (room_type, owner, tiles) in enumerate(level.rooms):
+        if number == gate:
+            continue
         if room_type == ROOM_PORTAL_WAVE:
             relevant = owner is not None and owner != seat_id and (
                 owner not in level.seats or is_enemy_seat(level, seat_id, owner))
@@ -1332,7 +1339,7 @@ def check_level(path, campaign_index, radius=SAFE_RADIUS, full=False, raid_defau
     violations = []
     portal_texts = []
     for other in safe_seats:
-        found, portal_text = check_safe_zone(level, other, radius, movement)
+        found, portal_text = check_safe_zone(level, other, radius, movement, raid_default)
         violations.extend(found)
         portal_texts.append(portal_text)
     reasons.extend(summarize_safe_zone(violations, full))
@@ -1665,6 +1672,22 @@ def self_test():
             if expected == "FAIL" and not any("walk to the heart" in r for r in reasons):
                 ok = False
             if expected == "PASS" and "gate_mode=31,10" not in numbers:
+                ok = False
+        # The gate in gate mode may lie in the safe zone of rule 3 (owner decision
+        # 2026-12-09); the same room without countdown is an enemy wave portal there.
+        zone_gate_cases = [("zone_gate_ok", {}, "PASS"),
+                           ("zone_gate_now", {"gate_countdown": "0"}, "FAIL")]
+        for name, options, expected in zone_gate_cases:
+            path = os.path.join(directory, name + ".level")
+            synthetic_level(path, 70, 4, 1, False, gate_x=52, **options)
+            status, reasons, numbers, _ = check_level(path, 5, raid_default=600.0,
+                                                      movement=SELF_TEST_MOVEMENT)
+            print("%s (expected %s) %s | %s | %s" % (status, expected, name, numbers,
+                                                       "; ".join(reasons)))
+            if status != expected:
+                ok = False
+            zone_reason = any("safe zone" in r and "enemy wave portal" in r for r in reasons)
+            if zone_reason != (expected == "FAIL"):
                 ok = False
         status, reasons, _, _ = check_level(os.path.join(directory, "gate_walker.level"), 5,
                                             raid_default=600.0,
