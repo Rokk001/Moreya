@@ -10,7 +10,7 @@ room type), a main goal completed by "Cond raid defeated", exactly its fixed mai
 victory requiring "Cond raid defeated" and the reached state of every main goal (RA9), and no more creatures or spawns
 for the keeper than the level had before the rebuild (wing 1: the 4 Zivs of the start conditions and no spawn).
 Heartstone shards are found (brought home) in exactly DrownedLarder, Greywater and Saltmere; the stone to a bonus level
-is found in exactly one story level of its wing (level 3 RatWarren in wing 1, the first story level in wings 2 to 6).
+is found in exactly the third story level of its wing (wing 1 plan A2, J6: the campaign counts the stone only there).
 Bonus levels and the tutorial of wing 1 have no raid, no shard, no discovery and no kept minion.
 
 All expected values are fixed here from the plan's tables (structure table, guild table, table "Gate, path and
@@ -62,15 +62,15 @@ STORY = (
     ("HollowmarkCitadel", (13, 43), (40, 40), (("SabineRook",), None), ("HighKingCastellan", "CastellanKing")),
 )
 
-# Bonus levels in campaign order with the story level of their wing whose hidden stone discovers them: level 3 in the
-# rebuilt wing 1 (wing 1 plan A2), the first story level in wings 2 to 6.
+# Bonus levels in campaign order with the story level of their wing whose hidden stone discovers them: the third story
+# level of every wing (wing 1 plan A2, J6; Campaign::STONE_LEVEL_ORDER), counted from the structure table.
 BONUS = (
     ("ForgottenPit", "RatWarren"),
-    ("CrowshotGallery", "Tinmoor"),
-    ("SkittleCavern", "Lanternhill"),
-    ("SwarmNight", "Cinderhollow"),
-    ("BoulderCourse", "Bellwick"),
-    ("TwistingHalls", "VarnsCrossing"),
+    ("CrowshotGallery", "Highcairn"),
+    ("SkittleCavern", "HollinFen"),
+    ("SwarmNight", "Ironbridge"),
+    ("BoulderCourse", "Kingsfall"),
+    ("TwistingHalls", "HollowmarkCitadel"),
 )
 
 # The tutorial of the campaign (wing 1 package, Tutorial=1): no story level, no raid, no shard, no discovery.
@@ -468,7 +468,7 @@ def main():
             check(targets == {discover_expected[name]}, name + ": the hidden stone must discover exactly "
                   + discover_expected[name] + ", found " + ", ".join(sorted(targets)))
         else:
-            check(not targets, name + ": only the story level of the stone of a wing discovers a bonus level, found "
+            check(not targets, name + ": only the third story level of a wing discovers a bonus level, found "
                   + ", ".join(sorted(targets)))
         for trigger, conditions, _ in discovers:
             check(brought_home(conditions, human), name + ": the stone of trigger %s must be brought home" % trigger)
