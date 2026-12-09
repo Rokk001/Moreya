@@ -96,9 +96,10 @@ for path in (sorted((repo / "levels").glob("*/*.level")) + sorted((repo / "level
             expect((fields[1], fields[2]) not in names, "%s: duplicate Block %s" % (path.name, fields))
             names.add((fields[1], fields[2]))
     expect(len(names) < len(pool), "%s: every type is blocked" % path.name)
-# At least 20 levels carry blocks with the content packages; the public tree alone has none since every level with
-# blocks moved into a content package (counted on this branch), so without the content they are named as not checked
-expected_blocked = 20 if campaign_packages.has_content(repo) else 0
+# The levels with blocks were the old levels of wings 2 to 6 and the dropped maps, deleted for the new design of those
+# wings (Mario, 2026-12-09); the levels of wing 1 carry none (counted on this branch: 0 with and without the content
+# packages), so without the content they are named as not checked
+expected_blocked = 0
 if not campaign_packages.has_content(repo):
     content_packages.unchecked("check_creature_type_blocks", ["Block lines of the campaign levels"])
 expect(blocked_levels >= expected_blocked, "expected the campaign levels to carry blocks, found %d" % blocked_levels)

@@ -114,11 +114,13 @@ def function(text, name):
 
 
 # ------------------------------------------------------------------------------------------------ expected content
-# Names of the 6 wings on the map of Moreya (public: the map shows every wing, a missing one locked)
-WING_NAMES = ['The Rotting Cellars', 'The Blood Mines', 'The Weeping Crypts', 'The Chained Depths', 'The Black Catacombs', 'The Abyssal Heart']
+# Names of the 6 wings on the map of Moreya (public: the map shows every wing, a missing one locked); wings 2 to 6 are
+# designed new, their old names are deleted and they carry their number until the new design names them
+WING_NAMES = ['The Rotting Cellars', 'Wing 2', 'Wing 3', 'Wing 4', 'Wing 5', 'Wing 6']
 # Structure table: wing number, its 3 story maps in order with their guild (name, leader, first raid leader, origin,
-# groups, members per group, kind), and its bonus map. The public tree holds no wing: the rows of wings 1 to 6 come
-# from the content repository (checks/campaign_map.json), so the table is used with the content only.
+# groups, members per group, kind), and its bonus map. The public tree holds no wing: the row of wing 1 comes from the
+# content repository (checks/campaign_map.json), so the table is used with the content only; wings 2 to 6 are designed
+# new and have no package yet.
 EXPECTED_WINGS = []
 CONTENT = campaign_packages.content_data(root, "campaign_map")
 if CONTENT is not None:
@@ -140,8 +142,10 @@ if HAS_DATA:
     wings = world.get("wings", [])
     check(MAP_NAMES_NO_CONTENT, "the caves of the map must name no level file and no guild (they come with the packages)")
     check(len(wings) == len(WING_NAMES), "the map needs exactly 6 wings")
-check([row[0] for row in EXPECTED_WINGS] == ([1, 2, 3, 4, 5, 6] if CONTENT is not None else []),
-      "the structure table needs, with the content repository, wings 1 to 6")
+check([row[0] for row in EXPECTED_WINGS] == ([1] if CONTENT is not None else []),
+      "the structure table needs, with the content repository, wing 1")
+check(CONTENT is None or campaign_packages.missing_wings(root) == [2, 3, 4, 5, 6],
+      "wings 2 to 6 are designed new and must have no package yet")
 check(CONTENT is not None or campaign_packages.missing_wings(root) == [1, 2, 3, 4, 5, 6],
       "without content packages wings 1 to 6 must be missing")
 wings = world.get("wings", [])

@@ -72,13 +72,4 @@ for level in campaign_packages.all_level_files(root):
             if line[:2] == ['Cond', 'flag'] and len(line) == 4:
                 for dependency in writers.get((line[2], line[3]), []):
                     assert dependency < index, str(level) + ': late presentation dependency for ' + name
-# The army observer runs before Kingsfall's only victory; the court victories courtTaken and collectWin were removed
-# with the court goal of its prince (he leads the raid now) and must stay removed.
-# Kingsfall belongs to the wing 5 content package and is checked when it is present.
-if campaign_packages.has_content(root):
-    kingsfall = campaign_packages.read_level(root, 'Kingsfall')
-    army_observer = kingsfall.index('Name\tgoalArmyAtHeart\n')
-    assert army_observer < kingsfall.index('Name\tmainVictory\n')
-    assert 'Name\tcourtTaken\n' not in kingsfall and 'Name\tcollectWin\n' not in kingsfall
-    assert kingsfall.count('Action\twin\t1\n') == 1
 print('campaign exact ground/room source contracts: ok; C++ and gameplay not executed')

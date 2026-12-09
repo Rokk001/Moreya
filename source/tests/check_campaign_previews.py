@@ -2,8 +2,8 @@
 """Check campaign preview assets without compiling or starting the game.
 
 Run with --self-test to exercise malformed assets entirely in memory. The levels come from the campaign wing packages
-(scripts/campaign_packages.py): all 25 (24 levels and the tutorial of wing 1) with the content repository, none without
-it (the public tree holds no wing).
+(scripts/campaign_packages.py): the 5 of wing 1 (4 levels and its tutorial) with the content repository, none without
+it (the public tree holds no wing; wings 2 to 6 are designed new and have no package yet).
 The image specification of a public level lies in materials/campaign-previews/, that of a content level in
 docs/previews/ of the content repository (wing 1: docs/design/materials/campaign-previews/, where its former public
 specifications moved). The layouts and fonts are files of the content packages (scripts/content_packages.py); without
@@ -24,8 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 
-# 18 story levels and 6 bonus levels in 6 wings and the tutorial of wing 1; the public tree alone has no campaign level
-EXPECTED_LEVELS = 25 if campaign_packages.has_content(Path(__file__).resolve().parents[2]) else 0
+# The 3 story levels, the bonus level and the tutorial of wing 1; the public tree alone has no campaign level
+EXPECTED_LEVELS = 5 if campaign_packages.has_content(Path(__file__).resolve().parents[2]) else 0
 #: Folders of the content repository with the image specifications of the content levels
 CONTENT_SPECIFICATIONS = ("docs/previews", "docs/design/materials/campaign-previews")
 #: The game data files the layout parts need (content packages)
@@ -226,10 +226,7 @@ def compact_goal_fit_errors(root):
                       if row.startswith(("Action\tmainobjectiveid\t", "Action\tconditionalobjectiveid\t"))]
         optional_goals = [row.split(None, 4)[4] for row in text.splitlines()
                           if row.startswith("Action\toptionalobjectiveid\t")]
-        # The approved two-sentence Penn objective still undergoes both viewport fit checks below.
-        approved_penn = "Defeat Penn in the spire and all enemy forces. Unlock his vault."
-        if any(len(label) > 60 and not (entry["File"] == "campaign/Goldspire.level" and
-               label == approved_penn) for label in objectives + hints + main_goals + optional_goals):
+        if any(len(label) > 60 for label in objectives + hints + main_goals + optional_goals):
             errors.append(entry["File"] + ": objective is longer than 60 characters")
         for width, height in ((1280, 720), (1920, 1080)):
             scale = min(width / 1024, height / 768)

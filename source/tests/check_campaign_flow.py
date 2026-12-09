@@ -59,17 +59,17 @@ assert 'MENU_CAMPAIGN' in defeat and 'requestMainMenuWithSkirmishSubMenu()' in d
 # A seat whose only goal is to protect its temple must not win at once: the level script wins the hero levels
 game_map = read('source/gamemap/GameMap.cpp')
 assert 'hasCompletedWinningGoal(seat))' in game_map and '!= "ProtectDungeonTemple"' in game_map
-# The Heartstone has three shards, hidden in level 2 of wings 1 to 3 (DrownedLarder, Greywater, Saltmere);
-# the six bonus levels (one per wing) carry none, their reward is the item unlock at the merchant.
+# The Heartstone shard of wing 1 is hidden in its level 2 (DrownedLarder); wings 2 to 6 are designed new and have no
+# package yet. The bonus level (one per wing) carries none, its reward is the item unlock at the merchant.
 # Without content the public tree has no wing, so no bonus level and no shard.
 campaign = campaign_packages.definition_text(repo)
 blocks = [e for e in campaign.replace(chr(13), '').split('[Level]')[1:] if 'File=' in e]
 entries = [e for e in blocks if 'Bonus=1' in e]
-assert len(entries) == (6 if has_content else 0)
+assert len(entries) == (1 if has_content else 0)
 assert not any('Shard=1' in e for e in entries)
 pieces = [e for e in blocks if 'Shard=1' in e]
-assert len(pieces) == (3 if has_content else 0)
-for piece, file in zip(pieces, ('campaign/DrownedLarder.level', 'campaign/Greywater.level', 'campaign/Saltmere.level')):
+assert len(pieces) == (1 if has_content else 0)
+for piece, file in zip(pieces, ('campaign/DrownedLarder.level',)):
     assert 'File=' + file in piece, file
 assert 'Heartstone=' not in campaign
 assert 'key == "Shard"' in read('source/game/Campaign.cpp') and 'key == "Heartstone"' not in read('source/game/Campaign.cpp')
@@ -77,8 +77,8 @@ assert 'key == "Shard"' in read('source/game/Campaign.cpp') and 'key == "Heartst
 # from wing 4 on) when a campaign level starts
 server = read('source/network/ODServer.cpp')
 assert 'isLevelChampionAvailable()' in server and 'SkillType::spellSummonChampion, championAvailable, championAvailable' in server
-# 25 entries with the content: the tutorial and wings 1 to 3 (13 entries) without, wings 4 to 6 (12 entries) with it
-assert [('Champion=1' in e) for e in blocks if 'File=' in e] == ([False] * 13 + [True] * 12 if has_content else [])
+# 5 entries with the content: the tutorial and wing 1, all without it (wings 4 to 6 have no package yet)
+assert [('Champion=1' in e) for e in blocks if 'File=' in e] == ([False] * 5 if has_content else [])
 campaign_state = read('source/game/Campaign.cpp')
 assert 'return mSavedChampionAvailable;' in campaign_state and 'return isChampionAvailableNoLock(mPlayedLevel);' in campaign_state
 assert 'return mLevels[index].mChampion;' in campaign_state

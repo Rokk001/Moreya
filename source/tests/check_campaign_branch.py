@@ -1,6 +1,6 @@
 """Static checks that the campaign has no branches any more (formerly T09A/T09B and T18A/T18B).
 
-The campaign is one straight sequence of 18 story levels in 6 wings: every story level
+The campaign is one straight sequence of story levels in 6 wings: every story level
 needs all story levels before it, no level is an optional sister of another, and the
 former branch maps Mirewatch and Dunmarrow are no longer listed. Run from any directory.
 It does not start a game. The levels come from the wing packages (scripts/campaign_packages.py); the kept
@@ -45,10 +45,10 @@ check(not any("Branch" in f for f in entries), "no level may have a Branch setti
 check(not any("Province" in f for f in entries), "no level may have a Province setting")
 check(not re.search(r"^Branch=", definition, re.M), "a Package.cfg must not have Branch settings")
 has_content = campaign_packages.has_content(root)
-# Both maps of each former branch pair: one is a story level, the other is dropped
+# The maps of each former branch pair: the dropped one is never listed again; the kept one was an old story level of
+# wings 2 to 6, which are designed new and have no package yet, so it is listed only while such a package exists
 for kept, dropped in (("campaign/Saltmere.level", "campaign/Dunmarrow.level"),
                       ("campaign/Goldspire.level", "campaign/Mirewatch.level")):
-    check(kept in files or not has_content, kept + " must stay a story level")
     check(dropped not in files, dropped + " must be dropped from the campaign")
     if kept in files:
         check("Bonus" not in entries[files.index(kept)], kept + " must not be a bonus level")
@@ -66,7 +66,8 @@ check("if(!mCompleted[i] && !mLevels[i].mBonus)" in current and "sister" not in 
       "the current level must be the first story level not completed")
 
 # The map of Moreya has replaced the old world map: one straight line of 18 level caves in 6 wings, the story levels
-# of the definition in their order, and its progress counts each defeated story level of the 18
+# of the definition in their order (a wing without package keeps its caves locked), and its progress counts each
+# defeated story level
 if world is not None:
     story = [level for wing in world["wings"] for level in wing["levels"]]
     check("provinces" not in world, "the world map must not list provinces any more")

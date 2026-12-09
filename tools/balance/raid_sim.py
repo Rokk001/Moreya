@@ -24,7 +24,7 @@ Usage (from the repository root, after building the game, e.g. in build/r3):
       --countdown 10 --force-classes Orc,Orc,Ghoul,Ghoul,Ghoul,Cultist,Cultist --force-level 2 --seconds 900
                                                                     (a raid of the rebuilt wing 1 against a fixed force
                                                                      of the level's own creature types)
-  python tools/balance/raid_sim.py sweep --exe ... --work ... --level Tinmoor --keeper-ai --countdown 600 \
+  python tools/balance/raid_sim.py sweep --exe ... --work ... --level MoldPit --keeper-ai --countdown 600 \
       --member-level 3 --leader-offset 2 --share 0.6 --axis member_level --values 2,3,4 --report out/raid-sim/x.jsonl
 
 --force-classes names the classes of the reference keeper force one by one (comma-separated, instead of --force-count
@@ -115,21 +115,6 @@ GUILDS = {
     "MoldPit": (("melee",), (), "tank"),
     "DrownedLarder": (("melee",), (), "tank"),
     "RatWarren": (("ranged",), (), "tank"),
-    "Tinmoor": (("tank",), (), "tank"),
-    "Greywater": (("tank",), (), "tank"),
-    "Highcairn": (("tank",), ("ranged",), "tank"),
-    "Lanternhill": (("tank",), ("ranged",), "tank"),
-    "Saltmere": (("tank",), (), "tank"),
-    "HollinFen": (("healer",), (), "tank"),
-    "Cinderhollow": (("tank",), (), "tank"),
-    "Ashcombe": (("tank",), (), "tank"),
-    "Ironbridge": (("tank",), (), "heavy"),
-    "Bellwick": (("tank",), (), "monks"),
-    "Goldspire": (("tank",), ("ranged",), "tank"),
-    "Kingsfall": (("tank",), ("ranged",), "tank"),
-    "VarnsCrossing": (("tank",), (), "tank"),
-    "Wraithwood": (("tank",), ("caster",), "tank"),
-    "HollowmarkCitadel": (("tank",), (), "tank"),
 }
 
 # Class and fixed template of the members of a role, taken in turn (the hero classes of the guild table: Knight and Dwarf
