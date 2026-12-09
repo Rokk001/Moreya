@@ -39,10 +39,11 @@ $ErrorActionPreference = 'Stop'
 $exeName = 'moreya.exe'
 $processName = 'moreya'
 $pdbName = 'moreya.pdb'
-# The agreed basis level: ForgottenPit, the bonus level of the rebuilt wing 1 in the wing 1 package (a content package,
+# The agreed basis level: DrownedLarder, the second story level of the rebuilt wing 1 and a level with a raid gate
+# (owner decision 2026-12-09), in the wing 1 package (a content package,
 # installed below levels\campaign in step 2; the selection names it by the path of the wing 1 package); in older
 # commits Mossgate, the former wing 1 bonus level, in the wing 1 package or at its former path
-$smokeLevels = 'levels/campaign/wing1/ForgottenPit.level', 'levels/campaign/wing1/Mossgate.level',
+$smokeLevels = 'levels/campaign/wing1/DrownedLarder.level', 'levels/campaign/wing1/Mossgate.level',
     'levels/campaign/Mossgate.level'
 if (-not $CheckOnly) {
     if (-not $SelectionFile -or -not (Test-Path -LiteralPath $SelectionFile -PathType Leaf)) {

@@ -6,7 +6,8 @@ is closed. This exercises the timed win probe (all main goals set as reached, th
 victory message and the campaign map with the next level must appear), not natural playability.
 
 The game gets the content packages through MOREYA_CONTENT_DIR (scripts/content_packages.py: game_environment). The
-smoke level ForgottenPit (the bonus level of the rebuilt wing 1, which replaced Mossgate) lies in the wing 1 content
+smoke level DrownedLarder (the second story level of the rebuilt wing 1, a level with a raid gate; it replaced
+Mossgate by the owner's decision of 2026-12-09) lies in the wing 1 content
 package; a selected level that moved into a content package is found
 there by its path below the repository (scripts/campaign_packages.py: level_file). Without the content packages a
 selected level is missing or the game quits with exit code 7: the probe fails loudly and names the missing content.
@@ -127,7 +128,8 @@ def capture_base(repo, base, output):
 
 
 # Select the basis level only (owner decision 2026-11-28: one test level, changed maps are not loaded in addition;
-# ForgottenPit since the rebuilt wing 1 replaced Mossgate), checked against the immutable build range.
+# DrownedLarder, a level with a raid gate, since the rebuilt wing 1 replaced Mossgate: owner decision 2026-12-09),
+# checked against the immutable build range.
 def integration_levels(repo, base_file):
     saved = json.loads(base_file.read_text(encoding='utf-8'))
     base, tip = saved.get('base', ''), saved.get('tip', '')
@@ -137,10 +139,10 @@ def integration_levels(repo, base_file):
         raise RuntimeError('Saved integration tip differs from the deployed worktree')
     git_output(repo, 'merge-base', '--is-ancestor', base, tip)
     # Mossgate of the public wing 1 package, or at its former path in a tree of an older layout; in the current layout
-    # (no public campaign) ForgottenPit of the wing 1 content package
-    smoke = next((name for name in ('levels/campaign/wing1/ForgottenPit.level', 'levels/campaign/wing1/Mossgate.level',
+    # (no public campaign) DrownedLarder of the wing 1 content package
+    smoke = next((name for name in ('levels/campaign/wing1/DrownedLarder.level', 'levels/campaign/wing1/Mossgate.level',
                                     'levels/campaign/Mossgate.level')
-                  if (repo / name).is_file()), 'levels/campaign/wing1/ForgottenPit.level')
+                  if (repo / name).is_file()), 'levels/campaign/wing1/DrownedLarder.level')
     names = [smoke]
     if packages_module().has_public_campaign(repo):
         levels = [repo / name for name in names]
