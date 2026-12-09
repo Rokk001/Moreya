@@ -39,11 +39,12 @@ FAILURES = []
 # Story levels in campaign order: (map, gate tile, raid group sizes, leader of each group (None: not fixed),
 # accepted names of the named leader of the last group). Wing 6 level 3: Sabine Rook leads the first raid.
 # Wing 1: the gates stand in the outer wall of the map (owner's decision of 2026-11-23, check_moreya_gate_wall.py); the
-# rows of the rebuilt wing 1 are counted once on feature/wing1-campaign-levels (a7ed454b).
+# rows of the rebuilt wing 1 are counted once on feature/wing1-campaign-levels (a7ed454b); the wing 1 gates moved one
+# tile inward on 2026-12-09 (owner's approval of the gate rule for wing 1).
 STORY = (
-    ("MoldPit", (20, 39), (5,), (None,), ("HinnerkHumpen",)),
-    ("DrownedLarder", (0, 22), (5,), (None,), ("GesineGruetze",)),
-    ("RatWarren", (23, 0), (10,), (None,), ("KalleKrummbogen",)),
+    ("MoldPit", (20, 38), (5,), (None,), ("HinnerkHumpen",)),
+    ("DrownedLarder", (1, 22), (5,), (None,), ("GesineGruetze",)),
+    ("RatWarren", (23, 1), (10,), (None,), ("KalleKrummbogen",)),
     ("Tinmoor", (24, 12), (5, 5), (None, None), ("MerrinTay",)),
     ("Greywater", (38, 24), (5, 5), (None, None), ("CorwinGray",)),
     ("Highcairn", (62, 45), (10, 10), (None, None), ("HildeCairn",)),

@@ -46,11 +46,12 @@ NOT_CHECKED = []
 # Level file, gate tile, rotation in degrees, open side of the gate (front direction) and the route tile the raid
 # must reach from the gate, fixed on fix/ingame-ui-findings for the owner's decision of 2026-11-23; the wing 1 rows
 # (gate tile and rotation of the [Raid] section, route tile the centre of the keeper's dungeon heart) counted once on
-# feature/wing1-campaign-levels (a7ed454b) for the rebuilt wing 1.
+# feature/wing1-campaign-levels (a7ed454b) for the rebuilt wing 1; the wing 1 gates moved one tile inward on 2026-12-09
+# (owner's approval of the gate rule for wing 1: rock behind and beside the gate, rock front corners).
 LEVELS = (
-    ("levels/campaign/wing1/MoldPit.level", (20, 39), 0, (0, -1), (20, 20)),
-    ("levels/campaign/wing1/DrownedLarder.level", (0, 22), 90, (1, 0), (32, 22)),
-    ("levels/campaign/wing1/RatWarren.level", (23, 0), 180, (0, 1), (23, 40)),
+    ("levels/campaign/wing1/MoldPit.level", (20, 38), 0, (0, -1), (20, 20)),
+    ("levels/campaign/wing1/DrownedLarder.level", (1, 22), 90, (1, 0), (32, 22)),
+    ("levels/campaign/wing1/RatWarren.level", (23, 1), 180, (0, 1), (23, 40)),
     ("levels/skirmish/TestRaid.level", (33, 38), 0, (0, -1), (7, 7)),
 )
 
