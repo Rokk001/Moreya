@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the [Info] Description lines of the 24 campaign level files (no compile, no game start).
+"""Check the [Info] Description lines of the 25 campaign level files (no compile, no game start).
 
 The levels of all six wings and their rows come from the content repository (scripts/campaign_packages.py); the
 public tree holds no wing, so without it no level is checked (named as not checked) and only the public part of the
@@ -7,9 +7,10 @@ old warden table is.
 
 Every level file of the campaign has exactly one Description line in its [Info] block, written as one plain text line
 for the raid campaign: a story level names its dungeon title, the guild of its raid and the Moreya gate; a bonus level
-names its chamber title and that no raid comes. No description names an old warden of the former campaign or the word
-warden, and none calls the Ziv a worker. The expected titles and guilds are fixed here (structure and guild table of
-the raid campaign), counted once on this branch; the old wardens are the 31 Warden values of the former Campaign.cfg.
+names its chamber title and that no raid comes; the tutorial of wing 1 names its title. No description names an old
+warden of the former campaign or the word warden, and none calls the Ziv a worker. The expected titles and guilds are
+fixed here (structure and guild table of the raid campaign), counted once on this branch; the old wardens are the 31
+Warden values of the former Campaign.cfg.
 """
 import os
 import re
@@ -25,6 +26,8 @@ import campaign_packages  # noqa: E402
 STORY = []
 #: Bonus level file -> chamber title: the 6 bonus levels come from the content repository.
 BONUS = []
+#: Tutorial level file -> title: the tutorial of wing 1 comes from the content repository.
+TUTORIAL = []
 #: The wardens of the former campaign (names without their titles), 31 entries: the 15 names the public tree
 #: may hold; the 16 names that are also paid campaign names come from the content repository.
 OLD_WARDENS = [
@@ -49,6 +52,7 @@ CONTENT = campaign_packages.content_data(ROOT, "campaign_descriptions")
 if CONTENT is not None:
     STORY += [tuple(row) for row in CONTENT["story"]]
     BONUS += [tuple(row) for row in CONTENT["bonus"]]
+    TUTORIAL += [tuple(row) for row in CONTENT["tutorial"]]
     OLD_WARDENS += CONTENT["old_wardens"]
 
 #: Longest description in characters, so that it stays one readable line.
@@ -77,15 +81,18 @@ def main():
     """Checks every description and reports each failure."""
     started = time.monotonic()
     failures = []
-    expected = (18, 6, 31) if CONTENT is not None else (0, 0, 15)
-    if (len(STORY), len(BONUS), len(OLD_WARDENS)) != expected:
-        failures.append("the fixed tables must hold %d story levels, %d bonus levels and %d old wardens" % expected)
+    expected = (18, 6, 1, 31) if CONTENT is not None else (0, 0, 0, 15)
+    if (len(STORY), len(BONUS), len(TUTORIAL), len(OLD_WARDENS)) != expected:
+        failures.append("the fixed tables must hold %d story levels, %d bonus levels, %d tutorial and %d old wardens"
+                        % expected)
     if CONTENT is None and campaign_packages.missing_wings(ROOT) != [1, 2, 3, 4, 5, 6]:
         failures.append("without content packages wings 1 to 6 must be missing")
     if CONTENT is None:
         print("campaign descriptions: content not present, not checked: the descriptions of the campaign levels")
     patterns = [(warden, pattern) for warden in OLD_WARDENS for pattern in names_of(warden)]
-    entries = [(name, title, guild) for name, title, guild in STORY] + [(name, title, None) for name, title in BONUS]
+    # The guild of a story level, None for a bonus level (no raid), "" for the tutorial (no raid, no bonus chamber)
+    entries = ([(name, title, guild) for name, title, guild in STORY] +
+               [(name, title, None) for name, title in BONUS] + [(name, title, "") for name, title in TUTORIAL])
     for name, title, guild in entries:
         path = campaign_packages.level_path(ROOT, name)
         relative = os.path.relpath(str(path), ROOT).replace("\\", "/")
@@ -100,10 +107,10 @@ def main():
             failures.append("%s: the description must be plain text" % relative)
         if title not in text:
             failures.append("%s: the description must name its title %s" % (relative, title))
-        if guild is not None:
+        if guild:
             if guild not in text or "Moreya gate" not in text:
                 failures.append("%s: the description must name the %s and the Moreya gate" % (relative, guild))
-        elif "No raid" not in text:
+        elif guild is None and "No raid" not in text:
             failures.append("%s: the description of a bonus chamber must say that no raid comes" % relative)
         if re.search(r"\bwardens?\b", text, re.I):
             failures.append("%s: the description names a warden" % relative)
@@ -119,7 +126,8 @@ def main():
         print("FAIL " + failure)
     if failures:
         return 1
-    print("campaign level descriptions: %d raid levels and %d chambers, no old warden: PASS" % (len(STORY), len(BONUS)))
+    print("campaign level descriptions: %d raid levels, %d chambers and %d tutorial, no old warden: PASS"
+          % (len(STORY), len(BONUS), len(TUTORIAL)))
     return 0
 
 

@@ -74,7 +74,9 @@ if world is not None:
     # The caves of a wing show the story levels of its package in their order: every package has 3 of them
     for wing in world["wings"]:
         number = str(wing["wing"])
-        package_story = [entry for entry in entries if entry.get("Wing") == number and "Bonus" not in entry]
+        # The tutorial of wing 1 (Tutorial=1) is no story level and has no cave
+        package_story = [entry for entry in entries if entry.get("Wing") == number and "Bonus" not in entry
+                         and entry.get("Tutorial") != "1"]
         check(len(package_story) in (0, len(wing["levels"])),
               "the package of wing %s must have one story level per cave, without a branch" % number)
 else:

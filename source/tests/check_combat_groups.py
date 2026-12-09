@@ -546,7 +546,7 @@ check("clientSocket->getPlayer()->getSeat()->getId()" in server_case and server_
 for sender in ("sendCombatGroupMode", "sendCombatGroupMove", "sendCombatGroupCreate", "sendCombatGroupRemove",
                "sendCombatGroupLeader"):
     check("void ODClient::" + sender + "(" in CLIENT, "K3: the client can send " + sender)
-check("LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askCombatGroupEdit;" in GUARDS,
+check("LAST_CLIENT_NOTIFICATION_TYPE = ClientNotificationType::askTutorialInput;" in GUARDS,
       "the server accepts the new message")
 
 elapsed = time.perf_counter() - START

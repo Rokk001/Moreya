@@ -1,9 +1,10 @@
 """Select deployment probes from immutable commits and a successful deployment receipt.
 
 The selection reads only the public Git history. In the current layout the public tree holds no campaign: the agreed
-basis level Mossgate lies in the wing 1 content package and keeps its former public path as its name in the
-selection; the load runners find it through scripts/campaign_packages.py (level_file) and fail loudly when the content
-packages are missing.
+basis level, DrownedLarder, the second story level of the rebuilt wing 1 and a level with a raid gate (owner decision
+2026-12-09; it replaced Mossgate, the former wing 1 bonus level),
+lies in the wing 1 content package and is named by the path of the wing 1 package in the selection; the load runners
+find it through scripts/campaign_packages.py (level_file) and fail loudly when the content packages are missing.
 """
 import argparse
 from datetime import datetime, timezone
@@ -14,9 +15,12 @@ import re
 import subprocess
 import sys
 
-# The agreed basis level: Mossgate in the public wing 1 package, or at its former path in older commits; in a commit
-# without a public campaign the name of the first entry stands for Mossgate of the wing 1 content package
-SMOKES = ('levels/campaign/wing1/Mossgate.level', 'levels/campaign/Mossgate.level')
+# The agreed basis level: DrownedLarder of the wing 1 content package, a level with a raid gate (owner decision
+# 2026-12-09, the rebuilt wing 1 replaced Mossgate); in older commits Mossgate in the public wing 1 package or at its
+# former path. In a commit without a public campaign the name of the first entry stands for DrownedLarder of the wing 1
+# content package
+SMOKES = ('levels/campaign/wing1/DrownedLarder.level', 'levels/campaign/wing1/Mossgate.level',
+          'levels/campaign/Mossgate.level')
 # The former single campaign definition; the campaign now comes from the Package.cfg of each wing package folder
 CAMPAIGN = 'levels/campaign/Campaign.cfg'
 PACKAGE_DEFINITION = re.compile(r'^levels/campaign/[^/]+/Package\.cfg$')
@@ -89,11 +93,14 @@ def definition_entries(text, folder, known):
     return result
 
 
-# The deploy load test is the agreed basis level Mossgate only (owner decision 2026-11-28: one test level, never the
-# changed levels in addition); an explicit full campaign test stays available. The changed map files and shared
+# The deploy load test is the agreed basis level only (owner decision 2026-11-28: one test level, never the changed
+# levels in addition; DrownedLarder, a level with a raid gate, since the rebuilt wing 1 replaced Mossgate: owner
+# decision 2026-12-09); an explicit full campaign test stays
+# available. The changed map files and shared
 # campaign definitions are no longer selected; base is still validated as a commit of the success baseline.
 def select(repo, base, tip, full=False):
-    """Returns the deploy load test levels: Mossgate only, or every campaign entry when a full test is requested."""
+    """Returns the deploy load test levels: the basis level only, or every campaign entry when a full test is
+    requested."""
     commit(repo, tip)
     current = entries(repo, tip)
     if full:
@@ -104,7 +111,8 @@ def select(repo, base, tip, full=False):
     commit(repo, base)
     tracked = set(git(repo, 'ls-tree', '-r', '--name-only', tip, '--', 'levels').splitlines())
     smoke = next((name for name in SMOKES if name in tracked), SMOKES[0])
-    # Without a public campaign Mossgate comes with the wing 1 content package; the load runner checks that it is there
+    # Without a public campaign the basis level comes with the wing 1 content package; the load runner checks that it
+    # is there
     content_smoke = smoke not in tracked and not definitions(repo, tip)
     selected = {smoke: 'agreed basis level (owner decision 99)'
                 + (', from the wing 1 content package' if content_smoke else '')}

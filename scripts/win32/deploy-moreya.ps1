@@ -6,7 +6,7 @@
 #            -SelectionFile <deployment selection manifest> [-IntegrationRef origin/main] [-Repo <main checkout>]
 #            [-Content <content repository>] [-CheckOnly]
 #   -ExeDir          Release build folder that holds moreya.exe, the DLLs, plugins.cfg and resources.cfg.
-#   -SelectionFile   required deployment selection manifest (Mossgate only) whose tip is the deployed commit.
+#   -SelectionFile   required deployment selection manifest (the basis level only) whose tip is the deployed commit.
 #   -IntegrationRef  <remote>/<branch> that must contain the deployed commit; default ODP_DEPLOY_INTEGRATION_REF (set by
 #                    odp_deployment.py), else origin/main.
 #   -Repo            main checkout whose build\windows is the fixed folder; default the main checkout of the shared Git
@@ -39,12 +39,15 @@ $ErrorActionPreference = 'Stop'
 $exeName = 'moreya.exe'
 $processName = 'moreya'
 $pdbName = 'moreya.pdb'
-# The agreed basis level: Mossgate in the wing 1 package (a content package now, installed below levels\campaign in
-# step 2; the selection keeps its former public path as its name), or at its former path in older commits
-$smokeLevels = 'levels/campaign/wing1/Mossgate.level', 'levels/campaign/Mossgate.level'
+# The agreed basis level: DrownedLarder, the second story level of the rebuilt wing 1 and a level with a raid gate
+# (owner decision 2026-12-09), in the wing 1 package (a content package,
+# installed below levels\campaign in step 2; the selection names it by the path of the wing 1 package); in older
+# commits Mossgate, the former wing 1 bonus level, in the wing 1 package or at its former path
+$smokeLevels = 'levels/campaign/wing1/DrownedLarder.level', 'levels/campaign/wing1/Mossgate.level',
+    'levels/campaign/Mossgate.level'
 if (-not $CheckOnly) {
     if (-not $SelectionFile -or -not (Test-Path -LiteralPath $SelectionFile -PathType Leaf)) {
-        throw 'Moreya deployment requires a verified Mossgate-plus-changed-levels selection manifest.'
+        throw 'Moreya deployment requires a verified basis-level selection manifest.'
     }
     $selection = Get-Content -Raw -LiteralPath $SelectionFile | ConvertFrom-Json
     $hasSmoke = $false

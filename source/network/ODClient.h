@@ -83,6 +83,9 @@ class ODClient: public Ogre::Singleton<ODClient>,
     void sendCombatGroupRemove(uint32_t groupId);
     //! \brief Group window: asks the server to name a member of a group as its leader.
     void sendCombatGroupLeader(uint32_t groupId, const std::string& creatureName);
+    //! \brief Tells the server an input of the keeper that the tutorial and the campaign hints wait for (askTutorialInput):
+    //! camera:moved, camera:zoomed, camera:turned, menu:<name> or continue:<step>.
+    void sendTutorialInput(const std::string& inputEvent);
 
     //! \brief Asks the server to change the nickname of the local player. Does nothing if the nickname is
     //! unchanged, if not playing on a server, or if the server does not support live nickname changes.

@@ -57,12 +57,19 @@ public:
     static ItemBagEntity* loadFromPacket(GameMap* map, ODPacket& packet);
     //! \brief Writes the base entity fields followed by the contained instance.
     void exportToStream(std::ostream& stream) const override;
-    //! \brief Reads one contained instance or a random-quality level token.
+    //! \brief Reads one contained instance or a random-quality level token; RandomCommon of a campaign level holds a
+    //! Common weapon or armour piece for a keeper creature type of the level (GameMap::rollLevelLootItem).
     bool importFromStream(std::istream& stream) override;
     //! \brief Sends the complete item so hover and keeper-hand views share its rolled values.
     void exportToPacket(ODPacket& packet, const Seat* seat) const override;
     //! \brief Receives the complete contained instance.
     void importFromPacket(ODPacket& packet) override;
+    //! \brief True for a bag of the level file that nobody took yet: its name counts for the level script condition
+    //! lootbag found.
+    bool isLevelBag() const { return mLevelBag; }
+    //! \brief Records for the level script that the seat took a bag of the level file (hand, worker or creature); a
+    //! bag counts only once.
+    void notifyTakenBy(const Seat* seat);
 protected:
     //! \brief Creates the bag mesh with its quality tint and optional merchant seal.
     void createMeshLocal(NodeType type = NodeType::MTILES_NODE) override;
@@ -72,6 +79,8 @@ private:
     uint32_t mIdleTurns;
     //! \brief True only after confirmed library delivery; floor releases clear it.
     bool mResearchBookShelved;
+    //! \brief True for a bag of the level file nobody took yet.
+    bool mLevelBag;
 };
 
 #endif

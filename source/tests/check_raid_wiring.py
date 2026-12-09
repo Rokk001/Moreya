@@ -301,7 +301,7 @@ check("if(!packetReceived.endOfPacket())" in CLIENT and "packetReceived >> mRaid
       "RA2: the client reads the countdown (older recorded packets end before it)")
 CLIENT_IDS = re.findall(r"^\s*(\w+)\s*,?\s*(?://.*)?$", CLIENT_NOTIFICATION_H.split("};")[0], re.M)
 # The command of the group window (combat system K2) was appended after it
-check(CLIENT_IDS[-2:] == ["askOpenRaidGate", "askCombatGroupEdit"],
+check(CLIENT_IDS[-3:] == ["askOpenRaidGate", "askCombatGroupEdit", "askTutorialInput"],
       "RA3: the request is appended at the end of the client messages")
 server_case = SERVER[SERVER.index("case ClientNotificationType::askOpenRaidGate:"):]
 check("getRaid().openGateEarly(clientSocket->getPlayer()->getSeat()->getId());" in server_case[:600],

@@ -52,7 +52,7 @@ struct CampaignWorldCave
 {
     //! \brief Creates the first story cave of no wing at the origin
     CampaignWorldCave():
-        mWing(0), mOrder(0), mBonus(false), mX(0), mY(0), mSize(0)
+        mWing(0), mOrder(0), mBonus(false), mTutorial(false), mX(0), mY(0), mSize(0)
     {
     }
 
@@ -62,6 +62,8 @@ struct CampaignWorldCave
     uint32_t mOrder;
     //! True for the bonus cave of the wing
     bool mBonus;
+    //! True for the cave of the tutorial (optional "tutorial" entry of the map, shown with wing 1)
+    bool mTutorial;
     //! Centre of the cave marker in map pixels
     int mX;
     int mY;
@@ -149,7 +151,8 @@ enum class CampaignCaveState
 
 //! \brief The campaign map of Moreya (gui/campaign/campaign-world.json): 6 wings with 3 story level caves and one
 //! bonus cave each, the gate with the guild of the current level in front of it, the title and the progress panel.
-//! There are no surface regions on the map any more.
+//! An optional "tutorial" entry places the cave of the tutorial (it belongs to wing 1 and is not one of its three
+//! story caves). There are no surface regions on the map any more.
 class CampaignWorld
 {
 public:

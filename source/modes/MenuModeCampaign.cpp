@@ -32,7 +32,9 @@
 #include "network/ServerMode.h"
 #include "render/Gui.h"
 #include "render/ODFrameListener.h"
+#include "sound/CampaignVoice.h"
 #include "sound/MusicPlayer.h"
+#include "sound/SoundEffectsManager.h"
 #include "utils/ContentPackages.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
@@ -183,6 +185,13 @@ const std::string FONT_TOOLTIP = "MedievalSharp-8";
 const std::string COLOUR_TEXT = "FFE6D3A3";
 const std::string COLOUR_HIGHLIGHT = "FFF2C46A";
 const std::string COLOUR_LOCKED = "FF8C8578";
+//! The buttons of the tutorial on the campaign table (play, skip): left and top edge, width and height as shares of
+//! the map, and the distance from one button to the next in button heights
+const float TUTORIAL_BUTTON_LEFT = 0.02f;
+const float TUTORIAL_BUTTON_TOP = 0.03f;
+const float TUTORIAL_BUTTON_WIDTH = 0.16f;
+const float TUTORIAL_BUTTON_HEIGHT = 0.05f;
+const float TUTORIAL_BUTTON_STEP = 1.2f;
 
 //! \brief Reads the human seat's initial goal context, without loading entities or modifying a map.
 //! \return True when a human seat was found and the seats section is complete.
@@ -450,7 +459,8 @@ bool MenuModeCampaign::loadCampaign()
     return true;
 }
 
-//! \brief Opens the campaign map and logs when a lost-level message is shown. The menu track plays, after the win
+//! \brief Opens the campaign map with the buttons of an open tutorial and logs when a lost-level message is shown; the
+//! narrator reads the end text of a won level. The menu track plays, after the win
 //! that ends the campaign the campaign end jingle instead; a won level that unlocked the next one plays the fanfare of
 //! the unlocked level.
 void MenuModeCampaign::activate()
@@ -483,6 +493,7 @@ void MenuModeCampaign::activate()
 
     // Debriefing of the level that was played last
     mResultText.clear();
+    mResultVoice.clear();
     mCampaignEnd = false;
     size_t playedLevel = campaign.getPlayedLevel();
     bool playedLevelWon = false;
@@ -500,6 +511,8 @@ void MenuModeCampaign::activate()
         if(playedLevelWon)
         {
             mResultText = Translation::tr("mode.menu.campaign.debriefing", {{"title", LevelText::display(level.mTitle)}}) + "\n\n" + LevelText::display(level.mDebriefing) + "\n\n";
+            // The narrator reads the end text of the won level when a recording of its text key exists
+            mResultVoice = CampaignVoice::getNarratorFamily(level.mDebriefing);
             if(level.mBonus)
             {
                 mResultText += Translation::tr("mode.menu.campaign.bonus_cleared");
@@ -547,6 +560,7 @@ void MenuModeCampaign::activate()
     }
 
     fillMap();
+    fillTutorialButtons();
     if(!mResultText.empty())
         showDebriefing();
     updateDifficultyButton();
@@ -1323,7 +1337,7 @@ bool MenuModeCampaign::mapClicked(const CEGUI::EventArgs& e)
 }
 
 //! \brief Shows the unchanged story beside the actual goals and optional preview of the selected level. Title and
-//! story are shown in the chosen language. The briefing opens with its sound.
+//! story are shown in the chosen language. The briefing opens with its sound and the narrator reads the story text.
 void MenuModeCampaign::showBriefing(size_t level)
 {
     SoundEvents::playInterface(SoundInterface::BriefingOpen);
@@ -1358,9 +1372,13 @@ void MenuModeCampaign::showBriefing(size_t level)
     sheet->getChild(CMP_BRIEFING_START)->setVisible(true);
     sheet->getChild(CMP_BRIEFING)->setVisible(true);
     mBriefingLevel = level;
+    // The narrator reads the story text when a recording of its text key exists
+    if(SoundEffectsManager::getSingletonPtr() != nullptr)
+        SoundEffectsManager::getSingleton().playNarratorLine(CampaignVoice::getNarratorFamily(campaignLevel.mBriefing));
 }
 
-//! \brief Shows the last level result in a fitted full-width text-only panel without a goal preview.
+//! \brief Shows the last level result in a fitted full-width text-only panel without a goal preview; the narrator
+//! reads the end text of a won level.
 void MenuModeCampaign::showDebriefing()
 {
     CEGUI::Window* sheet = getModeManager().getGui().getGuiSheet(Gui::guiSheet::campaignMenu);
@@ -1372,6 +1390,8 @@ void MenuModeCampaign::showDebriefing()
     mBriefingLevel = Campaign::getSingleton().getNumLevels();
     mDebriefingScale = 0.0f;
     fitDebriefingPanel();
+    if(!mResultVoice.empty() && (SoundEffectsManager::getSingletonPtr() != nullptr))
+        SoundEffectsManager::getSingleton().playNarratorLine(mResultVoice);
 }
 
 //! \brief Fits the visible text-only result to its rendered text, existing margins and Close button.
@@ -1426,11 +1446,70 @@ void MenuModeCampaign::setBriefingPreviewVisible(bool visible)
     }
 }
 
+//! \brief Closes the story or result window and stops its narrator.
 void MenuModeCampaign::hideBriefing()
 {
     CEGUI::Window* sheet = getModeManager().getGui().getGuiSheet(Gui::guiSheet::campaignMenu);
     sheet->getChild(CMP_BRIEFING)->setVisible(false);
     mBriefingLevel = Campaign::getSingleton().getNumLevels();
+    if(SoundEffectsManager::getSingletonPtr() != nullptr)
+        SoundEffectsManager::getSingleton().stopNarratorLine();
+}
+
+//! \brief The buttons lie in the top left corner of the map, scaled with it; they are map windows, so clearMap
+//! removes them with the rest of the map.
+void MenuModeCampaign::fillTutorialButtons()
+{
+    Campaign& campaign = Campaign::getSingleton();
+    const size_t tutorial = campaign.findTutorialLevel();
+    if((tutorial >= campaign.getNumLevels()) || campaign.isCompleted(tutorial))
+        return;
+
+    const float mapWidth = static_cast<float>(mWorld.getWidth());
+    const float mapHeight = static_cast<float>(mWorld.getHeight());
+    const float left = mapWidth * TUTORIAL_BUTTON_LEFT;
+    const float width = mapWidth * TUTORIAL_BUTTON_WIDTH;
+    const float height = mapHeight * TUTORIAL_BUTTON_HEIGHT;
+    CEGUI::Window* play = createMapWindow("OD/MenuTextButton", "TutorialButton", left,
+        mapHeight * TUTORIAL_BUTTON_TOP, width, height);
+    play->setMousePassThroughEnabled(false);
+    play->setText(Gui::trCegui("mode.menu.campaign.tutorial"));
+    play->subscribeEvent(CEGUI::PushButton::EventClicked,
+        CEGUI::Event::Subscriber(&MenuModeCampaign::tutorialButtonPressed, this));
+    CEGUI::Window* skip = createMapWindow("OD/MenuTextButton", "TutorialSkipButton", left,
+        mapHeight * TUTORIAL_BUTTON_TOP + height * TUTORIAL_BUTTON_STEP, width, height);
+    skip->setMousePassThroughEnabled(false);
+    skip->setText(Gui::trCegui("mode.menu.campaign.tutorial_skip"));
+    skip->subscribeEvent(CEGUI::PushButton::EventClicked,
+        CEGUI::Event::Subscriber(&MenuModeCampaign::skipTutorialPressed, this));
+}
+
+//! \brief Opens the story window of the tutorial, the same as a click on its cave.
+bool MenuModeCampaign::tutorialButtonPressed(const CEGUI::EventArgs&)
+{
+    Campaign& campaign = Campaign::getSingleton();
+    const size_t tutorial = campaign.findTutorialLevel();
+    CEGUI::Window* sheet = getModeManager().getGui().getGuiSheet(Gui::guiSheet::campaignMenu);
+    if((tutorial >= campaign.getNumLevels()) || sheet->getChild(CMP_BRIEFING)->isVisible() || mPortalFlight)
+        return true;
+    SoundEvents::playInterface(SoundInterface::MapNodeSelect);
+    showBriefing(tutorial);
+    return true;
+}
+
+//! \brief Skips the tutorial and draws the map again: the first story level is the current one.
+bool MenuModeCampaign::skipTutorialPressed(const CEGUI::EventArgs&)
+{
+    CEGUI::Window* sheet = getModeManager().getGui().getGuiSheet(Gui::guiSheet::campaignMenu);
+    if(sheet->getChild(CMP_BRIEFING)->isVisible() || mPortalFlight)
+        return true;
+    if(!Campaign::getSingleton().skipTutorial())
+        return true;
+    SoundEvents::playInterface(SoundInterface::LevelUnlocked);
+    clearMap();
+    fillMap();
+    fillTutorialButtons();
+    return true;
 }
 
 //! \brief Shows or hides the map of Moreya with its controls; the campaign end message is shown without them.

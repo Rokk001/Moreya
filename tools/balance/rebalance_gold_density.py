@@ -12,7 +12,8 @@ Rules (deterministic):
      reached, then again raise 100 -> 150.
   6. Still below: full dirt tiles next to a gold tile (or an added tile) become gold with fullness 100 and density 150,
      farthest first (ties: larger x, then larger y), until the target is reached.
-  7. Levels: levels/*/*.level except the excluded names and levels without a keeper seat.
+  7. Levels: levels/*/*.level except the excluded names, the excluded levels (the tutorial) and levels without a keeper
+     seat.
   8. Writing: a changed gold line becomes x, y, 2, fullness, seat or -1, density (tab separated); an added tile is
      appended at the end of the [Tiles] block; nothing else changes.
 
@@ -22,7 +23,10 @@ Usage:
                                                        gold lines (type 2) of [Tiles] with the files; prints one
                                                        summary line per level; a level that does not exist
                                                        at BASE_COMMIT is read from NEW_LEVELS_BASE_COMMIT
-                                                       (2ad2f5762, where the community levels lie unchanged)
+                                                       (2ad2f5762, where the community levels lie unchanged), a
+                                                       level of CONTENT_LEVELS (the rebuilt wing 1, which never lay
+                                                       in this repository) from CONTENT_LEVELS_BASE_COMMIT of the
+                                                       content repository
 """
 
 import argparse
@@ -37,6 +41,17 @@ BASE_COMMIT = "ed7f0db36cb0a9b9943753be38eb60ab2bfb68d0"
 # Commit of origin/integration/all that holds the levels which do not exist at BASE_COMMIT in their original state
 # (the community levels that arrived with the upstream ports); --check reads those levels from here.
 NEW_LEVELS_BASE_COMMIT = "2ad2f576294eaf429d8aaf7a1b3a354633d3476d"
+# Commit of the content repository that holds the levels of the rebuilt wing 1 (feature/wing1-campaign-levels) before
+# the gold density pass, with the raid gates moved inward on 2026-12-09; they never lay in this repository, so --check
+# reads their original state there, as the file of the wing package (packages/wing1/<level>.level). Level name -> file in
+# the content repository.
+CONTENT_LEVELS_BASE_COMMIT = "f3df2f915d41134e643a0101775ee0f9a9f895df"
+CONTENT_LEVELS = {
+    "levels/campaign/MoldPit.level": "packages/wing1/MoldPit.level",
+    "levels/campaign/DrownedLarder.level": "packages/wing1/DrownedLarder.level",
+    "levels/campaign/RatWarren.level": "packages/wing1/RatWarren.level",
+    "levels/campaign/ForgottenPit.level": "packages/wing1/ForgottenPit.level",
+}
 
 GOLD_TARGET_PER_KEEPER_SEAT = 300000
 GOLD_PER_SEAM_TILE = 3000
@@ -52,6 +67,9 @@ TYPE_LAVA = 5
 BLOCKED_TYPES = (TYPE_ROCK, TYPE_WATER, TYPE_LAVA)
 KEEPER_FACTIONS = ("Keeper", "Choice")
 EXCLUDED_NAMES = ("Test", "/aa.", "/ab.", "Sandbox", "Showcase")
+# Levels kept out of the pass by name: the tutorial keeps the gold of its approved 20 x 20 sketch (owner decision
+# 2026-12-09).
+EXCLUDED_LEVELS = ("levels/campaign/Tutorial.level",)
 GIT_TIMEOUT_SECONDS = 600
 NO_SEAT = "-1"
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -255,7 +273,8 @@ def apply_result(level, result):
     return lines[:level.tiles_end] + added_lines + lines[level.tiles_end:]
 
 
-# Lists the level files below the root, minus the excluded names, as (name, file): the name is the path with "/"
+# Lists the level files below the root, minus the excluded names and EXCLUDED_LEVELS, as (name, file): the name is the
+# path with "/"
 # separators. A level of a campaign wing package (scripts/campaign_packages.py; wing 1 in levels/campaign/wing1/,
 # wings 2 to 6 in the content repository when it is present) keeps its former name levels/campaign/<level>.level,
 # the name it has at the base commit. A level of a content package (scripts/content_packages.py, levels/<folder>/ of the
@@ -269,13 +288,13 @@ def level_paths(root):
     for folder in content_packages.data_folders(root, "levels"):
         for path in sorted(folder.glob("*/*.level")):
             name = "levels/" + path.relative_to(folder).as_posix()
-            if name in names or any(excluded in name for excluded in EXCLUDED_NAMES):
+            if name in names or name in EXCLUDED_LEVELS or any(excluded in name for excluded in EXCLUDED_NAMES):
                 continue
             names.add(name)
             paths.append((name, path))
     for entry in campaign_packages.entries(root):
         name = "levels/" + entry["File"]
-        if not any(excluded in name for excluded in EXCLUDED_NAMES):
+        if not any(excluded in name for excluded in EXCLUDED_NAMES) and name not in EXCLUDED_LEVELS:
             paths.append((name, entry["_path"]))
     return sorted(paths)
 
@@ -292,11 +311,23 @@ def exists_at(root, commit, name):
                           timeout=GIT_TIMEOUT_SECONDS).returncode == 0
 
 
-# Reads a level as it was at a commit.
-def read_lines_at(root, commit, name):
-    output = subprocess.run(["git", "--no-pager", "show", commit + ":" + name], cwd=str(root), check=True,
+# Reads a level as it was at a commit (of the repository root, or of another repository given by cwd).
+def read_lines_at(root, commit, name, cwd=None):
+    output = subprocess.run(["git", "--no-pager", "show", commit + ":" + name], cwd=str(cwd or root), check=True,
                             stdout=subprocess.PIPE, timeout=GIT_TIMEOUT_SECONDS).stdout.decode("utf-8")
-    return output.split("\n")
+    return output.replace("\r\n", "\n").split("\n")
+
+
+# Reads the original state of a level: a level of CONTENT_LEVELS from the content repository at
+# CONTENT_LEVELS_BASE_COMMIT, any other from the commit, or from NEW_LEVELS_BASE_COMMIT when it did not exist there.
+def read_base_lines(root, commit, name):
+    if name in CONTENT_LEVELS:
+        sys.path.insert(0, str(root / "scripts"))
+        import campaign_packages
+        content = campaign_packages.content_repository(root)
+        return read_lines_at(root, CONTENT_LEVELS_BASE_COMMIT, CONTENT_LEVELS[name], cwd=content)
+    source_commit = commit if exists_at(root, commit, name) else NEW_LEVELS_BASE_COMMIT
+    return read_lines_at(root, source_commit, name)
 
 
 # Gold lines (type 2) of the [Tiles] block, comments removed, in file order.
@@ -345,8 +376,7 @@ def run_check(root, commit):
     failures = 0
     for name, path in level_paths(root):
         # A level that did not exist at the base commit is read from the commit that introduced it
-        source_commit = commit if exists_at(root, commit, name) else NEW_LEVELS_BASE_COMMIT
-        base_lines = read_lines_at(root, source_commit, name)
+        base_lines = read_base_lines(root, commit, name)
         level = Level(base_lines)
         if not level.starts:
             continue

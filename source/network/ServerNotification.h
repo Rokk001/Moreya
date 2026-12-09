@@ -268,7 +268,13 @@ enum class ServerNotificationType
     //! then per key slot string icon image, double turns of recovery left, double turns of the whole recovery,
     //! bool usable (the creature has the mana). Appended after startGameRefused so that no existing numeric value
     //! changes.
-    possessionSkillBar
+    possessionSkillBar,
+    //! \brief The tutorial window of the human keeper (level script actions tutorialstep, tutorialtick, tutorialhint,
+    //! tutorialhintclose), sent when it changes and when a saved game is loaded: + bool shown, int64_t step,
+    //! int64_t total, bool done, bool continue, string hintId, string voice, string text, string glow (HUD button,
+    //! empty for none), bool arrow, int32_t arrowX, int32_t arrowY. Appended after possessionSkillBar so that no
+    //! existing numeric value changes.
+    tutorialWindow
 };
 
 ODPacket& operator<<(ODPacket& os, const ServerNotificationType& nt);

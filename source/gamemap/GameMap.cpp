@@ -40,6 +40,7 @@
 #include "entities/ItemDefinition.h"
 #include "entities/ItemInstance.h"
 #include "game/Campaign.h"
+#include "game/CampaignLevelRules.h"
 #include "game/CombatGroupManager.h"
 #include "game/ItemDrops.h"
 #include "game/RaidManager.h"
@@ -57,6 +58,7 @@
 #include "gamemap/TileSet.h"
 #include "gamemap/DraggableTileContainer.h"
 #include "goals/Goal.h"
+#include "spawnconditions/SpawnCondition.h"
 #include "modes/ModeManager.h"
 #include "network/ODClient.h"
 #include "network/ODServer.h"
@@ -82,6 +84,7 @@
 #include "traps/Trap.h"
 #include "traps/TrapType.h"
 #include "traps/TrapManager.h"
+#include "traps/TrapTargetRules.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/LogManager.h"
@@ -346,6 +349,8 @@ GameMap::GameMap(bool isServerGameMap, NodeType nt) :
         mGoldDensityPercent(SKIRMISH_PERCENT_DEFAULT),
         mManaRegenerationPercent(SKIRMISH_PERCENT_DEFAULT),
         mMaxCreaturesSetting(0),
+        mLevelCreatureLimit(0),
+        mResearchLevelCap(0),
         mGameSpeedPercent(SKIRMISH_SPEED_DEFAULT),
         mGameDurationMinutes(0),
         mHeartDestroyedReward(SKIRMISH_HEART_REWARD_MANA),
@@ -580,6 +585,8 @@ void GameMap::clearAll()
         mGoldDensityPercent = SKIRMISH_PERCENT_DEFAULT;
         mManaRegenerationPercent = SKIRMISH_PERCENT_DEFAULT;
         mMaxCreaturesSetting = 0;
+        mLevelCreatureLimit = 0;
+        mResearchLevelCap = 0;
         mGameSpeedPercent = SKIRMISH_SPEED_DEFAULT;
         mGameDurationMinutes = 0;
         mHeartDestroyedReward = SKIRMISH_HEART_REWARD_MANA;
@@ -876,6 +883,71 @@ std::unique_ptr<ItemInstance> GameMap::rollItem(Quality quality, const std::stri
     return item;
 }
 
+//! \brief Collects the keeper creature types the level offers to its human keepers and rolls one Common weapon or
+//! armour line made for one of them (CampaignLevelRules::lootBagLines); any Common item when none fits.
+std::unique_ptr<ItemInstance> GameMap::rollLevelLootItem()
+{
+    const ConfigManager& config = ConfigManager::getSingleton();
+    std::vector<CampaignLevelRules::CreatureType> types;
+    for(const Seat* seat : mSeats)
+    {
+        if(seat->isRogueSeat() || (seat->getPlayerType() != Seat::PLAYER_TYPE_HUMAN) ||
+           (seat->getFaction() == Seat::PLAYER_FACTION_CHOICE))
+            continue;
+
+        std::vector<std::string> classNames = config.getFactionSpawnPool(seat->getFaction());
+        classNames.push_back(config.getFactionWorkerClass(seat->getFaction()));
+        for(const std::string& className : classNames)
+        {
+            const CreatureDefinition* definition = getClassDescription(className);
+            if(definition == nullptr)
+                continue;
+
+            // A fighter comes only when the level allows every room its spawn conditions need
+            bool allowed = true;
+            for(const SpawnCondition* condition : config.getCreatureSpawnConditions(definition))
+            {
+                RoomType roomType = RoomType::nullRoomType;
+                if(!condition->getRequiredRoom(roomType))
+                    continue;
+                SkillType roomSkill = SkillManager::getRoomSkill(roomType);
+                if((roomSkill == SkillType::nullSkillType) || seat->isSkillNotAllowed(roomSkill))
+                    allowed = false;
+            }
+            if(!allowed)
+                continue;
+
+            CampaignLevelRules::CreatureType type;
+            type.mClassName = definition->getClassName();
+            type.mSkillGroup = definition->getSkillGroup();
+            types.push_back(type);
+        }
+    }
+
+    std::vector<CampaignLevelRules::ItemLine> lines;
+    for(const ItemDefinition* definition : mItemDefinitions)
+    {
+        CampaignLevelRules::ItemLine line;
+        line.mId = definition->getId();
+        line.mSlot = definition->getSlot();
+        line.mCreature = definition->getCreature();
+        line.mGroup = definition->getGroup();
+        line.mCommon = definition->getQuality(Quality::common).mAvailable;
+        lines.push_back(line);
+    }
+
+    std::vector<size_t> candidates = CampaignLevelRules::lootBagLines(lines, types);
+    if(candidates.empty())
+    {
+        OD_LOG_WRN("No Common weapon or armour line fits the creature types of the level, the loot bag holds any Common item");
+        return rollItem(Quality::common);
+    }
+    size_t index = candidates[CampaignLevelRules::pickLine(candidates.size(), Random::Double(0.0, 1.0))];
+    const ItemDefinition* chosen = getItemDefinition(lines[index].mId);
+    if(chosen == nullptr)
+        return rollItem(Quality::common);
+    return ItemInstance::create(*chosen, Quality::common);
+}
 //! \brief Keeps the running Epic serial above every loaded Epic; Epics are not unique per map (plan
 //! DROP-ITEMS-ROSTER 11.3f).
 void GameMap::registerEpic(const ItemInstance& item)
@@ -3302,6 +3374,9 @@ std::vector<GameEntity*> GameMap::getVisibleForce(const std::vector<Tile*>& visi
     return returnList;
 }
 
+//! \brief Lists the living enemy (or allied) creatures on the tiles as seen by the seat. A seat without a player (the
+//! neutral seat of the traps that belong to no keeper) is judged by its own seat (TrapTargetRules), so its traps hurt
+//! the keepers' creatures instead of reading a missing player.
 std::vector<GameEntity*> GameMap::getVisibleCreatures(const std::vector<Tile*>& visibleTiles, Seat* seat, bool enemyCreatures)
 {
     std::vector<GameEntity*> returnList;
@@ -3312,6 +3387,25 @@ std::vector<GameEntity*> GameMap::getVisibleCreatures(const std::vector<Tile*>& 
         if(tile == nullptr)
         {
             OD_LOG_ERR("unexpected null tile");
+            continue;
+        }
+
+        if(seat->getPlayer() == nullptr)
+        {
+            for(GameEntity* entity : tile->getEntitiesInTile())
+            {
+                if(entity->getObjectType() != GameEntityType::creature)
+                    continue;
+                Creature* creature = static_cast<Creature*>(entity);
+                const bool hasSeat = (creature->getSeat() != nullptr);
+                const bool allied = hasSeat && seat->isAlliedSeat(creature->getSeat());
+                const bool wanted = enemyCreatures ?
+                    TrapTargetRules::isEnemyTarget(hasSeat, allied, creature->isAlive(),
+                        hasSeat && !allied && creature->isAlive() && creature->isAttackable(tile, seat)) :
+                    TrapTargetRules::isAlliedCreature(hasSeat, allied, creature->isAlive());
+                if(wanted && (std::find(returnList.begin(), returnList.end(), entity) == returnList.end()))
+                    returnList.push_back(entity);
+            }
             continue;
         }
 
@@ -4772,19 +4866,20 @@ const TileSetValue& GameMap::getMeshForEdgeMark()
     return mTileSet->getTileValues(TileVisual::dirtFull).at(allNeighboursLinked).at(0);
 }
 
-//! \brief The number of creatures the seat can control: default or setting, its portals and the dominion research, at most the absolute limit.
+//! \brief The number of creatures the seat can control: the limit of the level, or the default or setting with its
+//! portals, then the dominion research, at most the absolute limit.
 uint32_t GameMap::getMaxNumberCreatures(Seat* seat) const
 {
-    uint32_t nbCreatures = ConfigManager::getSingleton().getMaxCreaturesPerSeatDefault();
-    if(mMaxCreaturesSetting > 0)
-        nbCreatures = mMaxCreaturesSetting;
-
+    uint32_t portalIncrease = 0;
     std::vector<const Room*> portals = getRoomsByTypeAndSeat(RoomType::portal, seat);
     for(const Room* room : portals)
     {
         const RoomPortal* roomPortal = static_cast<const RoomPortal*>(room);
-        nbCreatures += roomPortal->getNbCreatureMaxIncrease();
+        portalIncrease += roomPortal->getNbCreatureMaxIncrease();
     }
+    // A campaign level with its own limit is not raised by its portals (CampaignLevelRules)
+    uint32_t nbCreatures = CampaignLevelRules::baseCreatureLimit(mLevelCreatureLimit, mMaxCreaturesSetting,
+        ConfigManager::getSingleton().getMaxCreaturesPerSeatDefault(), portalIncrease);
 
     // The Dominion research raises the limit further, up to the absolute limit
     nbCreatures = static_cast<uint32_t>(std::max(0.0, SkillManager::getResearchValue(seat, SkillType::keeperDominion,

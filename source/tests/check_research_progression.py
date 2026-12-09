@@ -44,6 +44,9 @@ assert no_parents in manager
 seat_levels = seat[seat.index("//! " + BRIEF + " Highest research level of a skill"):seat.index("const std::string Seat::PLAYER_TYPE_HUMAN")]
 definitions = tab_prefix + "\n" + no_parents + "\n" + function(manager, "SkillTab getTabOfPrefix(") + "\n" + seat_levels + "\n"
 definitions += skill[skill.index("Skill::Skill("):]
+# The research level cap of a campaign level (CampaignLevelRules) is part of the research gate
+level_rules = (root / "source/game/CampaignLevelRules.cpp").read_text(encoding="utf-8")
+definitions += "\n" + level_rules[level_rules.index("namespace CampaignLevelRules"):] + "\n"
 definitions += "\n" + "\n".join(function(manager, signature) for signature in [
     "static Skill* createSkill(", "static void registerSkillDef(",
     "SkillManager::SkillManager()", "const Skill* SkillManager::getSkill(",
@@ -52,7 +55,7 @@ definitions += "\n" + "\n".join(function(manager, signature) for signature in [
     "double SkillManager::getResearchValue(const Seat*", "double SkillManager::getResearchValue(SkillType",
     "void SkillManager::buildRandomPendingSkillsForSeat("])
 definitions += "\n" + "\n".join(function(seat, signature) for signature in [
-    "bool Seat::addSkill(", "bool Seat::isSkillDone(", "uint32_t Seat::getSkillLevel(",
+    "bool Seat::addSkill(", "bool Seat::isSkillDone(", "uint32_t Seat::getSkillLevel(", "uint32_t Seat::getResearchLevelMax(",
     "void Seat::setResearchLevels(", "void Seat::completeResearch(", "void Seat::addSkillPoints(",
     "void Seat::setNextSkill(", "void Seat::setSkillsDone(", "void Seat::setSkillTree(",
     "bool Seat::isSkillNotAllowed(", "bool Seat::isSkillNotFree(", "int32_t Seat::getSkillCost(",
@@ -72,6 +75,7 @@ probe = r'''
 #include "game/Skill.h"
 #include "game/WorkerJobs.h"
 #include "game/SkillType.h"
+#include "game/CampaignLevelRules.h"
 #include "rooms/RoomType.h"
 #include "traps/TrapType.h"
 #include "spells/SpellType.h"
@@ -160,7 +164,8 @@ struct SpellManager {static const std::string& getSpellNameFromSpellType(SpellTy
 struct Player;
 namespace SoundRelativeKeeperStatements {const std::string NewRoom="Keeper/NewRoom";const std::string NewSpell="Keeper/NewSpell";
  const std::string NewTrap="Keeper/NewTrap";}
-struct GameMap {bool server=true;bool isServerGameMap()const{return server;}bool isInEditorMode()const{return false;}
+struct GameMap {bool server=true;uint32_t researchLevelCap=0;bool isServerGameMap()const{return server;}bool isInEditorMode()const{return false;}
+ uint32_t getResearchLevelCap()const{return researchLevelCap;}
  std::vector<std::string> keeperLines;void fireKeeperLine(Player*,const std::string& family){keeperLines.push_back(family);}};
 struct Player {
     Seat* seat=nullptr;int warnings=0;
@@ -250,6 +255,7 @@ struct Seat {
     const std::vector<SkillType>& getSkillPending()const{return mSkillPending;}
     const std::vector<SkillType>& getSkillNotAllowed()const{return mSkillNotAllowed;}
     bool addSkill(SkillType,bool=true);bool isSkillDone(SkillType)const;uint32_t getSkillLevel(SkillType)const;
+    uint32_t getResearchLevelMax()const;
     bool isSkillNotAllowed(SkillType)const;
     bool isSkillNotFree(SkillType)const;int32_t getSkillCost(SkillType,uint32_t)const;
     uint32_t getQueuedSkillLevel(SkillType,const std::vector<std::pair<SkillType,int> >&)const;

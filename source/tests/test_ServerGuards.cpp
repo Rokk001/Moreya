@@ -50,6 +50,7 @@ BOOST_AUTO_TEST_CASE(test_commandRequirement)
     BOOST_CHECK(ServerGuards::commandRequirement(ClientNotificationType::ackNewTurn) == ServerGuards::CommandRequirement::seat);
     BOOST_CHECK(ServerGuards::commandRequirement(ClientNotificationType::editorAskChangeTile) == ServerGuards::CommandRequirement::seat);
     BOOST_CHECK(ServerGuards::commandRequirement(ClientNotificationType::askOpenRaidGate) == ServerGuards::CommandRequirement::seat);
+    BOOST_CHECK(ServerGuards::commandRequirement(ClientNotificationType::askTutorialInput) == ServerGuards::CommandRequirement::seat);
 }
 
 //! Checks that only ready sockets with a player (and a seat for game commands) pass, and handshake commands always.
@@ -79,8 +80,8 @@ BOOST_AUTO_TEST_CASE(test_isCommandAllowed)
 BOOST_AUTO_TEST_CASE(test_enumValues)
 {
     BOOST_CHECK(ServerGuards::isClientNotificationTypeValue(0));
-    BOOST_CHECK(ServerGuards::isClientNotificationTypeValue(static_cast<int32_t>(ClientNotificationType::askOpenRaidGate)));
-    BOOST_CHECK(!ServerGuards::isClientNotificationTypeValue(static_cast<int32_t>(ClientNotificationType::askOpenRaidGate) + 1));
+    BOOST_CHECK(ServerGuards::isClientNotificationTypeValue(static_cast<int32_t>(ClientNotificationType::askTutorialInput)));
+    BOOST_CHECK(!ServerGuards::isClientNotificationTypeValue(static_cast<int32_t>(ClientNotificationType::askTutorialInput) + 1));
     BOOST_CHECK(!ServerGuards::isClientNotificationTypeValue(-1));
 
     BOOST_CHECK(ServerGuards::isServerModeValue(static_cast<int32_t>(ServerMode::ModeNone)));

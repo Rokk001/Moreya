@@ -57,7 +57,9 @@ For every level the state at the START of the game is checked (no trigger has fi
    Inside the zone there must be no creature of an enemy seat (other team; neutral seat 0
    does not count), no trap or door of an enemy seat, no room of an enemy seat, no wave
    portal of an enemy seat and no script spawn action of an enemy seat whose spawn position
-   lies in the zone (triggered or not). A level without such a portal is only
+   lies in the zone (triggered or not). The Moreya gate in gate mode (see rule 1) is the
+   exception and may lie in the zone, because nothing comes through it before its countdown
+   ends (owner decision 2026-12-09). A level without such a portal is only
    checked around the heart. Applies to every level with a human (or, failing that,
    a choice) seat, campaign or not.
 
@@ -84,8 +86,8 @@ Tiles that the level file does not list are treated like the game does: full dir
 (fullness 100), diggable but not walkable until dug. This applies to every rule above.
 
 Scope of the stricter wing 1 measurement (owner decision: wing 1 only for now). Only the
-levels of STRICT_LEVELS (the wing 1 levels Brackenford, Coldwell, Ravensledge and Mossgate)
-are measured with these parts:
+levels of STRICT_LEVELS (the wing 1 levels Tutorial, MoldPit, DrownedLarder, RatWarren and
+ForgottenPit) are measured with these parts:
 - rule 1 walk-tests the spawn of every trigger, not only the level start spawns;
 - shortest_dig_path, the rule 3 safe zone and the keeper's dig path of rule 4 pass water and
   lava by the movement of the creatures concerned;
@@ -131,11 +133,9 @@ SAFE_RADIUS = 20
 MAX_EXAMPLES = 5
 # Rule 4, portal start of the wing 1 levels (fixed, counted once on the levels):
 # level file -> (first tile of the portal the keeper claims, tiles to dig from the heart to it,
-# fighter classes the portal can bring). Brackenford: the portal lies next to the heart and is
-# reached without digging (wing 1 rooms plan WR5, counted on the level on feature/raid-campaign-r17; counted
-# again on fix/wing1-level1-no-river with water walked by the keeper's classes: all values unchanged).
-# Fighter sets counted again on feature/creature-roster, where every portal creature needs only its required room
-# (the rows and the rooms released per level are content).
+# fighter classes the portal can bring), counted once on the rebuilt wing 1 (feature/wing1-campaign-levels): the
+# Ghoul comes with the Hatchery, the Orc with the Tavern and the Cultist with the Library (wing 1 plan E1); every
+# portal creature needs only its required room (the rows and the rooms of each level are content).
 # The wing 1 levels are content: the rows lie in checks/campaign_opening.json of the content repository
 # (scripts/campaign_packages.py: content_data); without content there are no wing 1 levels to check.
 def load_wing1_portals():
@@ -152,8 +152,8 @@ def load_wing1_portals():
 WING1_PORTALS = load_wing1_portals()
 
 # Levels measured by the stricter wing 1 rules (see the docstring, "Scope"); every other level is
-# measured as before. Fixed: the four wing 1 levels.
-STRICT_LEVELS = ("Brackenford.level", "Coldwell.level", "Ravensledge.level", "Mossgate.level")
+# measured as before. Fixed: the five wing 1 levels of the rebuilt wing 1.
+STRICT_LEVELS = ("Tutorial.level", "MoldPit.level", "DrownedLarder.level", "RatWarren.level", "ForgottenPit.level")
 
 TILE_DIRT = 1
 TILE_GOLD = 2
@@ -881,13 +881,16 @@ def safe_zone(level, seat_id, radius, moves=(False, False)):
     return dict((pos, d) for pos, d in zone.items() if d <= radius), portal_text
 
 
-def check_safe_zone(level, seat_id, radius, movement=None):
+def check_safe_zone(level, seat_id, radius, movement=None, raid_default=None):
     """Returns (violations, portal_text); violations are (kind, text) tuples. On a strict level
     every enemy is tested in the zone of its own water and lava movement (movement: the table
     of load_movement, None: read from the repository); on any other level water and lava
-    block the zone for every enemy."""
+    block the zone for every enemy. The Moreya gate in gate mode (gate_mode_room with
+    raid_default) may lie in the zone, because nothing comes through it before its countdown
+    ends (owner decision 2026-12-09)."""
     if movement is None:
         movement = load_movement(repo_root())
+    gate = gate_mode_room(level, raid_default)
     zones = {}
 
     def zone_for(moves):
@@ -925,6 +928,8 @@ def check_safe_zone(level, seat_id, radius, movement=None):
             found.append((kind, "%s:%d seat %d %s at %d,%d (%d tiles)" % (
                 name, line, owner, trap_name, x, y, zone[(x, y)])))
     for number, (room_type, owner, tiles) in enumerate(level.rooms):
+        if number == gate:
+            continue
         if room_type == ROOM_PORTAL_WAVE:
             relevant = owner is not None and owner != seat_id and (
                 owner not in level.seats or is_enemy_seat(level, seat_id, owner))
@@ -1334,7 +1339,7 @@ def check_level(path, campaign_index, radius=SAFE_RADIUS, full=False, raid_defau
     violations = []
     portal_texts = []
     for other in safe_seats:
-        found, portal_text = check_safe_zone(level, other, radius, movement)
+        found, portal_text = check_safe_zone(level, other, radius, movement, raid_default)
         violations.extend(found)
         portal_texts.append(portal_text)
     reasons.extend(summarize_safe_zone(violations, full))
@@ -1638,8 +1643,8 @@ def self_test():
                 if expected == "FAIL" and not any("enemy spawn" in r for r in reasons):
                     ok = False
         # the strict measurement is chosen by the file name: the wing 1 levels only
-        if not (is_strict_level(os.path.join("wing1", "Brackenford.level"))
-                and is_strict_level("Mossgate.level")
+        if not (is_strict_level(os.path.join("wing1", "MoldPit.level"))
+                and is_strict_level("ForgottenPit.level")
                 and not is_strict_level(os.path.join("wing3", "CrowshotGallery.level"))
                 and not is_strict_level("safe_water.level")):
             print("FAIL strict level selection")
@@ -1667,6 +1672,22 @@ def self_test():
             if expected == "FAIL" and not any("walk to the heart" in r for r in reasons):
                 ok = False
             if expected == "PASS" and "gate_mode=31,10" not in numbers:
+                ok = False
+        # The gate in gate mode may lie in the safe zone of rule 3 (owner decision
+        # 2026-12-09); the same room without countdown is an enemy wave portal there.
+        zone_gate_cases = [("zone_gate_ok", {}, "PASS"),
+                           ("zone_gate_now", {"gate_countdown": "0"}, "FAIL")]
+        for name, options, expected in zone_gate_cases:
+            path = os.path.join(directory, name + ".level")
+            synthetic_level(path, 70, 4, 1, False, gate_x=52, **options)
+            status, reasons, numbers, _ = check_level(path, 5, raid_default=600.0,
+                                                      movement=SELF_TEST_MOVEMENT)
+            print("%s (expected %s) %s | %s | %s" % (status, expected, name, numbers,
+                                                       "; ".join(reasons)))
+            if status != expected:
+                ok = False
+            zone_reason = any("safe zone" in r and "enemy wave portal" in r for r in reasons)
+            if zone_reason != (expected == "FAIL"):
                 ok = False
         status, reasons, _, _ = check_level(os.path.join(directory, "gate_walker.level"), 5,
                                             raid_default=600.0,

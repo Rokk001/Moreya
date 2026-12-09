@@ -484,6 +484,7 @@ set(OD_SOURCEFILES
     ${SRC}/game/RaidManager.cpp
     ${SRC}/game/RaidRules.cpp
     ${SRC}/game/HandLimitRules.cpp
+    ${SRC}/game/CampaignLevelRules.cpp
     ${SRC}/game/Player.cpp
     ${SRC}/game/ItemDrops.cpp
     ${SRC}/game/CreaturePanelData.cpp
@@ -601,6 +602,7 @@ set(OD_SOURCEFILES
     ${SRC}/render/SocialWindow.cpp
     ${SRC}/render/WorkersWindow.cpp
     ${SRC}/render/GroupsWindow.cpp
+    ${SRC}/render/TutorialWindow.cpp
     ${SRC}/render/LooseGoldMesh.cpp
     ${SRC}/render/MovableTextOverlay.cpp
     ${SRC}/render/RoomAmbience.cpp
@@ -692,6 +694,7 @@ set(OD_SOURCEFILES
     ${SRC}/sound/SoundEvents.cpp
     ${SRC}/sound/SoundVolumes.cpp
     ${SRC}/sound/VoiceLanguage.cpp
+    ${SRC}/sound/CampaignVoice.cpp
 
     ${SRC}/spawnconditions/SpawnCondition.cpp
     ${SRC}/spawnconditions/SpawnConditionCreature.cpp

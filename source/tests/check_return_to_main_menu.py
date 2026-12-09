@@ -53,7 +53,7 @@ import content_packages  # noqa: E402
 # Game kinds of K5 with their fixed level and scenario. TestInfirmary is the level of the crash session.
 KINDS = (
     ('skirmish', 'levels/skirmish/TestInfirmary.level', 'return-to-menu'),
-    ('campaign', 'levels/campaign/Mossgate.level', 'return-to-menu'),
+    ('campaign', 'levels/campaign/ForgottenPit.level', 'return-to-menu'),
     ('sandbox', 'levels/skirmish/Sandbox.level', 'return-to-menu'),
     ('editor', 'levels/skirmish/TestInfirmary.level', 'editor-return-to-menu'),
 )

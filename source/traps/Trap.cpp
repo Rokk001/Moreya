@@ -26,6 +26,7 @@
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "modes/InputCommand.h"
 #include "modes/InputManager.h"
 #include "network/ODClient.h"
@@ -162,6 +163,7 @@ void Trap::doUpkeep()
 
 //! \brief Fires the trap on the tile and starts the reload; the part of the last reload period that was used up is kept.
 //! A trap that used up its last shot is heard running dry, a secret door that new keepers discover is heard opening up.
+//! Every shot of a trap (not a door) is counted for the level script.
 bool Trap::fireTile(Tile* tile, TrapTileData* trapTileData)
 {
     // A trap fizzles if its owner cannot pay the mana needed to fire
@@ -180,6 +182,9 @@ bool Trap::fireTile(Tile* tile, TrapTileData* trapTileData)
         fireTrapEffect(TrapEffectKind::fired, tile, 1.0);
 
     ++getSeat()->getStatistics().mTrapsFired;
+    // The level script counts the shots of the traps of a seat (condition trapfired; 0 for the traps of no keeper)
+    if(!isDoor())
+        getGameMap()->getLevelScript().recordSeatEvent(getSeat()->getId(), "trapfired");
     // A new period adds its time on top of the part of the last period that was already used up (zero or less)
     const double reloadTime = getResearchedReloadTime();
     trapTileData->setReloadTime(std::min(0.0, trapTileData->getReloadTime()) + reloadTime);

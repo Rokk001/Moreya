@@ -8,10 +8,11 @@ repository holds no wing: the wing packages of wings 1 to 6 bring their own prev
 package folders, where the game looks first (gui/campaign/{previews,banners,portraits} of the public tree is searched
 as well and is empty). The map, the cave markers, the hall material and its texture are files of the content
 packages, found through scripts/content_packages.py.
-The expected counts are the campaign's structure, counted once for this branch: wing 1 4 previews, 3 guild banners and
-3 leader portraits (in the public gui/campaign/ folders or the wing 1 package), 1 map and 7 cave markers; the packages
-of wings 2 to 6 add 20 previews (15 story and 5 bonus levels), 15 banners and 15 portraits. Without content the parts
-that need content files are named as not checked. Run from any directory; it compiles nothing and starts no game.
+The expected counts are the campaign's structure, counted once for this branch: wing 1 5 previews (the tutorial, 3 story
+levels and the bonus level), 3 guild banners and 3 leader portraits (in the public gui/campaign/ folders or the wing 1
+package), 1 map and 7 cave markers; the packages of wings 2 to 6 add 20 previews (15 story and 5 bonus levels), 15
+banners and 15 portraits. Without content the parts that need content files are named as not checked. Run from any
+directory; it compiles nothing and starts no game.
 """
 from pathlib import Path
 import json
@@ -20,7 +21,7 @@ import sys
 
 from PIL import Image
 
-EXPECTED_PREVIEWS = 4
+EXPECTED_PREVIEWS = 5
 EXPECTED_BANNERS = 3
 EXPECTED_PORTRAITS = 3
 # Images of the private content packages: previews, banners, portraits
@@ -38,8 +39,9 @@ sys.path.insert(0, str(root / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 HAS_CONTENT = campaign_packages.has_content(root)
-# Images the packages present use: all with the content repository, none without it (the public tree has no wing)
-USED = (24, 18, 18) if HAS_CONTENT else (0, 0, 0)
+# Images the packages present use: all with the content repository (25 previews: 24 levels and the tutorial), none
+# without it (the public tree has no wing)
+USED = (25, 18, 18) if HAS_CONTENT else (0, 0, 0)
 art = root / "gui/campaign"
 # The wing 1 package (a content package now), None without content
 WING1 = next((folder for folder, wing, _, _ in campaign_packages.packages(root) if wing == 1), None)

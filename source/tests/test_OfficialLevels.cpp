@@ -163,7 +163,7 @@ BOOST_AUTO_TEST_CASE(test_HiddenFixtureLevels)
     BOOST_CHECK(!OfficialLevels::isHiddenFixtureKey("skirmish/TestRaid.level"));
     BOOST_CHECK(!OfficialLevels::isHiddenFixtureKey("skirmish/TestSpa.level"));
     BOOST_CHECK(!OfficialLevels::isHiddenFixtureKey("skirmish/TestTavern.level"));
-    BOOST_CHECK(!OfficialLevels::isHiddenFixtureKey("campaign/wing1/Mossgate.level"));
+    BOOST_CHECK(!OfficialLevels::isHiddenFixtureKey("campaign/wing1/ForgottenPit.level"));
     BOOST_CHECK(!OfficialLevels::isHiddenFixtureKey("multiplayer/FourWinds.level"));
 }
 

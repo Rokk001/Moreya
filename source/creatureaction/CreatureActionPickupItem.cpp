@@ -20,7 +20,8 @@ std::function<bool()> CreatureActionPickupItem::action()
 std::function<bool()> CreatureActionStealItem::action()
 { return std::bind(&CreatureActionPickupItem::handle, std::ref(mCreature), true); }
 
-//! \brief Selects the closest visible eligible bag and spends the arrival turn taking it.
+//! \brief Selects the closest visible eligible bag and spends the arrival turn taking it; a bag of the level file counts
+//! as found for the creature's keeper.
 bool CreatureActionPickupItem::handle(Creature& creature, bool stealing)
 {
     Tile* ownTile = creature.getPositionTile();
@@ -95,6 +96,8 @@ bool CreatureActionPickupItem::handle(Creature& creature, bool stealing)
             creature.popAction();
         return false;
     }
+    // A creature that takes a bag of the level file finds it for its keeper (level script condition bagfound)
+    target->notifyTakenBy(creature.getSeat());
     std::unique_ptr<ItemInstance> item = target->takeItem();
     item->mMerchantGoods = false;
     if(item->mQuality == Quality::epic)

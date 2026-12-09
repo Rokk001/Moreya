@@ -404,6 +404,10 @@ public:
 
     uint32_t getSkillLevel(SkillType type) const;
 
+    //! \brief The highest research level an entry can reach in this level: the ResearchLevelCap of a campaign level,
+    //! else 3.
+    uint32_t getResearchLevelMax() const;
+
     //! \brief Tells whether the entry may be queued for the given research level. The same rules are used
     //! by the server queue validation, the client research buttons and the AI list building.
     //! - Level 1: every parent is at level 1 (done or queued earlier); a parent the level does not allow counts as fulfilled.

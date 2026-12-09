@@ -3,7 +3,8 @@
 
 The player texts of the wing packages (Package.cfg: Title, Briefing, Debriefing, Guild, GuildLeader, GuildFirstLeader,
 GuildOrigin, Warden) and of every level file ([Info] Name and Description, the script actions message, mainobjectiveid,
-objectiveid, optionalobjectiveid, conditionalobjectiveid, objective and hint) are references "@<key>" to the language
+objectiveid, optionalobjectiveid, conditionalobjectiveid, objective, hint and the tutorial window actions tutorialstep
+and tutorialhint) are references "@<key>" to the language
 files (texts/campaign.txt and texts/levels-*.txt of the language packages). Checked:
   - no such text is written out in a wing package or level file, and the numbers of references are the fixed numbers
     below (R8.1, R8.2);
@@ -38,21 +39,28 @@ LANGUAGE_NAMES = {'de': 'German'}
 PACKAGE_KEYS = ('Title', 'Briefing', 'Debriefing', 'Guild', 'GuildLeader', 'GuildFirstLeader', 'GuildOrigin', 'Warden')
 #: Level script actions that hold a player text (the text is the rest of the line after the fixed fields)
 ACTIONS = ('message', 'mainobjectiveid', 'objectiveid', 'optionalobjectiveid', 'conditionalobjectiveid', 'objective',
-           'hint')
-#: References in the Package.cfg files of the six wings (counted once for this branch: 145 texts of the L0 inventory)
-EXPECTED_PACKAGE_REFERENCES = 145
-#: References in the level files of the public tree (32 files) and in the level files of the content (44 files), per
-#: kind of text: [Info] Name, [Info] Description and the actions (counted once for this branch)
+           'hint', 'tutorialstep', 'tutorialhint')
+#: References in the Package.cfg files of the six wings (counted once for this branch: 145 texts of the L0 inventory;
+#: 146 with the rebuilt wing 1: its 5 entries hold 25 texts, the 4 former entries held 24; 148 with the GuildOrigin of
+#: the second and third wing 1 gang)
+EXPECTED_PACKAGE_REFERENCES = 148
+#: References in the level files of the public tree (32 files) and in the level files of the content (45 files with the
+#: tutorial of the rebuilt wing 1), per kind of text: [Info] Name, [Info] Description and the actions, the tutorial
+#: steps and hints of the tutorial window included (counted once for this branch)
 EXPECTED_PUBLIC_REFERENCES = {'Name': 32, 'Description': 32, 'message': 23, 'mainobjectiveid': 23, 'objectiveid': 3,
-                              'optionalobjectiveid': 9, 'conditionalobjectiveid': 0, 'objective': 4, 'hint': 0}
-EXPECTED_CONTENT_REFERENCES = {'Name': 44, 'Description': 44, 'message': 542, 'mainobjectiveid': 111,
-                               'objectiveid': 89, 'optionalobjectiveid': 31, 'conditionalobjectiveid': 1,
-                               'objective': 3, 'hint': 6}
+                              'optionalobjectiveid': 9, 'conditionalobjectiveid': 0, 'objective': 4, 'hint': 0,
+                              'tutorialstep': 0, 'tutorialhint': 0}
+EXPECTED_CONTENT_REFERENCES = {'Name': 45, 'Description': 45, 'message': 526, 'mainobjectiveid': 106,
+                               'objectiveid': 71, 'optionalobjectiveid': 41, 'conditionalobjectiveid': 1,
+                               'objective': 3, 'hint': 6, 'tutorialstep': 19, 'tutorialhint': 14}
 #: Different keys of the areas "campaign." and "level." in each language (campaign 145, levels 865; counted once after the
-#: texts of the deleted maps of the first game were removed)
-EXPECTED_KEYS = 1010
-#: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed
-ENGLISH_DIGEST = 'a6f2de322135c7a2efa72f8b600dd26d45198a39c3e9c08d048a775213e57931'
+#: texts of the deleted maps of the first game were removed; 1004 referenced keys with the rebuilt wing 1; 1011 with the
+#: own level descriptions of its five levels and the two gang origins)
+EXPECTED_KEYS = 1011
+#: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed (counted
+#: once on feature/wing1-campaign-texts with the approved and translated wing 1 texts and without the unused keys of the
+#: old wing 1 levels; the L1 raid goal shortened to fit the goal list)
+ENGLISH_DIGEST = 'bfb9c8322818d09c69a32dd1a402d11d5f745e20397f79f016c734953fe63074'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')
 #: Prefix of the texts the campaign code shows itself (end message, missing wing, guild details; area of the world
@@ -189,8 +197,8 @@ else:
                       % (EXPECTED_PACKAGE_REFERENCES, references))
 
     content_levels = sorted(Path(folder).glob('wing*/*.level')) + sorted(Path(folder).glob('core-levels/levels/*/*.level'))
-    if len(content_levels) != 44:
-        errors.append('expected 44 level files in the content, found %d' % len(content_levels))
+    if len(content_levels) != 45:
+        errors.append('expected 45 level files in the content, found %d' % len(content_levels))
     count_references(content_levels, EXPECTED_CONTENT_REFERENCES, 'content', keys)
 
     english = language_texts(folder, 'en')
