@@ -87,14 +87,14 @@ assert "SkillType::spellSummonChampion, championAvailable, championAvailable" in
 campaign_state = read("source/game/Campaign.cpp")
 assert "return mSavedChampionAvailable;" in campaign_state and "return isChampionAvailableNoLock(mPlayedLevel);" in campaign_state
 assert "return mLevels[index].mChampion;" in campaign_state, "only in the levels with Champion=1"
-# The Package.cfg texts of the wing packages; wings 4 to 6 come from the content repository
+# The Package.cfg texts of the wing packages; Summon champion belongs to wings 4 to 6, which are designed new and have
+# no package yet, so no level offers it (counted on this branch)
 sys.path.insert(0, str(repo / "scripts"))
 import campaign_packages  # noqa: E402
 definition = campaign_packages.definition_text(repo)
 champion_wings = sorted(set(re.search(r"^Wing=(\d)$", block, re.M).group(1)
                             for block in definition.split("\n[Level]\n")[1:] if "\nChampion=1\n" in block))
-assert champion_wings == (["4", "5", "6"] if campaign_packages.has_content(repo) else []), \
-    "Summon champion from wing 4 on"
+assert champion_wings == [], "Summon champion only from wing 4 on, and wings 4 to 6 have no package yet"
 
 # The buttons exist in both windows, the tree node stays hidden
 if WITH_CONTENT:

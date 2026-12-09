@@ -1645,7 +1645,7 @@ def self_test():
         # the strict measurement is chosen by the file name: the wing 1 levels only
         if not (is_strict_level(os.path.join("wing1", "MoldPit.level"))
                 and is_strict_level("ForgottenPit.level")
-                and not is_strict_level(os.path.join("wing3", "CrowshotGallery.level"))
+                and not is_strict_level(os.path.join("wing3", "Other.level"))
                 and not is_strict_level("safe_water.level")):
             print("FAIL strict level selection")
             ok = False

@@ -63,15 +63,9 @@ BLOCKED_PREFIXES = []
 
 # Placeholder campaign files that exist in origin/main, as exact paths. The campaign is read from wing
 # packages: the public package of wing 1 lies in levels/campaign/wing1/ (definition, licence and its 4 levels);
-# the packages of wings 2 to 6 are not part of this repository, so their former files are no longer allowed here.
+# the packages of wings 2 to 6 are not part of this repository, so their former files are no longer allowed here; the
+# old dropped maps were deleted with the old levels of wings 2 to 6 (Mario, 2026-12-09) and are no longer allowed either.
 CAMPAIGN_ALLOW_LIST = [
-    "levels/campaign/Dunmarrow.level",
-    "levels/campaign/Wolfscar.level",
-    "levels/campaign/Thornreach.level",
-    "levels/campaign/Stormhaven.level",
-    "levels/campaign/Mirewatch.level",
-    "levels/campaign/Ebonrook.level",
-    "levels/campaign/Silverdeep.level",
     "levels/campaign/wing1/Package.cfg",
     "levels/campaign/wing1/LICENSE.txt",
     "levels/campaign/wing1/Brackenford.level",
@@ -643,7 +637,7 @@ def self_test():
                             "binary content", terms, False)
         one_commit_scenario("ref name", {"a.txt": "fine\n"}, "clean change", terms, True,
                             "ref name", "refs/heads/feature/zzterm-x")
-        one_commit_scenario("allowed level", {"levels/campaign/Dunmarrow.level": "ok\n"},
+        one_commit_scenario("allowed level", {"levels/campaign/wing1/Package.cfg": "ok\n"},
                             "allowed level", terms, False)
         one_commit_scenario("campaign", {"levels/campaign/Other.level": "x\n"},
                             "other level", terms, True, "allow list")

@@ -1,13 +1,14 @@
 """Static checks of the campaign structure of Moreya; compiles nothing and never starts a game.
 
-The campaign is read from its wing packages (scripts/campaign_packages.py): the public tree holds no wing, wings 1 to 6
-come from the content repository with their fixed rows (wing 1 here, wings 2 to 6 in its check data); without it the
+The campaign is read from its wing packages (scripts/campaign_packages.py): the public tree holds no wing, wing 1
+comes from the content repository with its fixed rows (in its check data); wings 2 to 6 are designed new and have no
+package yet, so they must be missing (the campaign map shows them locked); without the content repository the
 code is checked alone, wings 1 to 6 must be missing and the data parts that need the packages or the dropped maps
 (scripts/content_packages.py) are named as not checked.
 
-The wing packages list exactly 18 story levels (6 wings x 3) in the fixed order, one bonus level
-per wing and the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
-Heartstone has 3 shards in level 2 of wings 1 to 3; Summon champion comes from wing 4 with all shards;
+The wing package lists exactly the 3 story levels of wing 1 in the fixed order, its bonus level
+and the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
+Heartstone shard of wing 1 lies in its level 2; Summon champion comes from wing 4 with all shards;
 the first completion of a bonus level unlocks 1 Epic, 1 Rare and 1 Common item that the merchant of
 every later level sells once; every level starts fresh. The runtime rules themselves are covered by
 the Boost test 00-Campaign (test_Campaign.cpp); this check pins the data and the wiring.
@@ -28,15 +29,15 @@ import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 
 # Fixed expected structure: (file, wing, title, bonus, shard, tutorial); Summon champion in wings 4 to 6, every bonus
-# level unlocks one Epic, one Rare and one Common item. The public tree holds no wing: the 25 rows of wings 1 to 6 (the
-# tutorial of wing 1 included) come from the content repository (checks/campaign_wings.json); a row of five fields is
+# level unlocks one Epic, one Rare and one Common item. The public tree holds no wing: the 5 rows of wing 1 (its
+# tutorial included) come from the content repository (checks/campaign_wings.json); a row of five fields is
 # no tutorial.
 EXPECTED = []
 CHAMPION_WINGS = ("4", "5", "6")
 UNLOCK = "Epic Rare Common"
 DROPPED = ("Dunmarrow", "Mirewatch", "Wolfscar", "Thornreach", "Stormhaven", "Silverdeep", "Ebonrook")
 # Fixed raid of every story level: (file, Warden key, leaders, guild, origin, raid size) as the briefing names them;
-# the raids of wings 1 to 6 come from the content repository
+# the raids of wing 1 come from the content repository
 RAIDS = []
 # The content rows; without content packages wings 1 to 6 must be missing and the public tree has no level
 CONTENT = campaign_packages.content_data(ROOT, "campaign_wings")
@@ -46,8 +47,8 @@ if CONTENT is not None:
 else:
     content_packages.unchecked("campaign wings", ["the structure and raid rows of the wings"])
 # Counts of the whole campaign, and of the public tree alone (no wing)
-STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (18, 6, 3, 1) if CONTENT is not None else (0, 0, 0, 0)
-WINGS = "123456" if CONTENT is not None else ""
+STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (3, 1, 1, 1) if CONTENT is not None else (0, 0, 0, 0)
+WINGS = "1" if CONTENT is not None else ""
 # Names of the old provinces and trials that no level title may carry any more
 OLD_TITLE_NAMES = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate", "Tinmoor", "Greywater", "Highcairn", "Lanternhill",
                    "Saltmere", "Hollin Fen", "HollinFen", "Cinderhollow", "Ashcombe", "Ironbridge", "Bellwick", "Goldspire",
@@ -90,12 +91,14 @@ def body(source, signature):
 definition = campaign_packages.definition_text(ROOT)
 check(CONTENT is not None or campaign_packages.missing_wings(ROOT) == [1, 2, 3, 4, 5, 6],
       "without content packages wings 1 to 6 must be missing")
+check(CONTENT is None or campaign_packages.missing_wings(ROOT) == [2, 3, 4, 5, 6],
+      "wings 2 to 6 are designed new and must have no package yet")
 # Comment lines may name the section markers; only the setting lines count
 settings_text = "\n".join(line for line in definition.split("\n") if not line.startswith("#"))
 check(not settings_text.split("[Level]", 1)[0].strip(), "a Package.cfg has settings outside of the [Level] entries")
 entries = [dict(re.findall(r"^(\w+)=(.*)$", block, re.M)) for block in settings_text.split("[Level]")[1:]]
 
-# CS1: 18 story levels in the order of the structure table, one bonus level per wing and the tutorial
+# CS1: the story levels in the order of the structure table, one bonus level per wing and the tutorial
 check(len(entries) == len(EXPECTED), "the packages must list %d levels, found %d" % (len(EXPECTED), len(entries)))
 check(sum(1 for e in entries if e.get("Bonus") != "1" and e.get("Tutorial") != "1") == STORY_LEVELS,
       "there must be %d story levels" % STORY_LEVELS)
@@ -126,16 +129,12 @@ for wing in WINGS:
     bonus = [e for e in entries if e.get("Wing") == wing and e.get("Bonus") == "1"]
     check(len(story) == 3 and len(bonus) == 1, "wing " + wing + " needs 3 story levels and 1 bonus level")
 
-# MAP6: the dropped maps are no longer listed, their files stay (in the public tree or the content packages)
-not_present = []
+# MAP6: the dropped maps are no longer listed; their files were deleted with the old levels of wings 2 to 6 (Mario,
+# 2026-12-09) and must not come back
 for name in DROPPED:
     check("campaign/" + name + ".level" not in [e.get("File") for e in entries], name + " must be dropped")
-    if content_packages.has_content(ROOT):
-        check(content_packages.data_file(ROOT, "levels/campaign/" + name + ".level") is not None,
-              name + ".level must stay in the repository")
-    elif content_packages.data_file(ROOT, "levels/campaign/" + name + ".level") is None:
-        not_present.append("levels/campaign/" + name + ".level")
-content_packages.unchecked("campaign wings", not_present)
+    check(content_packages.data_file(ROOT, "levels/campaign/" + name + ".level") is None,
+          name + ".level was deleted and must not come back")
 
 # CS3, CS6: the champion and unlock keys are documented in the file
 if definition.strip() or CONTENT is not None:

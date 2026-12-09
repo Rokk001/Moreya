@@ -228,7 +228,7 @@ def check_interleaved_worktree():
         directory = Path(temporary)
         executable = directory / 'moreya.exe'
         executable.touch()
-        levels = [ROOT / 'levels/campaign/Mossgate.level', ROOT / 'levels/campaign/HollinFen.level']
+        levels = [ROOT / 'levels/campaign/MoldPit.level', ROOT / 'levels/campaign/DrownedLarder.level']
         commands = []
 
         def run(command, **kwargs):

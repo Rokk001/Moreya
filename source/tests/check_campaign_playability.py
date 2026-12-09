@@ -7,7 +7,7 @@ claimed walls block. Existing bridges are traversable. Only terrain openings in
 once triggers gated solely by elapsed time are included; other script conditions
 are never presumed satisfied.
 
-The public tree holds no wing: the 25 campaign levels (the tutorial of wing 1 included) and the seven dropped maps come with the content packages
+The public tree holds no wing: the 5 campaign levels of wing 1 (its tutorial included; wings 2 to 6 are designed new and have no package yet) come with the content packages
 (scripts/campaign_packages.py, scripts/content_packages.py); the maps of the first game in levels/campaign/ are deleted.
 Without content the level parts, the self-test and the goal inventories are named as not checked; with the content
 present every level, the self-test and both goal inventories (public levels and content levels, both kept in the
@@ -27,12 +27,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 GROUP_KINDS = {"mainobjectiveid", "optionalobjectiveid", "conditionalobjectiveid"}
-# Reviewed goal groups: the levels of wings 1 to 6 and the seven dropped maps in the content repository
+# Reviewed goal groups: the levels of wing 1 in the content repository
 # (checks/campaign_goal_groups.json); the public tree has no campaign level
 GROUP_REVIEW = dict(campaign_packages.content_data(ROOT, "campaign_goal_groups") or {})
 # The campaign lists 18 story levels, 6 bonus levels (6 wings of Moreya) and the tutorial of wing 1; the public tree alone
 # has no wing.
-CONFIGURED_LEVELS = 25 if campaign_packages.has_content(ROOT) else 0
+CONFIGURED_LEVELS = 5 if campaign_packages.has_content(ROOT) else 0
 #: The approved wording of the message that announces a found mission stone, and its first sentence: campaign text of
 #: the content (checks/campaign_playability.json of the content repository); None without content, where no level
 #: with a mission stone is present
@@ -43,8 +43,9 @@ DISCOVERY_OPENING = PLAYABILITY_TEXTS.get("discovery_opening")
 #: public inventory materials/campaign-goals/GOALS-INVENTORY.md moved there with the other design documents)
 PUBLIC_INVENTORY = "docs/design/materials/campaign-goals/GOALS-INVENTORY.md"
 CONTENT_INVENTORY = "docs/GOALS-INVENTORY.md"
-# Maps dropped from the campaign; their files stay and are still checked like configured levels.
-DROPPED_MAPS = ("Dunmarrow", "Mirewatch", "Wolfscar", "Thornreach", "Stormhaven", "Silverdeep", "Ebonrook")
+# Maps dropped from the campaign and still checked like configured levels; the old dropped maps were deleted with the
+# old levels of wings 2 to 6 (Mario, 2026-12-09), so none is left.
+DROPPED_MAPS = ()
 # Main and optional goal counts of the rebuilt wing 1, fixed by the owner's goal list of the wing 1 plan
 # (owner decision 2026-12-09: these lists replace the 2-5 main and 1-3 optional range for wing 1).
 WING1_GOAL_COUNTS = {"Tutorial": (1, 0), "MoldPit": (2, 2), "DrownedLarder": (4, 4), "RatWarren": (3, 5),
@@ -53,265 +54,30 @@ GOALS = {"KillAllEnemies", "ProtectDungeonTemple", "ProtectCreature", "ClaimNTil
 REQUIRED = ("Info", "Seats", "Goals", "Tiles", "Rooms", "Traps", "Lights",
             "CreatureDefinitions", "EquipmentDefinitions", "Creatures", "Spells",
             "CraftedTraps", "SkillEntity", "GiftBoxEntity", "Missiles", "TreasuryObject", "Chickens")
-# Reviewed goal-bearing sentences (one-based), with their actual level checks.
-BRIEFING_MATCH = {
-    "BoulderCourse": {3: "yes: mainHeart protects the heart and mainTrial requires courseDone with all four cups; the 600-second time limit and the 80-slap limit end the trial"},
-    "CrowshotGallery": {3: "yes: actual owned creature projectile deaths for all 18 targets, a successful possessed shot, exact three waves and the original 420-second deadline"},
-    "SkittleCavern": {3: "no: laneCleared checks opened lanes and no remaining guards, not whether boulders killed them"},
-    "TwistingHalls": {3: "no: hallReached checks region presence; it does not independently require possession"},
-    "SwarmNight": {3: "yes: dawn at 780 seconds with ProtectDungeonTemple"},
-}
+# Reviewed goal-bearing sentences (one-based), with their actual level checks. The reviewed rows of the old levels of
+# wings 2 to 6 and of the dropped maps were deleted with those levels (Mario, 2026-12-09); the rows of wing 1 come with
+# the content check data (CONTENT_ROWS below).
+BRIEFING_MATCH = {}
 # Only existing triggers that actually satisfy each objective may change its state.
 # None is an unresolved mapping, deliberately reported as an error instead of inferred at victory.
-BRIEFING_MATCH["TwistingHalls"] = {3: "yes: mainTrial requires the currently possessed own creature in ExitHall; the existing 900-second defeat remains active"}
-
-BRIEFING_MATCH["SkittleCavern"] = {3: "yes: all four original lanes opened and all ten guards actually killed by own boulders within the unchanged 540-second limit"}
-
-# Reviewed again after the raid rebuild and the new campaign texts: each story briefing names its guild, leader, raid
-# size and origin, then one sentence with the kept phase-1 main goals, the hidden stone or Heartstone shard where the
-# level has one, and the raid sentence.
-BRIEFING_MATCH["Tinmoor"] = {3: "yes: mainHeart protects the heart; mainSeams requires 900 actual mining gold and possessed scouting; mainPosts tracks both exact posts with their watchmen and reinforcements", 4: "yes: voluntary discovery creates a floor stone beside the friendly creature; only actual worker delivery of that stone reveals CrowshotGallery", 5: "yes: mainRaid requires both defeated raid groups, the leader MerrinTay with the second; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Greywater"] = {3: "yes: mainHeart protects the heart; mainGold checks 600 actual mining gold; mainSiege requires a real river crossing and own creature damage to seat3 in Siege", 4: "yes: entering ChainVault creates the gallery-shard; only its actual delivery to the heart counts a Heartstone shard", 5: "yes: mainRaid requires both defeated raid groups, the leader CorwinGray with the second; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Highcairn"] = {3: "yes: real bed/coop, own heart, four terraces in their existing order and actual captain death with open hold", 4: "yes: mainRaid requires both defeated raids, the leader HildeCairn with the second; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Lanternhill"] = {3: "yes: 700 actual mining gold, own-heart protection, current dry connection from start to ring road, all original crypt/library room fields claimed, actual northern rival heart destroyed and all remaining enemies", 4: "yes: voluntary discovery activates delivery of the actual floor stone by a worker, which reveals SkittleCavern", 5: "yes: mainRaid requires the defeated raid with its leader InesVale; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Saltmere"] = {3: "yes: own-heart protection; 800 actual mining gold; mainPort checks flats/lagoon visits, both actual outer gates and an own physical gate crossing", 4: "yes: entering ShardHollow creates the heartstone-shard; only its actual delivery to the heart counts a Heartstone shard", 5: "yes: mainRaid requires the defeated raid with its leader BramSeward; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["HollinFen"] = {3: "yes: mainHome requires nine actual beds, a hatchery coop and the protected heart; mainGate checks 40 Causeway tiles and the actual west gate", 4: "yes: mainRaid requires the defeated raid with its leader AgatheHollin; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Cinderhollow"] = {3: "yes: mainHeart protects the heart; mainSeams exhausts both original finite seams; real northward causeway crossing after the lavaBridge causeway, rival temple destroyed and remaining enemies defeated", 4: "yes: entering AshPocket creates the ash-stone; only its actual delivery to the heart reveals SwarmNight", 6: "yes: mainRaid requires both defeated raid groups, the leader PellAshgrove with the second; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Ashcombe"] = {3: "yes: own-heart protection and the actual northward Basin crossing", 4: "yes: mainRaid requires both defeated raid groups, the leader LieslAshby with the second; only her flight to the gate loses, the hold and south road escape is removed"}
-BRIEFING_MATCH["Ironbridge"] = {3: "yes: six actual beds, a hatchery coop and own-heart protection, actual three-rift crossings in order with all seven alternate bridges, ownership of the exact Smithy/OreDock rooms, an actual fortress entrance breached, rival temple gone and all remaining enemy forces", 4: "yes: mainRaid requires both defeated raids, the leader GarethFenn with the second; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Bellwick"] = {3: "yes: own heart protected, actual full nave-to-transept crossing and undercroft heart destroyed with all remaining foes", 4: "yes: entering StoneChamber creates the bell-stone; only its actual delivery to the heart reveals BoulderCourse", 5: "yes: mainRaid requires the defeated raid with its leader LorensBell; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Goldspire"] = {3: "yes: actual two-fighter buildup and own-heart protection; all144open LowTown floor fields outside the Moreya gate room owned; actual south-gate crossing then outer-ring entry and both real sealed links; the opened vault (pennVaultOpened)", 4: "yes: mainRaid requires the defeated raid with its leader AlaricPenn; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Kingsfall"] = {4: "yes: real lava-span crossing with own-heart protection; actual living captivity OR conversion of all three champions and 12 own living creatures currently on the own-heart tiles", 5: "yes: mainRaid requires the defeated raid with its leader PrinceAurel; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["VarnsCrossing"] = {3: "yes: quarter25, actual bed/coop and own heart; all317original fortress floor fields currently owned; both rival hearts actually destroyed and all remaining foes", 4: "yes: entering StoneChamber creates the ember-stone; only its actual delivery to the heart reveals TwistingHalls", 5: "yes: mainRaid requires both defeated raid groups, the leader MarshalVarn with the second; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["Wraithwood"] = {3: "yes: own-heart protection, independent actual northwest seat3 and northeast seat2 heart destruction; remaining foes checked separately", 4: "yes: mainRaid requires both defeated raid groups, the leader ElowenAsh with the second; the leader's escape through the gate loses the level by itself"}
-BRIEFING_MATCH["HollowmarkCitadel"] = {3: "yes: own heart and both actual royal treasuries with original payout; three real court crossings through tower or key routes; all548original throne floor fields currently owned", 4: "yes: mainRaid requires both defeated raids with their leaders SabineRook and HighKingCastellan; the escape of either leader through the gate loses the level by itself"}
-
-OBJECTIVE_TRIGGERS = {'Ashcombe': [None,
-              ('goalBasinCrossed',),
-              None],
- 'Bellwick': [('keeperHeartDown',), None, None, ('transept',)],
- 'BoulderCourse': [('courseDone',)],
- 'Cinderhollow': [('goalHeartSafe1BeforeRivalHeartDown', 'goalHeartSafe1BeforeRivalHeartFalls'),
-                  ('goalBothFiniteSeamsMined',),
-                  None,
-                  ('goalCraterAfterBridge',),
-                  ('rivalHeartDown', 'rivalHeartFalls')],
- 'CrowshotGallery': [('galleryClear',)],
- 'Goldspire': [None, None, ('lowTown',), ('onRing',), None],
- 'Greywater': [('raidDefeated',), ('firstCoin',), ('goalHeartSafe3BeforeRaidDefeated',), ('siegeSeen',)],
- 'Highcairn': [('raidDefeated',),
-               ('goalTerrace4',),
-               ('goalHeartSafe3BeforeRaidDefeated',),
-               None,
-               None,
-               ('goalCaptainKilled',)],
- 'HollinFen': [None, ('goalHeartSafe2BeforeWardenSlain',), ('wardEntered',), None],
- 'HollowmarkCitadel': [None, ('goalCourt3',), ('goalHeartSafe3BeforeKingDead',)],
- 'Ironbridge': [('rivalFalls', 'rivalHeartDown'),
-                ('goalIronbridgeAllSpans',),
-                ('yardReached',),
-                ('goalRivalGateNorth', 'goalRivalGateSouth')],
- 'Kingsfall': [('mainChampions',), None, ('goalArmyAtHeart',)],
- 'Lanternhill': [('rivalHeartDown',), ('goalRingGroundPathOpened',), ('goalHeartSafe3BeforeRivalHeartDown',)],
- 'Saltmere': [None,
-              ('firstSalt',),
-              ('goalHeartSafe3BeforeAdmiralFalls',),
-              ('flatHeld', 'portGatesTimeout'),
-              None],
- 'SkittleCavern': [('laneCleared',)],
- 'SwarmNight': [('goalHeartSafe1BeforeDawn',), ('goalHeartSafe2BeforeDawn',)],
- 'Tinmoor': [('raidDefeated',),
-             ('seamsFilled',),
-             ('goalPostACleared',),
-             ('goalPostBCleared',),
-             ('scoutSeams',)],
- 'TwistingHalls': [('hallReached',)],
- 'VarnsCrossing': [('crossingHeldGoal',),
-                   ('goalHeartSafe2BeforeCrossingHeldGoal',),
-                   ('goalQuarterThenFortress',)],
- 'Wraithwood': [('bothFallGoal',), ('bothFallGoal',), ('goalHeartSafe3BeforeBothFallGoal',)]}
-HINT_IDS = frozenset(['bellwick-o02', 'goldspire-o02'])
-# Objective IDs removed with the reeve of the bonus chamber Mossgate and with the warden, wave, escape and old stone
-# goals that the raid rebuild drops (the raid and its leader replace them); they must stay undeclared and keep their
-# numbers free so that the remaining IDs keep their saved states. Counted once on feature/raid-campaign-r5: 16 IDs,
-# 14 here and the 2 of the bonus chamber Mossgate in the content check data (see CONTENT_ROWS below). The rebuild of
-# wing 1 removed Mossgate with its level, so the content check data now lists no removed ID and these 14 remain.
-REMOVED_OBJECTIVE_IDS = frozenset(['ashcombe-o01', 'ashcombe-o03', 'bellwick-o03',
-                                   'cinderhollow-o03', 'goldspire-o01', 'goldspire-o05', 'highcairn-o04', 'highcairn-o05',
-                                   'hollinfen-o01', 'hollinfen-o04', 'hollowmarkcitadel-o01', 'kingsfall-o02',
-                                   'saltmere-o01', 'saltmere-o05'])
+OBJECTIVE_TRIGGERS = {}
+HINT_IDS = frozenset()
+# Objective IDs removed on purpose; they must stay undeclared and keep their numbers free so that the remaining IDs
+# keep their saved states. The removed IDs of the old levels were deleted with those levels (Mario, 2026-12-09); wing 1
+# lists none.
+REMOVED_OBJECTIVE_IDS = frozenset()
 # All mapped alternatives have explicit approved completion criteria.
 OBJECTIVE_COVERAGE_PENDING = {}
 
 # Individually reviewed non-matches: candidate triggers, missing requirement and proposed decision.
 # Candidates are never treated as completions without an explicit design decision.
-OBJECTIVE_REVIEW = {'bellwick-o02': ('naveGatesKills, naveGatesLate',
-                  'Neither checks the end of the faithful attacks; later waves continue.',
-                  'Use the existing gate-opening milestone only if holding the nave is meant to end there; '
-                  'should that milestone complete this text?'),
- 'cinderhollow-o02': ('GoldHollow, WestRoad',
-                      'The named western and southern seams have no exact required extents or mined '
-                      'quantity, while the first wave starts at420 seconds.',
-                      'Which western/southern gold tiles count, and is any gold from each seam sufficient or '
-                      'must both be exhausted? Recommend retaining the exact420-second deadline and '
-                      'explicitly named existing seam areas.'),
- 'cinderhollow-o03': ('waveThree',
-                      "The trigger spawns the third wave; it does not check any wave's defeat or its "
-                      'position at the heart.',
-                      'Keep this objective open until a specific wave-defeat condition is authorized; may a '
-                      'new presentation trigger check those existing wave creatures?'),
- 'cinderhollow-o04': ('craterSeen',
-                      'Entering RivalCrater does not explicitly require dawn or crossing the lava bridge.',
-                      'Use craterSeen as the crossing milestone if arrival is sufficient; should it complete '
-                      'this objective?'),
- 'goldspire-o02': ('firstCoin',
-                   'Mining 500 gold does not check building an army; the text specifies no army size.',
-                   'Use firstCoin only if building a force is advice; should this objective complete at the '
-                   'existing mining milestone?'),
- 'highcairn-o02': ('terrace1, terrace2, terrace3, terrace4',
-                   'Each trigger checks one terrace independently; none checks all terraces in order.',
-                   'Use terrace4 as the final climbing milestone if the order is descriptive; should '
-                   'reaching it complete this objective?'),
- 'hollowmarkcitadel-o02': ('gate3Open, thirdGate, throneHall',
-                           'Tower visits open gates; no trigger checks three conquered courts and fallen '
-                           'towers together.',
-                           'Use throneHall as the end of the court route if arrival is sufficient; should it '
-                           'complete the objective?'),
- 'ironbridge-o02': ('gateReached',
-                    'Entering RivalGate does not explicitly check all three rift crossings.',
-                    'Use gateReached as the last crossing milestone if route arrival is sufficient; should '
-                    'it complete this objective?'),
- 'ironbridge-o04': ('gateReached, keepReached',
-                    'RivalGate is the gate approach; OreDock is outside RivalGate and RivalKeep, so neither '
-                    'proves breaking through the gate.',
-                    'Do not use keepReached; should gateReached count as completion, or is a new inside-hold '
-                    'completion check required?'),
- 'kingsfall-o03': ('courtTaken, collectWin',
-                   "Both count twelve creatures anywhere, not at the player's heart.",
-                   'Keep the location requirement unless explicitly relaxed; may the existing whole-map '
-                   'creature count complete this objective?'),
- 'lanternhill-o02': ('none',
-                     'Several different full-earth plugs exist and are bypassable; no existing region or '
-                     'trigger identifies which plural plugs this text requires.',
-                     'Which exact tile coordinates are the required earth plugs? Recommend explicitly '
-                     'identifying those existing tiles; never treat all full dirt in Ring as mandatory '
-                     'digging.'),
- 'tinmoor-o03': ('none',
-                 'postAAlarm plus7 global kills does not prove defeat of the lower-post defenders.',
-                 'Observe the exact PostA initial and triggered defenders.'),
- 'tinmoor-o04': ('postBEntered',
-                 'Entering PostB does not check destroying the upper watch post.',
-                 'Do not use entry as destruction; may a presentation-only check for the existing upper-post '
-                 'enemies be added?'),
- 'varnscrossing-o03': ('quarterHeld, keepEntered, crossingHeldGoal',
-                       'These independently check claiming, entering or all enemies; none checks claiming '
-                       'the quarter before taking the fortress.',
-                       'Use crossingHeldGoal if ordering is advice and defeating the fortress is sufficient; '
-                       'should that existing goal trigger complete this text?')}
+OBJECTIVE_REVIEW = {}
 
 # Fixed fingerprints of the reviewed existing conditions; never recalculated as expectations.
-OBJECTIVE_CONDITIONS = {'Ashcombe/goalBasinCrossed': '07cc99cab3bb82610d65c2aa328f53c00f5f2768be0f7367fda1c7aec6424870',
- 'Ashcombe/holdBreached': 'bae0a393bc01e08ad3ae0b95d56ee971dc346396388423a3d0c019f97ff58aaf',
- 'Bellwick/keeperHeartDown': '2a99324afebb946debdf455a762b0a3397ab53239aff6aa5c15a82d7ca0af1e6',
- 'Bellwick/naveGatesKills': 'e796048b8442103fde2ec73588b9d953975383db05e5bdf9017869aff366deb6',
- 'Bellwick/naveGatesLate': '19a266ae96382f14cdc2629ae7b76df0f1c0af1308564afef74ad5f564e4da11',
- 'Bellwick/transept': 'b8dd598cef221a526a3e14566cc0c21315e63d25e9dcf7159ffc5ae473d12f9e',
- 'BoulderCourse/courseDone': '1568e1b864d5e350c0ccf8d87fdba7f79a0d3c1bfe09b6b32ba50ea38f830ece',
- 'Cinderhollow/goalBothFiniteSeamsMined': 'e62a2ec0adbe02d135469b88e1deb7dd4b92295ec84231fb8055c4f7eddc87e3',
- 'Cinderhollow/goalCraterAfterBridge': '21fdcb397f1ea56cea9e66f4b260c7383dc924ec44f362220a6fcd2acd9cc678',
- 'Cinderhollow/goalDawnBridge': '31bfa776f2fabb75b9c400e4c14449f2a23ae0ccb9c090599b354d62c37237b5',
- 'Cinderhollow/goalDawnBridgeApproach': '7b7cc92553db0a630d9d8eeb64e9163000ea576ebde2679543af1f26f4ca5e02',
- 'Cinderhollow/goalDawnBridgeCrossed': '05f90e1f8e74e92ee126418d8d02c528ef152fe4aff7e0f87c532bc0c3df4262',
- 'Cinderhollow/rivalHeartDown': 'eba31bfc917f3b56b7e9fa9ac69de6e5c8e09905c38c588597d432f4758c6ede',
- 'Cinderhollow/rivalHeartFalls': 'cf0d56503a48e929b99ec934c1eac832f8bd95fa4785533e96ed9cfd33233d06',
- 'CrowshotGallery/galleryClear': '70a36becadb693911641ad3bf0ea8bfcb986d9f6d515c0e1d89ee1ca6a9944e0',
- 'Goldspire/lowTown': 'b0850f7040d983080895d0dde679743b6d2296c36ef4f248e7c3de5ec3c76dec',
- 'Goldspire/onRing': '7f80618dff9ef40c3c8ba326475dea955da625c4cec0f63e159540e0716d0160',
- 'Greywater/firstCoin': '6591ba5aceeb629439c2b37862d24cadf5846841e8477f759af3d91288c59ad1',
- 'Greywater/goalHeartLost3': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'Greywater/siegeSeen': '3abd24d1062606a705b9a1eccbf238205629f9896f24ea13ce4ccd40d444210f',
- 'Highcairn/goalHeartLost3': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'Highcairn/goalTerrace1': 'c9e3c2088afe2f1eccaee96b0ad324aa2f1646e27b9cb86a860726417d412f1b',
- 'Highcairn/goalTerrace2': '4acedeef1aea3f655e52c27459519c7bdb001c839d3ed01b16cd0fd4d21644b7',
- 'Highcairn/goalTerrace3': '985150fc38e89890402b5e67d691ae0800fcd05adb22c486b72b559ee37eaa69',
- 'Highcairn/goalTerrace4': 'ccd3ee14ef9755706a7c4575ab18958da05c515c1fccef0a6a9f38e78d0d6a4e',
- 'Highcairn/goalCaptainKilled': 'e1747cd4004d2ca4f9cc7890eee8c6ae2e0cf86996ce7ac62af4602e141d524a',
- 'Highcairn/holdSealBreaks': '8d98fbb5f48f929b4e4e9eca60cfdb982bfd32ca5d430f8918bdf3de7041f9fb',
- 'HollinFen/goalHeartLost2': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'HollinFen/goalHeartSafe2BeforeWardenSlain': '9ce58e2c16f4cadf0f062b96ccce4bed5d6475570bd17d6635eb680fa1d56c52',
- 'HollinFen/wardEntered': '5104e92aff9354bc899db8c3294c4399f167ae7405b47ae4c7c15f58990f8c4a',
- 'HollowmarkCitadel/goalCourt1': '3d1ce8ca64b9a981c52c1f8ebdbbe83f4da4ed551b30c1928670f20af029b1db',
- 'HollowmarkCitadel/goalCourt2': '9f6e92ea03889c9a1a6f2f5a8c6960c9fc2e1288acb8b7194f3921d6c08f5197',
- 'HollowmarkCitadel/goalCourt3': '2ae7109231ea81d177354b7a722794606c9c505424d37b461e8500a795cca839',
- 'HollowmarkCitadel/goalHeartLost3': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'HollowmarkCitadel/goalHeartSafe3BeforeKingDead': '14f2b1e2aad09c1df88d5009c5a517af3ec88c319f3644c7db73160daf1e4f4d',
- 'Ironbridge/goalIronbridgeAllSpans': '6fb678898964c140879412d1ea1abf0b469c50007b55234fa26058644dd3bfd9',
- 'Ironbridge/goalIronbridgeSpan1Path1After': 'fea92d67d0c5b1024bd003c64ef52d6bdbb6539794baee4d2a1f36bf45bee6c3',
- 'Ironbridge/goalIronbridgeSpan1Path1Before': '082378aae54def52c9b74b1c8131d40833f57d3a9b31928027a9486b71808826',
- 'Ironbridge/goalIronbridgeSpan1Path1On': '57cb1cd7b7596a7a63b12ce8ea1053d42ac96881b8fa7f4b54701d63e342207a',
- 'Ironbridge/goalIronbridgeSpan1Path2After': '136de98036242f586128c29b7591721afc8e474fd09f8838880970777f92980c',
- 'Ironbridge/goalIronbridgeSpan1Path2Before': 'b1a0ef1f33c2d02244a3ae542a4663ee7d473cea7c1b2ffa7cb3b98aeffe4914',
- 'Ironbridge/goalIronbridgeSpan1Path2On': '1c74ffdcc42c2935ba4228013dca9bb4eca4656da36013f03901113c7610821c',
- 'Ironbridge/goalIronbridgeSpan2Path1After': 'd504715afae26cc27907393ba37bd8ce1bb11580d6c6038bfc5827679cb2fbd1',
- 'Ironbridge/goalIronbridgeSpan2Path1Before': '69201cf86e142f41432e28ee1271f6c3d2ed8f9949295a77e12e9ab74913b2b8',
- 'Ironbridge/goalIronbridgeSpan2Path1On': '22cf555d07ab3c55ca691c1c7d7f42143ed23930f06d6f682248e7dc2870e8f5',
- 'Ironbridge/goalIronbridgeSpan2Path2After': 'a0254701517f07d403f45a7e198bf9dbf1d9c8ae818c72133a2d5471b24f121f',
- 'Ironbridge/goalIronbridgeSpan2Path2Before': 'ac8ad923d56ff29bdda0189b1fa32fe4a3284b646a939fdafb44a8a0187fd57c',
- 'Ironbridge/goalIronbridgeSpan2Path2On': '301aea01ee2186ae0bce84da39277b37db8e306381ee013c61a331fb80e18595',
- 'Ironbridge/goalIronbridgeSpan2Path3After': 'beff7b631178e8f3dc8885dbc8635466fdd0965ddd1929ae6f9ecb61219a6a44',
- 'Ironbridge/goalIronbridgeSpan2Path3Before': '3cad02573938e52d908bd67b5e849a5b7fef9b0053d876247459e1a28fdaf787',
- 'Ironbridge/goalIronbridgeSpan2Path3On': '6a8b78e067fb614b392e3a6413fc1c5e9d7ab85eb45d4f5635fb85dd542c6b36',
- 'Ironbridge/goalIronbridgeSpan3Path1After': '5f4cb835bd1d128714dc68c5a6f0e41533f3b744ac91ea419844abe1649a8e88',
- 'Ironbridge/goalIronbridgeSpan3Path1Before': 'bdf3fbb1622c9c4c7193d88a75d7b30738f322274df13c770e87b63044369dc6',
- 'Ironbridge/goalIronbridgeSpan3Path1On': '472f424b57a8b0f24be4d4e9546da1b7b884c4aed4573e12151bc6328db4e16e',
- 'Ironbridge/goalIronbridgeSpan3Path2After': 'b07f20333f338115514eff92fc1d94803c1dbe4c3da654921e0848e4f69b0b94',
- 'Ironbridge/goalIronbridgeSpan3Path2Before': '5bf7f35849abf3125290be601981deee2aff55cb77d37344fc75c4474f165a16',
- 'Ironbridge/goalIronbridgeSpan3Path2On': 'df25cce7c8deae10bb3abdf5dc0bf2928fc2ac4f9b69c31b49750f9ae53b37c2',
- 'Ironbridge/goalRivalGateNorth': '491a8539b37c038ee21a0fcd1da0302cbd81f123bc7a45c261f8aad62567967e',
- 'Ironbridge/goalRivalGateSouth': '71934f5b7dcda9d497d820d6ba2db14ea78ba5fb384a82e4dc745d676f3b73ea',
- 'Ironbridge/goalRivalKeepEntered': 'c8a6a7b846a94322725956a591eaaa6e04106618e610e2b7d5149b0c053050e5',
- 'Ironbridge/keepReached': '52168c7a587567af570b8b1ad537643c3516be73a46144e3986c89c26559f148',
- 'Ironbridge/rivalFalls': '05b5e72367cf0376729d09cfb8ed22f46c191cc0c0b936db820e8cbf975aa7d5',
- 'Ironbridge/rivalHeartDown': '2a99324afebb946debdf455a762b0a3397ab53239aff6aa5c15a82d7ca0af1e6',
- 'Ironbridge/yardReached': '9baa954870ffac33927dc1717bf9910ed278b7f82a585cb92216a909f587fba6',
- 'Kingsfall/goalArmyAtHeart': '7c8a4ba84f0d124e4800c8880845249ba6320cf154888bea68bebff9d7718d8e',
- 'Lanternhill/goalRingGroundPathOpened': 'aa3d2a4caeaed837e5a0e80db31473d02090c14136c8df98937757f61389f0fc',
- 'Lanternhill/rivalHeartDown': 'ed8320ab6d956aaf16b9114d389d3684c7fae627fae78912220742ae53f94b87',
- 'Saltmere/firstSalt': '44a33805891e8bde4816432f6122e61047c42e6a3206e750e684f084e0a8d625',
- 'Saltmere/flatHeld': '013d7fc84c5e7c7c651d50bf9d20ed6116158743113badc7883dbbf4de2e0ce1',
- 'Saltmere/goalHeartLost3': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'Saltmere/goalHeartSafe3BeforeAdmiralFalls': '9ce58e2c16f4cadf0f062b96ccce4bed5d6475570bd17d6635eb680fa1d56c52',
- 'Saltmere/portGatesTimeout': '461dcfa3ab8be3d790feeaaf6488d364908584efbd2cb9c4a0f0d4bebf5dc769',
- 'SkittleCavern/laneCleared': '34ca017e8ab755fe28f0a2da2aa7a24fc0fb75e59cad21f923a1aa3631fbf231',
- 'SwarmNight/dawn': '2335939255b4fd381eca7f23b78c9b0d57725213bced5336b88fd8d105dfaf0e',
- 'SwarmNight/goalHeartLost1': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'SwarmNight/goalHeartLost2': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'SwarmNight/goalHeartSafe1BeforeDawn': 'f6d3c776f37846a45c747396602ae53855e4ec5b9e8b52b8520d3df2aa7941a1',
- 'SwarmNight/goalHeartSafe2BeforeDawn': 'f6d3c776f37846a45c747396602ae53855e4ec5b9e8b52b8520d3df2aa7941a1',
- 'Tinmoor/goalPostACleared': '35637c4d1096ff9d216ab391a899d54ab046ff480f75b4e3f1bda65df5562634',
- 'Tinmoor/goalPostBCleared': 'db69c69aa8f511f80d586503f111bea43cd33474fd295d4d2a80f353790f1df1',
- 'Tinmoor/postACleared': 'dac3217efa10c0755d25613c88742aee86e44f9f96087c3fe996ec4d3e389fad',
- 'Tinmoor/scoutSeams': 'b0046d533f6e970dbd28d295d8c86f436eafb42379ac010acd97b4cbe7587ac2',
- 'Tinmoor/seamsFilled': '9cf34e5e445fe8b72c19705c624d55970832076f065272e785544ee60a0d46ea',
- 'TwistingHalls/hallReached': '9e2ac4d840cc4b2cd6b37ea9260f16250976ae7ea3e0d5ae9563c5387778f0f9',
- 'VarnsCrossing/crossingHeldGoal': '2a99324afebb946debdf455a762b0a3397ab53239aff6aa5c15a82d7ca0af1e6',
- 'VarnsCrossing/goalHeartLost2': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'VarnsCrossing/goalHeartSafe2BeforeCrossingHeldGoal': 'f70d95a26645ff48ff76d89a9f3b38d12dd2439cd3004c3c25249ef2caf53e5d',
- 'VarnsCrossing/goalQuarterThenFortress': '47574e68327b7f3c0a12d22636d5edf5baa3f388f4fde19dc086d24f648961d2',
- 'Wraithwood/bothFallGoal': '2a99324afebb946debdf455a762b0a3397ab53239aff6aa5c15a82d7ca0af1e6',
- 'Wraithwood/goalHeartLost3': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'Wraithwood/goalHeartSafe3BeforeBothFallGoal': 'f70d95a26645ff48ff76d89a9f3b38d12dd2439cd3004c3c25249ef2caf53e5d',
- 'Cinderhollow/goalHeartSafe1BeforeRivalHeartFalls': 'a12e1cf1eb14e24570553adbda5435db3b00913f3fdfc8785131921f75b08957',
- 'Cinderhollow/goalHeartSafe1BeforeRivalHeartDown': 'f70d95a26645ff48ff76d89a9f3b38d12dd2439cd3004c3c25249ef2caf53e5d',
- 'Cinderhollow/goalHeartLost1': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e',
- 'Lanternhill/goalHeartSafe3BeforeRivalHeartDown': 'f70d95a26645ff48ff76d89a9f3b38d12dd2439cd3004c3c25249ef2caf53e5d',
- 'Lanternhill/goalHeartLost3': '65883912aaee2758fba63138f970f145b041ff9190c5a9b5c207577321079e3e'}
+OBJECTIVE_CONDITIONS = {}
 
-# Fixed original enemy-room footprints: name, type, original owner, inclusive rectangle, tile count.
-MIREWATCH_ROOMS = ()
-
-# The rows of the wing 1 levels and of the seven dropped maps (reviewed briefing sentences, objective triggers, hint
-# and removed objective IDs, reviewed non-matches, condition fingerprints and the enemy rooms of Mirewatch) are
+# The rows of the wing 1 levels (reviewed briefing sentences, objective triggers, hint
+# and removed objective IDs, reviewed non-matches and condition fingerprints) are
 # content: they lie in checks/campaign_playability.json of the content repository with the values fixed above for
 # the other levels; without content no such level is present and they are not needed.
 CONTENT_ROWS = PLAYABILITY_TEXTS
@@ -324,10 +90,6 @@ if CONTENT_ROWS:
     REMOVED_OBJECTIVE_IDS = REMOVED_OBJECTIVE_IDS | frozenset(CONTENT_ROWS["removed_objective_ids"])
     OBJECTIVE_REVIEW.update({identity: tuple(review) for identity, review in CONTENT_ROWS["objective_review"].items()})
     OBJECTIVE_CONDITIONS.update(CONTENT_ROWS["objective_conditions"])
-    MIREWATCH_ROOMS = tuple((name, kind, owner, tuple(rectangle), count)
-                            for name, kind, owner, rectangle, count in CONTENT_ROWS["mirewatch_rooms"])
-CINDER_SEAMS = ((5, 55, 6, 58), (30, 72, 33, 73))
-LANTERN_CONNECTION = (13, 57, 40, 22)
 
 
 # Return nonempty source lines with comments removed and original line numbers retained.
@@ -599,74 +361,6 @@ def check_level(level):
             gold += int(seats[human].get("goldMined", "0"))
             if not gems and gold < int(argument):
                 errors.append("at most %g mineable gold for %s" % (gold, argument))
-    return errors
-
-
-# Ashby's escape moved into the raid (RA8): she leads the last raid group, whose leader flight to the gate is the only
-# escape; no scripted wagon departure, escape region, escape defeat or death goal of hers may remain in the level.
-def ashcombe_escape_errors(text):
-    errors = []
-    blocks = {re.search(r"^Name\t([^\n]+)", b, re.M)[1]: b
-              for b in re.findall(r"\[Trigger\](.*?)\[/Trigger\]", text, re.S)}
-    if any("LieslAshby" in block.split() for block in blocks.values()):
-        errors.append("Ashby must not have a scripted escape, departure or death goal any more")
-    if any(name in blocks for name in ("wagonLeaves", "wardenEscaped", "goalKillBeforeEscape", "goalHoldOrRoadMissed")):
-        errors.append("the old wagon departure and escape triggers must be removed")
-    if re.search(r"^Region\tExitRoad\t", text, re.M):
-        errors.append("the old escape destination must be removed")
-    if any(row.startswith("Action\tlose\t") for block in blocks.values() for row in block.splitlines()):
-        errors.append("only the raid leader's flight to the gate may lose the level, no scripted escape defeat")
-    raid = [row.split("\t") for _, row in lines(section(text, "Raid"))] if "[Raid]" in text else []
-    groups = [row for row in raid if row[0] == "Group"]
-    if (not groups or groups[-1] != ["Group", str(len(groups)), "LieslAshby"]
-            or not any(row[0] == "Member" and row[1] == groups[-1][1] and row[4] == "LieslAshby" for row in raid)
-            or not any(row[0] == "EscapeShare" for row in raid)):
-        errors.append("Ashby must lead the last raid group, whose leader escape replaces her wagon escape")
-    return errors
-
-
-# Keep the approved finite seams fixed, so moved regions cannot silently weaken completion.
-def cinder_seam_errors(level):
-    errors = []
-    for name, rect in zip(("GoalWestGoldSeam", "GoalSouthGoldSeam"), CINDER_SEAMS):
-        fields = tuple(map(str, rect))
-        expected = "Region\t" + name + "\t" + "\t".join(fields)
-        if expected not in level["text"].splitlines():
-            errors.append("approved gold seam region differs: " + name)
-        x1, y1, x2, y2 = rect
-        for x in range(x1, x2 + 1):
-            for y in range(y1, y2 + 1):
-                if level["tiles"].get((x, y)) != (2, 100.0, None):
-                    errors.append("approved finite full-gold tile differs: %d,%d" % (x, y))
-    return errors
-
-
-# Check every fixed tower room tile for eventual worker access and enemy-room claimability.
-def mirewatch_errors(level):
-    errors = []
-    configured_modes = re.findall(r"^\s*RoomsClaimableByEnemies\s+(\S+)", content_packages.read_text(ROOT, "config/rooms.cfg"), re.M)
-    if configured_modes != ["1"]:
-        errors.append("room takeover configuration differs from reviewed claimable mode 1")
-    area, _ = reachable(timed_openings(level))
-    human = level["human"]
-    actual = {name: (kind, owner, set(tiles)) for kind, name, owner, tiles in level["rooms"]}
-    total = 0
-    for name, kind, owner, (x1, y1, x2, y2), count in MIREWATCH_ROOMS:
-        expected = {(x, y) for x in range(x1, x2 + 1) for y in range(y1, y2 + 1)}
-        total += len(expected)
-        if len(expected) != count or actual.get(name) != (kind, owner, expected):
-            errors.append("tower room original footprint/type/owner differs: " + name)
-        room = actual.get(name)
-        for tile in sorted(expected):
-            if tile not in area:
-                errors.append("tower room tile unreachable: %s %s" % (name, tile))
-            ground = level["tiles"].get(tile)
-            # RoomClaim rejects allied rooms and temples; the reviewed global mode above is claimable.
-            if (ground is None or ground[1] != 0 or room is None or room[0] == 1
-                    or level["seats"][room[1]]["teamId"] == level["seats"][human]["teamId"]):
-                errors.append("tower room tile not worker-claimable: %s %s" % (name, tile))
-    if total != 69:
-        errors.append("expected exactly 69 fixed tower room tiles")
     return errors
 
 
@@ -1197,7 +891,7 @@ def cell(value):
 def inventory(root, paths, base):
     entries = {entry["File"]: entry for entry in campaign_entries(root)}
     result = ["# Campaign goal inventory", "", "Generated by source/tests/check_campaign_playability.py --write-inventory.", "",
-              "This lists exact registered goals and script instructions, including the seven dropped maps outside Campaign.cfg.",
+              "This lists exact registered goals and script instructions, including the dropped maps outside Campaign.cfg.",
               "Every goal-bearing briefing sentence is reproduced verbatim. Match yes means its gameplay requirement is checked by a registered goal or script; no identifies the exact unchecked clause, including mixed sentences. Narrative context is omitted. Route/order instructions are not treated as satisfied merely because enemies are eliminated.", "",
               "Static reachability is a necessary condition, not a combat or script-solvability proof. Only once triggers whose sole conditions are elapsed time may open terrain for this analysis; flags, kills and other conditions are never assumed fulfilled.", ""]
     for path in sorted(paths, key=lambda level: level.name):
@@ -1249,45 +943,16 @@ def inventory(root, paths, base):
             sentences = re.split(r"(?<=[.!?])\s+", entry.get("Briefing", "").replace("\\n", " "))
             for index, match in BRIEFING_MATCH[path.stem].items():
                 result.append("| Briefing | " + cell(sentences[index - 1].strip()) + " | " + match + " |")
-        if path.stem == "Ashcombe":
-            result.append("Mario decided: kill Ashby before she escapes, regardless of location. Actual death and no fired escape trigger are required; departure and a hold visit are not prerequisites or substitutes.")
-        if path.stem == "Cinderhollow":
-            result.append("Mario's explicit criterion for cinderhollow-o02: fully mine all 16 original finite gold fields x5..6/y55..58 and x30..33/y72..73. The approved objective text requires complete depletion of both finite veins; no deadline or first-wave failure applies.")
-        elif path.stem == "Lanternhill":
-            result.append("lanternhill-o02 requires an actual current dry worker path from (13,57) to (40,22), including legal alternative digging routes; no fixed plug subset is required.")
-        elif path.stem == "Mirewatch":
-            result.append("mirewatch-o03 requires complete worker claim and current room ownership on the nine original room masks, exactly 69 fields; broad tower regions and visits do not qualify.")
-            for room_name, kind, owner, rect, count in MIREWATCH_ROOMS:
-                result.append("Original room `%s`: type %d, owner %d, rectangle %s, %d fields." % (room_name, kind, owner, rect, count))
-            for error in mirewatch_errors(parse_level(text)):
-                result.append("Static tower validation failure: " + error)
         result.append("")
     return "\n".join(result)
 
 
-# Exercise bad fixtures with fixed expectations, including a sealed Tinmoor watchman and portal; levels removed with the
-# rebuild of wing 1 are replaced by levels with the same feature or by fixed synthetic additions where none has it.
+# Exercise bad fixtures with fixed expectations on the levels of wing 1, with fixed synthetic additions where no level
+# has the feature.
 def self_test(root):
-    # Tinmoor replaces the removed bonus chamber Mossgate: a sparse level with a watch post, its watchmen and
-    # reinforcements, numbered and grouped objectives and a script win
-    original = campaign_packages.read_level(root, "Tinmoor")
-    level = parse_level(original)
-    # Tile 1,1 is the first tile the Tinmoor level file does not list
-    assert level["tiles"][1, 1] == (1, 100.0, None), "sparse defaults must be full dirt"
-    # The level wins by script; the reachability of enemies is exercised with an added KillAllEnemies goal.
-    assert ("KillAllEnemies", "NULL") not in level["goals"], "Tinmoor must not win by eliminating all enemies"
-    level["goals"].append(("KillAllEnemies", "NULL"))
-    assert not any("PostAWatch1" in error for error in check_level(level)), "Tinmoor watchman must be reachable"
-    for target in ((53, 28), (31, 30)):
-        bad = parse_level(original)
-        bad["goals"].append(("KillAllEnemies", "NULL"))
-        for tile in neighbours(target):
-            bad["tiles"][tile] = (3, 100.0, None)
-        if target == (31, 30):
-            bad["rooms"].append((4, "SealedPortal", 2, [target]))
-        errors = check_level(bad)
-        expected = "PostAWatch1" if target == (53, 28) else "SealedPortal"
-        assert any(expected in error and "blocking frontier" in error for error in errors), expected
+    """Exercises the checker on the levels of wing 1. The old levels of wings 2 to 6 and the dropped maps that served as
+    test material were deleted with their cases (Mario, 2026-12-09); the generic cases run on MoldPit."""
+    original = campaign_packages.read_level(root, "MoldPit")
     bad = parse_level(original)
     bad["scripts"].append((1, ["Cond", "goal", "1", "MissingGoal"]))
     assert any("missing seat/goal" in error for error in check_level(bad))
@@ -1309,8 +974,7 @@ def self_test(root):
     assert any("claimable tiles" in error for error in errors)
     assert any("mineable gold" in error for error in errors)
     for malformed in (original.replace("[/Tiles]", "[/Seats]", 1),
-                      original.replace("seatId\t1", "seatId\t0", 1),
-                      original.replace("9\t5\n[/Room]", "[/Room]", 1)):
+                      original.replace("seatId\t1", "seatId\t0", 1)):
         rejected = False
         try:
             parse_level(malformed)
@@ -1324,510 +988,26 @@ def self_test(root):
     assert timed_openings(bad)["tiles"][7, 5] == (1, 0.0, None)
     bad["text"] = bad["text"].replace("Cond\ttime\t2400", "Cond\tflag\tblocked\t1")
     assert timed_openings(bad)["tiles"][7, 5] == (3, 100.0, None), "conditional gate must stay blocked"
-    # The rest exercises the levels of the content packages together with the public levels; without content packages
-    # only the checks of the watch-post level Tinmoor above run
-    if not campaign_packages.has_content(root):
-        print("campaign playability self-test passed (public package only)")
-        return
-    wraithwood = parse_level(campaign_packages.read_level(root, "Wraithwood"))
-    assert wraithwood["creatures"], "nested tuning sections must not replace actual creatures"
-    assert not objective_errors(original, "Tinmoor"), "all Tinmoor objectives need exact completions"
-    # Tinmoor has no claimed-tile goal, so the exact claimed count is exercised on the causeway of HollinFen
-    for name, old, new, message in (
-        ("Tinmoor", "mainobjectiveid\t1\ttinmoor-main-posts", "optionalobjectiveid\t1\ttinmoor-main-posts", "group classification"),
-        ("Tinmoor", "Mode\trepeat\t0\nCond\tmined", "Mode\tonce\nCond\tmined", "main reevaluation"),
-        ("HollinFen", "Cond\tclaimed\t1\tCauseway\t40", "Cond\tclaimed\t1\tCauseway\t1", "exact causeway count"),
-        ("Tinmoor", "Cond\tobjective\t1\ttinmoor-main-posts\treached", "Cond\ttime\t1", "victory after the watch posts"),
-        ("Tinmoor", "tinmoor-extra-gold\treached", "tinmoor-missing-gold\treached", "optional completion")
-    ):
-        source = original if name == "Tinmoor" else campaign_packages.read_level(root, name)
-        assert old in source, message
-        assert objective_errors(source.replace(old, new), name), message
-    assert "insufficient actual mineable gold for grouped goal" in grouped_goal_errors(
-        # Every gold tile becomes dirt; its density column (gold density pass) goes with it, dirt has none. Tinmoor also
-        # lists gold tiles without a seat column, so the seat column is optional and a row never reaches into the next.
-        re.sub(r"^([0-9]+[ \t]+[0-9]+)[ \t]+2[ \t]+(\S+(?:[ \t]+\S+)?)(?:[ \t]+\S+)?[ \t]*$", r"\1\t1\t\2", original, flags=re.M), "Tinmoor")
-    missing_state = re.sub(r"^Action\tobjectivestate\t1\ttinmoor-o02\treached\r?\n", "", original, flags=re.M)
-    assert any("no completing trigger: tinmoor-o02" in error for error in objective_errors(missing_state, "Tinmoor"))
-    altered = original.replace("Cond\tmined\t1\t>=\t900", "Cond\tmined\t1\t>=\t1")
-    assert any("conditions differ" in error for error in objective_errors(altered, "Tinmoor"))
-    wrong_status = original.replace("tinmoor-o02\treached", "tinmoor-o02\tunseen")
-    assert any("invalid objective state" in error for error in objective_errors(wrong_status, "Tinmoor"))
-    unknown_status = original.replace("tinmoor-o02\treached", "tinmoor-unknown\treached")
-    assert any("undeclared objective" in error for error in objective_errors(unknown_status, "Tinmoor"))
-    wrong_spawn = original.replace("spawncleared\tpostBEntered\t1", "spawncleared\tpostBEntered\t0")
-    assert any("actual original spawn" in error for error in objective_errors(wrong_spawn, "Tinmoor"))
-    # Removed objective IDs must stay undeclared (Tinmoor has none, HollinFen dropped its warden goal hollinfen-o01).
-    hollin_ids = campaign_packages.read_level(root, "HollinFen")
-    assert "Action\tobjectiveid\t1\thollinfen-o02\t" in hollin_ids
-    revived = hollin_ids.replace("Action\tobjectiveid\t1\thollinfen-o02\t", "Action\tobjectiveid\t1\thollinfen-o01\tSlay the warden.\nAction\tobjectiveid\t1\thollinfen-o02\t", 1)
-    assert any("fixed inventory: hollinfen-o01" in error for error in objective_errors(revived, "HollinFen"))
-    for name, old, new in (
-        ("BoulderCourse", "Action\tslaplimit\t80", "Action\tslaplimit\t81"),
-        ("BoulderCourse", "Action\ttimelimit\t600", "Action\ttimelimit\t601"),
-        ("TwistingHalls", "Action\ttimelimit\t900", "Action\ttimelimit\t901"),
-        ("TwistingHalls", "Cond\tpossessed\t1\tExitHall", "Cond\tregion\t1\tExitHall"),
-        ("SwarmNight", "Cond\tevent\tDefaultWorker1\tkilled\t==\t0", "Cond\tevent\tDefaultWorker1\tincapacitated\t==\t0")
-    ):
-        trial = campaign_packages.read_level(root, name)
-        assert old in trial
-        assert grouped_goal_errors(trial.replace(old, new), name), (name, old)
-    # Raid, mission stone, reward spawn, regional history and gate weakening, on levels that keep each feature now that
-    # the wing 1 levels Brackenford and Coldwell are gone: the raid of MoldPit, the worker stone of VarnsCrossing that
-    # reveals a bonus level, the stone delivery goal of RatWarren, a reward spawn of Greywater, the regional death history
-    # of Mirewatch (no level keeps a regional mining goal) and the gate doors of Saltmere
+    # The raid of MoldPit and the stone delivery goal of RatWarren must not be weakened
     for name, old, new in (
         ("MoldPit", "Cond\traid\tdefeated", "Cond\ttime\t0"),
-        ("VarnsCrossing", "Action\tdiscover\tcampaign/TwistingHalls.level", "Action\tdiscover\tcampaign/SwarmNight.level"),
-        ("VarnsCrossing", "Action\tstonecreate\t3\t73\tember-stone", "Action\tstonecreate\t3\t76\tember-stone"),
         ("RatWarren", "Cond\tdeliveredstone\thidden-stone", "Cond\ttime\t0"),
-        ("VarnsCrossing", "Cond\tregion\t1\tStoneChamber", "Cond\ttime\t0"),
-        ("Greywater", "Action\tspawn\t1\t16\t75\t1\tOrc:2\tGoblin:2", "Action\tspawn\t1\t16\t75\t1\tDefaultWorker:2\tDefaultWorker:2"),
-        ("Mirewatch", "Cond\tkilledin\tMoraFenwick\tTowerH", "Cond\tevent\tMoraFenwick\tkilled"),
-        ("Saltmere", "Cond\ttrapgone\tDoorWooden1", "Cond\ttrapgone\tDoorWooden2")
     ):
         candidate = campaign_packages.read_level(root, name)
         assert old in candidate
         assert grouped_goal_errors(candidate.replace(old, new), name), (name, old)
-    # No reviewed level keeps a concrete starting supply proof since Brackenford is gone, so a fixed one is added for
-    # this test only: two Goblin beds (1x1) and a 3x3 hatchery on the open floor north of Highcairn's heart, 2 x 92 +
-    # 9 x 110 = 1174 gold of the 1500 starting gold; a lower starting gold must break it.
-    assert "setup" not in GROUP_REVIEW["Highcairn"]
-    GROUP_REVIEW["Highcairn"]["setup"] = {"starting_gold": 1500, "bed_tiles": 2, "hatchery_tiles": 9, "cost": 1174,
-                                          "bed_class": "Goblin", "bed_dimensions": [1, 1], "hatchery_bounds": [12, 54, 14, 56],
-                                          "bed_positions": [[16, 54], [16, 55]], "skills": ["roomDormitory", "roomHatchery"]}
-    try:
-        supplied = campaign_packages.read_level(root, "Highcairn")
-        assert not any("starting supply" in error for error in grouped_goal_errors(supplied, "Highcairn"))
-        assert "gold\t1500" in supplied
-        assert any("starting supply budget or bed size differs" in error
-                   for error in grouped_goal_errors(supplied.replace("gold\t1500", "gold\t150"), "Highcairn"))
-    finally:
-        GROUP_REVIEW["Highcairn"].pop("setup")
-    tinmoor = campaign_packages.read_level(root, "Tinmoor")
-    for old, new in (
-        ("Action\tdiscover\tcampaign/CrowshotGallery.level", "Action\tdiscover\tcampaign/BoulderCourse.level"),
-        ("Cond\tdeliveredstone\tvault-stone", "Cond\ttime\t0"),
-        ("Cond\traid\tdefeated", "Cond\ttime\t0"),
-        ("Cond\tdeliveredstone\tvault-stone", "Cond\tcarryingstone\tVaultBearer"),
-        ("Cond\tspawncleared\tpostAEntered\t1", "Cond\tspawncleared\tpostAEntered\t0"),
-        ("Action\tstonecreate\t65\t50\tvault-stone\t1\t9\t46", "Action\tstonecreate\t66\t50\tvault-stone\t1\t9\t46")
-    ):
-        assert old in tinmoor
-        assert objective_errors(tinmoor.replace(old, new), "Tinmoor"), old
-    wolfscar = campaign_packages.read_level(root, "Wolfscar")
-    for old, new in (
-        ("Cond\tflag\tsouthRavineCrossed\t1", "Cond\ttrigger\tsouthCrossed"),
-        ("Cond\tcrossed\t1\tMainStoneBridge5\tnorth", "Cond\tregion\t1\tMainStoneBridge5"),
-        ("Cond\tgroundclaimed\t1", "Cond\troomclaimed\t1"),
-        ("Cond\troomtiles\t5\tDungeonTemple\t<=\t0", "Cond\tdefeated\t5"),
-        ("Cond\tmined\t1\t>=\t1500", "Cond\tmined\t1\t>=\t150"),
-        ("Cond\tslabs\t1\tWolfden\tclaimed\t>=\t20", "Cond\tslabs\t1\tWolfden\tclaimed\t>=\t1"),
-        ("Cond\tobjective\t1\twolfscar-main-den\treached", "Cond\tobjective\t1\twolfscar-main-den\topen")
-    ):
-        assert old in wolfscar
-        assert objective_errors(wolfscar.replace(old, new), "Wolfscar"), old
-    narration = GROUP_REVIEW["Wolfscar"]["victory_narration"]["action"]
-    duplicate_narration = wolfscar.replace("Name\thuntersGone\nMode\tonce\n", "Name\thuntersGone\nMode\tonce\n" + narration + "\n")
-    assert any("narration must occur exactly once" in error for error in grouped_goal_errors(duplicate_narration, "Wolfscar"))
-    narration_block = next(block for block in re.findall(r"\[Trigger\].*?\[/Trigger\]", wolfscar, re.S)
-                           if "Name\tmainVictory\n" in block)
-    early_narration = wolfscar.replace(narration_block, "", 1)
-    marker = "[Trigger]\nName\tmainHeart\n"
-    early_narration = early_narration.replace(marker, narration_block + "\n" + marker, 1)
-    assert any("narration must follow" in error for error in grouped_goal_errors(early_narration, "Wolfscar"))
-    ironbridge = campaign_packages.read_level(root, "Ironbridge")
-    for old, new in (
-        ("Cond\tcrossed\t1\tMainStoneBridge3\teast\tafter\tmainSpan1", "Cond\tcrossed\t1\tMainStoneBridge3\teast"),
-        ("Cond\tcrossed\t1\tMainStoneBridge6\teast\tafter\tmainSpan2", "Cond\tcrossed\t1\tMainStoneBridge6\teast"),
-        ("Cond\tcrossed\t1\tMainStoneBridge1\teast", "Cond\tregion\t1\tMainStoneBridge1"),
-        ("Cond\troomclaimed\t1\t48\t8\t50\t9", "Cond\tregion\t1\tSmithy"),
-        ("Cond\troomclaimed\t1\t78\t54\t80\t55", "Cond\tregion\t1\tOreDock"),
-        ("Cond\ttrapgone\tDoorWooden10", "Cond\ttrapgone\tDoorWooden11"),
-        ("Cond\troomtiles\t2\tDungeonTemple\t<=\t0", "Cond\ttime\t0"),
-        ("Cond\tfurniture\t1\tDormitory\t>=\t6", "Cond\tfurniture\t1\tDormitory\t>=\t1"),
-        ("Cond\tflag\tstoryVictorySent\t0", "Cond\ttime\t0"),
-        ("Action\ttimelimit\t5400", "Action\ttimelimit\t5401")
-    ):
-        assert old in ironbridge
-        assert objective_errors(ironbridge.replace(old, new), "Ironbridge"), old
-    dunmarrow = campaign_packages.read_level(root, "Dunmarrow")
-    for old, new in (
-        ("Cond\tflag\tgoalCampArrived\t1", "Cond\ttrigger\tcampEntered"),
-        ("Cond\tflag\tburiedRouteUsed\t1", "Cond\ttrigger\tbarrowsEntered"),
-        ("Cond\tcrossed\t1\tWestBarrows\tnorth", "Cond\tregion\t1\tWestBarrows"),
-        ("Action\tsetflag\tburiedRouteUsed\t1", "Action\tsetflag\tburiedRouteUsed\t0"),
-        ("Cond\ttimer\twagonClock\t<\t900", "Cond\ttimer\twagonClock\t<=\t900"),
-        ("Cond\ttimer\twagonClock\t>=\t900", "Cond\ttimer\twagonClock\t>=\t901"),
-        ("Cond\ttrigger\twardenEscaped\t0", "Cond\ttime\t0"),
-        ("Cond\tclaimed\t1\tOasis\t40", "Cond\tclaimed\t1\tOasis\t1")
-    ):
-        assert old in dunmarrow
-        assert objective_errors(dunmarrow.replace(old, new), "Dunmarrow"), old
-    saltmere = campaign_packages.read_level(root, "Saltmere")
-    for old, new in (
-        ("Cond\ttrigger\tlagoonReached", "Cond\ttime\t0"),
-        ("Cond\ttrapgone\tDoorWooden2", "Cond\ttrapgone\tDoorWooden3"),
-        ("Region\tPortWestGate\t40\t80\t41\t80", "Region\tPortWestGate\t40\t80\t40\t80"),
-        ("Cond\tcrossed\t1\tPortWestGate\tsouth", "Cond\tcrossed\t2\tPortWestGate\tsouth"),
-        ("Cond\tflag\tportCrossed\t1", "Cond\tflag\tportGatesOpen\t1"),
-        ("Action\tsetflag\tportCrossed\t1", "Action\tsetflag\tportCrossed\t0"),
-        ("Cond\tmined\t1\t>=\t1600", "Cond\tmined\t1\t>=\t800"),
-        ("Cond\tclaimed\t1\tSouthFlat\t50", "Cond\tclaimed\t1\tSouthFlat\t1"),
-        ("Cond\ttime\t2400", "Cond\ttime\t0")
-    ):
-        assert old in saltmere
-        assert objective_errors(saltmere.replace(old, new), "Saltmere"), old
-    crowshot = campaign_packages.read_level(root, "CrowshotGallery")
-    for old, new in (
-        ("Cond\tshotkilled\t1\tCrow1", "Cond\tevent\tCrow1\tkilled"),
-        ("Cond\tshotkilled\t1\tRook8", "Cond\tevent\tRook8\tincapacitated"),
-        ("Cond\tevent\tSeat1\tpossessedshot", "Cond\ttime\t0"),
-        ("Cond\tspawncleared\tthirdFlock\t8", "Cond\tspawncleared\tthirdFlock\t7"),
-        ("Action\ttimelimit\t420", "Action\ttimelimit\t421"),
-        ("1\tShooter1\tLizardman.mesh\t15\t23\t0\tLizardMan\t3", "1\tShooter1\tLizardman.mesh\t15\t23\t0\tLizardMan\t1"),
-        ("Cond\tevent\tShooter5\tkilled\t==\t0", "Cond\tevent\tShooter5\tincapacitated\t==\t0")
-    ):
-        assert old in crowshot
-        assert objective_errors(crowshot.replace(old, new), "CrowshotGallery"), old
-    hollin = campaign_packages.read_level(root, "HollinFen")
-    for old, new in (
-        ("Cond\tfurniture\t1\tDormitory\t>=\t9", "Cond\tfurniture\t1\tDormitory\t>=\t2"),
-        ("Cond\tclaimed\t1\tCauseway\t40", "Cond\tregion\t1\tWard"),
-        ("Cond\ttrapgone\tDoorWooden1", "Cond\ttrapgone\tDoorWooden2"),
-        ("Cond\tclaimed\t1\tFen\t120", "Cond\tclaimed\t1\tFen\t40"),
-        ("Cond\tslabs\t1\tManaSpring\tmanawell\t>=\t1", "Cond\ttime\t1"),
-        ("[/Triggers]", "[Trigger]\nName\thollowFound\nMode\tonce\nCond\tregion\t1\tFen\nAction\tstonecreate\t5\t54\thollow-stone\t1\t12\t12\n[/Trigger]\n[/Triggers]"),
-        ("gold\t1800", "gold\t100"),
-        ("Cond\traid\tdefeated", "Cond\ttime\t0")
-    ):
-        assert old in hollin
-        assert objective_errors(hollin.replace(old, new), "HollinFen"), old
-    greywater = campaign_packages.read_level(root, "Greywater")
-    for old, new in (
-        ("Cond\tattackedregion\t1\t3\tSiege", "Cond\tregion\t1\tSiege"),
-        ("Cond\tattackedregion\t1\t3\tSiege", "Cond\tattackedregion\t2\t3\tSiege"),
-        ("Cond\tattackedregion\t1\t3\tSiege", "Cond\tattackedregion\t1\t2\tSiege"),
-        ("Cond\tattackedregion\t1\t3\tSiege", "Cond\tattackedregion\t1\t3\tWharf"),
-        ("Cond\tcrossed\t1\tCrossMiddle\teast", "Cond\tcrossed\t1\tCrossMiddle\tnorth"),
-        ("Action\tsetflag\triverCrossed\t1", "Action\tsetflag\triverCrossed\t0"),
-        ("3\tSiegeHand1\tAdventurer.mesh\t38\t35", "2\tSiegeHand1\tAdventurer.mesh\t38\t35"),
-        ("Cond\tmined\t1\t>=\t1200", "Cond\tmined\t1\t>=\t600")
-    ):
-        assert old in greywater
-        assert objective_errors(greywater.replace(old, new), "Greywater"), old
-    # Bridge crossings with history flags, a prerequisite, crossing regions and a gate door (the removed Ravensledge):
-    # on Ironbridge, whose crossings and gates keep these features, and the claimed fen count of HollinFen
-    for name, old, new in (
-        ("Ironbridge", "Cond\tcrossed\t1\tMainStoneBridge2\teast", "Cond\tregion\t1\tDepot"),
-        ("Ironbridge", "Cond\tcrossed\t1\tMainStoneBridge4\teast\tafter\tmainSpan1", "Cond\tcrossed\t1\tMainStoneBridge4\teast"),
-        ("Ironbridge", "Action\tsetflag\tfirstSpanCrossed\t1", "Action\tsetflag\tfirstSpanCrossed\t0"),
-        ("HollinFen", "Cond\tclaimed\t1\tFen\t120", "Cond\tclaimed\t1\tFen\t1"),
-        ("Ironbridge", "Cond\ttrapgone\tDoorWooden8", "Cond\ttrapgone\tDoorWooden9"),
-        ("Ironbridge", "Region\tMainStoneBridge2\t36\t46\t39\t46", "Region\tMainStoneBridge2\t36\t46\t38\t46")
-    ):
-        source = campaign_packages.read_level(root, name)
-        assert old in source
-        assert objective_errors(source.replace(old, new), name), old
-    wrong_trap = campaign_packages.read_level(root, "Ironbridge").replace("trapgone\tDoorWooden8", "trapgone\tNoSuchDoor")
-    assert any("no initial named trap" in error for error in objective_errors(wrong_trap, "Ironbridge"))
-    bellwick = campaign_packages.read_level(root, "Bellwick")
-    assert not objective_errors(bellwick, "Bellwick"), "advisory hint must not renumber later IDs"
-    assert "objectiveid\t1\tbellwick-o03\t" not in bellwick, "the removed survival goal must stay undeclared"
-    assert "objectiveid\t1\tbellwick-o04\t" in bellwick
-    revived_survival = bellwick.replace("Action\tobjectiveid\t1\tbellwick-o01\t", "Action\tobjectiveid\t1\tbellwick-o03\tSurvive.\nAction\tobjectiveid\t1\tbellwick-o01\t", 1)
-    assert any("fixed inventory: bellwick-o03" in error for error in objective_errors(revived_survival, "Bellwick"))
-    assert "objectiveid\t1\tbellwick-o02\t" not in bellwick
-    # The advisory hint line stays (its text belongs to the content package, so its fixed SHA-256 is compared)
-    assert any(hashlib.sha256(line.encode("utf-8")).hexdigest() == "018d287445837138811473b22d9b228e4b566e418017c24d4f76b795c5330471"
-               for line in bellwick.replace("\r", "").split("\n"))
-    kingsfall = campaign_packages.read_level(root, "Kingsfall")
-    assert not objective_errors(kingsfall, "Kingsfall"), "army goal must use its exact temple location"
-    assert "Cond\tcreaturesatheart\t1\t>=\t12" in kingsfall
-    # No level keeps a regional mining history since Coldwell is gone, so a fixed presentation observer for the sealed
-    # gold cave of DrownedLarder is added for this test only; a missing region must be rejected.
+    # No level keeps a regional mining history, so a fixed presentation observer for the sealed gold cave of
+    # DrownedLarder is added for this test only; a missing region must be rejected.
     larder = campaign_packages.read_level(root, "DrownedLarder")
     assert larder.count("[/Triggers]") == 1 and "Region\tGoldCave\t" in larder
     cave_mined = larder.replace("[/Triggers]", "[Trigger]\nName\tcaveMined\nMode\tonce\nCond\tminedregion\t1\tGoldCave\t>=\t600\n[/Trigger]\n[/Triggers]")
     assert not objective_errors(cave_mined, "DrownedLarder"), "gold cave mining must have an exact source"
     wrong_source = cave_mined.replace("minedregion\t1\tGoldCave", "minedregion\t1\tMissingRegion")
     assert any("unknown presentation region" in error for error in objective_errors(wrong_source, "DrownedLarder"))
-    cinder = parse_level(campaign_packages.read_level(root, "Cinderhollow"))
-    assert not cinder_seam_errors(cinder)
-    cinder["tiles"][5, 55] = (6, 100.0, None)
-    assert cinder_seam_errors(cinder), "infinite gem cannot replace the approved finite gold"
-    mire_text = campaign_packages.read_level(root, "Mirewatch")
-    mire = parse_level(mire_text)
-    assert not mirewatch_errors(mire), "all 69 original tower room fields must be reachable and claimable"
-    for mutation in ("sealed", "full", "allied", "missing"):
-        bad = parse_level(mire_text)
-        target = (44, 106)
-        if mutation == "sealed":
-            for tile in neighbours(target):
-                bad["tiles"][tile] = (3, 100.0, None)
-        elif mutation == "full":
-            bad["tiles"][target] = (1, 100.0, None)
-        elif mutation == "allied":
-            bad["seats"][3]["teamId"] = bad["seats"][1]["teamId"]
-        else:
-            bad["rooms"] = [room for room in bad["rooms"] if room[1] != "GuardRoom1"]
-        errors = mirewatch_errors(bad)
-        assert errors, "required room mutation must fail: " + mutation
-        if mutation == "sealed":
-            assert any("tile unreachable: GuardRoom1 (44, 106)" in error for error in errors)
-        if mutation == "full":
-            assert any("not worker-claimable: GuardRoom1 (44, 106)" in error for error in errors)
-    for filename, needle, replacement in (
-            ("Cinderhollow", "slabs\t-1\tGoalWestGoldSeam\tgold\t==\t0", "slabs\t-1\tGoalWestGoldSeam\tgold\t>=\t0"),
-            ("Lanternhill", "groundconnected\t1\t13\t57\t40\t22", "groundconnected\t1\t13\t57\t39\t22"),
-            ("Mirewatch", "roomclaimed\t1\t44\t106\t47\t107", "roomclaimed\t1\t44\t106\t46\t107")):
-        original_map = campaign_packages.read_level(root, filename)
-        assert needle in original_map
-        assert any("conditions differ" in error for error in objective_errors(original_map.replace(needle, replacement), filename))
-    ash = campaign_packages.read_level(root, "Ashcombe")
-    assert not ashcombe_escape_errors(ash)
-    for old, new in (
-            ("[/Triggers]", "[Trigger]\nName\twardenEscaped\nMode\tonce\nCond\treached\tLieslAshby\tregion\tHold\nAction\tlose\t1\n[/Trigger]\n[/Triggers]"),
-            ("[/Triggers]", "[Trigger]\nName\tgoalKillBeforeEscape\nMode\tonce\nCond\tevent\tLieslAshby\tkilled\n[/Trigger]\n[/Triggers]"),
-            ("Region\tBasin\t", "Region\tExitRoad\t60\t55\t64\t58\nRegion\tBasin\t"),
-            ("Group\t2\tLieslAshby", "Group\t2\t-"),
-            ("EscapeShare\t-\n", "")):
-        assert old in ash
-        assert ashcombe_escape_errors(ash.replace(old, new)), "Ashby's old escape must stay replaced by the raid: " + old
-    assert grouped_goal_errors(ash.replace("Cond\traid\tdefeated", "Cond\ttime\t0"), "Ashcombe")
-    lantern = campaign_packages.read_level(root, "Lanternhill")
-    assert not grouped_goal_errors(lantern, "Lanternhill")
-    for needle, replacement in (
-            ("Cond\tmined\t1\t>=\t700", "Cond\tmined\t1\t>=\t70"),
-            ("Cond\troomclaimed\t1\t10\t16\t12\t17", "Cond\tregion\t1\tNorthWest"),
-            ("Cond\troomclaimed\t1\t13\t20\t15\t21", "Cond\troomclaimed\t1\t13\t20\t14\t21"),
-            ("Cond\troomtiles\t2\tDungeonTemple\t<=\t0", "Cond\tcreatures\t2\t<=\t0"),
-            ("Cond\tdeliveredstone\tlantern-stone", "Cond\talive\tLampBearer"),
-            ("Cond\tdeliveredstone\tlantern-stone", "Cond\tcarryingstone\tLampBearer"),
-            ("Cond\tflag\tlanternStone\t0", "Cond\tflag\tlanternStone\t1"),
-            ("Cond\tflag\tvictoryStoneReady\t1", "Cond\ttime\t5")):
-        assert needle in lantern
-        assert grouped_goal_errors(lantern.replace(needle, replacement), "Lanternhill"), "Lanternhill goal weakening must fail: " + needle
-    crossing = campaign_packages.read_level(root, "VarnsCrossing")
-    assert not grouped_goal_errors(crossing, "VarnsCrossing")
-    for needle, replacement in (
-            ("Cond\tclaimed\t1\tQuarter\t25", "Cond\tclaimed\t1\tQuarter\t2"),
-            ("Cond\tfurniture\t1\tDormitory\t>=\t1", "Cond\troomtiles\t1\tDormitory\t>=\t1"),
-            ("Cond\tfurniture\t1\tHatchery\t>=\t1", "Cond\troomtiles\t1\tHatchery\t>=\t1"),
-            ("Cond\troomtiles\t3\tDungeonTemple\t<=\t0", "Cond\tcreatures\t3\t<=\t0"),
-            ("Cond\tmined\t1\t>=\t5000", "Cond\tmined\t1\t>=\t4000"),
-            ("Cond\tobjective\t1\tvarnscrossing-main-keep\treached", "Cond\tregion\t1\tKeep")):
-        assert needle in crossing
-        assert grouped_goal_errors(crossing.replace(needle, replacement), "VarnsCrossing"), "Crossing requirement weakening must fail: " + needle
-    thorn = campaign_packages.read_level(root, "Thornreach")
-    assert not grouped_goal_errors(thorn, "Thornreach")
-    for needle, replacement in (
-            ("Cond\tcrossed\t1\tThornMaze\teast", "Cond\tregion\t1\tClearing"),
-            ("Cond\tcrossed\t1\tThornMaze\teast", "Cond\tcrossed\t1\tThornMaze\twest"),
-            ("Region\tThornMaze\t26\t5\t80\t68", "Region\tThornMaze\t46\t30\t58\t42"),
-            ("Cond\troomtiles\t5\tDungeonTemple\t<=\t0", "Cond\tcreatures\t5\t<=\t0"),
-            ("Cond\tmined\t1\t>=\t2000", "Cond\tmined\t1\t>=\t200"),
-            ("Cond\tobjective\t1\tthornreach-main-maze\treached", "Cond\tregion\t1\tClearing")):
-        assert needle in thorn
-        assert grouped_goal_errors(thorn.replace(needle, replacement), "Thornreach"), "Thornreach weakening must fail: " + needle
-    high = campaign_packages.read_level(root, "Highcairn")
-    assert not objective_errors(high, "Highcairn")
-    captain = next(block for block in re.findall(r"\[Trigger\](.*?)\[/Trigger\]", high, re.S) if "Name\tgoalCaptainKilled\n" in block)
-    assert "Cond\tevent\tTerraceWatch8\tkilled" in captain
-    assert "Cond\tflag\tholdOpen\t1" in captain and "Cond\tflag\tholdOpen\t0" not in captain
-    opening = next(block for block in re.findall(r"\[Trigger\](.*?)\[/Trigger\]", high, re.S) if "Name\tholdSealBreaks\n" in block)
-    assert "highcairn-o06" not in opening, "opening on a missing/KO captain must not complete a death goal"
-    for old, new in (("Cond\tevent\tTerraceWatch8\tkilled", "Cond\talive\tTerraceWatch8\t0"),
-                     ("Cond\tevent\tTerraceWatch8\tkilled\nCond\tflag\tholdOpen\t1", "Cond\tevent\tTerraceWatch8\tkilled\nCond\tflag\tholdOpen\t0")):
-        assert old in high
-        assert objective_errors(high.replace(old, new), "Highcairn"), "captain death must remain completable after timed opening"
-    high_grouped = campaign_packages.read_level(root, "Highcairn")
-    assert not grouped_goal_errors(high_grouped, "Highcairn")
-    for needle, replacement in (
-            ("Cond\tflag\tgoalTerrace4\t1", "Cond\tregion\t1\tTerrace4"),
-            ("Cond\tflag\tgoalTerrace3\t1", "Cond\tflag\tgoalTerrace3\t0"),
-            ("Cond\traid\tdefeated", "Cond\ttime\t0"),
-            ("Cond\tobjective\t1\thighcairn-main-raid\treached", "Cond\ttime\t5"),
-            ("[/Triggers]", "[Trigger]\nName\tcairnStone\nMode\tonce\nCond\ttime\t3\nAction\tstonecreate\t5\t21\tcairn-stone\t1\t12\t60\n[/Trigger]\n[/Triggers]"),
-            ("Cond\tobjective\t1\thighcairn-main-captain\treached", "Cond\tflag\tholdOpen\t1")):
-        assert needle in high_grouped
-        assert grouped_goal_errors(high_grouped.replace(needle, replacement), "Highcairn"), "Highcairn requirement weakening must fail: " + needle
-    high_retry = campaign_packages.read_level(root, "Highcairn")
-    revived_carrier = high_retry.replace("[/Triggers]", "[Trigger]\nName\tcarrierRecovery\nMode\trepeat\t0\nCond\ttime\t5\n[/Trigger]\n[/Triggers]")
-    assert any("removed trigger is still present: carrierRecovery" in error for error in grouped_goal_errors(revived_carrier, "Highcairn"))
-    skittle = campaign_packages.read_level(root, "SkittleCavern")
-    assert not grouped_goal_errors(skittle, "SkittleCavern")
-    for needle, replacement in (
-            ("Cond\tevent\tPin10\tboulderkilled:1", "Cond\tevent\tPin10\tkilled"),
-            ("Cond\tevent\tPin1\tboulderkilled:1", "Cond\tevent\tPin1\tboulderkilled:2"),
-            ("Cond\tflag\tlanesOpened\t>=\t4", "Cond\tflag\tlanesOpened\t>=\t3"),
-            ("Action\ttimelimit\t540", "Action\ttimelimit\t600"),
-            ("Cond\talive\tDefaultWorker4", "Cond\talive\tDefaultWorker3"),
-            ("Cond\tobjective\t1\tskittlecavern-main-trial\treached", "Cond\tcreatures\t2\t<=\t0")):
-        assert needle in skittle
-        assert grouped_goal_errors(skittle.replace(needle, replacement), "SkittleCavern"), "Skittle requirement weakening must fail: " + needle
-    storm = campaign_packages.read_level(root, "Stormhaven")
-    assert not grouped_goal_errors(storm, "Stormhaven")
-    for needle, replacement in (
-            ("Cond\tcrossed\t1\tMainSouthBridge\teast", "Cond\tregion\t1\tSouthSpan"),
-            ("Cond\tcrossed\t1\tMainNorthBridge\twest", "Cond\tcrossed\t2\tMainNorthBridge\twest"),
-            ("Cond\troomclaimed\t1\t30\t70\t34\t71", "Cond\tregion\t1\tSouthSpan"),
-            ("Cond\troomclaimed\t1\t30\t33\t34\t34", "Cond\troomclaimed\t1\t30\t33\t33\t34"),
-            ("Cond\troomtiles\t5\tDungeonTemple\t<=\t0", "Cond\tcreatures\t5\t<=\t0"),
-            ("Cond\tregion\t1\tGaleCave", "Cond\tregion\t1\tLighthouse")):
-        assert needle in storm
-        assert grouped_goal_errors(storm.replace(needle, replacement), "Stormhaven"), "Stormhaven requirement weakening must fail: " + needle
-    cinder = campaign_packages.read_level(root, "Cinderhollow")
-    assert "spawncleared\twave" not in cinder and "Name\tgoalThreeWavesDefeatedAtHeart\n" not in cinder
-    for wave in ("waveOne", "waveTwo", "waveThree"):
-        revived_wave = cinder.replace("[/Triggers]", "[Trigger]\nName\t" + wave + "\nMode\tonce\nCond\ttime\t420\n[/Trigger]\n[/Triggers]")
-        assert any("removed trigger is still present: " + wave in error for error in objective_errors(revived_wave, "Cinderhollow")), "the waves must stay replaced by the raid"
-    cinder_grouped = campaign_packages.read_level(root, "Cinderhollow")
-    assert not grouped_goal_errors(cinder_grouped, "Cinderhollow")
-    for needle, replacement in (
-            ("Cond\tcrossed\t1\tDawnCauseway\tnorth\tafter\tlavaBridge", "Cond\tregion\t1\tRivalCrater"),
-            ("Cond\tcrossed\t1\tDawnCauseway\tnorth\tafter\tlavaBridge", "Cond\tcrossed\t1\tDawnCauseway\tnorth"),
-            ("Cond\tslabs\t-1\tGoalSouthGoldSeam\tgold\t==\t0", "Cond\tmined\t1\t>=\t700"),
-            ("Cond\traid\tdefeated", "Cond\ttime\t0"),
-            ("Action\tstonecreate\t44\t73\tash-stone", "Action\tstonecreate\t44\t60\tash-stone"),
-            ("Action\tdiscover\tcampaign/SwarmNight.level", "Action\tdiscover\tcampaign/TwistingHalls.level"),
-            ("Cond\troomtiles\t2\tDungeonTemple\t<=\t0", "Cond\tdefeated\t2"),
-            ("Action\tterrain\t55\t31\t55\t34\tbridge\t1", "Action\tterrain\t55\t31\t55\t33\tbridge\t1"),
-            ("Cond\tobjective\t1\tcinderhollow-main-raid\treached", "Cond\ttime\t5")):
-        assert needle in cinder_grouped
-        assert grouped_goal_errors(cinder_grouped.replace(needle, replacement), "Cinderhollow"), "Cinderhollow requirement weakening must fail: " + needle
-    goldspire = campaign_packages.read_level(root, "Goldspire")
-    assert not grouped_goal_errors(goldspire, "Goldspire")
-    for needle, replacement in (
-            ("Cond\tregion\t1\tArmyGround\t>=\t2\t@fighters", "Cond\tregion\t1\tArmyGround\t>=\t2"),
-            ("Cond\tcrossed\t1\tMainSouthGate\tnorth\tafter\tsouthGateOpens", "Cond\tregion\t1\tSouthGate"),
-            ("Cond\tflag\tmainGateCrossed\t1", "Cond\ttrigger\tsouthGateOpens"),
-            ("Cond\tcrossed\t1\tMainWestLink\tnorth\tafter\tlinksReady", "Cond\tcrossed\t1\tMainWestLink\tnorth"),
-            ("Cond\tflag\tmainEastCrossed\t1", "Cond\ttrigger\tlinksOpen"),
-            ("Cond\traid\tdefeated", "Cond\ttime\t0"),
-            ("Cond\ttrigger\tpennVaultOpened", "Cond\talive\tVaultCaptain\t0"),
-            ("Cond\tgroundclaimed\t1\t41\t66\t45\t66", "Cond\tgroundclaimed\t1\t41\t66\t44\t66"),
-            ("10\tMoreyaGate1\t3\t9", "10\tMoreyaGate1\t2\t9"),
-            ("Cond\tregion\t1\tWestWing", "Cond\tregion\t1\tYard")):
-        assert needle in goldspire
-        assert grouped_goal_errors(goldspire.replace(needle, replacement), "Goldspire"), "Goldspire requirement weakening must fail: " + needle
-    filled_path = goldspire.replace("\n42\t74\t1\t0\n", "\n42\t74\t1\t100\n", 1)
-    assert filled_path != goldspire
-    assert any("raid path fields of a floor footprint differ" in error for error in grouped_goal_errors(filled_path, "Goldspire"))
-    moved_gate = goldspire.replace("10\tMoreyaGate1\t3\t9", "10\tMoreyaGate1\t2\t9", 1)
-    assert any("excluded gate room of a floor footprint differs" in error for error in grouped_goal_errors(moved_gate, "Goldspire"))
-    revived_penn = goldspire.replace("[/Creatures]","3\tAlaricPenn\tKnight.mesh\t48\t30\t0\tKnight\t6\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n[/Creatures]", 1)
-    assert any("removed creature still stands on the map: AlaricPenn" in error for error in grouped_goal_errors(revived_penn, "Goldspire"))
-    mire = campaign_packages.read_level(root, "Mirewatch")
-    assert not grouped_goal_errors(mire, "Mirewatch")
-    assert not mirewatch_errors(parse_level(mire))
-    for needle, replacement in (
-            ("Cond\troomclaimed\t1\t44\t106\t47\t107", "Cond\tregion\t1\tTowerA"),
-            ("Cond\troomclaimed\t1\t99\t18\t101\t19", "Cond\troomclaimed\t1\t99\t18\t100\t19"),
-            ("Cond\troomclaimed\t1\t68\t50\t69\t52", "Cond\tregion\t1\tTowerF"),
-            ("Cond\tpossessed\t1\tTowerC", "Cond\tregion\t1\tTowerC"),
-            ("Cond\tkilledin\tMoraFenwick\tTowerH", "Cond\talive\tMoraFenwick\t0"),
-            ("Cond\tmined\t1\t>=\t2000", "Cond\tmined\t1\t>=\t400"),
-            ("Cond\tfurniture\t1\tDormitory\t>=\t2", "Cond\troomtiles\t1\tDormitory\t>=\t2")):
-        assert needle in mire
-        assert grouped_goal_errors(mire.replace(needle, replacement), "Mirewatch"), "Mirewatch requirement weakening must fail: " + needle
-    bell = campaign_packages.read_level(root, "Bellwick")
-    assert not grouped_goal_errors(bell, "Bellwick")
-    for needle, replacement in (
-            ("Cond\tcrossed\t1\tNave\tnorth", "Cond\tregion\t1\tTransept"),
-            ("Cond\tcrossed\t1\tNave\tnorth", "Cond\tcrossed\t2\tNave\tnorth"),
-            ("Cond\traid\tdefeated", "Cond\ttime\t0"),
-            ("Action\tterrain\t24\t28\t26\t28\tpath", "Action\tterrain\t24\t28\t25\t28\tpath"),
-            ("Action\tterrain\t48\t29\t48\t31\tpath", "Action\tterrain\t48\t29\t48\t30\tpath"),
-            ("Cond\troomtiles\t2\tDungeonTemple\t<=\t0", "Cond\tcreatures\t2\t<=\t0"),
-            ("Cond\tregion\t1\tScriptorium", "Cond\tregion\t1\tWestCloister")):
-        assert needle in bell
-        assert grouped_goal_errors(bell.replace(needle, replacement), "Bellwick"), "Bellwick requirement weakening must fail: " + needle
-    ebon = campaign_packages.read_level(root, "Ebonrook")
-    assert not grouped_goal_errors(ebon, "Ebonrook")
-    for needle, replacement in (
-            ("Cond\tfurniture\t1\tDormitory\t>=\t14", "Cond\tfurniture\t1\tDormitory\t>=\t1"),
-            ("Cond\tmined\t1\t>=\t300", "Cond\tmined\t1\t>=\t30"),
-            ("Cond\tcrossed\t1\tMainMiddleBridge\tsouth", "Cond\tregion\t1\tSouthHub"),
-            ("Cond\tpossessed\t1\tHollow", "Cond\tregion\t1\tHollow"),
-            ("Cond\tflag\tmainNorthOpen\t1", "Cond\tflag\tmainSouthOpen\t1"),
-            ("Cond\tkilledin\tSabineRook\tRoots", "Cond\talive\tSabineRook\t0"),
-            ("Cond\tregion\t1\tSealedGrove", "Cond\tregion\t1\tNorthEast")):
-        assert needle in ebon
-        assert grouped_goal_errors(ebon.replace(needle, replacement), "Ebonrook"), "Ebonrook requirement weakening must fail: " + needle
-    silver = campaign_packages.read_level(root, "Silverdeep")
-    assert not grouped_goal_errors(silver, "Silverdeep")
-    for needle, replacement in (
-            ("Cond\tmined\t1\t>=\t400", "Cond\tmined\t1\t>=\t40"),
-            ("Cond\tfurniture\t1\tDormitory\t>=\t6", "Cond\tfurniture\t1\tDormitory\t>=\t1"),
-            ("Cond\tcrossed\t1\tMainLakeA\twest\tafter\tmainSetup", "Cond\tregion\t1\tWestBank"),
-            ("Cond\tcrossed\t1\tMainLakeAAdded\twest\tafter\tfirstSpanReady", "Cond\tcrossed\t1\tMainLakeAAdded\twest"),
-            ("Cond\tcrossed\t1\tMainLakeB\tsouth\tafter\tmainSetup", "Cond\tcrossed\t1\tMainLakeB\tsouth"),
-            ("Cond\troomtiles\t4\tDungeonTemple\t<=\t0", "Cond\tcreatures\t4\t<=\t0"),
-            ("Action\tgold\t1\t700", "Action\tgold\t1\t70"),
-            ("Cond\tregion\t1\tGallery", "Cond\tregion\t1\tWestBank")):
-        assert needle in silver
-        assert grouped_goal_errors(silver.replace(needle, replacement), "Silverdeep"), "Silverdeep requirement weakening must fail: " + needle
-    wraith = campaign_packages.read_level(root, "Wraithwood")
-    assert not grouped_goal_errors(wraith, "Wraithwood")
-    for needle, replacement in (
-            ("Cond\troomtiles\t3\tDungeonTemple\t<=\t0", "Cond\tgoalmet\t1\tKillAllEnemies"),
-            ("Cond\troomtiles\t2\tDungeonTemple\t<=\t0", "Cond\tgoalmet\t1\tKillAllEnemies"),
-            ("Cond\troomtiles\t3\tDungeonTemple\t<=\t0", "Cond\troomtiles\t2\tDungeonTemple\t<=\t0"),
-            ("Cond\tobjective\t1\twraithwood-main-forces\treached", "Cond\ttime\t5"),
-            ("Cond\tregion\t1\tSealedGrove", "Cond\tregion\t1\tWestGlade")):
-        assert needle in wraith
-        assert grouped_goal_errors(wraith.replace(needle, replacement), "Wraithwood"), "Wraithwood must retain independent heart completion: " + needle
-    kings = campaign_packages.read_level(root, "Kingsfall")
-    assert not grouped_goal_errors(kings, "Kingsfall")
-    for needle, replacement in (
-            ("Cond\theld\t1\tFalconerEdda", "Cond\towns\t1\tFalconerEdda"),
-            ("Cond\theld\t1\tHuntsmanBrann", "Cond\talive\tHuntsmanBrann"),
-            ("Cond\theld\t1\tSquireWick", "Cond\tflag\tchampions\t==\t3"),
-            ("Cond\tcreaturesatheart\t1\t>=\t12", "Cond\tcreatures\t1\t>=\t12"),
-            ("Cond\traid\tdefeated", "Cond\ttime\t0"),
-            ("Cond\tobjective\t1\tkingsfall-main-raid\treached", "Cond\ttime\t5"),
-            ("Cond\tcrossed\t1\tMainMiddleSpan\tnorth", "Cond\tregion\t1\tCentre"),
-            ("Cond\tmined\t1\t>=\t4000", "Cond\tmined\t1\t>=\t3000")):
-        assert needle in kings
-        assert grouped_goal_errors(kings.replace(needle, replacement), "Kingsfall"), "Kingsfall must preserve live capture and actual assembly: " + needle
-    hollow = campaign_packages.read_level(root, "HollowmarkCitadel")
-    assert not grouped_goal_errors(hollow, "HollowmarkCitadel")
-    for needle, replacement in (
-            ("Cond\tcrossed\t1\tGateCourt\tnorth", "Cond\tregion\t1\tGateCourt"),
-            ("Cond\tflag\tmainLowerProof\t1", "Cond\ttime\t900"),
-            ("Cond\tevent\tGatewarden8\tkilled", "Cond\talive\tGatewarden8\t0"),
-            ("Cond\troomclaimed\t1\t14\t64\t17\t65", "Cond\tregion\t1\tWestTower1"),
-            ("Cond\traid\tdefeated", "Cond\ttime\t0"),
-            ("Cond\troomclaimed\t1\t8\t42\t10\t43", "Cond\troomclaimed\t1\t12\t42\t14\t43"),
-            ("Cond\ttrigger\ttower2", "Cond\ttime\t5"),
-            ("Cond\tregion\t1\tWestTower3", "Cond\tregion\t1\tWestTower1")):
-        assert needle in hollow
-        assert grouped_goal_errors(hollow.replace(needle, replacement), "HollowmarkCitadel"), "Hollowmark exact task must reject weakening: " + needle
-    # Only the right physical key, dropped on real death, may satisfy an existing delivery consumer.
-    for map_name, owner, identity, target in (
-            ("Ebonrook", "SabineRook", "rook-key", "1\t36\t93"),
-            ("Mirewatch", "MoraFenwick", "watch-key", "1\t96\t20"),
-            ("Goldspire", "VaultCaptain", "treasurer-key", "1\t48\t30"),
-            ("Silverdeep", "DorianSilt", "silver-vault-key", "1\t80\t89"),
-            ("Kingsfall", "HuntsmanBrann", "cache-key", "1\t88\t20"),
-            ("Greywater", "SluiceWarden", "sluice-key", "1\t40\t18"),
-            ("Highcairn", "TerraceWatch8", "hold-key", "1\t30\t11"),
-            ("HollowmarkCitadel", "Gatewarden13", "lower-gate-key", "1\t58\t58"),
-            ("HollowmarkCitadel", "Gatewarden8", "upper-gate-key", "1\t58\t30")):
-        source = campaign_packages.read_level(root, map_name)
-        for old, new in (
-                ("Cond\tevent\t" + owner + "\tkilled", "Cond\tevent\t" + owner + "\tincapacitated"),
-                ("Cond\tdeliveredstone\t" + identity, "Cond\tstone\tWrongRegion\t>=\t1"),
-                ("Action\tstonedrop\t" + owner + "\t" + identity + "\t" + target,
-                 "Action\tstonedrop\t" + owner + "\t" + identity + "\t1\t0\t0")):
-            assert old in source
-            assert grouped_goal_errors(source.replace(old, new), map_name), "Wrong item, KO or wrong destination must fail"
-    # Worker-carried floor stones: hidden region, no bearer for the keeper, exact delivery and reward.
-    # The hidden stone of RatWarren, which reveals the bonus level of wing 1 like the removed cellar-stone of
-    # Brackenford did, has no reviewed pickup proof and announces itself with a tutorial hint; for this test only it
-    # gets a fixed proof from its level text (stone at 3,44 in StoneChamber 2,43-4,45, delivered to the heart at
-    # 23,40) and the approved discovery message. Saltmere's heartstone-shard replaces the larder-shard of Coldwell.
+    # Worker-carried floor stones: hidden region, no bearer for the keeper, exact delivery and reward. The hidden stone
+    # of RatWarren, which reveals the bonus level of wing 1, has no reviewed pickup proof and announces itself with a
+    # tutorial hint; for this test only it gets a fixed proof from its level text (stone at 3,44 in StoneChamber
+    # 2,43-4,45, delivered to the heart at 23,40) and the approved discovery message.
     assert "reachability" not in GROUP_REVIEW["RatWarren"]
     rat_stone = campaign_packages.read_level(root, "RatWarren")
     assert rat_stone.count("Cond\tregion\t1\tStoneChamber\n") == 1
@@ -1838,56 +1018,23 @@ def self_test(root):
         "region": "StoneChamber", "bounds": [2, 43, 4, 45], "delivery": "stoneHome",
         "reward": "Action\tdiscover\tcampaign/ForgottenPit.level"}}}
     try:
-        for map_name, identity, create in (
-                ("RatWarren", "hidden-stone", "Action\tstonecreate\t3\t44\thidden-stone\t1\t23\t40"),
-                ("Saltmere", "heartstone-shard", "Action\tstonecreate\t3\t47\theartstone-shard\t1\t14\t10"),
-                ("Greywater", "gallery-shard", "Action\tstonecreate\t52\t55\tgallery-shard\t1\t9\t76"),
-                ("Cinderhollow", "ash-stone", "Action\tstonecreate\t44\t73\tash-stone\t1\t16\t61"),
-                ("Bellwick", "bell-stone", "Action\tstonecreate\t10\t102\tbell-stone\t1\t32\t108"),
-                ("VarnsCrossing", "ember-stone", "Action\tstonecreate\t3\t73\tember-stone\t1\t14\t80")):
-            source = rat_stone if map_name == "RatWarren" else campaign_packages.read_level(root, map_name)
-            assert create in source
-            assert not any(identity in error for error in grouped_goal_errors(source, map_name)), identity
-            pickup = GROUP_REVIEW[map_name]["reachability"]["mission_pickups"][identity]
-            for old, new, expected in (
-                    (create, "Action\tspawn\t1\t%d\t%d\t1\tGoblin:1@StoneBearer\n" % tuple(pickup["source"]) + create, "must not spawn a bearer"),
-                    (create, create + "\n" + create, "one exact floor creation"),
-                    ("Cond\tdeliveredstone\t" + identity, "Cond\tcarryingstone\t" + identity, "delivery or reward differs"),
-                    (pickup["reward"], "Action\tmessage\t1\tNo reward.", "delivery or reward differs"),
-                    ("Cond\tregion\t1\t" + pickup["region"] + "\n", "Cond\ttime\t0\n", "hidden discovery region"),
-                    ("Region\t" + pickup["region"] + "\t", "Region\t" + pickup["region"] + "Moved\t0\t0\t0\t0\nRegion\t" + pickup["region"] + "Old\t", "hidden discovery region"),
-                    (DISCOVERY_OPENING, "A stone lies here.", "approved wording")):
-                assert old in source, (map_name, old)
-                assert any(expected in error for error in grouped_goal_errors(source.replace(old, new), map_name)), (map_name, expected)
+        identity = "hidden-stone"
+        create = "Action\tstonecreate\t3\t44\thidden-stone\t1\t23\t40"
+        assert create in rat_stone
+        assert not any(identity in error for error in grouped_goal_errors(rat_stone, "RatWarren")), identity
+        pickup = GROUP_REVIEW["RatWarren"]["reachability"]["mission_pickups"][identity]
+        for old, new, expected in (
+                (create, "Action\tspawn\t1\t%d\t%d\t1\tGoblin:1@StoneBearer\n" % tuple(pickup["source"]) + create, "must not spawn a bearer"),
+                (create, create + "\n" + create, "one exact floor creation"),
+                ("Cond\tdeliveredstone\t" + identity, "Cond\tcarryingstone\t" + identity, "delivery or reward differs"),
+                (pickup["reward"], "Action\tmessage\t1\tNo reward.", "delivery or reward differs"),
+                ("Cond\tregion\t1\t" + pickup["region"] + "\n", "Cond\ttime\t0\n", "hidden discovery region"),
+                ("Region\t" + pickup["region"] + "\t", "Region\t" + pickup["region"] + "Moved\t0\t0\t0\t0\nRegion\t" + pickup["region"] + "Old\t", "hidden discovery region"),
+                (DISCOVERY_OPENING, "A stone lies here.", "approved wording")):
+            assert old in rat_stone, old
+            assert any(expected in error for error in grouped_goal_errors(rat_stone.replace(old, new), "RatWarren")), expected
     finally:
         GROUP_REVIEW["RatWarren"].pop("reachability")
-    # The ember-stone of VarnsCrossing, which reveals a bonus level, replaces the cellar-stone of Brackenford here
-    bearerless = json.loads(json.dumps(GROUP_REVIEW["VarnsCrossing"]["reachability"]["mission_pickups"]["ember-stone"]))
-    bearerless.pop("carrier")
-    GROUP_REVIEW["VarnsCrossing"]["reachability"]["mission_pickups"]["ember-stone"] = bearerless
-    varns = campaign_packages.read_level(root, "VarnsCrossing")
-    try:
-        assert any("neither a friendly bearer nor a worker carrier" in error for error in grouped_goal_errors(varns, "VarnsCrossing"))
-    finally:
-        bearerless["carrier"] = "worker"
-    # Removed warden goals, waves and items stay removed.
-    for map_name, old, new, expected in (
-            ("Saltmere", "[/Triggers]", "[Trigger]\nName\tadmiralFalls\nMode\tonce\nCond\ttime\t5\n[/Trigger]\n[/Triggers]", "removed trigger is still present: admiralFalls"),
-            ("VarnsCrossing", "[/Triggers]", "[Trigger]\nName\tcolumn1\nMode\tonce\nCond\ttime\t300\n[/Trigger]\n[/Triggers]", "removed trigger is still present: column1"),
-            ("HollowmarkCitadel", "[/Triggers]", "[Trigger]\nName\tmuster1\nMode\tonce\nCond\ttime\t300\n[/Trigger]\n[/Triggers]", "removed trigger is still present: muster1"),
-            ("Kingsfall", "[/Triggers]", "[Trigger]\nName\thorn1\nMode\tonce\nCond\ttime\t300\n[/Trigger]\n[/Triggers]", "removed trigger is still present: horn1"),
-            ("Bellwick", "[/Triggers]", "[Trigger]\nName\tfaithful1\nMode\tonce\nCond\ttime\t240\n[/Trigger]\n[/Triggers]", "removed trigger is still present: faithful1"),
-            ("Goldspire", "[/Triggers]", "[Trigger]\nName\ttreasurerHurt\nMode\tonce\nCond\ttime\t5\n[/Trigger]\n[/Triggers]", "removed trigger is still present: treasurerHurt")):
-        source = campaign_packages.read_level(root, map_name)
-        assert old in source
-        assert any(expected in error for error in grouped_goal_errors(source.replace(old, new), map_name)), expected
-    for map_name, identity in (("Saltmere", "saltmere-o01"), ("Kingsfall", "kingsfall-o02"), ("Goldspire", "goldspire-o05"),
-                               ("HollinFen", "hollinfen-o04"), ("Highcairn", "highcairn-o05"), ("Cinderhollow", "cinderhollow-o03"),
-                               ("HollowmarkCitadel", "hollowmarkcitadel-o01"), ("Ashcombe", "ashcombe-o03")):
-        source = campaign_packages.read_level(root, map_name)
-        assert "\t" + identity + "\t" not in source
-        revived = source.replace("[/Triggers]", "[Trigger]\nName\trevived\nMode\tonce\nCond\ttime\t3\nAction\tobjectiveid\t1\t" + identity + "\tOld goal.\n[/Trigger]\n[/Triggers]")
-        assert any("fixed inventory: " + identity in error for error in objective_errors(revived, map_name)), identity
     print("campaign playability self-test passed")
 
 
@@ -1907,8 +1054,8 @@ def main():
     has_content = content_packages.has_content(ROOT)
     not_present = []
     if args.self_test:
-        # The self-test reads the campaign levels and the dropped maps of the content packages
-        if present_level("Tinmoor") is None and not has_content:
+        # The self-test reads the wing 1 levels of the content packages
+        if present_level("MoldPit") is None and not has_content:
             content_packages.unchecked("campaign playability self-test", ["the campaign levels"])
             return 0
         self_test(ROOT)
@@ -1962,12 +1109,6 @@ def main():
                 raise ValueError("missing/invalid campaign level path")
             level = parse_level(campaign_packages.read_level_file(ROOT, path_level))
             failures.extend(name + ": " + error for error in check_level(level))
-            if path_level.stem == "Ashcombe":
-                failures.extend(name + ": " + error for error in ashcombe_escape_errors(level["text"]))
-            if path_level.stem == "Cinderhollow":
-                failures.extend(name + ": " + error for error in cinder_seam_errors(level))
-            if path_level.stem == "Mirewatch":
-                failures.extend(name + ": " + error for error in mirewatch_errors(level))
             failures.extend(name + ": " + error for error in objective_errors(level["text"], path_level.stem))
         except (ValueError, IndexError, KeyError, OSError) as error:
             failures.append(name + ": " + str(error))

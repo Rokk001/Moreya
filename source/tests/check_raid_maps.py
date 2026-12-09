@@ -9,7 +9,7 @@ heart, the former room tiles, if any, claimable floor, a treasury buildable from
 room type), a main goal completed by "Cond raid defeated", exactly its fixed main goals and victory triggers, every
 victory requiring "Cond raid defeated" and the reached state of every main goal (RA9), and no more creatures or spawns
 for the keeper than the level had before the rebuild (wing 1: the 4 Zivs of the start conditions and no spawn).
-Heartstone shards are found (brought home) in exactly DrownedLarder, Greywater and Saltmere; the stone to a bonus level
+Heartstone shards are found (brought home) in exactly DrownedLarder (wings 2 and 3 have no package yet); the stone to a bonus level
 is found in exactly the third story level of its wing (wing 1 plan A2, J6: the campaign counts the stone only there).
 Bonus levels and the tutorial of wing 1 have no raid, no shard, no discovery and no kept minion.
 
@@ -37,7 +37,7 @@ START = time.perf_counter()
 FAILURES = []
 
 # Story levels in campaign order: (map, gate tile, raid group sizes, leader of each group (None: not fixed),
-# accepted names of the named leader of the last group). Wing 6 level 3: Sabine Rook leads the first raid.
+# accepted names of the named leader of the last group). Wings 2 to 6 are designed new and have no package yet.
 # Wing 1: the gates stand in the outer wall of the map (owner's decision of 2026-11-23, check_moreya_gate_wall.py); the
 # rows of the rebuilt wing 1 are counted once on feature/wing1-campaign-levels (a7ed454b); the wing 1 gates moved one
 # tile inward on 2026-12-09 (owner's approval of the gate rule for wing 1).
@@ -45,88 +45,37 @@ STORY = (
     ("MoldPit", (20, 38), (5,), (None,), ("HinnerkHumpen",)),
     ("DrownedLarder", (1, 22), (5,), (None,), ("GesineGruetze",)),
     ("RatWarren", (23, 1), (10,), (None,), ("KalleKrummbogen",)),
-    ("Tinmoor", (24, 12), (5, 5), (None, None), ("MerrinTay",)),
-    ("Greywater", (38, 24), (5, 5), (None, None), ("CorwinGray",)),
-    ("Highcairn", (62, 45), (10, 10), (None, None), ("HildeCairn",)),
-    ("Lanternhill", (66, 56), (10,), (None,), ("InesVale",)),
-    ("Saltmere", (21, 53), (10,), (None,), ("BramSeward",)),
-    ("HollinFen", (42, 42), (25,), (None,), ("AgatheHollin",)),
-    ("Cinderhollow", (70, 50), (10, 10), (None, None), ("PellAshgrove",)),
-    ("Ashcombe", (46, 12), (10, 10), (None, None), ("LieslAshby",)),
-    ("Ironbridge", (22, 14), (25, 25), (None, None), ("GarethFenn",)),
-    ("Bellwick", (25, 30), (25,), (None,), ("LorensBell",)),
-    ("Goldspire", (47, 67), (25,), (None,), ("AlaricPenn",)),
-    ("Kingsfall", (21, 29), (40,), (None,), ("PrinceAurel",)),
-    ("VarnsCrossing", (45, 7), (25, 25), (None, None), ("MarshalVarn",)),
-    ("Wraithwood", (84, 86), (25, 25), (None, None), ("ElowenAsh",)),
-    # The king keeps the creature name of his old level (CastellanKing) or takes his full name.
-    ("HollowmarkCitadel", (13, 43), (40, 40), (("SabineRook",), None), ("HighKingCastellan", "CastellanKing")),
 )
 
 # Bonus levels in campaign order with the story level of their wing whose hidden stone discovers them: the third story
 # level of every wing (wing 1 plan A2, J6; Campaign::STONE_LEVEL_ORDER), counted from the structure table.
 BONUS = (
     ("ForgottenPit", "RatWarren"),
-    ("CrowshotGallery", "Highcairn"),
-    ("SkittleCavern", "HollinFen"),
-    ("SwarmNight", "Ironbridge"),
-    ("BoulderCourse", "Kingsfall"),
-    ("TwistingHalls", "HollowmarkCitadel"),
 )
 
 # The tutorial of the campaign (wing 1 package, Tutorial=1): no story level, no raid, no shard, no discovery.
 TUTORIALS = ("Tutorial",)
 
-# The levels that hide a Heartstone shard: level 2 of wings 1 to 3.
-SHARD_LEVELS = ("DrownedLarder", "Greywater", "Saltmere")
+# The levels that hide a Heartstone shard: level 2 of wings 1 to 3; wings 2 and 3 have no package yet.
+SHARD_LEVELS = ("DrownedLarder",)
 
 # Keeper seat creatures in [Creatures] and creatures spawned or generated for the keeper seat by the level script,
 # counted once before the rebuild; the rebuild adds none (MAP7, no extra troops for the keeper). The rebuilt wing 1
 # starts with the 4 Zivs and spawns nothing for the keeper (wing 1 plan D1, counted on feature/wing1-campaign-levels).
 KEEPER_BEFORE = {
-    "MoldPit": (4, 0), "DrownedLarder": (4, 0), "RatWarren": (4, 0), "Tinmoor": (3, 2), "Greywater": (3, 6),
-    "Highcairn": (3, 3), "Lanternhill": (3, 6), "Saltmere": (3, 5), "HollinFen": (12, 2), "Cinderhollow": (7, 3),
-    "Ashcombe": (9, 0), "Ironbridge": (9, 0), "Bellwick": (11, 3), "Goldspire": (4, 2), "Kingsfall": (5, 0),
-    "VarnsCrossing": (5, 0), "Wraithwood": (6, 0), "HollowmarkCitadel": (5, 0),
+    "MoldPit": (4, 0), "DrownedLarder": (4, 0), "RatWarren": (4, 0),
 }
 
 # RA9: the main goals of each story level (the kept main goals of the table "Per-map goals after the rebuild" plus
 # the raid goal) and the triggers that may win it, counted once on feature/raid-campaign-r5 after the RA9 repair, the
-# rebuilt wing 1 (goals of the wing 1 plan G1-goals) on feature/wing1-campaign-levels: 18 levels, 71 main goals, 27
-# victory triggers. Every victory trigger must require "Cond raid defeated" and the reached state of every main goal of
+# rebuilt wing 1 (goals of the wing 1 plan G1-goals) on feature/wing1-campaign-levels; wings 2 to 6 have no package
+# yet: 3 levels, 9 main goals, 3 victory triggers. Every victory trigger must require "Cond raid defeated" and the reached state of every main goal of
 # its level.
 MAIN_GOALS = {
     "MoldPit": (("moldpit-main-rooms", "moldpit-main-raid"), ("victory",)),
     "DrownedLarder": (("drownedlarder-main-library", "drownedlarder-main-research", "drownedlarder-main-healer",
                        "drownedlarder-main-raid"), ("victory",)),
     "RatWarren": (("ratwarren-main-hall", "ratwarren-main-training", "ratwarren-main-raid"), ("victory",)),
-    "Tinmoor": (("tinmoor-main-heart", "tinmoor-main-seams", "tinmoor-main-posts", "tinmoor-main-raid"), ("mainVictory",)),
-    "Greywater": (("greywater-main-heart", "greywater-main-gold", "greywater-main-siege", "greywater-main-raid"),
-                  ("mainVictory",)),
-    "Highcairn": (("highcairn-main-home", "highcairn-main-terraces", "highcairn-main-captain", "highcairn-main-raid"),
-                  ("mainVictory",)),
-    "Lanternhill": (("lanternhill-main-home", "lanternhill-main-road", "lanternhill-main-rival", "lanternhill-main-raid"),
-                    ("rivalFalls", "rivalHeartDown", "mainVictory")),
-    "Saltmere": (("saltmere-main-heart", "saltmere-main-gold", "saltmere-main-port", "saltmere-main-raid"), ("mainVictory",)),
-    "HollinFen": (("hollinfen-main-home", "hollinfen-main-gate", "hollinfen-main-raid"), ("mainVictory",)),
-    "Cinderhollow": (("cinderhollow-main-heart", "cinderhollow-main-seams", "cinderhollow-main-bridge",
-                      "cinderhollow-main-rival", "cinderhollow-main-raid"),
-                     ("rivalFalls", "rivalHeartDown", "rivalHeartFalls", "mainVictory")),
-    "Ashcombe": (("ashcombe-main-heart", "ashcombe-main-basin", "ashcombe-main-raid"), ("mainVictory",)),
-    "Ironbridge": (("ironbridge-main-home", "ironbridge-main-spans", "ironbridge-main-sites", "ironbridge-main-hold",
-                    "ironbridge-main-raid"), ("rivalFalls", "rivalHeartDown")),
-    "Bellwick": (("bellwick-main-heart", "bellwick-main-nave", "bellwick-main-keeper", "bellwick-main-raid"),
-                 ("keeperFalls", "mainVictory")),
-    "Goldspire": (("goldspire-main-home", "goldspire-main-town", "goldspire-main-route", "goldspire-main-vault",
-                   "goldspire-main-raid"), ("mainVictory",)),
-    "Kingsfall": (("kingsfall-main-heart", "kingsfall-main-champions", "kingsfall-main-army", "kingsfall-main-raid"),
-                  ("mainVictory",)),
-    "VarnsCrossing": (("varnscrossing-main-home", "varnscrossing-main-keep", "varnscrossing-main-rivals",
-                       "varnscrossing-main-raid"), ("crossingHeld", "mainVictory")),
-    "Wraithwood": (("wraithwood-main-heart", "wraithwood-main-witch", "wraithwood-main-rival", "wraithwood-main-forces",
-                    "wraithwood-main-raid"), ("bothFall", "mainVictory")),
-    "HollowmarkCitadel": (("hollowmark-main-heart", "hollowmark-main-courts", "hollowmark-main-raid",
-                           "hollowmark-main-throne"), ("mainVictory",)),
 }
 
 # Skill templates a raid member may be fixed to (fighter templates of config/creatureSkills.cfg; workers do not raid).
@@ -461,7 +410,7 @@ def main():
         if name in SHARD_LEVELS:
             check(len(shards) > 0, name + ": the Heartstone shard is missing (Action shard)")
         else:
-            check(not shards, name + ": only DrownedLarder, Greywater and Saltmere hide a Heartstone shard")
+            check(not shards, name + ": only DrownedLarder hides a Heartstone shard")
         for trigger, conditions in shards:
             check(brought_home(conditions, human), name + ": the shard of trigger %s must be brought home" % trigger)
         targets = {target for _, _, target in discovers}

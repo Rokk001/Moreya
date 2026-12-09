@@ -4,7 +4,7 @@
 No config key of [GroupCombat], [Raid] and [HandLimit] in config/global.cfg is marked PLACEHOLDER and their
 documentation does not name a placeholder at all (every value is final: simulated or decided by the owner), no story level
 keeps a PLACEHOLDER line in its [Raid] section, every key of those blocks that the simulation sets has the fixed value of
-the third simulation pass, every story level of wings 2 to 6 sets its countdown inside 1800-3600 game seconds (raid
+the third simulation pass, every story level of wings 2 to 6 (none has a package yet) sets its countdown inside 1800-3600 game seconds (raid
 plan RA2), the rebuilt wing 1 sets the one countdown of each level that the wing 1 plan F1 fixes (owner decision of
 2026-12-08: 20, 25 and 30 minutes, first estimates checked by the raid simulation, plan G6), Hard and Hell never above
 Normal where a level writes three values, and the countdown, interval and escape share of every story level, the member
@@ -57,27 +57,11 @@ def levels(*pairs):
 # EscapeShare or "-", sorted member levels, healers). The rebuilt wing 1 writes one countdown per level, the values of
 # the wing 1 plan F1 (owner decision of 2026-12-08, first estimates: 20, 25 and 30 minutes; it replaces the 3600 of
 # Frage 44 for the former wing 1 maps), its raids the hero levels of F1 (leader 2, others 1; leader 3, others 2) and
-# one, one and two Monk healers. The levels of wings 2-6 keep their single 3600.
+# one, one and two Monk healers. Wings 2 to 6 are designed new and have no package yet.
 LEVELS = {
     "MoldPit": ("1200", "-", "-", levels(1, 4, 2, 1), 1),
     "DrownedLarder": ("1500", "-", "-", levels(2, 4, 3, 1), 1),
     "RatWarren": ("1800", "-", "-", levels(2, 9, 3, 1), 2),
-    "Tinmoor": ("3600", "60", "-", levels(2, 8, 3, 1, 4, 1), 0),
-    "Greywater": ("3600", "90", "-", levels(2, 8, 3, 1, 4, 1), 0),
-    "Highcairn": ("3600", "150", "-", levels(3, 10, 4, 9, 6, 1), 0),
-    "Lanternhill": ("3600", "-", "0.5", levels(3, 9, 5, 1), 0),
-    "Saltmere": ("3600", "-", "-", levels(3, 9, 5, 1), 0),
-    "HollinFen": ("3600", "-", "-", levels(4, 24, 6, 1), 8),
-    "Cinderhollow": ("3600", "60", "-", levels(3, 19, 5, 1), 0),
-    "Ashcombe": ("3600", "120", "-", levels(4, 19, 6, 1), 0),
-    "Ironbridge": ("3600", "60", "-", levels(4, 49, 7, 1), 0),
-    "Bellwick": ("3600", "-", "-", levels(5, 24, 6, 1), 1),
-    "Goldspire": ("3600", "-", "-", levels(6, 24, 8, 1), 1),
-    "Kingsfall": ("3600", "-", "-", levels(5, 39, 8, 1), 1),
-    # VarnsCrossing: 1 healer per group, measured again in FINAL (R3C gave all 3 to the second group)
-    "VarnsCrossing": ("3600", "180", "-", levels(7, 49, 9, 1), 2),
-    "Wraithwood": ("3600", "90", "-", levels(4, 49, 6, 1), 6),
-    "HollowmarkCitadel": ("3600", "180", "-", levels(6, 78, 8, 1, 10, 1), 6),
 }
 
 
@@ -95,8 +79,9 @@ def is_healer(row):
     return (row[2], row[5]) == HEALER_SLOT
 
 
-# RA11 levels whose guild needs healers: every raid group of them has at least one healer (rule of R3C.2)
-HEALER_EVERY_GROUP = ("Bellwick", "Goldspire", "Kingsfall", "VarnsCrossing", "HollowmarkCitadel")
+# RA11 levels whose guild needs healers: every raid group of them has at least one healer (rule of R3C.2); the old
+# levels of wings 5 and 6 that needed them were deleted, wing 1 has none
+HEALER_EVERY_GROUP = ()
 
 
 def check(condition, message):
@@ -140,7 +125,7 @@ def main():
     else:
         content_packages.unchecked("check_raid_simulation_values",
                                    ["V1/SIM1 keys of [GroupCombat], [Raid] and [HandLimit] (own rows of config/global.cfg)"])
-    # The levels of the wing packages present: all 18 story levels with the content repository, else wing 1
+    # The levels of the wing packages present: the 3 story levels of wing 1 with the content repository
     for name in campaign_packages.checked_names(ROOT, sorted(LEVELS)):
         countdown, interval, escape, levels, healers = LEVELS[name]
         text = campaign_packages.read_level(ROOT, name).replace("\r\n", "\n")
@@ -170,7 +155,7 @@ def main():
             without = [group for group in groups
                        if not any(row[1] == group and is_healer(row) for row in members)]
             check(not without, name + ": every raid group has a healer (RA11), not groups %s" % without)
-    check(len(LEVELS) == 18, "SIM1: the values of all 18 story levels are fixed here")
+    check(len(LEVELS) == 3, "SIM1: the values of the 3 story levels of wing 1 are fixed here (wings 2 to 6 have no package yet)")
     print('ODP_TEST_PHASE {"name":"check","seconds":%.3f}' % (time.perf_counter() - START))
     for failure in FAILURES:
         print("FAIL " + failure)

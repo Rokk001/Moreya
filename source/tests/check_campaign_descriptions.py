@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Check the [Info] Description lines of the 25 campaign level files (no compile, no game start).
+"""Check the [Info] Description lines of the 5 campaign level files of wing 1 (no compile, no game start).
 
-The levels of all six wings and their rows come from the content repository (scripts/campaign_packages.py); the
+The levels of wing 1 (wings 2 to 6 are designed new and have no package yet) and their rows come from the content repository (scripts/campaign_packages.py); the
 public tree holds no wing, so without it no level is checked (named as not checked) and only the public part of the
 old warden table is.
 
@@ -21,10 +21,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import campaign_packages  # noqa: E402
 
-#: Story level file -> (dungeon title, guild of its raid): all 18 come from the content repository
-#: (checks/campaign_descriptions.json, wings 1 to 6 in campaign order); the public tree holds no wing.
+#: Story level file -> (dungeon title, guild of its raid): the 3 of wing 1 come from the content repository
+#: (checks/campaign_descriptions.json, in campaign order); the public tree holds no wing.
 STORY = []
-#: Bonus level file -> chamber title: the 6 bonus levels come from the content repository.
+#: Bonus level file -> chamber title: the bonus level of wing 1 comes from the content repository.
 BONUS = []
 #: Tutorial level file -> title: the tutorial of wing 1 comes from the content repository.
 TUTORIAL = []
@@ -81,7 +81,7 @@ def main():
     """Checks every description and reports each failure."""
     started = time.monotonic()
     failures = []
-    expected = (18, 6, 1, 31) if CONTENT is not None else (0, 0, 0, 15)
+    expected = (3, 1, 1, 31) if CONTENT is not None else (0, 0, 0, 15)
     if (len(STORY), len(BONUS), len(TUTORIAL), len(OLD_WARDENS)) != expected:
         failures.append("the fixed tables must hold %d story levels, %d bonus levels, %d tutorial and %d old wardens"
                         % expected)

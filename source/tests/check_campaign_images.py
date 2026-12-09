@@ -10,8 +10,8 @@ as well and is empty). The map, the cave markers, the hall material and its text
 packages, found through scripts/content_packages.py.
 The expected counts are the campaign's structure, counted once for this branch: wing 1 5 previews (the tutorial, 3 story
 levels and the bonus level), 3 guild banners and 3 leader portraits (in the public gui/campaign/ folders or the wing 1
-package), 1 map and 7 cave markers; the packages of wings 2 to 6 add 20 previews (15 story and 5 bonus levels), 15
-banners and 15 portraits. Without content the parts that need content files are named as not checked. Run from any
+package), 1 map and 7 cave markers; wings 2 to 6 are designed new and have no package yet, so they add no image.
+Without content the parts that need content files are named as not checked. Run from any
 directory; it compiles nothing and starts no game.
 """
 from pathlib import Path
@@ -25,7 +25,7 @@ EXPECTED_PREVIEWS = 5
 EXPECTED_BANNERS = 3
 EXPECTED_PORTRAITS = 3
 # Images of the private content packages: previews, banners, portraits
-EXPECTED_CONTENT = (20, 15, 15)
+EXPECTED_CONTENT = (0, 0, 0)
 EXPECTED_ICONS = 7
 MAP_SIZE = (2560, 1600)
 PREVIEW_SIZE = (640, 360)
@@ -39,9 +39,9 @@ sys.path.insert(0, str(root / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 HAS_CONTENT = campaign_packages.has_content(root)
-# Images the packages present use: all with the content repository (25 previews: 24 levels and the tutorial), none
-# without it (the public tree has no wing)
-USED = (25, 18, 18) if HAS_CONTENT else (0, 0, 0)
+# Images the packages present use: those of wing 1 with the content repository (5 previews: 4 levels and the tutorial,
+# 3 banners, 3 portraits), none without it (the public tree has no wing)
+USED = (5, 3, 3) if HAS_CONTENT else (0, 0, 0)
 art = root / "gui/campaign"
 # The wing 1 package (a content package now), None without content
 WING1 = next((folder for folder, wing, _, _ in campaign_packages.packages(root) if wing == 1), None)
@@ -170,7 +170,8 @@ for relative in previews:
     check_wing1_image(relative, preview_files[relative], PREVIEW_SIZE, "level preview", credits)
 
 # Images of the private content packages lie in their own package folders and are credited in their CREDITS; the
-# counts of wings 2 to 6 are EXPECTED_CONTENT, the wing 1 package brings the wing 1 images counted above
+# counts of wings 2 to 6 are EXPECTED_CONTENT (none while they have no package), the wing 1 package brings the wing 1
+# images counted above
 content_counts = (0, 0, 0)
 if HAS_CONTENT:
     content_credits = (campaign_packages.content_repository(root) / "CREDITS").read_text(encoding="utf-8")
@@ -182,7 +183,9 @@ if HAS_CONTENT:
         files = sorted({(entry["_package"], entry[key].strip()) for entry in content_entries if entry.get(key)
                         and entry["_package"] != WING1})
         counts.append(len(files))
-        check("-> %s/*.png" % folder in content_credits, "the content CREDITS must name the %s images" % folder)
+        # The shared CREDITS rows of the images of wings 2 to 6 exist only while one of their packages brings images
+        check(not files or "-> %s/*.png" % folder in content_credits,
+              "the content CREDITS must name the %s images" % folder)
         for package, relative in files:
             path = package / relative
             check(path.is_file(), "missing %s %s in %s" % (kind, relative, package.name))
