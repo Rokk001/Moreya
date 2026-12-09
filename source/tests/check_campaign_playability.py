@@ -45,6 +45,10 @@ PUBLIC_INVENTORY = "docs/design/materials/campaign-goals/GOALS-INVENTORY.md"
 CONTENT_INVENTORY = "docs/GOALS-INVENTORY.md"
 # Maps dropped from the campaign; their files stay and are still checked like configured levels.
 DROPPED_MAPS = ("Dunmarrow", "Mirewatch", "Wolfscar", "Thornreach", "Stormhaven", "Silverdeep", "Ebonrook")
+# Main and optional goal counts of the rebuilt wing 1, fixed by the owner's goal list of the wing 1 plan
+# (owner decision 2026-12-09: these lists replace the 2-5 main and 1-3 optional range for wing 1).
+WING1_GOAL_COUNTS = {"Tutorial": (1, 0), "MoldPit": (2, 2), "DrownedLarder": (4, 4), "RatWarren": (3, 5),
+                     "ForgottenPit": (1, 3)}
 GOALS = {"KillAllEnemies", "ProtectDungeonTemple", "ProtectCreature", "ClaimNTiles", "MineNGold"}
 REQUIRED = ("Info", "Seats", "Goals", "Tiles", "Rooms", "Traps", "Lights",
             "CreatureDefinitions", "EquipmentDefinitions", "Creatures", "Spells",
@@ -369,6 +373,10 @@ def validate_sections(text):
             stack.append(name)
     if stack:
         raise ValueError("unclosed sections: " + ", ".join(stack))
+    # MapHandler reads the optional [ItemBags] section (the loot bags of wing 1) only right after GiftBoxEntity.
+    bags = REQUIRED.index("GiftBoxEntity") + 1
+    if len(top) > bags and top[bags] == "ItemBags":
+        top = top[:bags] + top[bags + 1:]
     if tuple(top[:len(REQUIRED)]) != REQUIRED:
         raise ValueError("sections do not follow MapHandler loading order")
     if lines(text)[0][1].split()[0] not in ("OpenDungeons_Version:0.7.1", "OpenDungeons_Version:0.7.2"):
@@ -729,7 +737,11 @@ def grouped_goal_errors(text, level_name):
         visible = [row for row in actual.values() if row[2] in (seat, "-1")]
         main_count = sum(row[1] != "optionalobjectiveid" for row in visible)
         optional_count = sum(row[1] == "optionalobjectiveid" for row in visible)
-        if not 2 <= main_count <= 5 or not 1 <= optional_count <= 3:
+        if level_name in WING1_GOAL_COUNTS:
+            if (main_count, optional_count) != WING1_GOAL_COUNTS[level_name]:
+                errors.append("grouped goal counts must be %d main and %d optional for seat %s"
+                              % (WING1_GOAL_COUNTS[level_name] + (seat,)))
+        elif not 2 <= main_count <= 5 or not 1 <= optional_count <= 3:
             errors.append("grouped goal counts must be 2-5 main and 1-3 optional for seat " + seat)
     room_names = {name for path in (ROOT / "source/rooms").glob("*.cpp")
                   for name in re.findall(r'const std::string \w+Name = "([^"]+)"', path.read_text(encoding="utf-8"))}
