@@ -311,8 +311,9 @@ else:
 # Gold in the levels (9): the tool recomputes every level at its base commit and compares the gold lines with the files
 # ---------------------------------------------------------------------------------------------------------------------
 # Expected result per level of the density rebalance: seats, gold tiles before, gold per seat after,
-# tiles per density 50/100/150, gold tiles added. The rows of the rebuilt wing 1 (Tutorial, MoldPit, DrownedLarder,
-# RatWarren, ForgottenPit) are counted once from its levels at CONTENT_LEVELS_BASE_COMMIT of the content repository.
+# tiles per density 50/100/150, gold tiles added. The rows of the rebuilt wing 1 (MoldPit, DrownedLarder, RatWarren,
+# ForgottenPit) are counted once from its levels at CONTENT_LEVELS_BASE_COMMIT of the content repository; the tutorial
+# keeps the gold of its approved sketch and is not part of the pass (owner decision 2026-12-09).
 EXPECTED_LEVELS = {
     'levels/campaign/Ashcombe.level': ('1', '136', '406500', '46/45/45', '0'),
     'levels/campaign/Bellwick.level': ('2', '129', '301500', '0/0/134', '5'),
@@ -341,7 +342,6 @@ EXPECTED_LEVELS = {
     'levels/campaign/SwarmNight.level': ('2', '48', '301500', '0/0/134', '86'),
     'levels/campaign/Thornreach.level': ('5', '193', '300600', '0/0/334', '141'),
     'levels/campaign/Tinmoor.level': ('1', '138', '414000', '46/46/46', '0'),
-    'levels/campaign/Tutorial.level': ('1', '20', '301500', '0/0/67', '47'),
     'levels/campaign/TwistingHalls.level': ('1', '28', '301500', '0/0/67', '39'),
     'levels/campaign/VarnsCrossing.level': ('3', '236', '300000', '0/108/128', '0'),
     'levels/campaign/Wolfscar.level': ('5', '187', '300600', '0/0/334', '147'),
@@ -363,8 +363,10 @@ tool = read('tools/balance/rebalance_gold_density.py')
 assert re.search(r'^BASE_COMMIT = "[0-9a-f]{40}"$', tool, re.M)
 # Levels that do not exist at BASE_COMMIT are read from the commit that introduced them
 assert re.search(r'^NEW_LEVELS_BASE_COMMIT = "2ad2f576294eaf429d8aaf7a1b3a354633d3476d"$', tool, re.M)
-# The levels of the rebuilt wing 1 never lay in this repository: they are read from the content commit that created them
-assert re.search(r'^CONTENT_LEVELS_BASE_COMMIT = "a7ed454ba4481a21f86a5a19c3a2e49b90b8b952"$', tool, re.M)
+# The levels of the rebuilt wing 1 never lay in this repository: they are read from the content commit that holds them
+# before the density pass (after the raid gates moved inward); the tutorial is left out of the pass
+assert re.search(r'^CONTENT_LEVELS_BASE_COMMIT = "f3df2f915d41134e643a0101775ee0f9a9f895df"$', tool, re.M)
+assert re.search(r'^EXCLUDED_LEVELS = \("levels/campaign/Tutorial\.level",\)$', tool, re.M)
 assert 'GOLD_TARGET_PER_KEEPER_SEAT = 300000' in tool
 result = subprocess.run([sys.executable, str(ROOT / 'tools' / 'balance' / 'rebalance_gold_density.py'), '--check'],
                         cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,

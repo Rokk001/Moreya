@@ -12,7 +12,8 @@ Rules (deterministic):
      reached, then again raise 100 -> 150.
   6. Still below: full dirt tiles next to a gold tile (or an added tile) become gold with fullness 100 and density 150,
      farthest first (ties: larger x, then larger y), until the target is reached.
-  7. Levels: levels/*/*.level except the excluded names and levels without a keeper seat.
+  7. Levels: levels/*/*.level except the excluded names, the excluded levels (the tutorial) and levels without a keeper
+     seat.
   8. Writing: a changed gold line becomes x, y, 2, fullness, seat or -1, density (tab separated); an added tile is
      appended at the end of the [Tiles] block; nothing else changes.
 
@@ -40,12 +41,12 @@ BASE_COMMIT = "ed7f0db36cb0a9b9943753be38eb60ab2bfb68d0"
 # Commit of origin/integration/all that holds the levels which do not exist at BASE_COMMIT in their original state
 # (the community levels that arrived with the upstream ports); --check reads those levels from here.
 NEW_LEVELS_BASE_COMMIT = "2ad2f576294eaf429d8aaf7a1b3a354633d3476d"
-# Commit of the content repository that created the levels of the rebuilt wing 1 (feature/wing1-campaign-levels); they
-# never lay in this repository, so --check reads their original state there, as the file of the wing package
-# (packages/wing1/<level>.level). Level name -> file in the content repository.
-CONTENT_LEVELS_BASE_COMMIT = "a7ed454ba4481a21f86a5a19c3a2e49b90b8b952"
+# Commit of the content repository that holds the levels of the rebuilt wing 1 (feature/wing1-campaign-levels) before
+# the gold density pass, with the raid gates moved inward on 2026-12-09; they never lay in this repository, so --check
+# reads their original state there, as the file of the wing package (packages/wing1/<level>.level). Level name -> file in
+# the content repository.
+CONTENT_LEVELS_BASE_COMMIT = "f3df2f915d41134e643a0101775ee0f9a9f895df"
 CONTENT_LEVELS = {
-    "levels/campaign/Tutorial.level": "packages/wing1/Tutorial.level",
     "levels/campaign/MoldPit.level": "packages/wing1/MoldPit.level",
     "levels/campaign/DrownedLarder.level": "packages/wing1/DrownedLarder.level",
     "levels/campaign/RatWarren.level": "packages/wing1/RatWarren.level",
@@ -66,6 +67,9 @@ TYPE_LAVA = 5
 BLOCKED_TYPES = (TYPE_ROCK, TYPE_WATER, TYPE_LAVA)
 KEEPER_FACTIONS = ("Keeper", "Choice")
 EXCLUDED_NAMES = ("Test", "/aa.", "/ab.", "Sandbox", "Showcase")
+# Levels kept out of the pass by name: the tutorial keeps the gold of its approved 20 x 20 sketch (owner decision
+# 2026-12-09).
+EXCLUDED_LEVELS = ("levels/campaign/Tutorial.level",)
 GIT_TIMEOUT_SECONDS = 600
 NO_SEAT = "-1"
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -269,7 +273,8 @@ def apply_result(level, result):
     return lines[:level.tiles_end] + added_lines + lines[level.tiles_end:]
 
 
-# Lists the level files below the root, minus the excluded names, as (name, file): the name is the path with "/"
+# Lists the level files below the root, minus the excluded names and EXCLUDED_LEVELS, as (name, file): the name is the
+# path with "/"
 # separators. A level of a campaign wing package (scripts/campaign_packages.py; wing 1 in levels/campaign/wing1/,
 # wings 2 to 6 in the content repository when it is present) keeps its former name levels/campaign/<level>.level,
 # the name it has at the base commit. A level of a content package (scripts/content_packages.py, levels/<folder>/ of the
@@ -283,13 +288,13 @@ def level_paths(root):
     for folder in content_packages.data_folders(root, "levels"):
         for path in sorted(folder.glob("*/*.level")):
             name = "levels/" + path.relative_to(folder).as_posix()
-            if name in names or any(excluded in name for excluded in EXCLUDED_NAMES):
+            if name in names or name in EXCLUDED_LEVELS or any(excluded in name for excluded in EXCLUDED_NAMES):
                 continue
             names.add(name)
             paths.append((name, path))
     for entry in campaign_packages.entries(root):
         name = "levels/" + entry["File"]
-        if not any(excluded in name for excluded in EXCLUDED_NAMES):
+        if not any(excluded in name for excluded in EXCLUDED_NAMES) and name not in EXCLUDED_LEVELS:
             paths.append((name, entry["_path"]))
     return sorted(paths)
 
