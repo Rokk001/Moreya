@@ -13,7 +13,8 @@ with a [Raid] section that ships in this repository the check holds, with values
   can be dug out behind the gate), and the two tiles beside the gate room are rock as well;
 - the three tiles in front of the gate room are dug floor (the only opening); the two front corners are rock or
   floor, never an earth wall that could be dug or claimed;
-- walking over floor, room and bridge tiles, the raid reaches the fixed route tile of the level from the gate (the
+- walking over floor, water, room and bridge tiles (every hero wades through water, owner's decision of 2026-12-09;
+  lava stays closed), the raid reaches the fixed route tile of the level from the gate (the
   keeper's dungeon heart);
 - the game code keeps rock walls undiggable and unclaimable and the hero portal room unclaimable;
 - the passage behind the bars (material MoreyaGateDepth) is textured stone with a faint green glow, not flat black.
@@ -58,7 +59,7 @@ LEVELS = (
 # Front of the gate model for each rotation: 0 faces -Y, the node is rolled counter-clockwise about +Z.
 FRONT_OF_ROTATION = {0: (0, -1), 90: (1, 0), 180: (0, 1), 270: (-1, 0)}
 
-DIRT, ROCK, WATER, LAVA = 1, 3, 4, 5
+DIRT, ROCK, LAVA = 1, 3, 5
 PORTAL_WAVE_ROOM = 10
 DUNGEON_TEMPLE_ROOM = 1
 GATE_ROOM_TILES = 3
@@ -207,15 +208,16 @@ def check_level(path, gate_tile, rotation, front, route_tile):
         check(is_rock(along(k, 1)) or is_floor(along(k, 1)),
               name + ": front corner %d,%d must be rock or floor, not a wall that can be dug or claimed" % along(k, 1))
 
-    # The raid walks from the gate over floor, room and bridge tiles to the route tile
+    # The raid walks from the gate over floor, water, room and bridge tiles to the route tile (every hero class has a
+    # water speed, so heroes wade; owner's decision of 2026-12-09)
     room_cover = {position: kind for kind, _, _, room_tiles, _ in rooms for position in room_tiles}
 
     def walkable(position):
-        """Floor that is not water or lava, or a tile under a room (bridges included)."""
+        """Floor or water that is not lava, or a tile under a room (bridges included)."""
         if position in room_cover:
             return True
         kind, fullness = tile(position)
-        return fullness == 0.0 and kind not in (WATER, LAVA)
+        return fullness == 0.0 and kind != LAVA
 
     seen = {gate_tile}
     queue = deque([gate_tile])
