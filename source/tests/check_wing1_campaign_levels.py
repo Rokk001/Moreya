@@ -12,7 +12,7 @@ once):
    floor, gold and water tiles; the dungeon heart (5x5 heart room of the keeper around the centre of the sketched
    heart, with the fixed number of sketch tiles that its ring covers), the neutral portal room, the raid gate room of
    the raid seat; loot bags (one random Common item each, owned by the keeper), Gnomes (neutral seat 0), old traps
-   (seat 0), the Heartstone shard and the hidden stone (created on their tiles and brought to the heart), and the
+   and doors of seat 0 by kind (spike trap, cannon, locked wooden door), the Heartstone shard and the hidden stone (created on their tiles and brought to the heart), and the
    fixed regions (island, chambers, cave, tutorial regions).
 3. The keeper starts with 0 gold, 0 mana and exactly 4 Zivs and no other creature; the entries done from the start,
    researchable ones and the free level one entries the level withholds are the fixed lists, every other skill of
@@ -46,6 +46,9 @@ FAILURES = []
 ROCK, DIRT, GOLD, WATER = 3, 1, 2, 4
 ROOM_HEART, ROOM_PORTAL, ROOM_GATE = 1, 4, 10
 KEEPER, RAID_SEAT, NEUTRAL = 1, 2, 0
+#: Sketch mark of the old traps and doors -> trap type of the level file (source/traps/TrapType.h): spike trap, cannon,
+#: wooden door
+OLD_TRAP_KINDS = {"F": 2, "C": 1, "D": 4}
 #: Skills that are no research entry and are left out of the forbidden list (the Heartstone reward)
 NOT_RESEARCH = ("nullSkillType", "countSkill", "spellSummonChampion")
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -214,13 +217,23 @@ def check_entities(name, level, text, sketch):
     neutral = sorted((int(c[3]), int(c[4])) for c in creatures if c[0] == str(NEUTRAL) and c[6] == "Gnome")
     check(neutral == marked(sketch, "N"), "%s: Gnomes on %s, expected %s" % (name, neutral, marked(sketch, "N")))
     check(len(creatures) == 4 + len(neutral), "%s: no creature besides the Zivs and the Gnomes" % name)
-    traps = []
+    # The old traps and doors of the sketch by kind (owner decision 2026-12-09 for the bonus level): F spike trap,
+    # C cannon, D locked wooden door that has to be broken
+    traps = {mark: [] for mark in OLD_TRAP_KINDS}
     for body in re.findall(r"^\[Trap\]\n(.*?)^\[/Trap\]", block(text, "Traps") or "", re.S | re.M):
         rows = lines_of(body)
         check(rows[0][2] == str(NEUTRAL), "%s: trap %s belongs to no keeper (seat 0)" % (name, rows[0][1]))
-        traps += [(int(r[0]), int(r[1])) for r in rows[1:1 + int(rows[0][3])]]
-    check(sorted(traps) == marked(sketch, "F"), "%s: old traps on %s, expected %s"
-          % (name, sorted(traps), marked(sketch, "F")))
+        mark = next((m for m, kind in OLD_TRAP_KINDS.items() if rows[0][0] == str(kind)), None)
+        check(mark is not None, "%s: trap %s has a kind the sketch does not mark (%s)" % (name, rows[0][1], rows[0][0]))
+        if mark is None:
+            continue
+        count = int(rows[0][3])
+        traps[mark] += [(int(r[0]), int(r[1])) for r in rows[1:1 + count]]
+        if mark == "D":
+            check(rows[1 + count:2 + count] == [["1"]], "%s: door %s is locked" % (name, rows[0][1]))
+    for mark in OLD_TRAP_KINDS:
+        check(sorted(traps[mark]) == marked(sketch, mark), "%s: old traps '%s' on %s, expected %s"
+              % (name, mark, sorted(traps[mark]), marked(sketch, mark)))
 
 
 def check_seat(name, level, text, skills):
