@@ -88,8 +88,9 @@ SAME_TEXT_ALLOWED = ('campaign.moldpit.guildorigin',)
 #: closed by a line feed (counted once on feature/wing1-campaign-texts of the content repository: the approved texts
 #: of the wing 1 design with the goals and raid messages approved on 2026-12-09 and the in-game names Brüterei,
 #: Dungeonherz and Kreatureneile that Mario chose the same day, the origins of the second and third gang, and the
-#: briefings that name gang, Moreya gate and raid size and the bonus texts that name the merchant unlock)
-GERMAN_DIGEST = 'b8e94b6a6ece2248501670e0ff8648b9be56c393150ec14abeab7dc612d72055'
+#: briefings that name gang, Moreya gate and raid size and the bonus texts that name the merchant unlock, and the L1
+#: raid goal shortened to fit the goal list)
+GERMAN_DIGEST = '592a1cd6249e175db30b34aa2449865767074a23c2c1744dd494d43350e6ef1f'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing1_texts.json'
 
