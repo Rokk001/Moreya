@@ -134,7 +134,8 @@ HINT_IDS = frozenset(['bellwick-o02', 'goldspire-o02'])
 # Objective IDs removed with the reeve of the bonus chamber Mossgate and with the warden, wave, escape and old stone
 # goals that the raid rebuild drops (the raid and its leader replace them); they must stay undeclared and keep their
 # numbers free so that the remaining IDs keep their saved states. Counted once on feature/raid-campaign-r5: 16 IDs,
-# 14 here and the 2 of the bonus chamber Mossgate in the content check data (see CONTENT_ROWS below).
+# 14 here and the 2 of the bonus chamber Mossgate in the content check data (see CONTENT_ROWS below). The rebuild of
+# wing 1 removed Mossgate with its level, so the content check data now lists no removed ID and these 14 remain.
 REMOVED_OBJECTIVE_IDS = frozenset(['ashcombe-o01', 'ashcombe-o03', 'bellwick-o03',
                                    'cinderhollow-o03', 'goldspire-o01', 'goldspire-o05', 'highcairn-o04', 'highcairn-o05',
                                    'hollinfen-o01', 'hollinfen-o04', 'hollowmarkcitadel-o01', 'kingsfall-o02',
@@ -1264,17 +1265,20 @@ def inventory(root, paths, base):
     return "\n".join(result)
 
 
-# Exercise bad fixtures with fixed expectations, including a sealed Mossgate enemy and portal.
+# Exercise bad fixtures with fixed expectations, including a sealed Tinmoor watchman and portal; levels removed with the
+# rebuild of wing 1 are replaced by levels with the same feature or by fixed synthetic additions where none has it.
 def self_test(root):
-    original = campaign_packages.read_level(root, "Mossgate")
+    # Tinmoor replaces the removed bonus chamber Mossgate: a sparse level with a watch post, its watchmen and
+    # reinforcements, numbered and grouped objectives and a script win
+    original = campaign_packages.read_level(root, "Tinmoor")
     level = parse_level(original)
-    # Tile 1,1 is a gold seam since the gold density pass; 1,7 is the first tile the level file does not list
-    assert level["tiles"][1, 7] == (1, 100.0, None), "sparse defaults must be full dirt"
-    # The bonus chamber wins by script; the reachability of enemies is exercised with an added KillAllEnemies goal.
-    assert ("KillAllEnemies", "NULL") not in level["goals"], "the Mossgate chamber must not win by eliminating all enemies"
+    # Tile 1,1 is the first tile the Tinmoor level file does not list
+    assert level["tiles"][1, 1] == (1, 100.0, None), "sparse defaults must be full dirt"
+    # The level wins by script; the reachability of enemies is exercised with an added KillAllEnemies goal.
+    assert ("KillAllEnemies", "NULL") not in level["goals"], "Tinmoor must not win by eliminating all enemies"
     level["goals"].append(("KillAllEnemies", "NULL"))
-    assert not any("PostWatch1" in error for error in check_level(level)), "Mossgate watchman must be reachable"
-    for target in ((6, 12), (31, 30)):
+    assert not any("PostAWatch1" in error for error in check_level(level)), "Tinmoor watchman must be reachable"
+    for target in ((53, 28), (31, 30)):
         bad = parse_level(original)
         bad["goals"].append(("KillAllEnemies", "NULL"))
         for tile in neighbours(target):
@@ -1282,7 +1286,7 @@ def self_test(root):
         if target == (31, 30):
             bad["rooms"].append((4, "SealedPortal", 2, [target]))
         errors = check_level(bad)
-        expected = "PostWatch1" if target == (6, 12) else "SealedPortal"
+        expected = "PostAWatch1" if target == (53, 28) else "SealedPortal"
         assert any(expected in error and "blocking frontier" in error for error in errors), expected
     bad = parse_level(original)
     bad["scripts"].append((1, ["Cond", "goal", "1", "MissingGoal"]))
@@ -1321,38 +1325,43 @@ def self_test(root):
     bad["text"] = bad["text"].replace("Cond\ttime\t2400", "Cond\tflag\tblocked\t1")
     assert timed_openings(bad)["tiles"][7, 5] == (3, 100.0, None), "conditional gate must stay blocked"
     # The rest exercises the levels of the content packages together with the public levels; without content packages
-    # only the checks of the public bonus level above run
+    # only the checks of the watch-post level Tinmoor above run
     if not campaign_packages.has_content(root):
         print("campaign playability self-test passed (public package only)")
         return
     wraithwood = parse_level(campaign_packages.read_level(root, "Wraithwood"))
     assert wraithwood["creatures"], "nested tuning sections must not replace actual creatures"
-    assert not objective_errors(original, "Mossgate"), "all Mossgate objectives need exact completions"
-    for old, new, message in (
-        ("mainobjectiveid\t1\tmossgate-main-watch", "optionalobjectiveid\t1\tmossgate-main-watch", "group classification"),
-        ("Mode\trepeat\t0\nCond\tmined", "Mode\tonce\nCond\tmined", "main reevaluation"),
-        ("Cond\tclaimed\t1\tMeadow\t18", "Cond\tclaimed\t1\tMeadow\t1", "exact meadow count"),
-        ("Cond\tobjective\t1\tmossgate-main-watch\treached", "Cond\ttime\t1", "victory after the watch post"),
-        ("mossgate-extra-gallery\treached", "mossgate-missing-gallery\treached", "optional completion")
+    assert not objective_errors(original, "Tinmoor"), "all Tinmoor objectives need exact completions"
+    # Tinmoor has no claimed-tile goal, so the exact claimed count is exercised on the causeway of HollinFen
+    for name, old, new, message in (
+        ("Tinmoor", "mainobjectiveid\t1\ttinmoor-main-posts", "optionalobjectiveid\t1\ttinmoor-main-posts", "group classification"),
+        ("Tinmoor", "Mode\trepeat\t0\nCond\tmined", "Mode\tonce\nCond\tmined", "main reevaluation"),
+        ("HollinFen", "Cond\tclaimed\t1\tCauseway\t40", "Cond\tclaimed\t1\tCauseway\t1", "exact causeway count"),
+        ("Tinmoor", "Cond\tobjective\t1\ttinmoor-main-posts\treached", "Cond\ttime\t1", "victory after the watch posts"),
+        ("Tinmoor", "tinmoor-extra-gold\treached", "tinmoor-missing-gold\treached", "optional completion")
     ):
-        assert old in original, message
-        assert objective_errors(original.replace(old, new), "Mossgate"), message
+        source = original if name == "Tinmoor" else campaign_packages.read_level(root, name)
+        assert old in source, message
+        assert objective_errors(source.replace(old, new), name), message
     assert "insufficient actual mineable gold for grouped goal" in grouped_goal_errors(
-        # Every gold tile becomes dirt; its density column (gold density pass) goes with it, dirt has none
-        re.sub(r"^([0-9]+\s+[0-9]+)\s+2\s+(\S+\s+\S+)(?:[ \t]+\S+)?[ \t]*$", r"\1\t1\t\2", original, flags=re.M), "Mossgate")
-    missing_state = re.sub(r"^Action\tobjectivestate\t1\tmossgate-o02\treached\r?\n", "", original, flags=re.M)
-    assert any("no completing trigger: mossgate-o02" in error for error in objective_errors(missing_state, "Mossgate"))
-    altered = original.replace("Cond\tmined\t1\t>=\t60", "Cond\tmined\t1\t>=\t1")
-    assert any("conditions differ" in error for error in objective_errors(altered, "Mossgate"))
-    wrong_status = original.replace("mossgate-o02\treached", "mossgate-o02\tunseen")
-    assert any("invalid objective state" in error for error in objective_errors(wrong_status, "Mossgate"))
-    unknown_status = original.replace("mossgate-o02\treached", "mossgate-unknown\treached")
-    assert any("undeclared objective" in error for error in objective_errors(unknown_status, "Mossgate"))
-    wrong_spawn = original.replace("spawncleared\tpostStirs\t1", "spawncleared\tpostStirs\t0")
-    assert any("actual original spawn" in error for error in objective_errors(wrong_spawn, "Mossgate"))
-    # Removed objective IDs of the reeve must stay undeclared.
-    revived = original.replace("Action\tobjectiveid\t1\tmossgate-o02\t", "Action\tobjectiveid\t1\tmossgate-o01\tKill the reeve.\nAction\tobjectiveid\t1\tmossgate-o02\t", 1)
-    assert any("fixed inventory: mossgate-o01" in error for error in objective_errors(revived, "Mossgate"))
+        # Every gold tile becomes dirt; its density column (gold density pass) goes with it, dirt has none. Tinmoor also
+        # lists gold tiles without a seat column, so the seat column is optional and a row never reaches into the next.
+        re.sub(r"^([0-9]+[ \t]+[0-9]+)[ \t]+2[ \t]+(\S+(?:[ \t]+\S+)?)(?:[ \t]+\S+)?[ \t]*$", r"\1\t1\t\2", original, flags=re.M), "Tinmoor")
+    missing_state = re.sub(r"^Action\tobjectivestate\t1\ttinmoor-o02\treached\r?\n", "", original, flags=re.M)
+    assert any("no completing trigger: tinmoor-o02" in error for error in objective_errors(missing_state, "Tinmoor"))
+    altered = original.replace("Cond\tmined\t1\t>=\t900", "Cond\tmined\t1\t>=\t1")
+    assert any("conditions differ" in error for error in objective_errors(altered, "Tinmoor"))
+    wrong_status = original.replace("tinmoor-o02\treached", "tinmoor-o02\tunseen")
+    assert any("invalid objective state" in error for error in objective_errors(wrong_status, "Tinmoor"))
+    unknown_status = original.replace("tinmoor-o02\treached", "tinmoor-unknown\treached")
+    assert any("undeclared objective" in error for error in objective_errors(unknown_status, "Tinmoor"))
+    wrong_spawn = original.replace("spawncleared\tpostBEntered\t1", "spawncleared\tpostBEntered\t0")
+    assert any("actual original spawn" in error for error in objective_errors(wrong_spawn, "Tinmoor"))
+    # Removed objective IDs must stay undeclared (Tinmoor has none, HollinFen dropped its warden goal hollinfen-o01).
+    hollin_ids = campaign_packages.read_level(root, "HollinFen")
+    assert "Action\tobjectiveid\t1\thollinfen-o02\t" in hollin_ids
+    revived = hollin_ids.replace("Action\tobjectiveid\t1\thollinfen-o02\t", "Action\tobjectiveid\t1\thollinfen-o01\tSlay the warden.\nAction\tobjectiveid\t1\thollinfen-o02\t", 1)
+    assert any("fixed inventory: hollinfen-o01" in error for error in objective_errors(revived, "HollinFen"))
     for name, old, new in (
         ("BoulderCourse", "Action\tslaplimit\t80", "Action\tslaplimit\t81"),
         ("BoulderCourse", "Action\ttimelimit\t600", "Action\ttimelimit\t601"),
@@ -1363,20 +1372,38 @@ def self_test(root):
         trial = campaign_packages.read_level(root, name)
         assert old in trial
         assert grouped_goal_errors(trial.replace(old, new), name), (name, old)
+    # Raid, mission stone, reward spawn, regional history and gate weakening, on levels that keep each feature now that
+    # the wing 1 levels Brackenford and Coldwell are gone: the raid of MoldPit, the worker stone of VarnsCrossing that
+    # reveals a bonus level, the stone delivery goal of RatWarren, a reward spawn of Greywater, the regional death history
+    # of Mirewatch (no level keeps a regional mining goal) and the gate doors of Saltmere
     for name, old, new in (
-        ("Brackenford", "Cond\traid\tdefeated", "Cond\ttime\t0"),
-        ("Brackenford", "Action\tdiscover\tcampaign/Mossgate.level", "Action\tdiscover\tcampaign/SwarmNight.level"),
-        ("Brackenford", "Action\tstonecreate\t3\t24\tcellar-stone", "Action\tstonecreate\t3\t26\tcellar-stone"),
-        ("Brackenford", "Cond\tdeliveredstone\tcellar-stone", "Cond\ttime\t0"),
-        ("Brackenford", "Cond\tregion\t1\tCellar", "Cond\ttime\t0"),
-        ("Brackenford", "gold\t2500", "gold\t250"),
-        ("Brackenford", "Action\tspawn\t1\t12\t28\t-1\tGoblin:2\tGoblin:2", "Action\tspawn\t1\t12\t28\t-1\tDefaultWorker:2\tDefaultWorker:2"),
-        ("Coldwell", "Cond\tminedregion\t1\tUndercroft\t>=\t600", "Cond\tmined\t1\t>=\t600"),
-        ("Coldwell", "Cond\ttrapgone\tDoorWooden2", "Cond\ttrapgone\tDoorWooden1")
+        ("MoldPit", "Cond\traid\tdefeated", "Cond\ttime\t0"),
+        ("VarnsCrossing", "Action\tdiscover\tcampaign/TwistingHalls.level", "Action\tdiscover\tcampaign/SwarmNight.level"),
+        ("VarnsCrossing", "Action\tstonecreate\t3\t73\tember-stone", "Action\tstonecreate\t3\t76\tember-stone"),
+        ("RatWarren", "Cond\tdeliveredstone\thidden-stone", "Cond\ttime\t0"),
+        ("VarnsCrossing", "Cond\tregion\t1\tStoneChamber", "Cond\ttime\t0"),
+        ("Greywater", "Action\tspawn\t1\t16\t75\t1\tOrc:2\tGoblin:2", "Action\tspawn\t1\t16\t75\t1\tDefaultWorker:2\tDefaultWorker:2"),
+        ("Mirewatch", "Cond\tkilledin\tMoraFenwick\tTowerH", "Cond\tevent\tMoraFenwick\tkilled"),
+        ("Saltmere", "Cond\ttrapgone\tDoorWooden1", "Cond\ttrapgone\tDoorWooden2")
     ):
         candidate = campaign_packages.read_level(root, name)
         assert old in candidate
         assert grouped_goal_errors(candidate.replace(old, new), name), (name, old)
+    # No reviewed level keeps a concrete starting supply proof since Brackenford is gone, so a fixed one is added for
+    # this test only: two Goblin beds (1x1) and a 3x3 hatchery on the open floor north of Highcairn's heart, 2 x 92 +
+    # 9 x 110 = 1174 gold of the 1500 starting gold; a lower starting gold must break it.
+    assert "setup" not in GROUP_REVIEW["Highcairn"]
+    GROUP_REVIEW["Highcairn"]["setup"] = {"starting_gold": 1500, "bed_tiles": 2, "hatchery_tiles": 9, "cost": 1174,
+                                          "bed_class": "Goblin", "bed_dimensions": [1, 1], "hatchery_bounds": [12, 54, 14, 56],
+                                          "bed_positions": [[16, 54], [16, 55]], "skills": ["roomDormitory", "roomHatchery"]}
+    try:
+        supplied = campaign_packages.read_level(root, "Highcairn")
+        assert not any("starting supply" in error for error in grouped_goal_errors(supplied, "Highcairn"))
+        assert "gold\t1500" in supplied
+        assert any("starting supply budget or bed size differs" in error
+                   for error in grouped_goal_errors(supplied.replace("gold\t1500", "gold\t150"), "Highcairn"))
+    finally:
+        GROUP_REVIEW["Highcairn"].pop("setup")
     tinmoor = campaign_packages.read_level(root, "Tinmoor")
     for old, new in (
         ("Action\tdiscover\tcampaign/CrowshotGallery.level", "Action\tdiscover\tcampaign/BoulderCourse.level"),
@@ -1489,19 +1516,21 @@ def self_test(root):
     ):
         assert old in greywater
         assert objective_errors(greywater.replace(old, new), "Greywater"), old
-    ravensledge = campaign_packages.read_level(root, "Ravensledge")
-    for old, new in (
-        ("Cond\tcrossed\t1\tCrossLowerWest\tnorth", "Cond\tregion\t1\tShelf"),
-        ("Cond\tcrossed\t1\tCrossUpperWest\tnorth\tafter\tshelfHeld", "Cond\tcrossed\t1\tCrossUpperWest\tnorth"),
-        ("Action\tsetflag\tlowerCrossed\t1", "Action\tsetflag\tlowerCrossed\t0"),
-        ("Cond\tclaimed\t1\tShelf\t80", "Cond\tclaimed\t1\tShelf\t1"),
-        ("Cond\ttrapgone\tDoorWooden1", "Cond\ttrapgone\tDoorWooden2"),
-        ("Region\tCrossLowerWest\t11\t43\t13\t46", "Region\tCrossLowerWest\t11\t43\t13\t45")
+    # Bridge crossings with history flags, a prerequisite, crossing regions and a gate door (the removed Ravensledge):
+    # on Ironbridge, whose crossings and gates keep these features, and the claimed fen count of HollinFen
+    for name, old, new in (
+        ("Ironbridge", "Cond\tcrossed\t1\tMainStoneBridge2\teast", "Cond\tregion\t1\tDepot"),
+        ("Ironbridge", "Cond\tcrossed\t1\tMainStoneBridge4\teast\tafter\tmainSpan1", "Cond\tcrossed\t1\tMainStoneBridge4\teast"),
+        ("Ironbridge", "Action\tsetflag\tfirstSpanCrossed\t1", "Action\tsetflag\tfirstSpanCrossed\t0"),
+        ("HollinFen", "Cond\tclaimed\t1\tFen\t120", "Cond\tclaimed\t1\tFen\t1"),
+        ("Ironbridge", "Cond\ttrapgone\tDoorWooden8", "Cond\ttrapgone\tDoorWooden9"),
+        ("Ironbridge", "Region\tMainStoneBridge2\t36\t46\t39\t46", "Region\tMainStoneBridge2\t36\t46\t38\t46")
     ):
-        assert old in ravensledge
-        assert objective_errors(ravensledge.replace(old, new), "Ravensledge"), old
-    wrong_trap = ravensledge.replace("trapgone\tDoorWooden1", "trapgone\tNoSuchDoor")
-    assert any("no initial named trap" in error for error in objective_errors(wrong_trap, "Ravensledge"))
+        source = campaign_packages.read_level(root, name)
+        assert old in source
+        assert objective_errors(source.replace(old, new), name), old
+    wrong_trap = campaign_packages.read_level(root, "Ironbridge").replace("trapgone\tDoorWooden8", "trapgone\tNoSuchDoor")
+    assert any("no initial named trap" in error for error in objective_errors(wrong_trap, "Ironbridge"))
     bellwick = campaign_packages.read_level(root, "Bellwick")
     assert not objective_errors(bellwick, "Bellwick"), "advisory hint must not renumber later IDs"
     assert "objectiveid\t1\tbellwick-o03\t" not in bellwick, "the removed survival goal must stay undeclared"
@@ -1515,10 +1544,14 @@ def self_test(root):
     kingsfall = campaign_packages.read_level(root, "Kingsfall")
     assert not objective_errors(kingsfall, "Kingsfall"), "army goal must use its exact temple location"
     assert "Cond\tcreaturesatheart\t1\t>=\t12" in kingsfall
-    coldwell = campaign_packages.read_level(root, "Coldwell")
-    assert not objective_errors(coldwell, "Coldwell"), "under-plaza mining must have an exact source"
-    wrong_source = coldwell.replace("minedregion\t1\tUndercroft", "minedregion\t1\tMissingRegion")
-    assert any("unknown presentation region" in error for error in objective_errors(wrong_source, "Coldwell"))
+    # No level keeps a regional mining history since Coldwell is gone, so a fixed presentation observer for the sealed
+    # gold cave of DrownedLarder is added for this test only; a missing region must be rejected.
+    larder = campaign_packages.read_level(root, "DrownedLarder")
+    assert larder.count("[/Triggers]") == 1 and "Region\tGoldCave\t" in larder
+    cave_mined = larder.replace("[/Triggers]", "[Trigger]\nName\tcaveMined\nMode\tonce\nCond\tminedregion\t1\tGoldCave\t>=\t600\n[/Trigger]\n[/Triggers]")
+    assert not objective_errors(cave_mined, "DrownedLarder"), "gold cave mining must have an exact source"
+    wrong_source = cave_mined.replace("minedregion\t1\tGoldCave", "minedregion\t1\tMissingRegion")
+    assert any("unknown presentation region" in error for error in objective_errors(wrong_source, "DrownedLarder"))
     cinder = parse_level(campaign_packages.read_level(root, "Cinderhollow"))
     assert not cinder_seam_errors(cinder)
     cinder["tiles"][5, 55] = (6, 100.0, None)
@@ -1791,33 +1824,50 @@ def self_test(root):
             assert old in source
             assert grouped_goal_errors(source.replace(old, new), map_name), "Wrong item, KO or wrong destination must fail"
     # Worker-carried floor stones: hidden region, no bearer for the keeper, exact delivery and reward.
-    for map_name, identity, create in (
-            ("Brackenford", "cellar-stone", "Action\tstonecreate\t3\t24\tcellar-stone\t1\t9\t38"),
-            ("Coldwell", "larder-shard", "Action\tstonecreate\t52\t21\tlarder-shard\t1\t10\t9"),
-            ("Greywater", "gallery-shard", "Action\tstonecreate\t52\t55\tgallery-shard\t1\t9\t76"),
-            ("Cinderhollow", "ash-stone", "Action\tstonecreate\t44\t73\tash-stone\t1\t16\t61"),
-            ("Bellwick", "bell-stone", "Action\tstonecreate\t10\t102\tbell-stone\t1\t32\t108"),
-            ("VarnsCrossing", "ember-stone", "Action\tstonecreate\t3\t73\tember-stone\t1\t14\t80")):
-        source = campaign_packages.read_level(root, map_name)
-        assert create in source
-        assert not any(identity in error for error in grouped_goal_errors(source, map_name)), identity
-        pickup = GROUP_REVIEW[map_name]["reachability"]["mission_pickups"][identity]
-        for old, new, expected in (
-                (create, "Action\tspawn\t1\t%d\t%d\t1\tGoblin:1@StoneBearer\n" % tuple(pickup["source"]) + create, "must not spawn a bearer"),
-                (create, create + "\n" + create, "one exact floor creation"),
-                ("Cond\tdeliveredstone\t" + identity, "Cond\tcarryingstone\t" + identity, "delivery or reward differs"),
-                (pickup["reward"], "Action\tmessage\t1\tNo reward.", "delivery or reward differs"),
-                ("Cond\tregion\t1\t" + pickup["region"] + "\n", "Cond\ttime\t0\n", "hidden discovery region"),
-                ("Region\t" + pickup["region"] + "\t", "Region\t" + pickup["region"] + "Moved\t0\t0\t0\t0\nRegion\t" + pickup["region"] + "Old\t", "hidden discovery region"),
-                (DISCOVERY_OPENING, "A stone lies here.", "approved wording")):
-            assert old in source, (map_name, old)
-            assert any(expected in error for error in grouped_goal_errors(source.replace(old, new), map_name)), (map_name, expected)
-    bearerless = json.loads(json.dumps(GROUP_REVIEW["Brackenford"]["reachability"]["mission_pickups"]["cellar-stone"]))
-    bearerless.pop("carrier")
-    GROUP_REVIEW["Brackenford"]["reachability"]["mission_pickups"]["cellar-stone"] = bearerless
-    brack = campaign_packages.read_level(root, "Brackenford")
+    # The hidden stone of RatWarren, which reveals the bonus level of wing 1 like the removed cellar-stone of
+    # Brackenford did, has no reviewed pickup proof and announces itself with a tutorial hint; for this test only it
+    # gets a fixed proof from its level text (stone at 3,44 in StoneChamber 2,43-4,45, delivered to the heart at
+    # 23,40) and the approved discovery message. Saltmere's heartstone-shard replaces the larder-shard of Coldwell.
+    assert "reachability" not in GROUP_REVIEW["RatWarren"]
+    rat_stone = campaign_packages.read_level(root, "RatWarren")
+    assert rat_stone.count("Cond\tregion\t1\tStoneChamber\n") == 1
+    rat_stone = rat_stone.replace("Cond\tregion\t1\tStoneChamber\n",
+                                  "Cond\tregion\t1\tStoneChamber\nAction\tmessage\t1\t" + DISCOVERY_MESSAGE + "\n")
+    GROUP_REVIEW["RatWarren"]["reachability"] = {"mission_pickups": {"hidden-stone": {
+        "carrier": "worker", "source": [3, 44], "destination": [23, 40], "seat": 1, "discovery": "stoneChamberEntered",
+        "region": "StoneChamber", "bounds": [2, 43, 4, 45], "delivery": "stoneHome",
+        "reward": "Action\tdiscover\tcampaign/ForgottenPit.level"}}}
     try:
-        assert any("neither a friendly bearer nor a worker carrier" in error for error in grouped_goal_errors(brack, "Brackenford"))
+        for map_name, identity, create in (
+                ("RatWarren", "hidden-stone", "Action\tstonecreate\t3\t44\thidden-stone\t1\t23\t40"),
+                ("Saltmere", "heartstone-shard", "Action\tstonecreate\t3\t47\theartstone-shard\t1\t14\t10"),
+                ("Greywater", "gallery-shard", "Action\tstonecreate\t52\t55\tgallery-shard\t1\t9\t76"),
+                ("Cinderhollow", "ash-stone", "Action\tstonecreate\t44\t73\tash-stone\t1\t16\t61"),
+                ("Bellwick", "bell-stone", "Action\tstonecreate\t10\t102\tbell-stone\t1\t32\t108"),
+                ("VarnsCrossing", "ember-stone", "Action\tstonecreate\t3\t73\tember-stone\t1\t14\t80")):
+            source = rat_stone if map_name == "RatWarren" else campaign_packages.read_level(root, map_name)
+            assert create in source
+            assert not any(identity in error for error in grouped_goal_errors(source, map_name)), identity
+            pickup = GROUP_REVIEW[map_name]["reachability"]["mission_pickups"][identity]
+            for old, new, expected in (
+                    (create, "Action\tspawn\t1\t%d\t%d\t1\tGoblin:1@StoneBearer\n" % tuple(pickup["source"]) + create, "must not spawn a bearer"),
+                    (create, create + "\n" + create, "one exact floor creation"),
+                    ("Cond\tdeliveredstone\t" + identity, "Cond\tcarryingstone\t" + identity, "delivery or reward differs"),
+                    (pickup["reward"], "Action\tmessage\t1\tNo reward.", "delivery or reward differs"),
+                    ("Cond\tregion\t1\t" + pickup["region"] + "\n", "Cond\ttime\t0\n", "hidden discovery region"),
+                    ("Region\t" + pickup["region"] + "\t", "Region\t" + pickup["region"] + "Moved\t0\t0\t0\t0\nRegion\t" + pickup["region"] + "Old\t", "hidden discovery region"),
+                    (DISCOVERY_OPENING, "A stone lies here.", "approved wording")):
+                assert old in source, (map_name, old)
+                assert any(expected in error for error in grouped_goal_errors(source.replace(old, new), map_name)), (map_name, expected)
+    finally:
+        GROUP_REVIEW["RatWarren"].pop("reachability")
+    # The ember-stone of VarnsCrossing, which reveals a bonus level, replaces the cellar-stone of Brackenford here
+    bearerless = json.loads(json.dumps(GROUP_REVIEW["VarnsCrossing"]["reachability"]["mission_pickups"]["ember-stone"]))
+    bearerless.pop("carrier")
+    GROUP_REVIEW["VarnsCrossing"]["reachability"]["mission_pickups"]["ember-stone"] = bearerless
+    varns = campaign_packages.read_level(root, "VarnsCrossing")
+    try:
+        assert any("neither a friendly bearer nor a worker carrier" in error for error in grouped_goal_errors(varns, "VarnsCrossing"))
     finally:
         bearerless["carrier"] = "worker"
     # Removed warden goals, waves and items stay removed.
@@ -1858,7 +1908,7 @@ def main():
     not_present = []
     if args.self_test:
         # The self-test reads the campaign levels and the dropped maps of the content packages
-        if present_level("Mossgate") is None and not has_content:
+        if present_level("Tinmoor") is None and not has_content:
             content_packages.unchecked("campaign playability self-test", ["the campaign levels"])
             return 0
         self_test(ROOT)
