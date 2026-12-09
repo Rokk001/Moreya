@@ -114,9 +114,9 @@ def function(text, name):
 
 
 # ------------------------------------------------------------------------------------------------ expected content
-# Names of the 6 wings on the map of Moreya (public: the map shows every wing, a missing one locked); wings 2 to 6 are
-# designed new, their old names are deleted and they carry their number until the new design names them
-WING_NAMES = ['The Rotting Cellars', 'Wing 2', 'Wing 3', 'Wing 4', 'Wing 5', 'Wing 6']
+# Names of the 6 wings on the map of Moreya (public: the map shows every wing, a missing one locked); the wing names stay
+# while the old levels of wings 2 to 6 are deleted (Mario, 2026-12-09)
+WING_NAMES = ['The Rotting Cellars', 'The Blood Mines', 'The Weeping Crypts', 'The Chained Depths', 'The Black Catacombs', 'The Abyssal Heart']
 # Structure table: wing number, its 3 story maps in order with their guild (name, leader, first raid leader, origin,
 # groups, members per group, kind), and its bonus map. The public tree holds no wing: the row of wing 1 comes from the
 # content repository (checks/campaign_map.json), so the table is used with the content only; wings 2 to 6 are designed
