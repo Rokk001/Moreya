@@ -85,8 +85,9 @@ NOT_DESIGN_KIND = '.description'
 SAME_TEXT_ALLOWED = ('campaign.moldpit.guildorigin',)
 #: sha256 of the German texts of DESIGN_FILES (without NOT_DESIGN_KIND) as "<key>=<text>" lines sorted by key, each
 #: closed by a line feed (counted once on feature/wing1-campaign-texts of the content repository: the approved texts
-#: of the wing 1 design with the goals and raid messages approved on 2026-12-09)
-GERMAN_DIGEST = 'c5c5b9022065a3908349e37a7d848f4a320b96c138b124a6b7c151c35ab20794'
+#: of the wing 1 design with the goals and raid messages approved on 2026-12-09 and the in-game names Brüterei,
+#: Dungeonherz and Kreatureneile that Mario chose the same day)
+GERMAN_DIGEST = 'd9cc7ba760cbe67c543cda83460a9c0095077b1b2293d6df69fa6af22bd8f18a'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing1_texts.json'
 
