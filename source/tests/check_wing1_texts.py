@@ -2,13 +2,14 @@
 """Static check of the texts of the rebuilt tutorial and wing 1 (wing 1 campaign plan I3, I4, F3); compiles nothing,
 starts no game.
 
-The tutorial and wing 1 texts are 66 keys of the language packages of the content: 22 in texts/campaign.txt (title,
+The tutorial and wing 1 texts are 103 keys of the language packages of the content: 22 in texts/campaign.txt (title,
 story text and end text of the tutorial, Mold Pit, Drowned Larder, Rat Warren and The Forgotten Pit, the gang and leader
-names of the three story levels and the gangs' village), 38 in texts/levels-wing1.txt (the 19 tutorial steps, the
-14 hints and the [Info] Description of the five level files) and 6 in texts/modes.txt (the interface texts of the
-tutorial window and of the tutorial buttons of the campaign table). The key list of the content repository
-(checks/wing1_texts.json, explained in docs/WING1-TEXT-KEYS.md) is the list the level package and the tutorial code use. Checked:
-  - the key list is exactly the fixed list built from the constants below (66 keys: 22 + 38 + 6);
+names of the three story levels and the gangs' village), 75 in texts/levels-wing1.txt (the 19 tutorial steps, the
+14 hints, the [Info] Description of the five level files, the 25 goals and the 12 raid messages) and 6 in
+texts/modes.txt (the interface texts of the tutorial window and of the tutorial buttons of the campaign table). The key
+list of the content repository (checks/wing1_texts.json, explained in docs/WING1-TEXT-KEYS.md) is the list the level
+package and the tutorial code use. Checked:
+  - the key list is exactly the fixed list built from the constants below (103 keys: 22 + 75 + 6);
   - every key has a text in the named file of every language of the game (game_languages.LANGUAGES, 16 languages), no
     key is given twice in a language, no text is empty or has a line break, and every text has exactly the
     placeholders of PLACEHOLDERS (none for every other key);
@@ -56,12 +57,24 @@ CAMPAIGN_FIELDS = {
 TUTORIAL_STEPS = 19
 #: Hints per level (14 in all)
 HINTS = {'moldpit': 5, 'drownedlarder': 5, 'ratwarren': 3, 'forgottenpit': 1}
+#: Goals per level (25 in all): the name part of the keys level.<level>.objective.<level>-<name>, main goals first
+GOALS = {
+    'tutorial': ('main-gnome',),
+    'moldpit': ('main-rooms', 'main-raid', 'extra-gold', 'extra-bags'),
+    'drownedlarder': ('main-library', 'main-research', 'main-healer', 'main-raid', 'extra-cave', 'extra-bags',
+                      'extra-gold', 'extra-shard'),
+    'ratwarren': ('main-hall', 'main-training', 'main-raid', 'extra-hoards', 'extra-nolosses', 'extra-gold',
+                  'extra-haste', 'extra-stone'),
+    'forgottenpit': ('main-bags', 'extra-gnomes', 'extra-gold', 'extra-time'),
+}
+#: Raid messages per story level (12 in all): one minute left, the gang comes, the leader flees, the gang is defeated
+RAID_MESSAGES = {'moldpit': 4, 'drownedlarder': 4, 'ratwarren': 4}
 #: Interface keys of the tutorial window and of the campaign table (texts/modes.txt)
 INTERFACE_KEYS = ('mode.game.tutorial.step', 'mode.game.tutorial.hint', 'mode.game.tutorial.continue',
                   'mode.game.tutorial.skip', 'mode.menu.campaign.tutorial', 'mode.menu.campaign.tutorial_skip')
-#: Keys per language file, counted once for this branch (66 in all; 55 before the 6 interface keys came, 61 before the
-#: 5 level descriptions came)
-EXPECTED_KEYS = {'campaign.txt': 22, 'levels-wing1.txt': 38, 'modes.txt': 6}
+#: Keys per language file, counted once for this branch (103 in all; 55 before the 6 interface keys came, 61 before the
+#: 5 level descriptions came, 66 before the 25 goals and 12 raid messages came)
+EXPECTED_KEYS = {'campaign.txt': 22, 'levels-wing1.txt': 75, 'modes.txt': 6}
 #: Placeholders of the keys that have some; every other key has none
 PLACEHOLDERS = {'mode.game.tutorial.step': ['step', 'total']}
 #: Language files of the approved design texts, which the German digest covers
@@ -72,8 +85,8 @@ NOT_DESIGN_KIND = '.description'
 SAME_TEXT_ALLOWED = ('campaign.moldpit.guildorigin',)
 #: sha256 of the German texts of DESIGN_FILES (without NOT_DESIGN_KIND) as "<key>=<text>" lines sorted by key, each
 #: closed by a line feed (counted once on feature/wing1-campaign-texts of the content repository: the approved texts
-#: of the wing 1 design)
-GERMAN_DIGEST = '6acc78f1f5e37443b9344946c98c46a95a7987cd537a7cc0a3f571cd87bf9d2f'
+#: of the wing 1 design with the goals and raid messages approved on 2026-12-09)
+GERMAN_DIGEST = 'c5c5b9022065a3908349e37a7d848f4a320b96c138b124a6b7c151c35ab20794'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing1_texts.json'
 
@@ -87,6 +100,10 @@ def fixed_keys():
     for level in LEVELS:
         levels += ['level.%s.hint.%02d' % (level, number) for number in range(1, HINTS.get(level, 0) + 1)]
     levels += ['level.%s.description' % level for level in LEVELS]
+    for level in LEVELS:
+        levels += ['level.%s.objective.%s-%s' % (level, level, name) for name in GOALS.get(level, ())]
+    for level in LEVELS:
+        levels += ['level.%s.message.%02d' % (level, number) for number in range(1, RAID_MESSAGES.get(level, 0) + 1)]
     return {'campaign.txt': campaign, 'levels-wing1.txt': levels, 'modes.txt': list(INTERFACE_KEYS)}
 
 
