@@ -41,8 +41,9 @@ PACKAGE_KEYS = ('Title', 'Briefing', 'Debriefing', 'Guild', 'GuildLeader', 'Guil
 ACTIONS = ('message', 'mainobjectiveid', 'objectiveid', 'optionalobjectiveid', 'conditionalobjectiveid', 'objective',
            'hint', 'tutorialstep', 'tutorialhint')
 #: References in the Package.cfg files of the six wings (counted once for this branch: 145 texts of the L0 inventory;
-#: 146 with the rebuilt wing 1: its 5 entries hold 25 texts, the 4 former entries held 24)
-EXPECTED_PACKAGE_REFERENCES = 146
+#: 146 with the rebuilt wing 1: its 5 entries hold 25 texts, the 4 former entries held 24; 148 with the GuildOrigin of
+#: the second and third wing 1 gang)
+EXPECTED_PACKAGE_REFERENCES = 148
 #: References in the level files of the public tree (32 files) and in the level files of the content (45 files with the
 #: tutorial of the rebuilt wing 1), per kind of text: [Info] Name, [Info] Description and the actions, the tutorial
 #: steps and hints of the tutorial window included (counted once for this branch)
@@ -53,10 +54,13 @@ EXPECTED_CONTENT_REFERENCES = {'Name': 45, 'Description': 45, 'message': 526, 'm
                                'objectiveid': 71, 'optionalobjectiveid': 41, 'conditionalobjectiveid': 1,
                                'objective': 3, 'hint': 6, 'tutorialstep': 19, 'tutorialhint': 14}
 #: Different keys of the areas "campaign." and "level." in each language (campaign 145, levels 865; counted once after the
-#: texts of the deleted maps of the first game were removed; 1004 referenced keys with the rebuilt wing 1)
-EXPECTED_KEYS = 1004
-#: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed
-ENGLISH_DIGEST = 'a6f2de322135c7a2efa72f8b600dd26d45198a39c3e9c08d048a775213e57931'
+#: texts of the deleted maps of the first game were removed; 1004 referenced keys with the rebuilt wing 1; 1011 with the
+#: own level descriptions of its five levels and the two gang origins)
+EXPECTED_KEYS = 1011
+#: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed (counted
+#: once on feature/wing1-campaign-texts with the approved and translated wing 1 texts and without the unused keys of the
+#: old wing 1 levels)
+ENGLISH_DIGEST = 'f5a8f3ca73071d9dde25058c08f158f687869025ca9ffb1ea873dfe7677b8313'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')
 #: Prefix of the texts the campaign code shows itself (end message, missing wing, guild details; area of the world
