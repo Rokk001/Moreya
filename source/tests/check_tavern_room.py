@@ -78,8 +78,9 @@ tile_cpp = read('source/entities/Tile.cpp')
 assert tile_cpp.count('case TileVisual::tavernRoom:') >= 4, 'tavernRoom is missing in the Tile switches'
 assert 'return "tavernRoom";' in tile_cpp
 skills = enum_names(read('source/game/SkillType.h'), 'enum class SkillType')
-# The six keeper spells of the spells review are appended after the lava spa, so the tavern values stay
-assert skills[-12:] == ['roomTavern', 'tavernBeer', 'roomInfirmary', 'roomGhostRoom', 'roomSpa', 'spellCurse', 'spellBlessing', 'spellInvisibility', 'spellPlague', 'spellBreakWall', 'spellRevealEnemy', 'countSkill'], skills[-12:]
+# The six keeper spells of the spells review are appended after the lava spa, so the tavern values stay; the research
+# Portal of the portal rule follows them
+assert skills[-13:] == ['roomTavern', 'tavernBeer', 'roomInfirmary', 'roomGhostRoom', 'roomSpa', 'spellCurse', 'spellBlessing', 'spellInvisibility', 'spellPlague', 'spellBreakWall', 'spellRevealEnemy', 'roomPortal', 'countSkill'], skills[-13:]
 skill_type_cpp = read('source/game/SkillType.cpp')
 for name in ('roomTavern', 'tavernBeer'):
     assert 'case SkillType::' + name + ':' in skill_type_cpp and '"' + name + '"' in skill_type_cpp, name + ' in SkillType.cpp'
@@ -146,8 +147,8 @@ assert ('createSkill(mSkills, SkillType::tavernBeer, std::vector<SkillType>{Skil
 constructor = manager[manager.index('SkillManager::SkillManager()'):manager.index('SkillManager::~SkillManager()')]
 registered = re.findall(r'createSkill\(mSkills, SkillType::(\w+),', constructor)
 assert registered.count('roomTavern') == 1 and registered.count('tavernBeer') == 1
-# 65 entries and the six spells of the spells review
-assert len(registered) == 71, 'the research tree has 71 entries, found ' + str(len(registered))
+# 65 entries, the six spells of the spells review and the research Portal of the portal rule
+assert len(registered) == 72, 'the research tree has 72 entries, found ' + str(len(registered))
 assert registered.index('roomCasino') < registered.index('tavernBeer'), 'Beer follows the casino in the tier II row'
 assert 'KEEPER_TITLE_BEER = "research.keeper.beer.title"' in manager and '"research.keeper.beer.description"' in manager
 if WITH_CONTENT:

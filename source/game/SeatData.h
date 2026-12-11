@@ -47,9 +47,9 @@ class SeatData
 {
 public:
     //! \brief Returns the server-authoritative owned room counts and status dots in navigation order.
-    const std::array<RoomManagerEntry, 8>& getRoomManagerEntries() const { return mRoomManagerEntries; }
+    const std::array<RoomManagerEntry, 9>& getRoomManagerEntries() const { return mRoomManagerEntries; }
     //! \brief Replaces the complete owner-only room status snapshot.
-    void setRoomManagerEntries(const std::array<RoomManagerEntry, 8>& entries) { mRoomManagerEntries = entries; }
+    void setRoomManagerEntries(const std::array<RoomManagerEntry, 9>& entries) { mRoomManagerEntries = entries; }
 
     //! \brief Returns the shared fractional ectoplasm bar of this keeper.
     double getEctoplasmLevels() const { return mEctoplasmLevels; }
@@ -177,8 +177,18 @@ public:
     inline int getNumCreaturesFighters() const
     { return mNumCreaturesFighters; }
 
+    //! \brief The portal limit of the seat (the portal rule): the places of its portals plus the extra places of
+    //! Dominion, at most the absolute limit; 0 without a portal.
     inline int getNumCreaturesFightersMax() const
     { return mNumCreaturesFightersMax; }
+
+    //! \brief The living fighters of the seat that came through one of its portals and take its portal places.
+    inline int getNumCreaturesPortal() const
+    { return mNumCreaturesPortal; }
+
+    //! \brief The places of every own portal of the seat, in the order the room manager lists the portals.
+    inline const std::vector<uint32_t>& getPortalPlaces() const
+    { return mPortalPlaces; }
 
     inline int getNumCreaturesWorkers() const
     { return mNumCreaturesWorkers; }
@@ -242,7 +252,7 @@ protected:
     //! \brief Shared ghost-room state, also retained by Seat save records.
     double mEctoplasmLevels = 0.0;
     //! \brief Transient owner-only room availability, recomputed every server turn.
-    std::array<RoomManagerEntry, 8> mRoomManagerEntries = emptyRoomManagerEntries();
+    std::array<RoomManagerEntry, 9> mRoomManagerEntries = emptyRoomManagerEntries();
     //! \brief Owner-only groups of the keeper (combat system K2), recomputed by the server every turn.
     CombatGroupsView mCombatGroupsView;
     //! A new game starts on the apparatus that makes research points, the ghost press (GHOSTS-PLAN D25, decision 800);
@@ -293,6 +303,10 @@ protected:
     int mNumCreaturesFighters;
     int mNumCreaturesFightersMax;
     int mNumCreaturesWorkers;
+    //! \brief The living fighters that came through a portal of this seat (they take its portal places)
+    int mNumCreaturesPortal;
+    //! \brief The places of every own portal, recomputed by the server every upkeep (owner-only seat update)
+    std::vector<uint32_t> mPortalPlaces;
 
     //! \brief The actual color that this color index translates into.
     std::string mColorId;

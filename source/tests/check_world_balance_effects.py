@@ -127,8 +127,11 @@ if WITH_CONTENT:
         assert tuple(line) == expected, "line %d of [ResearchEffects]: %s, expected %s" % (index + 1, line, expected)
     assert skills_cfg.index("\n[/FreeLevelOne]\n") < skills_cfg.index("\n[ResearchEffects]\n"), "the block follows the free level one block"
     skill_names = set(re.findall(r"^\s+([A-Za-z]+)\t\d+\s*$", skills_cfg[:skills_cfg.index("\n[/Skills]\n")], re.M))
-    assert len(skill_names) == 71
-    assert {line[0] for line in lines} <= skill_names, "every line names one of the 71 skills"
+    # 71 skills and the research Portal of the portal rule (it has no [ResearchEffects] line: its places per portal
+    # follow CampaignLevelRules::portalPlaces)
+    assert len(skill_names) == 72
+    assert {line[0] for line in lines} <= skill_names, "every line names one of the 72 skills"
+    assert "roomPortal" not in {line[0] for line in lines}, "the research Portal has no effect line"
     header = skills_cfg[:skills_cfg.index("\n[Skills]\n")]
     assert "[ResearchEffects]" in header and "mul" in header and "add" in header and "dev" in header, "the modes are documented"
     for effect in sorted({line[1] for line in lines}):
@@ -162,7 +165,8 @@ if WITH_CONTENT:
                           ("DungeonHeartHealPerSecond", 3.775), ("DungeonHeartManaPerSecond", 30)):
         assert value(rooms_cfg, key) == expected, key
         assert documented(rooms_cfg, key), "%s is documented in the header of rooms.cfg" % key
-    assert value(global_cfg, "CreaturesPerPortal") == 5
+    # The places of a portal at level 1 of the research Portal (the portal rule; 5 creatures per portal before it)
+    assert value(global_cfg, "CreaturesPerPortal") == 6
     assert re.search(r"^#.*CreaturesPerPortal", global_cfg, re.M), "CreaturesPerPortal is documented"
     assert value(traps_cfg, "TriggerRadius") == 1
     assert documented(traps_cfg, "TriggerRadius")
@@ -251,9 +255,14 @@ assert 'getRoomConfigDouble("DungeonHeartHealPerSecond")' in temple
 assert "mHeartHP * heartHPFactor / mHeartHPFactor" in temple, "the current health is multiplied by (new factor / old factor)"
 game_map = read("source/gamemap/GameMap.cpp")
 assert "MANA_HEART_INCOME_PER_SECOND" not in game_map and 'getRoomConfigDouble("DungeonHeartManaPerSecond")' in game_map
-limit = game_map[game_map.index("uint32_t GameMap::getMaxNumberCreatures("):game_map.index("void GameMap::setSkirmishSettings(")]
-assert limit.index("getNbCreatureMaxIncrease()") < limit.index("ResearchEffect::CreatureLimit") < limit.index("getMaxCreaturesPerSeatAbsolute()"), \
-    "the default and the portals first, then the Dominion value, then the absolute limit"
+# The portal rule: the places of the own portals, the Dominion places on top of them, then the absolute limit; no
+# default limit without a portal
+places = game_map[game_map.index("std::vector<uint32_t> GameMap::getPortalPlaces("):game_map.index("uint32_t GameMap::getMaxNumberCreatures(")]
+assert "getNbCreatureMaxIncrease()" in places, "the places of every own portal"
+limit = game_map[game_map.index("uint32_t GameMap::getMaxNumberCreatures("):game_map.index("void GameMap::grantPortalResearchLevelOne(")]
+assert limit.index("ResearchEffect::CreatureLimit") < limit.index("getPortalPlaces(seat)") < limit.index("getMaxCreaturesPerSeatAbsolute()"), \
+    "the Dominion places on top of the places of the portals, then the absolute limit"
+assert "MaxCreaturesPerSeatDefault" not in limit, "no default limit without a portal"
 portal = read("source/rooms/RoomPortal.cpp")
 assert "getCreaturesPerPortal()" in portal and "mNbCreatureMaxIncrease = 5" not in portal
 trigger = read("source/traps/TrapTrigger.cpp")

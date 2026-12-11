@@ -52,7 +52,6 @@ const std::string COMBOBOX_GOLD_DENSITY = "ComboGoldDensity";
 const std::string COMBOBOX_MANA_REGENERATION = "ComboManaRegeneration";
 const std::string COMBOBOX_HEART_DESTROYED = "ComboHeartDestroyed";
 const std::string COMBOBOX_FOG_OF_WAR = "ComboFogOfWar";
-const std::string SPINNER_MAX_CREATURES = "SpinMaxCreatures";
 const std::string SPINNER_GAME_SPEED = "SpinGameSpeed";
 const std::string SPINNER_GAME_DURATION = "SpinGameDuration";
 
@@ -81,10 +80,6 @@ const float SETTING_SPINNER_RIGHT = 470.0f;
 const float SETTING_BUTTON_RIGHT = 540.0f;
 //! \brief Smallest limit of the number of creatures of one class. 0 stops the keeper from getting that class
 const double SETTING_CREATURE_LIMIT_MIN = 0.0;
-//! \brief Smallest maximum number of creatures of a seat
-const double SETTING_MAX_CREATURES_MIN = 1.0;
-//! \brief The value of the maximum number of creatures that stands for the default of the configuration
-const uint32_t SETTING_MAX_CREATURES_DEFAULT = 0;
 //! \brief Step size of the spinners of the Game settings window
 const double SETTING_SPINNER_STEP = 1.0;
 //! \brief Step size of the game speed spinner, in percent
@@ -322,6 +317,8 @@ MenuModeConfigureSeats::~MenuModeConfigureSeats()
     }
 }
 
+//! \brief Fills the skirmish setting combos and the game speed and game duration spinners; the creature limit has
+//! no setting (the portal rule).
 void MenuModeConfigureSeats::initSettingCombos()
 {
     CEGUI::Window* generalPage = getGeneralPage(getModeManager().getGui().getGuiSheet(Gui::guiSheet::configureSeats));
@@ -372,8 +369,8 @@ void MenuModeConfigureSeats::initSettingCombos()
             CEGUI::Event::Subscriber(&MenuModeConfigureSeats::comboChanged, this))
     );
 
-    // The spinners: maximum number of creatures of a seat (from one to the absolute maximum of the
-    // configuration), game speed and game duration
+    // The spinners: game speed and game duration. The creature limit of a seat has no setting: it follows the
+    // portals (the portal rule)
     struct SpinnerSetting
     {
         const std::string* name;
@@ -382,10 +379,7 @@ void MenuModeConfigureSeats::initSettingCombos()
         double step;
         double initial;
     };
-    const double maxCreaturesAbsolute = ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute();
-    const double maxCreaturesDefault = ConfigManager::getSingleton().getMaxCreaturesPerSeatDefault();
     const SpinnerSetting spinners[] = {
-        {&SPINNER_MAX_CREATURES, SETTING_MAX_CREATURES_MIN, maxCreaturesAbsolute, SETTING_SPINNER_STEP, maxCreaturesDefault},
         {&SPINNER_GAME_SPEED, static_cast<double>(GameMap::SKIRMISH_SPEED_MIN), static_cast<double>(GameMap::SKIRMISH_SPEED_MAX),
             SETTING_GAME_SPEED_STEP, static_cast<double>(GameMap::SKIRMISH_SPEED_DEFAULT)},
         {&SPINNER_GAME_DURATION, 0.0, static_cast<double>(GameMap::SKIRMISH_DURATION_MAX), SETTING_SPINNER_STEP, 0.0}
@@ -966,6 +960,8 @@ void MenuModeConfigureSeats::removePlayer(int32_t id)
     }
 }
 
+//! \brief Sends the seats and the game settings of the window to the server (no creature limit: it follows the
+//! portals).
 void MenuModeConfigureSeats::fireSeatConfigurationToServer()
 {
     CEGUI::Window* playersWin = getModeManager().getGui().getGuiSheet(Gui::guiSheet::configureSeats)->getChild("ListPlayers");
@@ -1023,7 +1019,6 @@ void MenuModeConfigureSeats::fireSeatConfigurationToServer()
     const uint32_t notChosen = GameMap::SKIRMISH_SETTING_UNCHOSEN;
     notif->mPacket << getSettingValue(generalPage, COMBOBOX_GOLD_DENSITY, notChosen);
     notif->mPacket << getSettingValue(generalPage, COMBOBOX_MANA_REGENERATION, notChosen);
-    notif->mPacket << (mSettingsReceived ? getSpinnerValue(generalPage, SPINNER_MAX_CREATURES) : notChosen);
     notif->mPacket << (mSettingsReceived ? getSpinnerValue(generalPage, SPINNER_GAME_SPEED) : notChosen);
     notif->mPacket << (mSettingsReceived ? getSpinnerValue(generalPage, SPINNER_GAME_DURATION) : notChosen);
     notif->mPacket << getSettingValue(generalPage, COMBOBOX_FOG_OF_WAR, notChosen);
@@ -1098,6 +1093,7 @@ void MenuModeConfigureSeats::activatePlayerConfig()
     }
 }
 
+//! \brief Shows the seats and the game settings the server sent (no creature limit: it follows the portals).
 void MenuModeConfigureSeats::refreshSeatConfiguration(ODPacket& packet)
 {
     CEGUI::Window* playersWin = getModeManager().getGui().getGuiSheet(Gui::guiSheet::configureSeats)->getChild("ListPlayers");
@@ -1188,10 +1184,8 @@ void MenuModeConfigureSeats::refreshSeatConfiguration(ODPacket& packet)
 
     uint32_t goldDensityPercent;
     uint32_t manaRegenerationPercent;
-    uint32_t maxCreaturesSetting;
     OD_ASSERT_TRUE(packet >> goldDensityPercent);
     OD_ASSERT_TRUE(packet >> manaRegenerationPercent);
-    OD_ASSERT_TRUE(packet >> maxCreaturesSetting);
     uint32_t gameSpeedPercent;
     uint32_t gameDurationMinutes;
     uint32_t fogOfWar;
@@ -1208,10 +1202,6 @@ void MenuModeConfigureSeats::refreshSeatConfiguration(ODPacket& packet)
     selectSettingValue(generalPage, COMBOBOX_MANA_REGENERATION, manaRegenerationPercent);
     selectSettingValue(generalPage, COMBOBOX_FOG_OF_WAR, fogOfWar);
     selectSettingValue(generalPage, COMBOBOX_HEART_DESTROYED, heartDestroyedReward);
-    // 0 means that the default number of creatures is used
-    if(maxCreaturesSetting == SETTING_MAX_CREATURES_DEFAULT)
-        maxCreaturesSetting = ConfigManager::getSingleton().getMaxCreaturesPerSeatDefault();
-    static_cast<CEGUI::Spinner*>(generalPage->getChild(SPINNER_MAX_CREATURES))->setCurrentValue(maxCreaturesSetting);
     static_cast<CEGUI::Spinner*>(generalPage->getChild(SPINNER_GAME_SPEED))->setCurrentValue(gameSpeedPercent);
     static_cast<CEGUI::Spinner*>(generalPage->getChild(SPINNER_GAME_DURATION))->setCurrentValue(gameDurationMinutes);
 

@@ -46,16 +46,18 @@ EXPECTED_LANGUAGES = game_languages.names()
 # (9464: the text of the removed keeper voice selection left both languages; 9472: the texts of the four new volume
 # sliders of the Audio tab, their layout label and their value text, came to both languages; 9778 on the content main
 # of 2026-12-09; 9785 with the rebuilt wing 1: 105 new campaign and level texts, 98 texts of the old wing 1 levels
-# removed; 9018 after the texts of the deleted old levels of wings 2 to 6 and of the dropped maps were removed)
-EXPECTED_ENTRIES = 9018
+# removed; 9018 after the texts of the deleted old levels of wings 2 to 6 and of the dropped maps were removed; 9017
+# since the label of the removed max creatures setting of the lobby left with the portal rule)
+EXPECTED_ENTRIES = 9017
 # Keys of the server messages and goal texts (prefixes msg. and goal.) that the code of source/ names, counted once for
 # this branch (localization plan R5): 85 messages and 20 goal texts
 EXPECTED_SERVER_KEYS = 105
 # Text keys of the layouts (prefix "layout.") in each language, counted once for this branch
 # (630: the label of the removed keeper voice selection left the settings layout; 634: the labels of the four new
 # volume sliders of the Audio tab came to the settings layout; 648: the 13 texts of the group window and the tooltip of
-# its HUD button came to the layouts, combat system K3)
-EXPECTED_LAYOUT_KEYS = 648
+# its HUD button came to the layouts, combat system K3; 647: the label of the removed max creatures setting of the
+# lobby left with the portal rule)
+EXPECTED_LAYOUT_KEYS = 647
 # The literal Text/TooltipText values with letters (two or more ASCII letters) that stay in the layouts, counted once
 # for this branch and named by the three rules below. All other values are "@<key>" or have no letters.
 EXPECTED_LAYOUT_LITERALS = {

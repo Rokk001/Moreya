@@ -1469,16 +1469,18 @@ bool SPELL::castWeak(KeeperAI& ai)
     return true;
 }
 
-//! \brief Selects an eligible enemy for the Defector spell and schedules the cast.
+//! \brief Selects an eligible enemy for the Defector spell and schedules the cast while the seat is below the
+//! absolute limit (a defector takes no portal place).
 bool SPELL::castDefector(KeeperAI& ai)
 {
     // AI row E17
     if(!canCast(ai, SpellType::defector, "SpellManaReserve"))
         return false;
 
-    // The AI needs room for the new fighter
+    // The AI needs room for the new fighter: a defector takes no portal place, only the absolute limit counts it
     Seat* seat = ai.getControlledPlayer().getSeat();
-    if(seat->getNumCreaturesFighters() >= seat->getNumCreaturesFightersMax())
+    if(static_cast<uint32_t>(std::max(0, seat->getNumCreaturesFighters())) >=
+        ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute())
         return false;
 
     // The best rule takes the strongest enemy whose mood is low (Upset or worse; the creature window shows the mood of

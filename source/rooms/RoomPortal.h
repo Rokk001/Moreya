@@ -29,8 +29,10 @@ class RoomPortal: public Room
 public:
     RoomPortal(GameMap* gameMap);
 
-    inline uint32_t getNbCreatureMaxIncrease() const
-    { return mNbCreatureMaxIncrease; }
+    //! \brief The places of this portal for portal creatures of its owner: by the level of the research Portal of the
+    //! owner (CampaignLevelRules::portalPlaces with CreaturesPerPortal of global.cfg as the places at level 1). A portal
+    //! that changes its owner gives its places to the new owner at the level of the new owner.
+    uint32_t getNbCreatureMaxIncrease() const;
 
     virtual RoomType getType() const override
     { return mRoomType; }
@@ -50,7 +52,8 @@ public:
     void doUpkeep() override;
 
     //! \brief Creates a new creature whose class is probabalistic and adds it to the game map at the center of the portal.
-    //! \brief Spawns an eligible fighter and announces its first actual class arrival.
+    //! \brief Spawns an eligible fighter, marks it as a portal creature of its keeper (it takes a portal place) and
+    //! announces its first actual class arrival.
     void spawnCreature();
 
     virtual bool displayTileMesh() const override
@@ -89,8 +92,6 @@ private:
     //! \brief Stores the number of turns before spawning the next creature.
     double mSpawnCreatureCountdown;
     BuildingObject* mPortalObject;
-
-    uint32_t mNbCreatureMaxIncrease;
 
     //! \brief Updates the portal mesh position.
     void updatePortalPosition();

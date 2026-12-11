@@ -20,11 +20,12 @@ struct RoomManagerEntry
 };
 
 //! \brief Returns all managed types in their fixed navigation order.
-inline std::array<RoomManagerEntry, 8> emptyRoomManagerEntries()
+inline std::array<RoomManagerEntry, 9> emptyRoomManagerEntries()
 {
     return {{RoomManagerEntry(RoomType::ghostRoom), RoomManagerEntry(RoomType::merchant, RoomManagerDot::none),
         RoomManagerEntry(RoomType::tavern), RoomManagerEntry(RoomType::spa), RoomManagerEntry(RoomType::infirmary),
-        RoomManagerEntry(RoomType::alchemyLab), RoomManagerEntry(RoomType::casino), RoomManagerEntry(RoomType::workshop)}};
+        RoomManagerEntry(RoomType::alchemyLab), RoomManagerEntry(RoomType::casino), RoomManagerEntry(RoomType::workshop),
+        RoomManagerEntry(RoomType::portal, RoomManagerDot::none)}};
 }
 
 //! \brief Resolves a lab without consuming stock or treating a paused reserved batch as idle.
@@ -42,7 +43,7 @@ inline RoomManagerDot workshopRoomManagerDot(bool working, uint32_t places, uint
 }
 
 //! \brief Chooses red before yellow before green, ignoring absent rows and the merchant.
-inline RoomManagerDot roomManagerButtonDot(const std::array<RoomManagerEntry, 8>& entries)
+inline RoomManagerDot roomManagerButtonDot(const std::array<RoomManagerEntry, 9>& entries)
 {
     RoomManagerDot result = RoomManagerDot::green;
     for(const RoomManagerEntry& entry : entries)

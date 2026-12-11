@@ -192,6 +192,8 @@ std::string toString(SkillType type)
             return "spellBreakWall";
         case SkillType::spellRevealEnemy:
             return "spellRevealEnemy";
+        case SkillType::roomPortal:
+            return "roomPortal";
         default:
             return "Unknown enum value:" + Helper::toString(static_cast<int>(type));
     }
@@ -357,6 +359,8 @@ std::string skillTypeToPlayerVisibleString(SkillType type)
             return Translation::tr("research.spellbreakwall.name");
         case SkillType::spellRevealEnemy:
             return Translation::tr("research.spellrevealenemy.name");
+        case SkillType::roomPortal:
+            return Translation::tr("research.roomportal.name");
         default:
             return "Unknown enum value:" + Helper::toString(static_cast<int>(type));
     }

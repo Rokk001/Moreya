@@ -269,6 +269,10 @@ class GameMode final : public GameEditorModeBase, public InputCommand
     void setGhostRoomSettingsShown(int32_t x, int32_t y, uint32_t product, bool revive);
     //! \brief Refreshes the exact one-decimal bar and keeper-wide switch captions.
     void refreshGhostRoomWindow();
+
+    //! \brief Shows the portal overview of the room manager (the places of every own portal, used and free, and
+    //! their sum).
+    void refreshPortalPage();
     //! \brief Opens the keeper-wide patient list from an owned infirmary tile or navigation control.
     void showInfirmaryWindow(Tile* tile = nullptr);
     //! \brief Toggles the keeper-wide infirmary controls.

@@ -32,6 +32,7 @@ EXPECTED = [
     ("Rooms", 1, "roomHatchery", "HatcheryButton", []),
     ("Rooms", 1, "roomLibrary", "LibraryButton", []),
     ("Rooms", 1, "roomTavern", "TavernButton", []),
+    ("Rooms", 1, "roomPortal", "PortalButton", []),
     ("Rooms", 2, "roomTrainingHall", "TrainingHallButton", ["roomTreasury"]),
     ("Rooms", 2, "roomWorkshop", "WorkshopButton", ["roomTreasury"]),
     ("Rooms", 2, "roomBridgeWooden", "WoodenBridgeButton", ["roomTreasury"]),
@@ -101,11 +102,15 @@ EXPECTED = [
 ]
 TIER_COST = {1: 100, 2: 250, 3: 600, 4: 1500}
 FREE_LEVEL_ONE = ["roomTreasury", "roomDormitory", "roomHatchery", "roomLibrary", "roomTavern", "spellSummonWorker"]
-TAB_TOTALS = {tab: sum((0 if name in FREE_LEVEL_ONE else TIER_COST[tier]) + 6 * TIER_COST[tier]
+#: The entries whose level 1 is never researched: the research Portal, whose level 1 comes with the first claimed
+#: portal (the portal rule); only its levels 2 and 3 cost points
+LEVEL_ONE_WITH_PORTAL = ["roomPortal"]
+TAB_TOTALS = {tab: sum((0 if name in FREE_LEVEL_ONE + LEVEL_ONE_WITH_PORTAL else TIER_COST[tier]) + 6 * TIER_COST[tier]
     for entry_tab, tier, name, button, parents in EXPECTED if entry_tab == tab)
     for tab in ("Rooms", "Traps", "Spells")}
-# The six spells of the spells review add 2 x 250, 2 x 600 and 2 x 1500 points for level 1, times 7 for all levels
-assert TAB_TOTALS == {"Rooms": 81400, "Traps": 82250, "Spells": 117850}
+# The six spells of the spells review add 2 x 250, 2 x 600 and 2 x 1500 points for level 1, times 7 for all levels;
+# the research Portal adds 200 + 400 points to the Rooms tab (81400 before it)
+assert TAB_TOTALS == {"Rooms": 82000, "Traps": 82250, "Spells": 117850}
 TAB_TITLES = {"Rooms": "Rooms", "Traps": "Traps and doors", "Spells": "Spells"}
 KEEPERS = {
     "keeperDominion": ("DominionButton", "Keeper: Dominion", "Rooms"),
@@ -115,7 +120,7 @@ KEEPERS = {
     "tavernBeer": ("BeerButton", "Tavern: Beer", "Rooms"),
 }
 
-assert len(EXPECTED) == 71, "the tree has 71 entries"
+assert len(EXPECTED) == 72, "the tree has 72 entries (the research Portal included)"
 # The rows of the spells tab: tier I 4, tiers II to IV 7 each (the six spells of the spells review included)
 assert [sum(1 for entry in EXPECTED if entry[0] == "Spells" and entry[1] == tier) for tier in (1, 2, 3, 4)] == [4, 7, 7, 7]
 
@@ -184,7 +189,7 @@ if WITH_CONTENT:
     totals = {"Rooms": 0, "Traps": 0, "Spells": 0}
     for tab, tier, name, button, parent_list in EXPECTED:
         value = costs[name]
-        totals[tab] += (0 if name in FREE_LEVEL_ONE else value) + 2 * value + 4 * value
+        totals[tab] += (0 if name in FREE_LEVEL_ONE + LEVEL_ONE_WITH_PORTAL else value) + 2 * value + 4 * value
     assert totals == TAB_TOTALS, "all levels together: %s" % totals
 
 # The cost rules of the Skill class

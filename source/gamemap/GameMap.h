@@ -717,18 +717,17 @@ public:
     //! \brief Searches for a worker owned by the seat for path finding
     Creature* getWorkerForPathFinding(Seat* seat);
 
-    //! \brief The number of fighters the seat can control: the creature limit of the level when it sets one, else the
-    //! default or skirmish setting plus its portals; the Dominion research raises it, at most the absolute limit.
+    //! \brief The number of portal creatures the seat can hold (the portal rule, in the whole game): the places of its
+    //! portals by the level of its research Portal plus the extra places of the Dominion research, at most the absolute
+    //! limit; 0 without a portal. Workers and creatures that joined in another way take no portal place.
     uint32_t getMaxNumberCreatures(Seat* seat) const;
 
-    //! \brief The keeper creature limit of the level (line CreatureLimit of the [Info] block of a campaign level,
-    //! workers not counted), 0 when the level sets none and the default limit applies.
-    inline uint32_t getLevelCreatureLimit() const
-    { return mLevelCreatureLimit; }
+    //! \brief The places of every own portal of the seat, in the order of the rooms of the map (the overview of the
+    //! room manager lists them in this order).
+    std::vector<uint32_t> getPortalPlaces(const Seat* seat) const;
 
-    //! \brief Sets the keeper creature limit of the level, 0 for none.
-    inline void setLevelCreatureLimit(uint32_t limit)
-    { mLevelCreatureLimit = limit; }
+    //! \brief Gives the seat level 1 of the research Portal with its first claimed portal (server side, every upkeep).
+    void grantPortalResearchLevelOne(Seat* seat);
 
     //! \brief The highest research level of the level (line ResearchLevelCap of the [Info] block of a campaign level),
     //! 0 when the level sets none and every research level can be reached. The client gets it with the level.
@@ -755,22 +754,17 @@ public:
     inline uint32_t getManaRegenerationPercent() const
     { return mManaRegenerationPercent; }
 
-    //! \brief 0 means that the default from the configuration is used
-    inline uint32_t getMaxCreaturesSetting() const
-    { return mMaxCreaturesSetting; }
-
     //! \brief Smallest and largest value that the gold density and the mana regeneration can have, in percent
     static const uint32_t SKIRMISH_PERCENT_MIN = 10;
     static const uint32_t SKIRMISH_PERCENT_MAX = 500;
     //! \brief The gold density and the mana regeneration of a game without settings: unchanged
     static const uint32_t SKIRMISH_PERCENT_DEFAULT = 100;
 
-    //! \brief Sets the skirmish game settings, as chosen by the host
+    //! \brief Sets the skirmish game settings, as chosen by the host. The creature limit has no setting: it follows the
+    //! portals (the portal rule).
     //! \param goldDensityPercent Gold density in percent, kept between SKIRMISH_PERCENT_MIN and SKIRMISH_PERCENT_MAX
     //! \param manaRegenerationPercent Mana regeneration in percent, kept in the same range
-    //! \param maxCreaturesSetting Maximum number of creatures of a seat, 0 for the default of the configuration
-    void setSkirmishSettings(uint32_t goldDensityPercent, uint32_t manaRegenerationPercent,
-        uint32_t maxCreaturesSetting);
+    void setSkirmishSettings(uint32_t goldDensityPercent, uint32_t manaRegenerationPercent);
 
     //! \brief Availability of a room, spell, trap or door in a skirmish game (Game Settings page)
     enum class SkirmishItemState : uint32_t
@@ -1050,9 +1044,6 @@ private:
 
     uint32_t mGoldDensityPercent;
     uint32_t mManaRegenerationPercent;
-    uint32_t mMaxCreaturesSetting;
-    //! The keeper creature limit of the level, 0 for none (see getLevelCreatureLimit)
-    uint32_t mLevelCreatureLimit;
     //! The highest research level of the level, 0 for none (see getResearchLevelCap)
     uint32_t mResearchLevelCap;
     uint32_t mGameSpeedPercent;

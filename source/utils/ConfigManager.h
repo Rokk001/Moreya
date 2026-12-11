@@ -217,13 +217,13 @@ public:
     inline uint32_t getCreatureDeathCounter() const
     { return mCreatureDeathCounter; }
 
+    //! \brief The absolute limit of fighters of a seat (global.cfg MaxCreaturesPerSeatAbsolute): it counts every fighter,
+    //! also those that take no portal place (the portal rule); workers are not counted
     inline uint32_t getMaxCreaturesPerSeatAbsolute() const
     { return mMaxCreaturesPerSeatAbsolute; }
 
-    inline uint32_t getMaxCreaturesPerSeatDefault() const
-    { return mMaxCreaturesPerSeatDefault; }
-
-    //! \brief Creatures more a seat can control for each of its portals (global.cfg CreaturesPerPortal)
+    //! \brief The places of a portal at level 1 of the research Portal (global.cfg CreaturesPerPortal); every further
+    //! level gives one more (CampaignLevelRules::portalPlaces). Without a portal a seat holds no creature.
     inline uint32_t getCreaturesPerPortal() const
     { return mCreaturesPerPortal; }
 
@@ -1013,8 +1013,7 @@ private:
     double mCorpseLieSeconds;
     double mCorpseDecaySeconds;
     uint32_t mMaxCreaturesPerSeatAbsolute;
-    uint32_t mMaxCreaturesPerSeatDefault;
-    //! \brief Creatures more a seat can control for each of its portals
+    //! \brief The places of a portal at level 1 of the research Portal
     uint32_t mCreaturesPerPortal;
     int32_t mCreatureBaseMood;
     int32_t mCreatureMoodHappy;

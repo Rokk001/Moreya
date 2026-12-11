@@ -18,10 +18,15 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 source = (ROOT / 'source/modes/GameModeRoomManager.cpp').read_text(encoding='utf-8')
 production = re.sub(r'^#include[^\n]*\n', '', source, flags=re.M)
+# The portal overview of the room manager uses the rules of the portal rule (CampaignLevelRules), compiled as they are
+level_rules = (ROOT / 'source/game/CampaignLevelRules.cpp').read_text(encoding='utf-8')
+level_rules = re.sub(r'^#include[^\n]*\n', '', level_rules, flags=re.M)
 
 STUBS = r'''
 #include "rooms/RoomManagerNavigation.h"
 #include "rooms/RoomManagerStatus.h"
+#include "game/CampaignLevelRules.h"
+#include <algorithm>
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -106,15 +111,26 @@ struct PushButton { enum { EventClicked=4 }; };
 }
 
 enum class TileVisual { nullTileVisual, ghostRoom, merchantRoom, tavernRoom, spaRoom,
-    infirmaryRoom, alchemyLabRoom, casinoRoom, workshopRoom };
+    infirmaryRoom, alchemyLabRoom, casinoRoom, workshopRoom, portalRoom };
+//! The absolute limit of fighters of a seat (global.cfg MaxCreaturesPerSeatAbsolute)
+struct ConfigManager {
+    static ConfigManager& getSingleton() { static ConfigManager config; return config; }
+    uint32_t getMaxCreaturesPerSeatAbsolute() const { return 40; }
+};
 struct Seat {
-    std::array<RoomManagerEntry,8> entries;
-    Seat() : entries(emptyRoomManagerEntries()) {}
+    std::array<RoomManagerEntry,9> entries;
+    std::vector<uint32_t> portalPlaces;
+    int portalCreatures, fighters, fightersMax;
+    Seat() : entries(emptyRoomManagerEntries()), portalCreatures(0), fighters(0), fightersMax(0) {}
     uint32_t getNbRooms(RoomType type) const {
         for(const RoomManagerEntry& entry : entries) if(entry.type==type) return entry.count;
         return 0;
     }
-    const std::array<RoomManagerEntry,8>& getRoomManagerEntries() const { return entries; }
+    const std::array<RoomManagerEntry,9>& getRoomManagerEntries() const { return entries; }
+    const std::vector<uint32_t>& getPortalPlaces() const { return portalPlaces; }
+    int getNumCreaturesPortal() const { return portalCreatures; }
+    int getNumCreaturesFighters() const { return fighters; }
+    int getNumCreaturesFightersMax() const { return fightersMax; }
 };
 struct Player { Seat* seat; explicit Player(Seat* s) : seat(s) {} Seat* getSeat() const { return seat; } };
 // Client tiles intentionally provide no covering Room API: only ownership and visuals exist here.
@@ -145,12 +161,12 @@ public:
     RoomManagerNavigation mRoomManagerNavigation;
     RoomType mRoomManagerPageType;
     int mTavernX,mTavernY,mSpaX,mSpaY,mCasinoX,mCasinoY;
-    int starts[8], releases[8], connections, closes;
+    int starts[9], releases[9], connections, closes;
     bool otherWindow;
     GameMode(CEGUI::Window* root,GameMap* map) : mRootWindow(root),mGameMap(map),
         mRoomManagerPageType(RoomType::nullRoomType),mTavernX(-1),mTavernY(-1),mSpaX(-1),mSpaY(-1),
         mCasinoX(-1),mCasinoY(-1),connections(0),closes(0),otherWindow(false) {
-        for(int index=0;index<8;++index) { starts[index]=0; releases[index]=0; }
+        for(int index=0;index<9;++index) { starts[index]=0; releases[index]=0; }
     }
     void addEventConnection(int) { ++connections; }
     void initializeRoomManager(); void refreshRoomManager();
@@ -175,6 +191,7 @@ public:
     void showAlchemyLabWindow() { ++starts[5]; }
     void showCasinoPayoutWindow(Tile* tile) { ++starts[6]; mCasinoX=tile->x; mCasinoY=tile->y; }
     void requestTrapProductionQueue() { ++starts[7]; }
+    void refreshPortalPage();
 };
 '''
 
@@ -188,16 +205,18 @@ int main() {
     CEGUI::Window root;
     root.ensure("RoomManagerButton/Dot");
     root.ensure("RoomManagerWindow/RoomsLabel");
-    for(unsigned index=0;index<8;++index) {
+    for(unsigned index=0;index<9;++index) {
         for(const char* part : {"Button","Name","Icon","Highlight","Dot"})
             root.ensure("RoomManagerWindow/Rows/Row"+Helper::toString(index)+"/"+part);
         root.ensure(std::string("RoomManagerWindow/Pages/")+PAGE_NAMES[index]);
     }
+    for(const char* part : {"Title","Lines","Sum"})
+        root.ensure(std::string("RoomManagerWindow/Pages/PortalPage/")+part);
     Seat seat,enemy; Player player(&seat); GameMap map(&player); GameMode game(&root,&map);
     CEGUI::Window* frame=root.getChild("RoomManagerWindow");
     CEGUI::Window* hud=root.getChild("RoomManagerButton");
     game.initializeRoomManager();
-    expect(game.connections==11,"HUD,close,hidden and eight row events connected");
+    expect(game.connections==12,"HUD,close,hidden and nine row events connected (the portals included)");
     game.refreshRoomManager();
     expect(!hud->visible && !frame->visible,"no owned rooms hides button and frame");
     game.otherWindow=true;
@@ -297,6 +316,21 @@ int main() {
     game.selectRoomManagerType(RoomType::casino);
     frame->hide();
     expect(!game.mRoomManagerNavigation.isOpen(),"generic hidden event releases manager state");
+    // The portal overview (portal rule): every own portal with its places used and free, filled in order, and the sum
+    // with the creatures the portals can still bring; a creature that took no portal place is not counted there
+    for(RoomManagerEntry& entry : seat.entries) entry.count=0;
+    seat.entries[8].count=2; seat.portalPlaces={6,7}; seat.portalCreatures=9; seat.fighters=12; seat.fightersMax=13;
+    game.closeRoomManager(); game.selectRoomManagerType(RoomType::portal);
+    CEGUI::Window* portalPage=frame->getChild("Pages/PortalPage");
+    expect(frame->visible && portalPage->visible && frame->getChild("Rows/Row8")->visible,"the portal row opens the portal page");
+    expect(!frame->getChild("Rows/Row8/Dot")->visible,"the portals have no dot");
+    const std::string lines=portalPage->getChild("Lines")->text;
+    const std::string sum=portalPage->getChild("Sum")->text;
+    expect(!portalPage->getChild("Title")->text.empty(),"the portal page has its title");
+    expect(std::count(lines.begin(),lines.end(),'\n')==1,"one line per portal");
+    std::cout<<"portal lines: "<<lines<<" | sum: "<<sum<<std::endl;
+    seat.portalPlaces={6}; seat.portalCreatures=12; seat.fighters=12; seat.fightersMax=6; game.refreshRoomManager();
+    expect(std::count(portalPage->getChild("Lines")->text.begin(),portalPage->getChild("Lines")->text.end(),'\n')==0,"a lost portal leaves the list");
     map.player=nullptr; game.refreshRoomManager();
     expect(!hud->visible && !frame->visible,"missing player safely clears manager");
     std::cout<<"Room Manager production window runtime passed"<<std::endl;
@@ -305,7 +339,8 @@ int main() {
 
 with tempfile.TemporaryDirectory(prefix='odp-room-manager-window-') as directory:
     work = Path(directory)
-    (work / 'check.cpp').write_text(language_texts.translation_stub() + STUBS + production + CASES, encoding='utf-8')
+    (work / 'check.cpp').write_text(language_texts.translation_stub() + STUBS + level_rules + production + CASES,
+                                    encoding='utf-8')
     args = ['cl', '/nologo', '/EHsc', '/MD', '/O2', '/W3', '/I' + str(ROOT / 'source'), 'check.cpp', '/Fecheck.exe']
     if shutil.which('cl'):
         subprocess.run(args, cwd=work, check=True)

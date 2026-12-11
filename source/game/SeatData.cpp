@@ -35,6 +35,8 @@ static const int32_t LAB_MODE_AUTOMATIC = 0;
 static const int32_t LAB_MODE_COMBAT = 2;
 //! \brief Largest number of groups, members, missing places or unassigned fighters read from one group view
 static const uint32_t COMBAT_GROUPS_VIEW_MAX_ENTRIES = 10000;
+//! \brief Largest number of portals read from one seat update (a map has at most a few portals)
+static const uint32_t MAX_PORTALS_IN_UPDATE = 1000;
 }
 
 //! \brief Creates seat data with the specified shared room-setting defaults.
@@ -55,6 +57,7 @@ SeatData::SeatData() :
     mNumCreaturesFighters(0),
     mNumCreaturesFightersMax(0),
     mNumCreaturesWorkers(0),
+    mNumCreaturesPortal(0),
     mNumClaimedTiles(0),
     mHasGoalsChanged(true),
     mGold(0),
@@ -221,7 +224,8 @@ void SeatData::writeCombatGroupsView(ODPacket& packet, const CombatGroupsView& v
 }
 
 //! \brief Reads changing seat data and the infirmary and ghost settings.
-//! \brief Receives changing seat data, shared room settings and the complete owner room status snapshot.
+//! \brief Receives changing seat data, shared room settings, the complete owner room status snapshot and the portal
+//! overview (portal creatures and the places of every own portal).
 bool SeatData::importFromPacketForUpdate(ODPacket& is)
 {
     // We only refresh data that changes over time (gold, mana, ...)
@@ -288,13 +292,15 @@ bool SeatData::importFromPacketForUpdate(ODPacket& is)
     mWorkerJobSettings = workerSettings;
     mFreeWorkers = freeWorkers;
     mWorkerJobCounts = counts;
-    std::array<RoomManagerEntry, 8> roomEntries = emptyRoomManagerEntries();
+    std::array<RoomManagerEntry, 9> roomEntries = emptyRoomManagerEntries();
     for(RoomManagerEntry& entry : roomEntries)
     {
         uint32_t dot = 0;
         if(!(is >> entry.count >> dot) || dot > static_cast<uint32_t>(RoomManagerDot::red)) return false;
-        if(entry.type == RoomType::merchant && dot != static_cast<uint32_t>(RoomManagerDot::none)) return false;
-        if(entry.type != RoomType::merchant && dot == static_cast<uint32_t>(RoomManagerDot::none)) return false;
+        // The merchant and the portals have no status dot
+        const bool noDot = (entry.type == RoomType::merchant) || (entry.type == RoomType::portal);
+        if(noDot && dot != static_cast<uint32_t>(RoomManagerDot::none)) return false;
+        if(!noDot && dot == static_cast<uint32_t>(RoomManagerDot::none)) return false;
         if(entry.type != RoomType::alchemyLab && dot == static_cast<uint32_t>(RoomManagerDot::yellow)) return false;
         entry.dot = static_cast<RoomManagerDot>(dot);
     }
@@ -303,10 +309,26 @@ bool SeatData::importFromPacketForUpdate(ODPacket& is)
     if(!readCombatGroupsView(is, groupsView))
         return false;
     mCombatGroupsView = groupsView;
+    // The portal overview of the room manager: the portal creatures and the places of every own portal
+    int32_t portalCreatures = 0;
+    uint32_t nbPortals = 0;
+    if(!(is >> portalCreatures >> nbPortals) || portalCreatures < 0 || nbPortals > MAX_PORTALS_IN_UPDATE)
+        return false;
+    std::vector<uint32_t> portalPlaces;
+    for(uint32_t index = 0; index < nbPortals; ++index)
+    {
+        uint32_t places = 0;
+        if(!(is >> places))
+            return false;
+        portalPlaces.push_back(places);
+    }
+    mNumCreaturesPortal = portalCreatures;
+    mPortalPlaces = portalPlaces;
     return true;
 }
 
-//! \brief Sends owner-only changing seat data, room settings and the complete room status snapshot.
+//! \brief Sends owner-only changing seat data, room settings, the complete room status snapshot and the portal
+//! overview.
 void SeatData::exportToPacketForUpdate(ODPacket& os) const
 {
     os << mGold;
@@ -341,6 +363,10 @@ void SeatData::exportToPacketForUpdate(ODPacket& os) const
     for(uint32_t value : mWorkerJobCounts) os << value;
     for(const RoomManagerEntry& entry : mRoomManagerEntries) os << entry.count << static_cast<uint32_t>(entry.dot);
     writeCombatGroupsView(os, mCombatGroupsView);
+    // The portal overview of the room manager: the portal creatures and the places of every own portal
+    os << static_cast<int32_t>(mNumCreaturesPortal) << static_cast<uint32_t>(mPortalPlaces.size());
+    for(uint32_t places : mPortalPlaces)
+        os << places;
 }
 
 //! \brief Sends full seat data (the forbidden and the withheld free skills included) followed by shared room settings.

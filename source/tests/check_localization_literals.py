@@ -25,7 +25,8 @@ fixed exception list EXCEPTIONS below (file, exact text as written in the code, 
 
 Expected: 0 reported literals outside the exception list, and every exception is still found in its file (a stale
 exception is an error, so the list stays exact). The number of exceptions per reason is fixed below
-(EXPECTED_REASONS), counted once for this branch (414 exceptions). The check reads text only and takes a few seconds.
+(EXPECTED_REASONS), counted once for this branch (415 exceptions; the log reason of the research Portal came with
+the portal rule). The check reads text only and takes a few seconds.
 
 Calls (from the repository root):
   python source/tests/check_localization_literals.py [--list]
@@ -311,6 +312,7 @@ EXCEPTIONS = {
     ('source/game/Seat.cpp', 'not allowed by the level'): 'log',
     ('source/game/Seat.cpp', 'parent missing'): 'log',
     ('source/game/Seat.cpp', 'tab needs more entries at level 1'): 'log',
+    ('source/game/Seat.cpp', 'level 1 comes with the first claimed portal'): 'log',
     ('source/game/SeatData.cpp', '[id nullptr]'): 'log',
     ('source/game/SkillType.cpp', 'Unknown enum value:'): 'log',
     ('source/gamemap/GameMap.cpp', 'CLIENT ('): 'log',
@@ -621,7 +623,7 @@ EXCEPTIONS = {
     ('source/utils/Translation.cpp', ": no '=' in the line"): 'log',
 }
 # Exceptions per reason, counted once for this branch
-EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 2, 'fallback': 20, 'identifier': 46, 'log': 140, 'name': 3, 'save': 76, 'tool': 91}
+EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 2, 'fallback': 20, 'identifier': 46, 'log': 141, 'name': 3, 'save': 76, 'tool': 91}
 
 
 def main():
