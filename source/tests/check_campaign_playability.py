@@ -7,7 +7,7 @@ claimed walls block. Existing bridges are traversable. Only terrain openings in
 once triggers gated solely by elapsed time are included; other script conditions
 are never presumed satisfied.
 
-The public tree holds no wing: the 5 campaign levels of wing 1 (its tutorial included; wings 2 to 6 are designed new and have no package yet) come with the content packages
+The public tree holds no wing: the 5 campaign levels of wing 1 (its tutorial included) and the 4 of wing 2 (wings 3 to 6 are designed new and have no package yet) come with the content packages
 (scripts/campaign_packages.py, scripts/content_packages.py); the maps of the first game in levels/campaign/ are deleted.
 Without content the level parts, the self-test and the goal inventories are named as not checked; with the content
 present every level, the self-test and both goal inventories (public levels and content levels, both kept in the
@@ -31,8 +31,8 @@ GROUP_KINDS = {"mainobjectiveid", "optionalobjectiveid", "conditionalobjectiveid
 # (checks/campaign_goal_groups.json); the public tree has no campaign level
 GROUP_REVIEW = dict(campaign_packages.content_data(ROOT, "campaign_goal_groups") or {})
 # The campaign lists 18 story levels, 6 bonus levels (6 wings of Moreya) and the tutorial of wing 1; the public tree alone
-# has no wing.
-CONFIGURED_LEVELS = 5 if campaign_packages.has_content(ROOT) else 0
+# has no wing. With the content: the 5 levels of wing 1 and the 4 of wing 2.
+CONFIGURED_LEVELS = 9 if campaign_packages.has_content(ROOT) else 0
 #: The approved wording of the message that announces a found mission stone, and its first sentence: campaign text of
 #: the content (checks/campaign_playability.json of the content repository); None without content, where no level
 #: with a mission stone is present
@@ -48,7 +48,11 @@ CONTENT_INVENTORY = "docs/GOALS-INVENTORY.md"
 DROPPED_MAPS = ()
 # Main and optional goal counts of the rebuilt wing 1, fixed by the owner's goal list of the wing 1 plan
 # (owner decision 2026-12-09: these lists replace the 2-5 main and 1-3 optional range for wing 1).
+# Wing 2 (owner decisions 2026-12-10 and 2026-12-11, goal tables of the wing 2 design) adds its four levels; its bonus
+# level has one main goal, as the wing 1 bonus level.
 WING1_GOAL_COUNTS = {"Tutorial": (1, 0), "MoldPit": (2, 2), "DrownedLarder": (4, 4), "RatWarren": (3, 5),
+                     "FoolsGoldShaft": (3, 3), "PlasteredPoets": (4, 3), "CircusFlatBroke": (3, 3),
+                     "BuriedGallery": (1, 3),
                      "ForgottenPit": (1, 3)}
 GOALS = {"KillAllEnemies", "ProtectDungeonTemple", "ProtectCreature", "ClaimNTiles", "MineNGold"}
 REQUIRED = ("Info", "Seats", "Goals", "Tiles", "Rooms", "Traps", "Lights",
@@ -324,11 +328,17 @@ def check_level(level):
     human, seats = level["human"], level["seats"]
     names = {name for name, _ in level["goals"]}
     wins = [parts for _, parts in level["scripts"] if len(parts) >= 3 and parts[:2] == ["Action", "win"] and parts[2] == str(human)]
-    if not any(kind == 1 and owner == human for kind, _, owner, _ in level["rooms"]):
+    # A level whose keeper has a boss room (BossRoom line of the level script, wing 2 level 3: the boss stands in place
+    # of the heart) needs no dungeon temple
+    boss_room = re.search(r"^BossRoom\s+%d\s+\d+\s+\d+\s+\d+\s+\d+\s*$" % human, level["text"], re.M)
+    if not any(kind == 1 and owner == human for kind, _, owner, _ in level["rooms"]) and not boss_room:
         errors.append("player has no dungeon temple")
     if not names - {"ProtectDungeonTemple"} and not wins:
         errors.append("no winning goal or player script win")
-    if not names and not any(parts[0] == "Action" and parts[1] in ("objective", "objectiveid") and parts[2] == str(human) for _, parts in level["scripts"]):
+    # The main and optional goals of the goal list (mainobjectiveid, ...) describe the goals too (wing 2 level 3 has no
+    # heart and so no ProtectDungeonTemple goal)
+    if not names and not any(parts[0] == "Action" and parts[1] in ({"objective", "objectiveid"} | GROUP_KINDS)
+                             and parts[2] == str(human) for _, parts in level["scripts"]):
         errors.append("no player goal description")
     for number, parts in level["scripts"]:
         if parts[:2] in (["Cond", "goal"], ["Cond", "goalmet"]):
@@ -403,6 +413,27 @@ def worker_stone_errors(text, blocks, identity, pickup):
     return errors
 
 
+# The tiles of the boss room of the seat (BossRoom line of the level script), empty without one.
+def boss_room_tiles(level, seat):
+    found = re.search(r"^BossRoom\s+%d\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % seat, level["text"], re.M)
+    if not found:
+        return set()
+    x1, y1, x2, y2 = map(int, found.groups())
+    return {(x, y) for x in range(min(x1, x2), max(x1, x2) + 1) for y in range(min(y1, y2), max(y1, y2) + 1)}
+
+
+# The tile a stone sent home is delivered to: the central tile of the seat's boss room, else of its dungeon heart, as
+# the game picks it (LevelScript.h, Action stonecreate ... home); None when the seat has neither.
+def home_tile(level, seat):
+    tiles = boss_room_tiles(level, seat) or {tile for room in level["rooms"] if room[0] == 1 and room[2] == seat
+                                             for tile in room[3]}
+    if not tiles:
+        return None
+    xs = sorted(tile[0] for tile in tiles)
+    ys = sorted(tile[1] for tile in tiles)
+    return xs[len(xs) // 2], ys[len(ys) // 2]
+
+
 # Validate reviewed grouped goals, continuous main observers and optional completion bindings.
 def grouped_goal_errors(text, level_name):
     review = GROUP_REVIEW.get(level_name, {})
@@ -438,8 +469,11 @@ def grouped_goal_errors(text, level_name):
                               % (WING1_GOAL_COUNTS[level_name] + (seat,)))
         elif not 2 <= main_count <= 5 or not 1 <= optional_count <= 3:
             errors.append("grouped goal counts must be 2-5 main and 1-3 optional for seat " + seat)
+    # Room type names as the rooms register them: a constant <Room>Name, a constant ROOM_NAME (Merchant) or the static
+    # name of getName() (Alchemy Lab, Herb Garden)
     room_names = {name for path in (ROOT / "source/rooms").glob("*.cpp")
-                  for name in re.findall(r'const std::string \w+Name = "([^"]+)"', path.read_text(encoding="utf-8"))}
+                  for name in re.findall(r'const std::string (?:\w+Name|ROOM_NAME|name) = "([^"]+)"',
+                                         path.read_text(encoding="utf-8"))}
     for identity, definition in expected.items():
         for condition in definition["conditions"]:
             fields = condition.split()
@@ -510,8 +544,13 @@ def grouped_goal_errors(text, level_name):
         # floor stones (shards and bonus stones of the raid rebuild) lie in their hidden discovery region, spawn no bearer
         # for the keeper and reward only their exact delivery.
         for identity, pickup in proof.get("mission_pickups", {}).items():
-            source, target = tuple(pickup["source"]), tuple(pickup["destination"])
-            create = "Action\tstonecreate\t" + "\t".join(map(str, (*source, identity, pickup["seat"], *target)))
+            # A stone sent home (destination "home", Action stonecreate ... home) goes to the central tile of the boss
+            # room of its seat, or of the seat's dungeon heart when the level has no boss room
+            home = pickup["destination"] == "home"
+            source = tuple(pickup["source"])
+            target = home_tile(level, pickup["seat"]) if home else tuple(pickup["destination"])
+            create = "Action\tstonecreate\t" + "\t".join(map(str, (*source, identity, pickup["seat"],
+                                                                     *(("home",) if home else target))))
             rows = blocks.get(pickup["discovery"], [])
             all_creations = [row for block_rows in blocks.values() for row in block_rows
                              if row.startswith("Action\tstonecreate\t") and len(row.split()) >= 5 and row.split()[4] == identity]
@@ -534,7 +573,8 @@ def grouped_goal_errors(text, level_name):
                 terrain = level["tiles"].get(tile)
                 if tile not in area or terrain is None or terrain[1] != 0 or terrain[0] in (4, 5):
                     errors.append("friendly item source or destination is not reachable dry ground: " + identity)
-            if not any(room[0] == 1 and room[2] == pickup["seat"] and target in room[3] for room in level["rooms"]):
+            if (not any(room[0] == 1 and room[2] == pickup["seat"] and target in room[3] for room in level["rooms"])
+                    and target not in boss_room_tiles(level, pickup["seat"])):
                 errors.append("friendly mission item destination is not its own dungeon heart: " + identity)
             if DISCOVERY_MESSAGE is None or "Action\tmessage\t1\t" + DISCOVERY_MESSAGE not in rows:
                 errors.append("friendly mission discovery message differs from approved wording: " + identity)
@@ -1033,6 +1073,12 @@ def self_test(root):
                 (DISCOVERY_OPENING, "A stone lies here.", "approved wording")):
             assert old in rat_stone, old
             assert any(expected in error for error in grouped_goal_errors(rat_stone.replace(old, new), "RatWarren")), expected
+        # The same stone sent home (stonecreate ... home): delivered to the central tile of the heart, 23,40
+        home_stone = rat_stone.replace(create, "Action\tstonecreate\t3\t44\thidden-stone\t1\thome")
+        pickup["destination"] = "home"
+        assert home_tile(parse_level(home_stone), 1) == (23, 40)
+        assert not any(identity in error for error in grouped_goal_errors(home_stone, "RatWarren")), identity
+        assert any("one exact floor creation" in error for error in grouped_goal_errors(rat_stone, "RatWarren"))
     finally:
         GROUP_REVIEW["RatWarren"].pop("reachability")
     print("campaign playability self-test passed")

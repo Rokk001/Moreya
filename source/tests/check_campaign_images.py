@@ -10,7 +10,8 @@ as well and is empty). The map, the cave markers, the hall material and its text
 packages, found through scripts/content_packages.py.
 The expected counts are the campaign's structure, counted once for this branch: wing 1 5 previews (the tutorial, 3 story
 levels and the bonus level), 3 guild banners and 3 leader portraits (in the public gui/campaign/ folders or the wing 1
-package), 1 map and 7 cave markers; wings 2 to 6 are designed new and have no package yet, so they add no image.
+package), 1 map and 7 cave markers; the wing 2 package brings its 3 band banners and 3 leader portraits (its previews
+are not made yet); wings 3 to 6 are designed new and have no package yet, so they add no image.
 Without content the parts that need content files are named as not checked. Run from any
 directory; it compiles nothing and starts no game.
 """
@@ -24,8 +25,8 @@ from PIL import Image
 EXPECTED_PREVIEWS = 5
 EXPECTED_BANNERS = 3
 EXPECTED_PORTRAITS = 3
-# Images of the private content packages: previews, banners, portraits
-EXPECTED_CONTENT = (0, 0, 0)
+# Images of the private content packages besides wing 1: previews, banners, portraits (wing 2: 3 banners, 3 portraits)
+EXPECTED_CONTENT = (0, 3, 3)
 EXPECTED_ICONS = 7
 MAP_SIZE = (2560, 1600)
 PREVIEW_SIZE = (640, 360)
@@ -40,8 +41,8 @@ import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 HAS_CONTENT = campaign_packages.has_content(root)
 # Images the packages present use: those of wing 1 with the content repository (5 previews: 4 levels and the tutorial,
-# 3 banners, 3 portraits), none without it (the public tree has no wing)
-USED = (5, 3, 3) if HAS_CONTENT else (0, 0, 0)
+# 3 banners, 3 portraits) and of wing 2 (3 banners, 3 portraits), none without it (the public tree has no wing)
+USED = (5, 6, 6) if HAS_CONTENT else (0, 0, 0)
 art = root / "gui/campaign"
 # The wing 1 package (a content package now), None without content
 WING1 = next((folder for folder, wing, _, _ in campaign_packages.packages(root) if wing == 1), None)
@@ -183,8 +184,11 @@ if HAS_CONTENT:
         files = sorted({(entry["_package"], entry[key].strip()) for entry in content_entries if entry.get(key)
                         and entry["_package"] != WING1})
         counts.append(len(files))
-        # The shared CREDITS rows of the images of wings 2 to 6 exist only while one of their packages brings images
-        check(not files or "-> %s/*.png" % folder in content_credits,
+        # The shared CREDITS rows of the images of wings 2 to 6 exist only while one of their packages brings images;
+        # a package may instead credit every image on its own row, as the wing 1 and wing 2 packages do
+        credit_rows = {line.split()[0] for line in content_credits.splitlines() if line.strip()}
+        check(not files or "-> %s/*.png" % folder in content_credits
+              or all(relative in credit_rows for _, relative in files),
               "the content CREDITS must name the %s images" % folder)
         for package, relative in files:
             path = package / relative

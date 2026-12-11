@@ -101,8 +101,9 @@ RAID_WORDS = {'de': re.compile(r'Überfall|Raid', re.I), 'en': re.compile(r'\bra
 #: closed by a line feed (counted once on feature/wing2-campaign-texts of the content repository: the approved start
 #: and end texts of L1 to L3 and the approved hints of the wing 2 design, the bonus texts, titles, names, goals and band
 #: messages written from it; counted again with the L2 hints that use the in-game name „Echsenmensch“ and the Ziv
-#: plural of wing 1, Mario 2026-12-11)
-GERMAN_DIGEST = 'f9ac52092a4d33dbe3dda46797b0d413290d2f79f1fbab9afb85cd2dc4c5bffd'
+#: plural of wing 1, Mario 2026-12-11; counted again on feature/wing2-campaign-levels with the shorter origins of the
+#: poets and the circus, which fit the guild panel of the campaign map)
+GERMAN_DIGEST = 'a97e6aa76e57baab8a3ce2afdfee169b9d8418601fa4c30f2b6f3c1a628d1630'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing2_texts.json'
 

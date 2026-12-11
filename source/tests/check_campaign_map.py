@@ -118,9 +118,9 @@ def function(text, name):
 # while the old levels of wings 2 to 6 are deleted (Mario, 2026-12-09)
 WING_NAMES = ['The Rotting Cellars', 'The Blood Mines', 'The Weeping Crypts', 'The Chained Depths', 'The Black Catacombs', 'The Abyssal Heart']
 # Structure table: wing number, its 3 story maps in order with their guild (name, leader, first raid leader, origin,
-# groups, members per group, kind), and its bonus map. The public tree holds no wing: the row of wing 1 comes from the
-# content repository (checks/campaign_map.json), so the table is used with the content only; wings 2 to 6 are designed
-# new and have no package yet.
+# groups, members per group, kind), and its bonus map. The public tree holds no wing: the rows of wings 1 and 2 come
+# from the content repository (checks/campaign_map.json), so the table is used with the content only; wings 3 to 6 are
+# designed new and have no package yet.
 EXPECTED_WINGS = []
 CONTENT = campaign_packages.content_data(root, "campaign_map")
 if CONTENT is not None:
@@ -142,10 +142,10 @@ if HAS_DATA:
     wings = world.get("wings", [])
     check(MAP_NAMES_NO_CONTENT, "the caves of the map must name no level file and no guild (they come with the packages)")
     check(len(wings) == len(WING_NAMES), "the map needs exactly 6 wings")
-check([row[0] for row in EXPECTED_WINGS] == ([1] if CONTENT is not None else []),
-      "the structure table needs, with the content repository, wing 1")
-check(CONTENT is None or campaign_packages.missing_wings(root) == [2, 3, 4, 5, 6],
-      "wings 2 to 6 are designed new and must have no package yet")
+check([row[0] for row in EXPECTED_WINGS] == ([1, 2] if CONTENT is not None else []),
+      "the structure table needs, with the content repository, wings 1 and 2")
+check(CONTENT is None or campaign_packages.missing_wings(root) == [3, 4, 5, 6],
+      "wings 3 to 6 are designed new and must have no package yet")
 check(CONTENT is not None or campaign_packages.missing_wings(root) == [1, 2, 3, 4, 5, 6],
       "without content packages wings 1 to 6 must be missing")
 wings = world.get("wings", [])

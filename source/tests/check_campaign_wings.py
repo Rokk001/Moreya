@@ -1,14 +1,14 @@
 """Static checks of the campaign structure of Moreya; compiles nothing and never starts a game.
 
-The campaign is read from its wing packages (scripts/campaign_packages.py): the public tree holds no wing, wing 1
-comes from the content repository with its fixed rows (in its check data); wings 2 to 6 are designed new and have no
-package yet, so they must be missing (the campaign map shows them locked); without the content repository the
+The campaign is read from its wing packages (scripts/campaign_packages.py): the public tree holds no wing, wings 1
+and 2 come from the content repository with their fixed rows (in its check data); wings 3 to 6 are designed new and
+have no package yet, so they must be missing (the campaign map shows them locked); without the content repository the
 code is checked alone, wings 1 to 6 must be missing and the data parts that need the packages or the dropped maps
 (scripts/content_packages.py) are named as not checked.
 
-The wing package lists exactly the 3 story levels of wing 1 in the fixed order, its bonus level
-and the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
-Heartstone shard of wing 1 lies in its level 2; Summon champion comes from wing 4 with all shards;
+Each wing package lists exactly the 3 story levels of its wing in the fixed order and its bonus level, the package of
+wing 1 also the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
+Heartstone shards of wings 1 and 2 lie in their level 2; Summon champion comes from wing 4 with all shards;
 the first completion of a bonus level unlocks 1 Epic, 1 Rare and 1 Common item that the merchant of
 every later level sells once; every level starts fresh. The runtime rules themselves are covered by
 the Boost test 00-Campaign (test_Campaign.cpp); this check pins the data and the wiring.
@@ -48,9 +48,9 @@ if CONTENT is not None:
     RAIDS += [(row[0], row[1], tuple(row[2]), row[3], row[4], row[5]) for row in CONTENT["raids"]]
 else:
     content_packages.unchecked("campaign wings", ["the structure and raid rows of the wings"])
-# Counts of the whole campaign, and of the public tree alone (no wing)
-STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (3, 1, 1, 1) if CONTENT is not None else (0, 0, 0, 0)
-WINGS = "1" if CONTENT is not None else ""
+# Counts of the whole campaign (wings 1 and 2), and of the public tree alone (no wing)
+STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (6, 2, 2, 1) if CONTENT is not None else (0, 0, 0, 0)
+WINGS = "12" if CONTENT is not None else ""
 # Names of the old provinces and trials that no level title may carry any more
 OLD_TITLE_NAMES = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate", "Tinmoor", "Greywater", "Highcairn", "Lanternhill",
                    "Saltmere", "Hollin Fen", "HollinFen", "Cinderhollow", "Ashcombe", "Ironbridge", "Bellwick", "Goldspire",
@@ -99,8 +99,8 @@ def body(source, signature):
 definition = campaign_packages.definition_text(ROOT)
 check(CONTENT is not None or campaign_packages.missing_wings(ROOT) == [1, 2, 3, 4, 5, 6],
       "without content packages wings 1 to 6 must be missing")
-check(CONTENT is None or campaign_packages.missing_wings(ROOT) == [2, 3, 4, 5, 6],
-      "wings 2 to 6 are designed new and must have no package yet")
+check(CONTENT is None or campaign_packages.missing_wings(ROOT) == [3, 4, 5, 6],
+      "wings 3 to 6 are designed new and must have no package yet")
 # Comment lines may name the section markers; only the setting lines count
 settings_text = "\n".join(line for line in definition.split("\n") if not line.startswith("#"))
 check(not settings_text.split("[Level]", 1)[0].strip(), "a Package.cfg has settings outside of the [Level] entries")
