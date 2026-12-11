@@ -2329,3 +2329,257 @@ BOOST_AUTO_TEST_CASE(tutorial_window_actions_and_state)
     BOOST_REQUIRE_EQUAL(loaded.getUnsentTutorialSeats().size(), 1u);
     BOOST_CHECK_EQUAL(loaded.getUnsentTutorialSeats()[0], 1);
 }
+//! \brief Checks the conditions of the wing 2 goals and hints (brewed with and without a recipe, researched by kind,
+//! herb seen, roomseen with and without a region, built with a comma list or a kind), their round trip and the
+//! malformed lines that are refused.
+BOOST_AUTO_TEST_CASE(wing2_goal_and_hint_conditions_round_trip)
+{
+    const std::string text =
+        "Region\tEastPortal\t40\t10\t44\t16\n"
+        "[Trigger]\nName\tgoals\nMode\tonce\n"
+        "Cond\tbrewed\t1\t>=\t1\n"
+        "Cond\tbrewed\t1\t>=\t2\tHealingSmall\n"
+        "Cond\tresearched\t1\ttrap\t>=\t1\n"
+        "Cond\tresearched\t1\ttrapGas,trapBoulder\t>=\t1\n"
+        "Cond\therb\tseen\t1\tany\n"
+        "Cond\therb\tseen\t1\tBloodroot\n"
+        "Cond\troomseen\t1\tPortal\t>=\t2\n"
+        "Cond\troomseen\t1\tPortal\t>=\t1\tEastPortal\n"
+        "Cond\tbuilt\t1\tAlarm,DoorBarricade\t>=\t1\n"
+        "Cond\tbuilt\t1\tany\t>=\t1\n"
+        "Action\tsetflag\tdone\t1\n[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    LevelScript restored;
+    std::istringstream reload(saved.str().substr(saved.str().find('\n') + 1));
+    BOOST_REQUIRE(restored.importFromStream(reload));
+    std::ostringstream again;
+    restored.exportToStream(again);
+    BOOST_CHECK_EQUAL(saved.str(), again.str());
+
+    const std::vector<LevelScriptCondition>& conds = restored.getTriggers()[0].mConditions;
+    BOOST_REQUIRE_EQUAL(conds.size(), 10u);
+    BOOST_CHECK(conds[0].mType == LevelScriptConditionType::potionsBrewed);
+    BOOST_CHECK_EQUAL(conds[0].mSeatId, 1);
+    BOOST_CHECK(conds[0].mName2.empty());
+    BOOST_CHECK_EQUAL(conds[1].mName2, "HealingSmall");
+    BOOST_CHECK_EQUAL(conds[1].mNumber, 2);
+    BOOST_CHECK(conds[2].mType == LevelScriptConditionType::skillsResearched);
+    BOOST_CHECK_EQUAL(conds[2].mName, "trap");
+    BOOST_CHECK_EQUAL(conds[3].mName, "trapGas,trapBoulder");
+    BOOST_CHECK(conds[4].mType == LevelScriptConditionType::herbSeen);
+    BOOST_CHECK_EQUAL(conds[4].mName, "any");
+    BOOST_CHECK_EQUAL(conds[5].mName, "Bloodroot");
+    BOOST_CHECK(conds[6].mType == LevelScriptConditionType::roomSeen);
+    BOOST_CHECK_EQUAL(conds[6].mName, "Portal");
+    BOOST_CHECK(conds[6].mName2.empty());
+    BOOST_CHECK_EQUAL(conds[6].mNumber, 2);
+    BOOST_CHECK_EQUAL(conds[7].mName2, "EastPortal");
+    BOOST_CHECK(conds[8].mType == LevelScriptConditionType::trapsBuilt);
+    BOOST_CHECK_EQUAL(conds[8].mName, "Alarm,DoorBarricade");
+    BOOST_CHECK(saved.str().find("Cond\therb\tseen\t1\tBloodroot\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Cond\troomseen\t1\tPortal\t>=\t1\tEastPortal\n") != std::string::npos);
+
+    for(const std::string line : {"Cond brewed 1 >= ", "Cond brewed -1 >= 1", "Cond brewed 1 => 1",
+        "Cond brewed 1 >= 1 a b", "Cond researched 1 trap >= ", "Cond researched 1 >= 1",
+        "Cond herb found 1 any", "Cond herb seen 1", "Cond herb seen x any", "Cond roomseen 1 Portal >=",
+        "Cond roomseen 1 Portal >= 1 a b", "Cond roomseen -1 Portal >= 1"})
+    {
+        LevelScript invalid;
+        std::istringstream malformed("[Trigger]\nName bad\nMode once\n" + line + "\nAction setflag a 1\n"
+            "[/Trigger]\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!invalid.importFromStream(malformed), line);
+    }
+}
+
+//! \brief Checks that the brewed potions of a seat are counted (all and by recipe) only while a brewed condition
+//! watches the seat, and that the counts survive a save.
+BOOST_AUTO_TEST_CASE(brewed_potions_counted_when_watched)
+{
+    LevelScript script;
+    std::istringstream input("[Trigger]\nName\tpotion\nMode\tonce\nCond\tbrewed\t1\t>=\t1\n"
+        "Action\tsetflag\tbrewed\t1\n[/Trigger]\n[/Triggers]\n");
+    BOOST_REQUIRE(script.importFromStream(input));
+    script.recordSeatEvent(1, "brewed");
+    script.recordSeatEvent(1, "brewed:HealingSmall");
+    script.recordSeatEvent(2, "brewed");
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "brewed"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "brewed:HealingSmall"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat2", "brewed"), 0);
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    LevelScript restored;
+    std::istringstream saved(os.str().substr(11));
+    BOOST_REQUIRE(restored.importFromStream(saved));
+    BOOST_CHECK_EQUAL(restored.getEventCount("Seat1", "brewed"), 1);
+    BOOST_CHECK_EQUAL(restored.getEventCount("Seat1", "brewed:HealingSmall"), 1);
+}
+
+//! \brief Checks the kinds of the built and researched conditions: any, trap (no door, no workshop tools), door, room,
+//! spell and comma lists of names.
+BOOST_AUTO_TEST_CASE(trap_and_skill_kinds_of_conditions)
+{
+    BOOST_CHECK(levelScriptTrapMatches("any", "Cannon", false));
+    BOOST_CHECK(levelScriptTrapMatches("any", "DoorWooden", true));
+    BOOST_CHECK(levelScriptTrapMatches("trap", "Spike", false));
+    BOOST_CHECK(!levelScriptTrapMatches("trap", "DoorWooden", true));
+    BOOST_CHECK(levelScriptTrapMatches("door", "DoorBarricade", true));
+    BOOST_CHECK(!levelScriptTrapMatches("door", "Alarm", false));
+    BOOST_CHECK(levelScriptTrapMatches("Alarm,DoorBarricade", "Alarm", false));
+    BOOST_CHECK(levelScriptTrapMatches("Alarm,DoorBarricade", "DoorBarricade", true));
+    BOOST_CHECK(!levelScriptTrapMatches("Alarm,DoorBarricade", "DoorWooden", true));
+    BOOST_CHECK(!levelScriptTrapMatches("Alarm,DoorBarricade", "Alar", false));
+    BOOST_CHECK(levelScriptTrapMatches("Gas", "Gas", false));
+    BOOST_CHECK(levelScriptTrapMatches("Gas,door", "DoorSteel", true));
+
+    BOOST_CHECK(levelScriptSkillMatches("trap", "trapSpike"));
+    BOOST_CHECK(levelScriptSkillMatches("trap", "trapCannon"));
+    BOOST_CHECK(!levelScriptSkillMatches("trap", "trapDoorWooden"));
+    BOOST_CHECK(!levelScriptSkillMatches("trap", "trapFineTools"));
+    BOOST_CHECK(!levelScriptSkillMatches("trap", "trapMasterTools"));
+    BOOST_CHECK(!levelScriptSkillMatches("trap", "roomWorkshop"));
+    BOOST_CHECK(levelScriptSkillMatches("door", "trapDoorBarricade"));
+    BOOST_CHECK(levelScriptSkillMatches("room", "roomAlchemyLab"));
+    BOOST_CHECK(levelScriptSkillMatches("spell", "spellCreatureStrength"));
+    BOOST_CHECK(!levelScriptSkillMatches("spell", "keeperDominion"));
+    BOOST_CHECK(levelScriptSkillMatches("any", "keeperDominion"));
+    BOOST_CHECK(!levelScriptSkillMatches("any", "nullSkillType"));
+    BOOST_CHECK(levelScriptSkillMatches("trapGas,trapBoulder", "trapBoulder"));
+    BOOST_CHECK(!levelScriptSkillMatches("trapGas,trapBoulder", "trapSpike"));
+    BOOST_CHECK(levelScriptSkillMatches("door,spellPossess", "spellPossess"));
+}
+
+//! \brief Checks the hidden stone sent home: the BossRoom hook and the home destination of stonecreate and stonedrop
+//! survive a save, the stone goes to the centre of the boss room when the level marks one and to the heart otherwise,
+//! the delivery trigger with the bonus discovery is kept, and malformed lines are refused.
+BOOST_AUTO_TEST_CASE(stone_delivered_home_to_boss_room_or_heart)
+{
+    const std::string text =
+        "BossRoom\t1\t26\t2\t30\t6\n"
+        "Region\tStoneChamber\t48\t20\t52\t24\n"
+        "[Trigger]\nName\tstoneChamberEntered\nMode\tonce\nCond\tregion\t1\tStoneChamber\n"
+        "Action\tstonecreate\t50\t22\thidden-stone\t1\thome\n[/Trigger]\n"
+        "[Trigger]\nName\tdrop\nMode\tonce\nCond\tevent\tCarrier\tkilled\n"
+        "Action\tstonedrop\tCarrier\tother-stone\t1\thome\n[/Trigger]\n"
+        "[Trigger]\nName\tstoneHome\nMode\tonce\nCond\tdeliveredstone\thidden-stone\n"
+        "Action\tdiscover\tcampaign/BuriedGallery.level\n[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    BOOST_CHECK(saved.str().find("BossRoom\t1\t26\t2\t30\t6\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Action\tstonecreate\t50\t22\thidden-stone\t1\thome\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Action\tstonedrop\tCarrier\tother-stone\t1\thome\n") != std::string::npos);
+    LevelScript restored;
+    std::istringstream reload(saved.str().substr(saved.str().find('\n') + 1));
+    BOOST_REQUIRE(restored.importFromStream(reload));
+
+    const LevelScriptAction& create = restored.getTriggers()[0].mActions[0];
+    BOOST_CHECK(create.mType == LevelScriptActionType::stoneCreate);
+    BOOST_CHECK_EQUAL(create.mText, "hidden-stone");
+    BOOST_CHECK_EQUAL(create.mSeatId, 1);
+    BOOST_CHECK_EQUAL(create.mX2, LEVEL_SCRIPT_STONE_HOME);
+    BOOST_CHECK_EQUAL(create.mY2, LEVEL_SCRIPT_STONE_HOME);
+    const LevelScriptAction& drop = restored.getTriggers()[1].mActions[0];
+    BOOST_CHECK_EQUAL(drop.mParty, "other-stone");
+    BOOST_CHECK_EQUAL(drop.mX2, LEVEL_SCRIPT_STONE_HOME);
+    BOOST_CHECK(restored.getTriggers()[2].mConditions[0].mType == LevelScriptConditionType::deliveredStone);
+    BOOST_CHECK(restored.getTriggers()[2].mActions[0].mType == LevelScriptActionType::discoverLevel);
+
+    // The boss room comes first: its central tile, whatever the heart
+    BOOST_REQUIRE(restored.getBossRoom(1) != nullptr);
+    BOOST_CHECK(restored.getBossRoom(2) == nullptr);
+    int32_t x = 0;
+    int32_t y = 0;
+    BOOST_REQUIRE(restored.getStoneHomeTile(1, false, 0, 0, x, y));
+    BOOST_CHECK_EQUAL(x, 28);
+    BOOST_CHECK_EQUAL(y, 4);
+    BOOST_REQUIRE(restored.getStoneHomeTile(1, true, 10, 40, x, y));
+    BOOST_CHECK_EQUAL(x, 28);
+    BOOST_CHECK_EQUAL(y, 4);
+    // A seat without a boss room brings it to its heart; without both there is no destination
+    BOOST_REQUIRE(restored.getStoneHomeTile(2, true, 23, 40, x, y));
+    BOOST_CHECK_EQUAL(x, 23);
+    BOOST_CHECK_EQUAL(y, 40);
+    BOOST_CHECK(!restored.getStoneHomeTile(2, false, 23, 40, x, y));
+    // Corners in any order give the same centre; a later line moves the room
+    LevelScriptRegion moved("ignored", 34, 12, 30, 8);
+    restored.setBossRoom(1, moved);
+    BOOST_REQUIRE(restored.getStoneHomeTile(1, true, 23, 40, x, y));
+    BOOST_CHECK_EQUAL(x, 32);
+    BOOST_CHECK_EQUAL(y, 10);
+    restored.clear();
+    BOOST_CHECK(restored.getBossRoom(1) == nullptr);
+    BOOST_CHECK(restored.isEmpty());
+
+    LevelScript onlyBossRoom;
+    std::istringstream bossLine("BossRoom\t1\t26\t2\t30\t6\n[/Triggers]\n");
+    BOOST_REQUIRE(onlyBossRoom.importFromStream(bossLine));
+    BOOST_CHECK(!onlyBossRoom.isEmpty());
+
+    for(const std::string line : {"BossRoom 1 26 2 30", "BossRoom -1 26 2 30 6", "BossRoom 1 26 2 30 x",
+        "BossRoom 1 26 -2 30 6"})
+    {
+        LevelScript invalid;
+        std::istringstream malformed(line + "\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!invalid.importFromStream(malformed), line);
+    }
+    for(const std::string line : {"Action stonecreate 50 22 a 1 hom", "Action stonecreate 50 22 a 1 home 4",
+        "Action stonecreate 50 22 a 1 4 home", "Action stonecreate 50 22 a home", "Action stonedrop C a 1 hom",
+        "Action stonedrop C a 1 home 4", "Action stonedrop C a home"})
+    {
+        LevelScript invalid;
+        std::istringstream malformed("[Trigger]\nName bad\nMode once\nCond time 0\n" + line + "\n[/Trigger]\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!invalid.importFromStream(malformed), line);
+    }
+    // A BossRoom line inside a trigger is refused
+    LevelScript inside;
+    std::istringstream insideTrigger("[Trigger]\nName bad\nMode once\nBossRoom 1 26 2 30 6\nCond time 0\n"
+        "Action setflag a 1\n[/Trigger]\n[/Triggers]\n");
+    BOOST_CHECK(!inside.importFromStream(insideTrigger));
+}
+
+//! \brief Checks the guard order (stay at a post) of the neutral guards: the action with and without a post and the
+//! saved order of a creature.
+BOOST_AUTO_TEST_CASE(guard_order_round_trip)
+{
+    const std::string text =
+        "Order\tPortalGnome1\tguard\t0\t0\t20,30\n"
+        "[Trigger]\nName\tguards\nMode\tonce\nCond\ttime\t0\n"
+        "Action\torder\tguard\t-1\t-\tPortalGnome1\tPortalGnome2\n"
+        "Action\torder\tguard\t0\t20,30\tPortalGnome3\n[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    BOOST_REQUIRE(script.getOrder("PortalGnome1") != nullptr);
+    BOOST_CHECK_EQUAL(script.getOrder("PortalGnome1")->mJob, "guard");
+    BOOST_CHECK_EQUAL(script.getOrder("PortalGnome1")->mSeatId, 0);
+    BOOST_REQUIRE_EQUAL(script.getOrder("PortalGnome1")->mWaypoints.size(), 1u);
+    BOOST_CHECK(script.getOrder("PortalGnome1")->mWaypoints[0] == std::make_pair(20, 30));
+    const LevelScriptAction& anyPost = script.getTriggers()[0].mActions[0];
+    BOOST_CHECK(anyPost.mType == LevelScriptActionType::creatureOrder);
+    BOOST_CHECK_EQUAL(anyPost.mText, "guard");
+    BOOST_CHECK(anyPost.mWaypoints.empty());
+    BOOST_CHECK_EQUAL(anyPost.mCreatureNames.size(), 2u);
+    BOOST_CHECK_EQUAL(script.getTriggers()[0].mActions[1].mWaypoints.size(), 1u);
+
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    BOOST_CHECK(saved.str().find("Order\tPortalGnome1\tguard\t0\t0\t20,30\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Action\torder\tguard\t-1\t-\tPortalGnome1\tPortalGnome2\n") != std::string::npos);
+    LevelScript restored;
+    std::istringstream reload(saved.str().substr(saved.str().find('\n') + 1));
+    BOOST_REQUIRE(restored.importFromStream(reload));
+    BOOST_REQUIRE(restored.getOrder("PortalGnome1") != nullptr);
+    BOOST_CHECK_EQUAL(restored.getOrder("PortalGnome1")->mJob, "guard");
+
+    LevelScript invalid;
+    std::istringstream malformed("[Trigger]\nName bad\nMode once\nCond time 0\nAction order guarding -1 - G\n"
+        "[/Trigger]\n[/Triggers]\n");
+    BOOST_CHECK(!invalid.importFromStream(malformed));
+}

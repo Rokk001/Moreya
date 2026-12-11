@@ -23,6 +23,8 @@
 #include "entities/Tile.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
+#include "gamemap/LevelScriptRunner.h"
 
 #include <iostream>
 
@@ -38,7 +40,8 @@ MissileStone::MissileStone(GameMap* gameMap) :
 {
 }
 
-//! \brief Configures an actual mission object without assigning it to a non-worker creature.
+//! \brief Configures an actual mission object without assigning it to a non-worker creature. The destination
+//! LEVEL_SCRIPT_STONE_HOME in both coordinates sends it home (boss room or heart of the seat).
 void MissileStone::configureTransport(const std::string& identity, int32_t seatId, int32_t x, int32_t y)
 {
     mMissionIdentity = identity;
@@ -48,14 +51,23 @@ void MissileStone::configureTransport(const std::string& identity, int32_t seatI
     mDelivered = false;
 }
 
-//! \brief Resolves the configured destination for its own living worker, never a fighter.
+//! \brief Resolves the configured destination for its own living worker, never a fighter; a stone sent home goes to
+//! the boss room of the seat when the level marks one, else to its heart (LevelScriptRunner::getStoneHomeTile).
 Tile* MissileStone::getDeliveryTile(Creature& carrier) const
 {
     if(mMissionIdentity.empty() || mDelivered || !carrier.isAlive() ||
        !carrier.getDefinition()->isWorker() || carrier.getSeat() == nullptr ||
        carrier.getSeat()->getId() != mDeliverySeat)
         return nullptr;
+    if(isSentHome())
+        return LevelScriptRunner::getStoneHomeTile(*getGameMap(), mDeliverySeat);
     return getGameMap()->getTile(mDeliveryX, mDeliveryY);
+}
+
+//! \brief Both coordinates hold LEVEL_SCRIPT_STONE_HOME.
+bool MissileStone::isSentHome() const
+{
+    return (mDeliveryX == LEVEL_SCRIPT_STONE_HOME) && (mDeliveryY == LEVEL_SCRIPT_STONE_HOME);
 }
 
 //! \brief Uses the established bonus-object pickup priority only for an available worker transport.
@@ -101,7 +113,8 @@ void MissileStone::exportToStream(std::ostream& os) const
            << mDeliveryX << "\t" << mDeliveryY << "\t" << mDelivered << "\t";
 }
 
-//! \brief Accepts old stones and validates optional mission transport data without recreating a carrier.
+//! \brief Accepts old stones and validates optional mission transport data without recreating a carrier; a stone sent
+//! home keeps LEVEL_SCRIPT_STONE_HOME in both coordinates.
 bool MissileStone::importFromStream(std::istream& is)
 {
     if(!MissileObject::importFromStream(is))
@@ -115,8 +128,9 @@ bool MissileStone::importFromStream(std::istream& is)
     std::string marker;
     int32_t delivered;
     if(!(is >> marker >> mMissionIdentity >> mDeliverySeat >> mDeliveryX >> mDeliveryY >> delivered) ||
-       marker != "MissionTransport" || mDeliverySeat < -1 || mDeliveryX < 0 || mDeliveryY < 0 ||
-       (delivered != 0 && delivered != 1))
+       marker != "MissionTransport" || mDeliverySeat < -1 || (delivered != 0 && delivered != 1))
+        return false;
+    if(!isSentHome() && (mDeliveryX < 0 || mDeliveryY < 0))
         return false;
     mDelivered = delivered != 0;
     mCarried = false;

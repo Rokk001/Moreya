@@ -160,10 +160,11 @@ void writeWaypoints(std::ostream& os, const std::vector<std::pair<int32_t, int32
     }
 }
 
-//! \brief True if the text names a standing order.
+//! \brief True if the text names a standing order (guard: stay at a post, added for the guards of a campaign level).
 bool parseOrderJob(const std::string& job)
 {
-    return (job == "killplayer") || (job == "goto") || (job == "killcreatures") || (job == "wait") || (job == "stealgold");
+    return (job == "killplayer") || (job == "goto") || (job == "killcreatures") || (job == "wait") || (job == "stealgold") ||
+        (job == "guard");
 }
 
 //! \brief Parses the saved spelling of one explicit objective state.
@@ -171,6 +172,60 @@ bool parseObjectiveState(const std::string& text, LevelScriptObjectiveState& sta
 
 //! \brief Parses the conditions of the tutorial and of the campaign hints (defined after parseCondition).
 bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondition& cond);
+
+//! \brief Parses the conditions of the wing 2 goals and hints: brewed, researched, herb seen and roomseen (defined
+//! after parseTutorialCondition). Returns false for any other type or a malformed line.
+bool parseCampaignCondition(const std::vector<std::string>& t, LevelScriptCondition& cond);
+
+//! \brief Reads the destination of a worker-carried stone: the word home or two nonnegative tile coordinates.
+//! \param t The tokens of the line.
+//! \param first The index of the first destination token.
+//! \param action Receives mX2 and mY2 (both LEVEL_SCRIPT_STONE_HOME for home).
+//! \return The number of tokens read (1 or 2), 0 if the destination is malformed.
+uint32_t parseStoneDestination(const std::vector<std::string>& t, uint32_t first, LevelScriptAction& action)
+{
+    if((first < t.size()) && (t[first] == "home"))
+    {
+        action.mX2 = LEVEL_SCRIPT_STONE_HOME;
+        action.mY2 = LEVEL_SCRIPT_STONE_HOME;
+        return 1;
+    }
+    if((first + 1 < t.size()) && parseNonnegativeInt32(t[first], action.mX2) &&
+       parseNonnegativeInt32(t[first + 1], action.mY2))
+        return 2;
+    return 0;
+}
+
+//! \brief Writes the destination of a worker-carried stone as parseStoneDestination reads it.
+void writeStoneDestination(std::ostream& os, const LevelScriptAction& a)
+{
+    if((a.mX2 == LEVEL_SCRIPT_STONE_HOME) && (a.mY2 == LEVEL_SCRIPT_STONE_HOME))
+        os << "\thome";
+    else
+        os << "\t" << a.mX2 << "\t" << a.mY2;
+}
+
+//! \brief True if the comma list holds the word.
+bool commaListHolds(const std::string& list, const std::string& word)
+{
+    std::string::size_type start = 0;
+    while(start <= list.size())
+    {
+        std::string::size_type end = list.find(',', start);
+        if(end == std::string::npos)
+            end = list.size();
+        if(list.compare(start, end - start, word) == 0 && (end - start) == word.size())
+            return true;
+        start = end + 1;
+    }
+    return false;
+}
+
+//! \brief True if the text starts with the prefix.
+bool startsWith(const std::string& text, const std::string& prefix)
+{
+    return text.compare(0, prefix.size(), prefix) == 0;
+}
 
 //! \brief Parses the actions of the tutorial window (defined after parseAction).
 bool parseTutorialAction(const std::string& line, const std::vector<std::string>& t, LevelScriptAction& action);
@@ -665,7 +720,8 @@ bool parseCondition(const std::vector<std::string>& t, LevelScriptCondition& con
 }
 
 //! \brief Parses the conditions of the tutorial and of the campaign hints: camera, buildmenu, tutorialcontinue, ate,
-//! lootbag, trapfired and chest (seen, cracked). Returns false for any other type or a malformed line.
+//! lootbag, trapfired and chest (seen, cracked); the other types go to parseCampaignCondition. Returns false for an
+//! unknown type or a malformed line.
 bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondition& cond)
 {
     const std::string& type = t[1];
@@ -731,8 +787,51 @@ bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondit
         cond.mName = t[4];
         return parseNonnegativeInt32(t[3], cond.mSeatId);
     }
+    return parseCampaignCondition(t, cond);
+}
+
+//! \brief Parses brewed, researched, herb seen and roomseen, the conditions of the wing 2 goals and hints.
+bool parseCampaignCondition(const std::vector<std::string>& t, LevelScriptCondition& cond)
+{
+    const std::string& type = t[1];
+    if(type == "brewed")
+    {
+        cond.mType = LevelScriptConditionType::potionsBrewed;
+        if((t.size() != 5) && (t.size() != 6))
+            return false;
+        if(t.size() == 6)
+            cond.mName2 = t[5];
+        return parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[3], cond) && parseInt(t[4], cond.mNumber);
+    }
+    if(type == "researched")
+    {
+        cond.mType = LevelScriptConditionType::skillsResearched;
+        if(t.size() != 6)
+            return false;
+        cond.mName = t[3];
+        return parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[4], cond) && parseInt(t[5], cond.mNumber);
+    }
+    if(type == "herb")
+    {
+        cond.mType = LevelScriptConditionType::herbSeen;
+        if((t.size() != 5) || (t[2] != "seen"))
+            return false;
+        cond.mName = t[4];
+        return parseNonnegativeInt32(t[3], cond.mSeatId);
+    }
+    if(type == "roomseen")
+    {
+        cond.mType = LevelScriptConditionType::roomSeen;
+        if((t.size() != 6) && (t.size() != 7))
+            return false;
+        cond.mName = t[3];
+        if(t.size() == 7)
+            cond.mName2 = t[6];
+        return parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[4], cond) && parseInt(t[5], cond.mNumber);
+    }
     return false;
 }
+
 //! \brief Parses a stream spelling of an explicit objective state.
 bool parseObjectiveState(const std::string& text, LevelScriptObjectiveState& state)
 {
@@ -749,7 +848,8 @@ bool parseObjectiveState(const std::string& text, LevelScriptObjectiveState& sta
 
 //! \brief Parses actions including mission door locks and the campaign shard, retaining legacy objective text and
 //! ID/state variants, the raid registry actions raidmember and raidleader, and the raid actions raidopen and
-//! raidcountdown, and (through parseTutorialAction) the actions of the tutorial window.
+//! raidcountdown, the stone actions with a tile or home as destination, and (through parseTutorialAction) the actions
+//! of the tutorial window.
 bool parseAction(const std::string& line, const std::vector<std::string>& t, LevelScriptAction& action)
 {
     // t[0] is "Action"
@@ -959,24 +1059,25 @@ bool parseAction(const std::string& line, const std::vector<std::string>& t, Lev
     }
     if(type == "stonecreate")
     {
+        // The destination is a tile or the word home (the boss room or the heart of the seat)
         action.mType = LevelScriptActionType::stoneCreate;
-        if((t.size() != 4 && t.size() != 8) || !parseInt32(t[2], action.mX) || !parseInt32(t[3], action.mY))
+        if((t.size() != 4 && t.size() != 7 && t.size() != 8) || !parseInt32(t[2], action.mX) ||
+           !parseInt32(t[3], action.mY))
             return false;
         if(t.size() == 4)
             return true;
         action.mText = t[4];
-        return parseNonnegativeInt32(t[5], action.mSeatId) &&
-            parseNonnegativeInt32(t[6], action.mX2) && parseNonnegativeInt32(t[7], action.mY2);
+        return parseNonnegativeInt32(t[5], action.mSeatId) && (parseStoneDestination(t, 6, action) == t.size() - 6);
     }
     if(type == "stonedrop")
     {
         action.mType = LevelScriptActionType::stoneDrop;
-        if(t.size() != 4 && t.size() != 7)
+        if(t.size() != 4 && t.size() != 6 && t.size() != 7)
             return false;
         action.mText = t[2];
         action.mParty = t[3];
         return t.size() == 4 || (parseNonnegativeInt32(t[4], action.mSeatId) &&
-            parseNonnegativeInt32(t[5], action.mX2) && parseNonnegativeInt32(t[6], action.mY2));
+            (parseStoneDestination(t, 5, action) == t.size() - 5));
     }
     if(type == "stoneattach")
     {
@@ -1213,7 +1314,8 @@ bool parseTutorialAction(const std::string& line, const std::vector<std::string>
     return false;
 }
 //! \brief Writes gameplay and presentation condition syntax without changing legacy meanings, the raid condition and
-//! the conditions of the tutorial and the campaign hints (the chest conditions included).
+//! the conditions of the tutorial and the campaign hints and goals (the chest conditions, brewed, researched, herb seen,
+//! roomseen).
 void writeCondition(std::ostream& os, const LevelScriptCondition& c)
 {
     os << "Cond\t";
@@ -1456,6 +1558,24 @@ void writeCondition(std::ostream& os, const LevelScriptCondition& c)
             os << "chest\t" << (c.mType == LevelScriptConditionType::chestCracked ? "cracked" : "seen") << "\t"
                << c.mSeatId << "\t" << c.mName;
             break;
+        case LevelScriptConditionType::potionsBrewed:
+            os << "brewed\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
+            if(!c.mName2.empty())
+                os << "\t" << c.mName2;
+            break;
+        case LevelScriptConditionType::skillsResearched:
+            os << "researched\t" << c.mSeatId << "\t" << c.mName << "\t" << levelScriptCompareToken(c.mCompare) << "\t"
+               << c.mNumber;
+            break;
+        case LevelScriptConditionType::herbSeen:
+            os << "herb\tseen\t" << c.mSeatId << "\t" << c.mName;
+            break;
+        case LevelScriptConditionType::roomSeen:
+            os << "roomseen\t" << c.mSeatId << "\t" << c.mName << "\t" << levelScriptCompareToken(c.mCompare) << "\t"
+               << c.mNumber;
+            if(!c.mName2.empty())
+                os << "\t" << c.mName2;
+            break;
         case LevelScriptConditionType::creaturesLost:
             os << "lost\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
             break;
@@ -1494,7 +1614,8 @@ void writeTutorialOptions(std::ostream& os, const LevelScriptAction& a)
 }
 
 //! \brief Serializes mission door locks, the campaign shard, goal classification and actions with legacy objective
-//! compatibility, the raid registry actions, the raid actions raidopen and raidcountdown and the tutorial window actions.
+//! compatibility, the raid registry actions, the raid actions raidopen and raidcountdown, the stone actions with a tile
+//! or home as destination and the tutorial window actions.
 void writeAction(std::ostream& os, const LevelScriptAction& a)
 {
     os << "Action\t";
@@ -1595,12 +1716,18 @@ void writeAction(std::ostream& os, const LevelScriptAction& a)
         case LevelScriptActionType::stoneCreate:
             os << "stonecreate\t" << a.mX << "\t" << a.mY;
             if(!a.mText.empty())
-                os << "\t" << a.mText << "\t" << a.mSeatId << "\t" << a.mX2 << "\t" << a.mY2;
+            {
+                os << "\t" << a.mText << "\t" << a.mSeatId;
+                writeStoneDestination(os, a);
+            }
             break;
         case LevelScriptActionType::stoneDrop:
             os << "stonedrop\t" << a.mText << "\t" << a.mParty;
             if(a.mSeatId >= 0)
-                os << "\t" << a.mSeatId << "\t" << a.mX2 << "\t" << a.mY2;
+            {
+                os << "\t" << a.mSeatId;
+                writeStoneDestination(os, a);
+            }
             break;
         case LevelScriptActionType::stoneAttach:
             os << "stoneattach\t" << a.mText;
@@ -2173,6 +2300,20 @@ bool LevelScript::importFromStream(std::istream& is)
             region.mName = t[1];
             setRegion(region);
         }
+        else if(key == "BossRoom")
+        {
+            // The boss room of a seat (the hook a stone sent home and the boss of the level use)
+            int32_t seatId = 0;
+            LevelScriptRegion area;
+            if(inTrigger || (t.size() != 6) || !parseNonnegativeInt32(t[1], seatId) ||
+               !parseNonnegativeInt32(t[2], area.mX1) || !parseNonnegativeInt32(t[3], area.mY1) ||
+               !parseNonnegativeInt32(t[4], area.mX2) || !parseNonnegativeInt32(t[5], area.mY2))
+            {
+                return false;
+            }
+
+            setBossRoom(seatId, area);
+        }
         else if(!inTrigger)
         {
             return false;
@@ -2323,6 +2464,12 @@ void LevelScript::exportToStream(std::ostream& os) const
            << "\t" << region.mX2 << "\t" << region.mY2 << "\n";
     }
 
+    for(const std::pair<const int32_t, LevelScriptRegion>& bossRoom : mBossRooms)
+    {
+        os << "BossRoom\t" << bossRoom.first << "\t" << bossRoom.second.mX1 << "\t" << bossRoom.second.mY1
+           << "\t" << bossRoom.second.mX2 << "\t" << bossRoom.second.mY2 << "\n";
+    }
+
     for(const std::pair<const int32_t, std::set<std::string> >& seat : mBagsFound)
     {
         for(const std::string& bagName : seat.second)
@@ -2391,6 +2538,7 @@ void LevelScript::clear()
     mWatched.clear();
     mWatchedValid = false;
     mRegions.clear();
+    mBossRooms.clear();
     mTimeLimitSeconds = TIME_LIMIT_NOT_SET;
     mCountdownSeconds = COUNTDOWN_NOT_SET;
     mWaveCountdownSeconds = COUNTDOWN_NOT_SET;
@@ -2529,6 +2677,69 @@ void LevelScript::setRegions(const std::vector<LevelScriptRegion>& regions)
     mRegions = regions;
 }
 
+//! \brief Keeps the rectangle as the boss room of the seat; the name of the region is not used.
+void LevelScript::setBossRoom(int32_t seatId, const LevelScriptRegion& area)
+{
+    LevelScriptRegion room(std::string(), area.mX1, area.mY1, area.mX2, area.mY2);
+    mBossRooms[seatId] = room;
+}
+
+//! \brief Looks the boss room of the seat up.
+const LevelScriptRegion* LevelScript::getBossRoom(int32_t seatId) const
+{
+    std::map<int32_t, LevelScriptRegion>::const_iterator it = mBossRooms.find(seatId);
+    if(it == mBossRooms.end())
+        return nullptr;
+    return &it->second;
+}
+
+//! \brief The boss room comes first (a level with a boss in place of the heart), then the heart.
+bool LevelScript::getStoneHomeTile(int32_t seatId, bool hasHeart, int32_t heartX, int32_t heartY, int32_t& x,
+    int32_t& y) const
+{
+    const LevelScriptRegion* bossRoom = getBossRoom(seatId);
+    if(bossRoom != nullptr)
+    {
+        x = (std::min(bossRoom->mX1, bossRoom->mX2) + std::max(bossRoom->mX1, bossRoom->mX2)) / 2;
+        y = (std::min(bossRoom->mY1, bossRoom->mY2) + std::max(bossRoom->mY1, bossRoom->mY2)) / 2;
+        return true;
+    }
+    if(!hasHeart)
+        return false;
+    x = heartX;
+    y = heartY;
+    return true;
+}
+
+//! \brief Matches the trap name or its kind (trap or door) against every word of the comma list.
+bool levelScriptTrapMatches(const std::string& kinds, const std::string& trapName, bool isDoor)
+{
+    if(kinds == "any")
+        return true;
+    if(commaListHolds(kinds, trapName))
+        return true;
+    return isDoor ? commaListHolds(kinds, "door") : commaListHolds(kinds, "trap");
+}
+
+//! \brief Sorts the skill by the prefix of its name: trapDoor doors, trap traps (without the tools of the workshop),
+//! room rooms and spell spells, then matches the name or the kind against every word of the comma list.
+bool levelScriptSkillMatches(const std::string& kinds, const std::string& skillName)
+{
+    if(skillName.empty() || (skillName == "nullSkillType"))
+        return false;
+    if((kinds == "any") || commaListHolds(kinds, skillName))
+        return true;
+    if(startsWith(skillName, "trapDoor"))
+        return commaListHolds(kinds, "door");
+    if(startsWith(skillName, "trap"))
+        return (skillName != "trapFineTools") && (skillName != "trapMasterTools") && commaListHolds(kinds, "trap");
+    if(startsWith(skillName, "room"))
+        return commaListHolds(kinds, "room");
+    if(startsWith(skillName, "spell"))
+        return commaListHolds(kinds, "spell");
+    return false;
+}
+
 int64_t LevelScript::getFlag(const std::string& name) const
 {
     std::map<std::string, int64_t>::const_iterator it = mFlags.find(name);
@@ -2631,8 +2842,8 @@ bool levelScriptParseCompare(const std::string& token, LevelScriptCompare& op)
 }
 
 //! \brief Counts an event for every watched tag it belongs to; creature events, crossings, regional attacks,
-//! projectile kills and the seat events of the tutorial conditions (camera, menu, continued, ate, trapfired) all
-//! register their tag (creature name or "Seat<n>") as watched so they are really recorded.
+//! projectile kills and the seat events of the tutorial and campaign conditions (camera, menu, continued, ate,
+//! trapfired, brewed) all register their tag (creature name or "Seat<n>") as watched so they are really recorded.
 void LevelScript::recordEvent(const std::string& creatureName, const std::string& eventName)
 {
     if(!mWatchedValid)
@@ -2651,7 +2862,8 @@ void LevelScript::recordEvent(const std::string& creatureName, const std::string
                         cond.mType == LevelScriptConditionType::menuOpened ||
                         cond.mType == LevelScriptConditionType::tutorialContinued ||
                         cond.mType == LevelScriptConditionType::creaturesAte ||
-                        cond.mType == LevelScriptConditionType::trapFired)
+                        cond.mType == LevelScriptConditionType::trapFired ||
+                        cond.mType == LevelScriptConditionType::potionsBrewed)
                     mWatched.insert(seatTag(cond.mSeatId));
             }
         }
