@@ -22,6 +22,7 @@
 #include "entities/CreatureDefinition.h"
 #include "entities/Tile.h"
 #include "entities/TreasuryObject.h"
+#include "game/BossRules.h"
 #include "game/Seat.h"
 #include "game/SkillType.h"
 #include "gamemap/GameMap.h"
@@ -230,7 +231,9 @@ void GiftBoxBonus::applyBonus(GameMap* gameMap, Seat* seat, GiftBoxType type, ui
                 if(!creature->isAlive())
                     continue;
 
-                creature->setLevel(creature->getLevel() + amount);
+                // A boss keeps the level of the level file (BossRules::levelAfterRaise)
+                creature->setLevel(BossRules::levelAfterRaise(creature->getDefinition()->isBoss(), creature->getLevel(),
+                    amount, MAX_LEVEL));
             }
             break;
         }

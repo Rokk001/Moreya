@@ -136,6 +136,19 @@ namespace BossRules
     //! \param treeSkill True if the skill was made from the skill tree.
     //! \param manaCost The mana the skill costs the creature now.
     bool silencedMayUse(const std::string& skillName, bool treeSkill, double manaCost);
+
+    //! \brief True if a creature gains experience: a boss keeps the level the level file gives it (owner decision
+    //! 2026-12-12: the boss of wing 2 stays at level 10), every other creature gains experience.
+    //! \param boss True for a boss (Boss 1 in creatures.cfg).
+    bool gainsExperience(bool boss);
+
+    //! \brief The level after a raise by some levels (a level-up gift, a soul crystal): a boss keeps its level, every
+    //! other creature rises by the levels, at most to the highest level.
+    //! \param boss True for a boss (Boss 1 in creatures.cfg).
+    //! \param level The level now.
+    //! \param raise The levels to add.
+    //! \param maxLevel The highest level.
+    uint32_t levelAfterRaise(bool boss, uint32_t level, uint32_t raise, uint32_t maxLevel);
 }
 
 #endif // BOSSRULES_H

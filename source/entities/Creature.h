@@ -676,7 +676,8 @@ public:
     bool isItemEquippable(const ItemInstance& item) const;
     //! \brief Tests whether saving a full XP step is worth the supplied crystal price.
     bool wantsSoulCrystal(double price) const;
-    //! \brief Consumes a crystal below the level cap and grants exactly one level.
+    //! \brief Consumes a crystal below the level cap and grants exactly one level; a boss keeps its level and leaves
+    //! the crystal.
     bool breakSoulCrystal(std::unique_ptr<ItemInstance>& item);
     //! \brief Rates rolled bonuses with configured weights and identifies worthwhile crystals.
     double rateItem(const ItemInstance& item) const;
@@ -1156,7 +1157,8 @@ public:
     double takeDamage(GameEntity* attacker, double absoluteDamage, double physicalDamage, double magicalDamage, double elementDamage,
         Tile *tileTakingDamage, bool ko) override;
 
-    //! \brief Conform: AttackableObject - Adds experience to this creature.
+    //! \brief Conform: AttackableObject - Adds experience to this creature; a boss gains none (it keeps the level of
+    //! the level file).
     void receiveExp(double experience);
 
     //! \brief Gets the number of cooldown turns that really applies after the given skill was used.

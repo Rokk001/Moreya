@@ -143,4 +143,19 @@ bool silencedMayUse(const std::string& skillName, bool treeSkill, double manaCos
 
     return (skillName == "Melee") || (skillName == "MissileLaunch");
 }
+
+//! \brief Only a creature that is no boss gains experience.
+bool gainsExperience(bool boss)
+{
+    return !boss;
+}
+
+//! \brief A boss keeps its level; the others rise up to the highest level.
+uint32_t levelAfterRaise(bool boss, uint32_t level, uint32_t raise, uint32_t maxLevel)
+{
+    if(boss || (level >= maxLevel))
+        return level;
+
+    return level + std::min(raise, maxLevel - level);
+}
 }

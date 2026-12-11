@@ -119,6 +119,16 @@ assert "getSeat()->takeMana(cost)" in pay_mana[:800], "the keeper pays the abili
 assert creature.count("isSilenced()") >= 3, "the monologue silences support skills, fight skills and possession"
 assert "handleBossIdle()" in creature
 
+# She stays at level 10 (owner decision 2026-12-12): no experience, no level from a gift or a soul crystal
+receive = creature[creature.index("void Creature::receiveExp(double experience)"):]
+assert "BossRules::gainsExperience(mDefinition->isBoss())" in receive[:600], "no experience"
+level_up = creature[creature.index("void Creature::checkLevelUp()"):]
+assert "BossRules::gainsExperience(mDefinition->isBoss())" in level_up[:300], "no level from experience"
+assert "BossRules::levelAfterRaise(mDefinition->isBoss(), getLevel(), 1, MAX_LEVEL)" in read(
+    "source/entities/CreatureEquipmentAI.cpp"), "no level from a soul crystal"
+assert "BossRules::levelAfterRaise(creature->getDefinition()->isBoss()" in read(
+    "source/giftboxes/GiftBoxBonus.cpp"), "no level from a level-up gift"
+
 skills = read("source/creatureskill/CreatureSkillBoss.cpp")
 for name in ("BossGlare", "BossFireCone", "BossMonologue"):
     assert f'"{name}"' in skills, name

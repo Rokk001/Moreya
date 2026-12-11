@@ -407,10 +407,12 @@ bool Creature::wantsSoulCrystal(double price) const
     return wage > 0.0 && mDefinition->getXPNeededWhenLevel(getLevel()) / config.getSoulCrystalNormalXpPerSecond() >= price / wage;
 }
 
-//! \brief Grants the normal level transition and destroys the consumed crystal.
+//! \brief Grants the normal level transition and destroys the consumed crystal; a boss keeps its level and the crystal.
 bool Creature::breakSoulCrystal(std::unique_ptr<ItemInstance>& item)
 {
     if(item.get() == nullptr || !item->mSoulCrystal || getLevel() >= MAX_LEVEL) return false;
+    // A boss keeps its level, so it does not use up the crystal
+    if(BossRules::levelAfterRaise(mDefinition->isBoss(), getLevel(), 1, MAX_LEVEL) == getLevel()) return false;
     setLevel(getLevel() + 1);
     item.reset();
     itemsChanged();

@@ -7492,9 +7492,15 @@ double Creature::getElementDefense() const
 }
 
 //! \brief Raises the level as long as the experience reaches the next level; every new level plays the level-up sound of
-//! the class.
+//! the class. A boss never rises: it keeps the level of the level file.
 void Creature::checkLevelUp()
 {
+    if(!BossRules::gainsExperience(mDefinition->isBoss()))
+    {
+        mExp = 0.0;
+        return;
+    }
+
     while(getLevel() < MAX_LEVEL)
     {
         const double newXP = mDefinition->getXPNeededWhenLevel(getLevel());
@@ -9705,6 +9711,10 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
 void Creature::receiveExp(double experience)
 {
     if (!std::isfinite(experience) || experience < 0 || mLevel >= MAX_LEVEL)
+        return;
+
+    // A boss keeps the level of the level file and gains no experience
+    if(!BossRules::gainsExperience(mDefinition->isBoss()))
         return;
 
     mExp += experience * (1.0 + getItemEffect("Trainer") / 100.0);

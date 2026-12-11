@@ -50,7 +50,7 @@ def run_probe(code):
         source.write_text(code, encoding="utf-8")
         subprocess.run(["cl", "/nologo", "/EHsc", "/MD", "/std:c++17", "/I" + str(ROOT / "source"),
             "/I" + str(prefix / "include"), "/I" + str(prefix / "include/OGRE"), str(source),
-            str(ROOT / "source/network/ODPacket.cpp"), "/Fe:" + str(binary), "/link",
+            str(ROOT / "source/network/ODPacket.cpp"), str(ROOT / "source/game/BossRules.cpp"), "/Fe:" + str(binary), "/link",
             "/LIBPATH:" + str(prefix / "lib"), "sfml-network.lib", "sfml-system.lib", "OgreMain.lib"],
             cwd=work, stdin=subprocess.DEVNULL, check=True, timeout=180)
         subprocess.run([str(binary)], cwd=work, stdin=subprocess.DEVNULL, check=True, timeout=180)
@@ -58,6 +58,7 @@ def run_probe(code):
 
 PRELUDE = r'''
 #include "network/ODPacket.h"
+#include "game/BossRules.h"
 #include "entities/ItemInstance.h"
 #include "entities/PotionDefinition.h"
 #include "entities/Weapon.h"
@@ -134,7 +135,9 @@ double dropSetting(const std::string& key){return ConfigManager::getSingleton().
 //! \brief Reads merchant inputs from the actual room configuration.
 double setting(const std::string& key){return ConfigManager::getSingleton().getRoomConfigDouble(key);}
 //! \brief Supplies a wage class and the actual shared experience table.
-struct CreatureDefinition {int32_t mFeeBase=0,mFeePerLevel=0;std::vector<double> mXPTable;
+struct CreatureDefinition {int32_t mFeeBase=0,mFeePerLevel=0;std::vector<double> mXPTable;bool mBoss=false;
+ //! \brief True for a boss, which keeps its level.
+ bool isBoss()const{return mBoss;}
  //! \brief Returns the controlled payday wage for the specified wage class.
  int32_t getFee(unsigned int level)const;
  //! \brief Returns the actual configured XP step used by the production worth-it rule.
@@ -389,6 +392,7 @@ int main(){try{
  check(crystal->mSoulCrystal&&!crystal->mDefinitionId.empty()&&crystal->mPotionId.empty()&&crystal->mBonuses.empty()&&crystal->mEffects.empty(),"factory gives a valid bonus-free holder identity");
  near(crystal->getPrice(),800,"actual central price");
  check(!creature.breakSoulCrystal(crystal)&&crystal.get()!=nullptr,"level30 preserves crystal ownership");
+ definition.mBoss=true;creature.mLevel=10;check(!creature.breakSoulCrystal(crystal)&&crystal!=nullptr&&creature.mLevel==10,"a boss keeps its level and the crystal");definition.mBoss=false;
  creature.mLevel=11;creature.mExp=999;check(creature.breakSoulCrystal(crystal)&&!crystal&&creature.mLevel==12&&creature.mExp==0,"actual break advances exactly one level and resets XP");
  check(creature.changes==1&&!creature.breakSoulCrystal(crystal),"null item cannot trigger duplicate consumption");
  crystal.reset(new ItemInstance);check(!creature.breakSoulCrystal(crystal)&&crystal!=nullptr,"ordinary item is not consumed");

@@ -179,3 +179,18 @@ BOOST_AUTO_TEST_CASE(silenced_creature_keeps_only_plain_attacks)
     BOOST_CHECK(!BossRules::silencedMayUse("Weak", false, 0.0));
     BOOST_CHECK(!BossRules::silencedMayUse("Explosion", false, 0.0));
 }
+
+//! \brief Checks that the boss stays at level 10: a boss gains no experience and keeps its level when a level-up gift
+//! or a soul crystal would raise it, while every other creature gains experience and rises up to level 30.
+BOOST_AUTO_TEST_CASE(boss_stays_at_level_ten)
+{
+    const uint32_t maxLevel = 30;
+    BOOST_CHECK(!BossRules::gainsExperience(true));
+    BOOST_CHECK(BossRules::gainsExperience(false));
+
+    BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(true, 10, 1, maxLevel), 10u);
+    BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(true, 10, 5, maxLevel), 10u);
+    BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(false, 10, 1, maxLevel), 11u);
+    BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(false, 28, 5, maxLevel), 30u);
+    BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(false, 30, 1, maxLevel), 30u);
+}
