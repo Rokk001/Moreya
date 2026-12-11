@@ -11,14 +11,16 @@ once):
 2. Every map has the size of its sketch and every marked tile of the sketch: rock and impenetrable rock, earth, open
    floor and gold tiles; the dungeon heart (5x5 heart room of the keeper around the centre of the sketched heart, with
    the fixed number of sketch tiles that its ring covers) or, in level 3, the 5x5 boss room as claimed floor of the
-   keeper with its BossRoom line and no heart; one neutral portal room per sketched portal, the start portal first at
+   keeper with its BossRoom line and the 5x5 heart room of the keeper on exactly its tiles (boss room variant A: the
+   game hides that heart behind the boss); one neutral portal room per sketched portal, the start portal first at
    the fixed distance from the sketched heart or boss room; the raid gate room of the raid seat; the chests (item gift
    boxes with one random Common item, owned by the keeper; the hidden chest with no open floor beside it), the herb
    bundles (herb and count per sketch letter), the neutral Gnomes (level and the guard order of the portal guards),
    the old traps and doors of seat 0 by kind (locked old door, boulder, spike and gas trap), the Heartstone shard and
    the hidden stone (created on their tiles and brought home: to the heart, in level 3 to the boss room) and the fixed
    regions.
-3. The keeper starts with 0 gold, 0 mana and exactly 4 Zivs and no other creature of his own; the entries done from
+3. The keeper starts with 0 gold, 0 mana and exactly 4 Zivs and, in level 3, the boss (class, level and tile of the
+   fixed values, standing in the boss room) and no other creature of his own; the entries done from
    the start and the researchable ones are the fixed lists, every other skill of source/game/SkillType.h is forbidden
    (the research Portal, which the game gives with the first claimed portal, is no decision of the level); no entry
    is withheld; the [Info] block names the research level cap 2 and no creature limit (the portal rule).
@@ -261,6 +263,9 @@ def check_tiles(name, level, text):
     expected_rooms = [(ROOM_PORTAL, NEUTRAL, portal) for portal in portals]
     if home:
         expected_rooms.append((ROOM_HEART, KEEPER, sorted(home)))
+    if boss:
+        # Boss room variant A: the heart room of the keeper covers exactly the boss room, the game hides it
+        expected_rooms.append((ROOM_HEART, KEEPER, sorted(boss)))
     if gate:
         expected_rooms.append((ROOM_GATE, RAID_SEAT, sorted(gate)))
     check(sorted(rooms) == sorted(expected_rooms), "%s: rooms %s differ from heart, portals and gate of the sketch"
@@ -302,14 +307,21 @@ def check_entities(name, level, text, sketch, tiles):
           "%s: herbs %s, expected %s" % (name, dict(totals), level["herb_totals"]))
     creatures = lines_of(block(text, "Creatures"))
     keeper = [c for c in creatures if c[0] == str(KEEPER)]
-    check(len(keeper) == 4 and all(c[6] in ("DefaultWorker", "Ziv") for c in keeper),
-          "%s: the keeper starts with exactly 4 Zivs, found %s" % (name, [c[6] for c in keeper]))
+    workers = [c for c in keeper if c[6] in ("DefaultWorker", "Ziv")]
+    check(len(workers) == 4, "%s: the keeper starts with exactly 4 Zivs, found %s" % (name, [c[6] for c in keeper]))
+    # The bosses of the keeper: class, level and tile of the fixed values, each one standing in the boss room
+    bosses = sorted([c[6], int(c[7]), int(c[3]), int(c[4])] for c in keeper if c not in workers)
+    check(bosses == sorted(level["bosses"]), "%s: the bosses of the keeper %s, expected %s"
+          % (name, bosses, level["bosses"]))
+    boss_room = set(marked(sketch, "M"))
+    check(all((b[2], b[3]) in boss_room for b in bosses), "%s: every boss stands in the boss room" % name)
     gnomes = [c for c in creatures if c[0] == str(NEUTRAL) and c[6] == "Gnome"]
     neutral = sorted((int(c[3]), int(c[4])) for c in gnomes)
     check(neutral == marked(sketch, "N"), "%s: Gnomes on %s, expected %s" % (name, neutral, marked(sketch, "N")))
     check(all(c[7] == str(level["gnome_level"]) for c in gnomes),
           "%s: Gnomes of level %d" % (name, level["gnome_level"]))
-    check(len(creatures) == 4 + len(gnomes), "%s: no creature besides the Zivs and the Gnomes" % name)
+    check(len(creatures) == 4 + len(level["bosses"]) + len(gnomes),
+          "%s: no creature besides the Zivs, the bosses and the Gnomes" % name)
     trigs = triggers(text)
     guarded = sorted(n for a in all_actions(trigs, "order") if a[1:4] == ["guard", "-1", "-"] for n in a[4:])
     portal_tiles = set(marked(sketch, "P"))

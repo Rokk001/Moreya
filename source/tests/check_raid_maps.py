@@ -71,7 +71,9 @@ SHARD_LEVELS = ("DrownedLarder", "PlasteredPoets")
 KEEPER_BEFORE = {
     "MoldPit": (4, 0), "DrownedLarder": (4, 0), "RatWarren": (4, 0),
     # Wing 2 (start conditions of the wing 2 design): the 4 Zivs, no spawn
-    "FoolsGoldShaft": (4, 0), "PlasteredPoets": (4, 0), "CircusFlatBroke": (4, 0),
+    "FoolsGoldShaft": (4, 0), "PlasteredPoets": (4, 0),
+    # Wing 2 level 3: the 4 Zivs and the boss, the mother-in-law, in the boss room (counted on feature/wing2-boss)
+    "CircusFlatBroke": (5, 0),
 }
 
 # RA9: the main goals of each story level (the kept main goals of the table "Per-map goals after the rebuild" plus
@@ -109,13 +111,14 @@ BUILT_TREASURY_MAPS = {
     "MoldPit": (),
     "DrownedLarder": (),
     "RatWarren": (),
-    # Wing 2 starts with the heart only (level 3 with the boss room and no heart), no tile left over
+    # Wing 2 starts with the heart only (level 3 with the heart hidden in the boss room), no tile left over
     "FoolsGoldShaft": (),
     "PlasteredPoets": (),
     "CircusFlatBroke": (),
 }
-# Story maps whose keeper has a boss room in place of the dungeon heart (BossRoom line; wing 2 level 3): the keeper owns
-# no room at all at the start
+# Story maps whose keeper has a boss room in place of the dungeon heart (BossRoom line; wing 2 level 3). Boss room
+# variant A: the keeper owns the dungeon heart in the boss room, which the game hides behind the boss, and no other
+# room at the start (as every other story map)
 BOSS_ROOM_MAPS = ("CircusFlatBroke",)
 
 PORTAL_WAVE_ROOM = 10
@@ -330,8 +333,17 @@ def check_built_treasury(name, text, human, tiles):
     floor, the keeper can build a treasury from the start, and the raid plunders the treasuries of the keeper by room
     type, so it plunders the treasuries he built (MAP2)."""
     keeper_rooms = [(kind, room) for kind, room, seat, _ in rooms(text) if seat == human]
-    check(keeper_rooms == ([] if name in BOSS_ROOM_MAPS else [(DUNGEON_TEMPLE_ROOM, "DungeonTemple1")]),
+    check(keeper_rooms == [(DUNGEON_TEMPLE_ROOM, "DungeonTemple1")],
           name + ": the keeper must own no room besides the dungeon heart at the start, found %s" % keeper_rooms)
+    if name in BOSS_ROOM_MAPS:
+        # Variant A: every tile of the heart lies in the boss room of the keeper (its BossRoom line)
+        line = re.search(r"^BossRoom\s+%d\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % human, text, re.M)
+        heart = [room_tiles for kind, _, seat, room_tiles in rooms(text) if kind == DUNGEON_TEMPLE_ROOM and seat == human]
+        inside = False
+        if line is not None and heart:
+            x1, y1, x2, y2 = (int(value) for value in line.groups())
+            inside = all(min(x1, x2) <= x <= max(x1, x2) and min(y1, y2) <= y <= max(y1, y2) for x, y in heart[0])
+        check(inside, name + ": the dungeon heart of the keeper lies in its boss room (BossRoom line)")
     listed = {}
     for fields in rows(section(text, "Tiles")):
         if len(fields) >= 4 and fields[0].isdigit() and fields[1].isdigit():
