@@ -18,6 +18,7 @@
 #include "game/SkillType.h"
 #include "gamemap/RoomObjectNavigation.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "network/CosmeticEvent.h"
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
@@ -301,7 +302,8 @@ void RoomAlchemyLab::removeCreatureUsingRoom(Creature* creature)
     Room::removeCreatureUsingRoom(creature);
 }
 
-//! \brief Consumes herbs when work actually starts and advances only an attending brewer.
+//! \brief Consumes herbs when work actually starts and advances only an attending brewer; a finished potion is counted
+//! for the level script (condition brewed).
 bool RoomAlchemyLab::useRoom(Creature& creature, bool forced)
 {
     std::map<Creature*, Tile*>::iterator found = mBrewers.find(&creature);
@@ -363,6 +365,9 @@ bool RoomAlchemyLab::useRoom(Creature& creature, bool forced)
     bag->createMesh();
     bag->setPosition(Ogre::Vector3(tile->getX(), tile->getY(), 0.0f));
     fireRoomSound(*tile, "AlchemyLab/Hiss");
+    // The level script counts the potions the seat brewed, all and by recipe (condition brewed)
+    getGameMap()->getLevelScript().recordSeatEvent(getSeat()->getId(), "brewed");
+    getGameMap()->getLevelScript().recordSeatEvent(getSeat()->getId(), "brewed:" + data.mPotion);
     data.mPotion.clear();
     data.mDone = 0.0;
     data.mReserved = false;

@@ -34,6 +34,7 @@
 #include "modes/InputManager.h"
 #include "network/ODClient.h"
 #include "traps/TrapManager.h"
+#include "traps/TrapTargetRules.h"
 #include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/Random.h"
@@ -643,14 +644,17 @@ void TrapDoor::notifyDoorSlapped(DoorEntity* doorEntity, Tile* tile)
     mIsLockedState = mIsLocked;
 }
 
+//! \brief A mission-locked door and a locked old door of no keeper (it has to be broken) cannot be claimed.
 bool TrapDoor::isClaimable(Seat* seat) const
 {
-    return !mKeyLocked && Trap::isClaimable(seat);
+    return !mKeyLocked && !TrapTargetRules::isOldDoorBarrier(getSeat()->isRogueSeat(), mIsLocked) &&
+        Trap::isClaimable(seat);
 }
 
+//! \brief Claims the door tile unless the door cannot be claimed now (mission lock, locked old door of no keeper).
 void TrapDoor::claimForSeat(Seat* seat, Tile* tile, double danceRate)
 {
-    if(!mKeyLocked)
+    if(!mKeyLocked && !TrapTargetRules::isOldDoorBarrier(getSeat()->isRogueSeat(), mIsLocked))
         Trap::claimForSeat(seat, tile, danceRate);
 }
 
@@ -734,6 +738,8 @@ bool TrapDoor::permitsVision(Tile* tile)
     return !mIsLockedState;
 }
 
+//! \brief Blocks every creature while mission-locked and every creature of another seat at a locked old door of no keeper;
+//! otherwise keeps the ordinary door rules.
 double TrapDoor::getCreatureSpeed(const Creature* creature, Tile* tile) const
 {
     if(mKeyLocked)
@@ -756,12 +762,12 @@ double TrapDoor::getCreatureSpeed(const Creature* creature, Tile* tile) const
 
     // Enemy units can go through doors. We need that otherwise, they won't be able to
     // get to the door. But in any case, if they are not fighting, we let them go. If
-    // they are fighting, we don't
-    if(getSeat()->isAlliedSeat(creature->getSeat()))
-        return 0.0;
-
-    if(creature->isActionInList(CreatureActionType::fight) ||
-       creature->isActionInList(CreatureActionType::flee))
+    // they are fighting, we don't. An old locked door of no keeper holds back every creature like a barricade,
+    // workers too: the keepers' creatures have to break it (TrapTargetRules::mayPassLockedDoor)
+    const bool fightingOrFleeing = creature->isActionInList(CreatureActionType::fight) ||
+        creature->isActionInList(CreatureActionType::flee);
+    if(!TrapTargetRules::mayPassLockedDoor(getSeat()->isRogueSeat(), getSeat()->isAlliedSeat(creature->getSeat()),
+        fightingOrFleeing))
     {
         return 0.0;
     }

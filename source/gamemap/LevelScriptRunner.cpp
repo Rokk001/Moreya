@@ -20,6 +20,7 @@
 #include "entities/Creature.h"
 #include "game/ItemDrops.h"
 #include "entities/GameEntityType.h"
+#include "entities/HerbBundleEntity.h"
 #include "entities/MissileBoulder.h"
 #include "entities/MissileStone.h"
 #include "entities/MissileObject.h"
@@ -229,8 +230,89 @@ bool isItemBagSeen(GameMap& gameMap, const LevelScriptCondition& cond)
     }
     return false;
 }
+
+//! \brief True if a herb bundle (of the herb of the condition, any herb for "any") lies on open ground that the seat
+//! sees now (condition herb seen).
+bool isHerbBundleSeen(GameMap& gameMap, const LevelScriptCondition& cond)
+{
+    Seat* seat = gameMap.getSeatById(cond.mSeatId);
+    if(seat == nullptr)
+        return false;
+
+    for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
+    {
+        if((entity->getObjectType() != GameEntityType::herbBundleEntity) || !entity->getIsOnMap())
+            continue;
+        if((cond.mName != "any") && (static_cast<HerbBundleEntity*>(entity)->getHerb() != cond.mName))
+            continue;
+        Tile* tile = entity->getPositionTile();
+        if((tile != nullptr) && !tile->isFullTile() && seat->hasVisionOnTile(tile))
+            return true;
+    }
+    return false;
+}
+
+//! \brief Counts the rooms of the type of the condition, of any owner, that have a tile the seat sees now; with a
+//! region only the rooms that have a tile in it (condition roomseen).
+int64_t countRoomsSeen(GameMap& gameMap, const LevelScript& script, const LevelScriptCondition& cond)
+{
+    Seat* seat = gameMap.getSeatById(cond.mSeatId);
+    if(seat == nullptr)
+        return 0;
+
+    RoomType roomType = RoomManager::getRoomTypeFromRoomName(cond.mName);
+    if(roomType == RoomType::nullRoomType)
+    {
+        OD_LOG_ERR("Level script: unknown room name=" + cond.mName);
+        return 0;
+    }
+    const LevelScriptRegion* region = nullptr;
+    if(!cond.mName2.empty())
+    {
+        region = script.getRegion(cond.mName2);
+        if(region == nullptr)
+        {
+            OD_LOG_ERR("Level script: unknown region name=" + cond.mName2);
+            return 0;
+        }
+    }
+
+    int64_t count = 0;
+    for(Room* room : gameMap.getRoomsByType(roomType))
+    {
+        bool inRegion = (region == nullptr);
+        bool seen = false;
+        for(Tile* tile : room->getCoveredTiles())
+        {
+            inRegion = inRegion || region->contains(tile->getX(), tile->getY());
+            seen = seen || seat->hasVisionOnTile(tile);
+        }
+        if(inRegion && seen)
+            ++count;
+    }
+    return count;
+}
+
+//! \brief Counts the skills the seat has researched (or got from the level file) that match the kinds of the
+//! condition (condition researched).
+int64_t countSkillsResearched(GameMap& gameMap, const LevelScriptCondition& cond)
+{
+    Seat* seat = gameMap.getSeatById(cond.mSeatId);
+    if(seat == nullptr)
+        return 0;
+
+    int64_t count = 0;
+    for(uint32_t index = 1; index < static_cast<uint32_t>(SkillType::countSkill); ++index)
+    {
+        SkillType type = static_cast<SkillType>(index);
+        if(seat->isSkillDone(type) && levelScriptSkillMatches(cond.mName, Skills::toString(type)))
+            ++count;
+    }
+    return count;
+}
+
 //! \brief Evaluates gameplay conditions, living captivity and read-only objective presentation predicates, the
-//! state of the raid and the conditions of the tutorial and the campaign hints.
+//! state of the raid and the conditions of the tutorial and the campaign hints and goals.
 //! \param gameMap The server game map.
 //! \param script The level script (flags, timers, regions).
 //! \param cond The condition to test.
@@ -605,6 +687,15 @@ bool isConditionMet(GameMap& gameMap, const LevelScript& script, const LevelScri
             return script.isBagFound(cond.mSeatId, cond.mName);
         case LevelScriptConditionType::bagSeen:
             return isItemBagSeen(gameMap, cond);
+        case LevelScriptConditionType::potionsBrewed:
+            return levelScriptCompare(script.getEventCount(LevelScript::seatTag(cond.mSeatId),
+                cond.mName2.empty() ? std::string("brewed") : "brewed:" + cond.mName2), cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::skillsResearched:
+            return levelScriptCompare(countSkillsResearched(gameMap, cond), cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::herbSeen:
+            return isHerbBundleSeen(gameMap, cond);
+        case LevelScriptConditionType::roomSeen:
+            return levelScriptCompare(countRoomsSeen(gameMap, script, cond), cond.mCompare, cond.mNumber);
         case LevelScriptConditionType::deliveredStone:
             for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
             {
@@ -683,12 +774,12 @@ bool isConditionMet(GameMap& gameMap, const LevelScript& script, const LevelScri
             if(seat == nullptr)
                 return false;
 
-            bool anyType = (cond.mName == "any");
-            TrapType trapType = anyType ? TrapType::nullTrapType : TrapManager::getTrapTypeFromTrapName(cond.mName);
+            // any, trap, door, one trap name or a comma list of them (levelScriptTrapMatches)
             int64_t numTiles = 0;
             for(Trap* trap : gameMap.getTraps())
             {
-                if((trap->getSeat() == seat) && (anyType || (trap->getType() == trapType)))
+                if((trap->getSeat() == seat) &&
+                   levelScriptTrapMatches(cond.mName, TrapManager::getTrapNameFromTrapType(trap->getType()), trap->isDoor()))
                     numTiles += static_cast<int64_t>(trap->numCoveredTiles());
             }
             return levelScriptCompare(numTiles, cond.mCompare, cond.mNumber);
@@ -1381,7 +1472,8 @@ void changeCreatureSpeed(GameMap& gameMap, const LevelScript& script, const Leve
     }
 }
 
-//! The creatures (names or party tags) get the standing order of the action (the order action)
+//! The creatures (names or party tags) get the standing order of the action (the order action). A guard order without
+//! a waypoint makes the tile each creature stands on now its post.
 void giveCreatureOrder(GameMap& gameMap, LevelScript& script, const LevelScriptAction& action)
 {
     LevelScriptOrder order;
@@ -1390,7 +1482,20 @@ void giveCreatureOrder(GameMap& gameMap, LevelScript& script, const LevelScriptA
     order.mWaypoints = action.mWaypoints;
     std::vector<std::string> names = resolveCreatureNames(gameMap, script, action.mCreatureNames);
     for(const std::string& name : names)
-        script.setOrder(name, order);
+    {
+        LevelScriptOrder own = order;
+        Creature* creature = gameMap.getCreature(name);
+        if((own.mJob == "guard") && own.mWaypoints.empty() && (creature != nullptr) &&
+           (creature->getPositionTile() != nullptr))
+        {
+            own.mWaypoints.push_back(std::make_pair(creature->getPositionTile()->getX(),
+                creature->getPositionTile()->getY()));
+        }
+        // A guard guards for its seat (seat -1: the seat it has now); won over by another seat it stops guarding
+        if((own.mJob == "guard") && (own.mSeatId < 0) && (creature != nullptr) && (creature->getSeat() != nullptr))
+            own.mSeatId = creature->getSeat()->getId();
+        script.setOrder(name, own);
+    }
 }
 
 //! The room that covers the tile belongs to the seat: it is worn down at once, as the dance of a worker does
@@ -1675,6 +1780,35 @@ void LevelScriptRunner::dropCarriedStone(Creature& creature)
     script.removeStoneCarrier(creature.getName());
 }
 
+//! \brief Takes the central tile of the seat's first dungeon heart and lets the level script choose between it and the
+//! boss room (LevelScript::getStoneHomeTile).
+Tile* LevelScriptRunner::getStoneHomeTile(GameMap& gameMap, int32_t seatId)
+{
+    bool hasHeart = false;
+    int32_t heartX = 0;
+    int32_t heartY = 0;
+    Seat* seat = gameMap.getSeatById(seatId);
+    if(seat != nullptr)
+    {
+        for(Room* room : gameMap.getRoomsByTypeAndSeat(RoomType::dungeonTemple, seat))
+        {
+            Tile* central = room->getCentralTile();
+            if(central == nullptr)
+                continue;
+            hasHeart = true;
+            heartX = central->getX();
+            heartY = central->getY();
+            break;
+        }
+    }
+
+    int32_t x = 0;
+    int32_t y = 0;
+    if(!gameMap.getLevelScript().getStoneHomeTile(seatId, hasHeart, heartX, heartY, x, y))
+        return nullptr;
+    return gameMap.getTile(x, y);
+}
+
 //! \brief Runs existing triggers in order and passes stable source identities to presentation observers.
 //! \brief Evaluates triggers, sends the changed tutorial windows, then retries original victories after all objective
 //! observers have run.
@@ -1835,6 +1969,24 @@ bool LevelScriptRunner::doCreatureOrder(Creature& creature)
         if(!walkToTile(creature, target))
             script.advanceOrder(name);
 
+        return true;
+    }
+
+    if(current.mJob == "guard")
+    {
+        // The guard stays at its post; the fights come before the orders (behaviour AttackEnemy), afterwards it walks
+        // back. A post it cannot reach lets it stand where it is. A guard that changed sides has no post any more.
+        if((current.mSeatId >= 0) && ((creature.getSeat() == nullptr) || (creature.getSeat()->getId() != current.mSeatId)))
+        {
+            script.clearOrder(name);
+            return false;
+        }
+        if(current.mWaypoints.empty())
+            return true;
+        Tile* post = gameMap->getTile(current.mWaypoints.front().first, current.mWaypoints.front().second);
+        if((post == nullptr) || (post == myTile) || !gameMap->pathExists(&creature, myTile, post))
+            return true;
+        walkToTile(creature, post);
         return true;
     }
 

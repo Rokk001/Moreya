@@ -38,6 +38,24 @@ namespace TrapTargetRules
     {
         return hasSeat && alliedWithTrap && alive;
     }
+
+    //! \brief True if the door is an old locked door that belongs to no keeper (the neutral seat, e.g. the old doors of a
+    //! campaign level): it holds back every creature of another seat, workers too, like a barricade, and it cannot be
+    //! claimed while it stands; the keeper's creatures have to break it. A keeper's own door keeps the usual rules.
+    inline bool isOldDoorBarrier(bool doorOfNoKeeper, bool locked)
+    {
+        return doorOfNoKeeper && locked;
+    }
+
+    //! \brief True if a creature may walk through the locked door: never through an old door of no keeper while it
+    //! stands (isOldDoorBarrier), otherwise as the door rules say for a creature of another seat (not while it fights
+    //! or flees) and never for the creatures of the door's own side.
+    inline bool mayPassLockedDoor(bool doorOfNoKeeper, bool alliedWithDoor, bool fightingOrFleeing)
+    {
+        if(isOldDoorBarrier(doorOfNoKeeper, true))
+            return false;
+        return !alliedWithDoor && !fightingOrFleeing;
+    }
 }
 
 #endif // TRAPTARGETRULES_H

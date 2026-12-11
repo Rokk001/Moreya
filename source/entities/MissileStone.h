@@ -45,10 +45,14 @@ public:
     virtual bool staysWhenStopped() const override
     { return true; }
 
-    //! \brief Assigns the exact mission identity, receiving seat and destination tile.
+    //! \brief Assigns the exact mission identity, receiving seat and destination tile (LEVEL_SCRIPT_STONE_HOME in both
+    //! coordinates: home, the boss room of the seat or else its heart).
     void configureTransport(const std::string& identity, int32_t seatId, int32_t x, int32_t y);
-    //! \brief Returns the configured tile only for a living worker of the receiving seat.
+    //! \brief Returns the configured tile (for a stone sent home the boss room or heart tile of the seat now) only for
+    //! a living worker of the receiving seat.
     Tile* getDeliveryTile(Creature& carrier) const;
+    //! \brief True if the stone is sent home instead of to a fixed tile.
+    bool isSentHome() const;
     //! \brief Allows loose configured items to use the existing worker transport priority.
     EntityCarryType getEntityCarryType(Creature* carrier) override;
     //! \brief Removes a transported item from ground selection while the worker visibly carries it.

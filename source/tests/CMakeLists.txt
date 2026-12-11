@@ -387,6 +387,12 @@ add_boost_test(00-CampaignLevelRules
         ${SRC}/game/CampaignLevelRules.cpp
         ${SRC}/traps/TrapTargetRules.h)
 
+# The old locked doors of no keeper (campaign levels): they hold back the keepers' creatures until they are broken
+add_boost_test(00-TrapTargetRules
+        SOURCES
+        test_TrapTargetRules.cpp
+        ${SRC}/traps/TrapTargetRules.h)
+
 # Recording families of the campaign story, end, tutorial and hint texts
 add_boost_test(00-CampaignVoice
         SOURCES
