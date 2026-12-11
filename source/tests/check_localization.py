@@ -49,8 +49,9 @@ EXPECTED_LANGUAGES = game_languages.names()
 # removed; 9018 after the texts of the deleted old levels of wings 2 to 6 and of the dropped maps were removed; 9017
 # since the label of the removed max creatures setting of the lobby left with the portal rule; 9124 with the 103 texts
 # of wing 2, the fourth hint of the Rat Warren, the research Portal under the keys of SkillType roomPortal, its effect
-# line and the three texts of the portal page of the room manager: 107 texts more, counted once on the merged state)
-EXPECTED_ENTRIES = 9124
+# line and the three texts of the portal page of the room manager: 107 texts more, counted once on the merged state;
+# 9126 with the rolling pin and the Job line of the boss of wing 2, counted once on feature/wing2-boss)
+EXPECTED_ENTRIES = 9126
 # Keys of the server messages and goal texts (prefixes msg. and goal.) that the code of source/ names, counted once for
 # this branch (localization plan R5): 85 messages and 20 goal texts
 EXPECTED_SERVER_KEYS = 105
