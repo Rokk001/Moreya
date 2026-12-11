@@ -25,8 +25,9 @@ fixed exception list EXCEPTIONS below (file, exact text as written in the code, 
 
 Expected: 0 reported literals outside the exception list, and every exception is still found in its file (a stale
 exception is an error, so the list stays exact). The number of exceptions per reason is fixed below
-(EXPECTED_REASONS), counted once for this branch (415 exceptions; the log reason of the research Portal came with
-the portal rule). The check reads text only and takes a few seconds.
+(EXPECTED_REASONS), counted once for this branch (418 exceptions; the log reason of the research Portal came with
+the portal rule, the save reason of the herb bundles with the wing 2 chests and herbs). The check reads text only and
+takes a few seconds.
 
 Calls (from the repository root):
   python source/tests/check_localization_literals.py [--list]
@@ -303,6 +304,7 @@ EXCEPTIONS = {
     ('source/game/CombatGroupManager.cpp', 'RetreatY RetreatSeconds RetreatCooldown NbMembers Member... ChosenLeader Alarm GatherX GatherY SearchX SearchY '): 'save',
     ('source/game/CombatGroupManager.cpp', 'AlarmSeconds AlarmQuietSeconds WaveId'): 'save',
     ('source/game/RaidManager.cpp', 'CreatureName | Loot ItemBagName'): 'save',
+    ('source/game/RaidManager.cpp', ' | HerbBundle CreatureName Herb Count X Y | HerbsCarriedOff Units'): 'save',
     ('source/game/RaidManager.cpp', 'EscapeShare Share|- | Group RaidGroupId LeaderName|- | Member RaidGroupId ClassName Level Name|- Template|- | '): 'save',
     ('source/game/RaidManager.cpp', 'Gate X Y RotationDegrees | Seats RaidSeatId TargetSeatId | Countdown NormalSeconds|- HardSeconds|- '): 'save',
     ('source/game/RaidManager.cpp', 'HellSeconds|- | Interval Seconds|- | '): 'save',
@@ -623,7 +625,7 @@ EXCEPTIONS = {
     ('source/utils/Translation.cpp', ": no '=' in the line"): 'log',
 }
 # Exceptions per reason, counted once for this branch
-EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 2, 'fallback': 20, 'identifier': 46, 'log': 141, 'name': 3, 'save': 76, 'tool': 91}
+EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 2, 'fallback': 20, 'identifier': 46, 'log': 141, 'name': 3, 'save': 77, 'tool': 91}
 
 
 def main():

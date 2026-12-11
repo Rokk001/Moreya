@@ -483,6 +483,7 @@ set(OD_SOURCEFILES
     ${SRC}/game/CombatGroupRules.cpp
     ${SRC}/game/RaidManager.cpp
     ${SRC}/game/RaidRules.cpp
+    ${SRC}/game/RaidHerbLoot.cpp
     ${SRC}/game/HandLimitRules.cpp
     ${SRC}/game/CampaignLevelRules.cpp
     ${SRC}/game/Player.cpp
@@ -524,6 +525,7 @@ set(OD_SOURCEFILES
     ${SRC}/giftboxes/GiftBoxBonus.cpp
     ${SRC}/giftboxes/GiftBoxSkill.cpp
     ${SRC}/giftboxes/GiftBoxItem.cpp
+    ${SRC}/giftboxes/ChestRules.cpp
 
     ${SRC}/goals/Goal.cpp
     ${SRC}/goals/GoalClaimNTiles.cpp

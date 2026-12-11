@@ -665,7 +665,7 @@ bool parseCondition(const std::vector<std::string>& t, LevelScriptCondition& con
 }
 
 //! \brief Parses the conditions of the tutorial and of the campaign hints: camera, buildmenu, tutorialcontinue, ate,
-//! lootbag and trapfired. Returns false for any other type or a malformed line.
+//! lootbag, trapfired and chest (seen, cracked). Returns false for any other type or a malformed line.
 bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondition& cond)
 {
     const std::string& type = t[1];
@@ -719,6 +719,15 @@ bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondit
         if((t.size() != 5) || ((t[2] != "found") && (t[2] != "seen")))
             return false;
         cond.mType = (t[2] == "found") ? LevelScriptConditionType::bagFound : LevelScriptConditionType::bagSeen;
+        cond.mName = t[4];
+        return parseNonnegativeInt32(t[3], cond.mSeatId);
+    }
+    if(type == "chest")
+    {
+        // "all" asks for every chest of the level file and only makes sense for cracked
+        if((t.size() != 5) || ((t[2] != "cracked") && (t[2] != "seen")) || ((t[2] == "seen") && (t[4] == "all")))
+            return false;
+        cond.mType = (t[2] == "cracked") ? LevelScriptConditionType::chestCracked : LevelScriptConditionType::chestSeen;
         cond.mName = t[4];
         return parseNonnegativeInt32(t[3], cond.mSeatId);
     }
@@ -1204,7 +1213,7 @@ bool parseTutorialAction(const std::string& line, const std::vector<std::string>
     return false;
 }
 //! \brief Writes gameplay and presentation condition syntax without changing legacy meanings, the raid condition and
-//! the conditions of the tutorial and the campaign hints.
+//! the conditions of the tutorial and the campaign hints (the chest conditions included).
 void writeCondition(std::ostream& os, const LevelScriptCondition& c)
 {
     os << "Cond\t";
@@ -1440,6 +1449,11 @@ void writeCondition(std::ostream& os, const LevelScriptCondition& c)
         case LevelScriptConditionType::bagSeen:
         case LevelScriptConditionType::bagFound:
             os << "lootbag\t" << (c.mType == LevelScriptConditionType::bagFound ? "found" : "seen") << "\t"
+               << c.mSeatId << "\t" << c.mName;
+            break;
+        case LevelScriptConditionType::chestSeen:
+        case LevelScriptConditionType::chestCracked:
+            os << "chest\t" << (c.mType == LevelScriptConditionType::chestCracked ? "cracked" : "seen") << "\t"
                << c.mSeatId << "\t" << c.mName;
             break;
         case LevelScriptConditionType::creaturesLost:
@@ -1903,7 +1917,8 @@ bool LevelScript::wasCreatureKilledInRegion(const std::string& creatureName, con
     return region != nullptr && death != mCreatureDeathTiles.end() && region->contains(death->second.first, death->second.second);
 }
 
-//! \brief Reads legacy definitions, objective states and optional last-known stone carrier positions.
+//! \brief Reads legacy definitions, objective states and optional last-known stone carrier positions (and the saved
+//! runtime lines such as the found bags and the opened chests).
 bool LevelScript::importFromStream(std::istream& is)
 {
     clear();
@@ -1960,6 +1975,13 @@ bool LevelScript::importFromStream(std::istream& is)
             if(inTrigger || (t.size() != 3) || !parseNonnegativeInt32(t[1], seatId))
                 return false;
             mBagsFound[seatId].insert(t[2]);
+        }
+        else if(key == "ChestCracked")
+        {
+            int32_t seatId = -1;
+            if(inTrigger || (t.size() != 3) || !parseNonnegativeInt32(t[1], seatId))
+                return false;
+            mChestsCracked[seatId].insert(t[2]);
         }
         else if(key == "Tutorial")
         {
@@ -2215,7 +2237,8 @@ bool LevelScript::importFromStream(std::istream& is)
     return false;
 }
 
-//! \brief Writes definitions, objective states and known stone drop positions for save/load round trips.
+//! \brief Writes definitions, objective states and known stone drop positions for save/load round trips (and the saved
+//! runtime lines such as the found bags and the opened chests).
 void LevelScript::exportToStream(std::ostream& os) const
 {
     os << "[Triggers]\n";
@@ -2306,6 +2329,12 @@ void LevelScript::exportToStream(std::ostream& os) const
             os << "BagFound\t" << seat.first << "\t" << bagName << "\n";
     }
 
+    for(const std::pair<const int32_t, std::set<std::string> >& seat : mChestsCracked)
+    {
+        for(const std::string& chestName : seat.second)
+            os << "ChestCracked\t" << seat.first << "\t" << chestName << "\n";
+    }
+
     for(const std::pair<const int32_t, LevelScriptTutorialState>& tutorial : mTutorialStates)
     {
         const LevelScriptTutorialState& state = tutorial.second;
@@ -2371,6 +2400,7 @@ void LevelScript::clear()
     mStoneCarriers.clear();
     mStoneCarrierTiles.clear();
     mBagsFound.clear();
+    mChestsCracked.clear();
     mTutorialStates.clear();
     mTutorialSent.clear();
 }
@@ -2992,6 +3022,44 @@ bool LevelScript::isBagFound(int32_t seatId, const std::string& bagName) const
     if(bagName == "any")
         return !seat->second.empty();
     return seat->second.count(bagName) > 0;
+}
+
+//! \brief Keeps the name of the chest once per seat; a chest is opened only once anyway.
+void LevelScript::observeChestCracked(int32_t seatId, const std::string& chestName)
+{
+    if((seatId < 0) || chestName.empty())
+        return;
+    mChestsCracked[seatId].insert(chestName);
+}
+
+//! \brief Looks the chest up among the chests the Workshops of the seat opened; "any" asks for one of them.
+bool LevelScript::isChestCracked(int32_t seatId, const std::string& chestName) const
+{
+    std::map<int32_t, std::set<std::string> >::const_iterator seat = mChestsCracked.find(seatId);
+    if(seat == mChestsCracked.end())
+        return false;
+    if(chestName == "any")
+        return !seat->second.empty();
+    return seat->second.count(chestName) > 0;
+}
+
+//! \brief No chest remains, the seat opened one and no other seat opened a chest the seat did not.
+bool LevelScript::areAllChestsCracked(int32_t seatId, uint32_t remainingChests) const
+{
+    if(remainingChests > 0)
+        return false;
+    std::map<int32_t, std::set<std::string> >::const_iterator seat = mChestsCracked.find(seatId);
+    if((seat == mChestsCracked.end()) || seat->second.empty())
+        return false;
+    for(const std::pair<const int32_t, std::set<std::string> >& other : mChestsCracked)
+    {
+        for(const std::string& chestName : other.second)
+        {
+            if(seat->second.count(chestName) == 0)
+                return false;
+        }
+    }
+    return true;
 }
 //! \brief Returns the saved window of the seat or a closed one.
 LevelScriptTutorialState LevelScript::getTutorialState(int32_t seatId) const

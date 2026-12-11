@@ -394,6 +394,22 @@ add_boost_test(00-CampaignVoice
         ${SRC}/sound/CampaignVoice.h
         ${SRC}/sound/CampaignVoice.cpp)
 
+# Chests of a level opened at the Workshop: the tools Rare and Epic chests need and the roll for the level's creatures
+add_boost_test(00-ChestRules
+        SOURCES
+        test_ChestRules.cpp
+        ${SRC}/giftboxes/ChestRules.h
+        ${SRC}/giftboxes/ChestRules.cpp
+        ${SRC}/game/CampaignLevelRules.h
+        ${SRC}/game/CampaignLevelRules.cpp)
+
+# Herb bundles raid members steal, drop when they fall and carry off through the gate
+add_boost_test(00-RaidHerbLoot
+        SOURCES
+        test_RaidHerbLoot.cpp
+        ${SRC}/game/RaidHerbLoot.h
+        ${SRC}/game/RaidHerbLoot.cpp)
+
 add_boost_test(00-PossessionBarRules
         SOURCES
         test_PossessionBarRules.cpp

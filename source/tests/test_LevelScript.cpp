@@ -2129,6 +2129,99 @@ BOOST_AUTO_TEST_CASE(bags_found_by_name_and_saved)
     BOOST_CHECK(!restored.isBagFound(1, "MoldPitBag2"));
 }
 
+//! \brief Checks the chest conditions of the wing 2 goals and hints: "chest seen" (first chest seen) and "chest cracked"
+//! by name, any and all are read and written again, malformed lines are refused, an opened chest counts once per seat,
+//! "all" fires only when no chest of the level file remains and the seat opened every opened chest, and the opened
+//! chests survive a save.
+BOOST_AUTO_TEST_CASE(chest_conditions_fire_and_are_saved)
+{
+    const std::string text =
+        "[Trigger]\nName\tchests\nMode\tonce\n"
+        "Cond\tchest\tseen\t1\tany\n"
+        "Cond\tchest\tseen\t1\tKatzengoldChest1\n"
+        "Cond\tchest\tcracked\t1\tKatzengoldChest2\n"
+        "Cond\tchest\tcracked\t1\tany\n"
+        "Cond\tchest\tcracked\t1\tall\n"
+        "Action\tsetflag\tdone\t1\n[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    const std::vector<LevelScriptCondition>& c = script.getTriggers()[0].mConditions;
+    BOOST_REQUIRE_EQUAL(c.size(), 5u);
+    BOOST_CHECK(c[0].mType == LevelScriptConditionType::chestSeen);
+    BOOST_CHECK_EQUAL(c[0].mSeatId, 1);
+    BOOST_CHECK_EQUAL(c[0].mName, "any");
+    BOOST_CHECK(c[1].mType == LevelScriptConditionType::chestSeen);
+    BOOST_CHECK_EQUAL(c[1].mName, "KatzengoldChest1");
+    BOOST_CHECK(c[2].mType == LevelScriptConditionType::chestCracked);
+    BOOST_CHECK_EQUAL(c[2].mName, "KatzengoldChest2");
+    BOOST_CHECK(c[4].mType == LevelScriptConditionType::chestCracked);
+    BOOST_CHECK_EQUAL(c[4].mName, "all");
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    const std::string written = os.str();
+    BOOST_CHECK(written.find("Cond\tchest\tseen\t1\tany\n") != std::string::npos);
+    BOOST_CHECK(written.find("Cond\tchest\tcracked\t1\tall\n") != std::string::npos);
+    LevelScript again;
+    std::istringstream input2(written.substr(11));
+    BOOST_REQUIRE(again.importFromStream(input2));
+    std::ostringstream os2;
+    again.exportToStream(os2);
+    BOOST_CHECK_EQUAL(os2.str(), written);
+
+    const char* malformed[] = {
+        "Cond\tchest\tseen\t1\tall\n",
+        "Cond\tchest\topened\t1\tany\n",
+        "Cond\tchest\tcracked\t-1\tany\n",
+        "Cond\tchest\tcracked\t1\n",
+        "Cond\tchest\tcracked\t1\tany\textra\n"};
+    for(const char* line : malformed)
+    {
+        LevelScript bad;
+        std::istringstream badInput(std::string("[Trigger]\nName\tx\n") + line + "Action\twin\t1\n[/Trigger]\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!bad.importFromStream(badInput), line);
+    }
+
+    // Three chests in the level: two opened by seat 1, one still lying somewhere
+    LevelScript state;
+    BOOST_CHECK(!state.isChestCracked(1, "any"));
+    BOOST_CHECK(!state.areAllChestsCracked(1, 0));
+    state.observeChestCracked(1, "KatzengoldChest1");
+    state.observeChestCracked(1, "KatzengoldChest1");
+    state.observeChestCracked(1, "KatzengoldChest2");
+    state.observeChestCracked(-1, "KatzengoldChest3");
+    state.observeChestCracked(1, "");
+    BOOST_CHECK(state.isChestCracked(1, "KatzengoldChest1"));
+    BOOST_CHECK(state.isChestCracked(1, "any"));
+    BOOST_CHECK(!state.isChestCracked(1, "KatzengoldChest3"));
+    BOOST_CHECK(!state.isChestCracked(2, "any"));
+    BOOST_CHECK(!state.areAllChestsCracked(1, 1));
+
+    // The third chest is opened by the seat: all three are cracked
+    state.observeChestCracked(1, "KatzengoldChest3");
+    BOOST_CHECK(state.areAllChestsCracked(1, 0));
+
+    // A chest another seat opened keeps "all" from seat 1
+    LevelScript shared;
+    shared.observeChestCracked(1, "BonusChest1");
+    shared.observeChestCracked(2, "BonusChest2");
+    BOOST_CHECK(!shared.areAllChestsCracked(1, 0));
+    BOOST_CHECK(!shared.areAllChestsCracked(2, 0));
+
+    std::ostringstream saved;
+    state.exportToStream(saved);
+    BOOST_CHECK(saved.str().find("ChestCracked\t1\tKatzengoldChest2\n") != std::string::npos);
+    LevelScript restored;
+    std::istringstream savedInput(saved.str().substr(11));
+    BOOST_REQUIRE(restored.importFromStream(savedInput));
+    BOOST_CHECK(restored.isChestCracked(1, "KatzengoldChest3"));
+    BOOST_CHECK(restored.areAllChestsCracked(1, 0));
+    BOOST_CHECK(!restored.isEmpty());
+    restored.clear();
+    BOOST_CHECK(!restored.isChestCracked(1, "any"));
+}
+
 //! \brief Checks the tutorial window actions (steps with continue, arrow and glow options in any order, tick, hint with
 //! an existing keeper line, hint close), their round trip, and the saved window of a seat that is sent again after a
 //! load.
