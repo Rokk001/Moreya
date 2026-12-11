@@ -15,7 +15,9 @@ the Boost test 00-Campaign (test_Campaign.cpp); this check pins the data and the
 
 Campaign texts: every entry has a title, a briefing and a debriefing; no title names an old province or
 trial; every story briefing names its guild, leader, origin and raid size and its Warden key names the
-leader; bonus briefings and debriefings name the item unlock and no raid; no campaign text and no
+leader; bonus briefings and debriefings name the item unlock; the bonus briefing of a later wing says that no raid
+comes, the bonus briefing of wings 1 and 2 says that no band comes, and no title, briefing or debriefing of wings 1 and
+2 names a raid (they bring bands, gangs and troupes, never raids); no campaign text and no
 scripted message of the 24 levels calls the Ziv a worker or names a removed warden, wave, wagon,
 kept minion, Heartstone fragment or reputation.
 """
@@ -60,6 +62,12 @@ OLD_TITLE_NAMES = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate", "Tinmoo
 WORKER_WORD = re.compile(r"\bworkers?\b", re.I)
 REMOVED_WORDS = re.compile(r"\b(wardens?|waves?|wagons?|fragments?|reputation|keepminion|reeve|Osric|Tobin)\b", re.I)
 BONUS_UNLOCK_TEXT = "one Epic, one Rare and one Common item"
+# Wings that bring bands, gangs and troupes and never raids: their texts never name a raid, and their bonus briefing
+# says that no band comes (BAND_BONUS_TEXT) instead of NO_RAID_TEXT
+BAND_WINGS = ("1", "2")
+BAND_BONUS_TEXT = "No band"
+NO_RAID_TEXT = "No raid"
+RAID_WORD = re.compile(r"\braids?\b", re.I)
 
 failures = []
 
@@ -236,11 +244,16 @@ for entry in entries:
         check(name.lower() not in title.lower(), file + " must not be titled after the old province or trial " + name)
     for text in texts:
         check(WORKER_WORD.search(text) is None, file + " calls the Ziv a worker: " + text[:60])
+        check(entry.get("Wing") not in BAND_WINGS or RAID_WORD.search(text) is None,
+              file + " names a raid, but wings 1 and 2 bring bands: " + text[:60])
         found = REMOVED_WORDS.search(text)
         check(found is None, file + " still names " + (found.group(0) if found else "") + ": " + text[:60])
     if entry.get("Bonus") == "1":
         check("Warden" not in entry, file + " is a bonus level without a raid and needs no Warden key")
-        check("No raid" in briefing, file + " must tell that no raid comes")
+        if entry.get("Wing") in BAND_WINGS:
+            check(BAND_BONUS_TEXT in briefing, file + " must tell that no band comes")
+        else:
+            check(NO_RAID_TEXT in briefing, file + " must tell that no raid comes")
         check(BONUS_UNLOCK_TEXT in briefing and BONUS_UNLOCK_TEXT in debriefing,
               file + " must name the unlock of " + BONUS_UNLOCK_TEXT)
         check("Heartstone" not in briefing + debriefing, file + " carries no Heartstone shard")

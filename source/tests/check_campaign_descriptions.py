@@ -7,7 +7,8 @@ old warden table is.
 
 Every level file of the campaign has exactly one Description line in its [Info] block, written as one plain text line
 for the raid campaign: a story level names its dungeon title, the guild of its raid and the Moreya gate; a bonus level
-names its chamber title and that no raid comes; the tutorial of wing 1 names its title. No description names an old
+names its chamber title and that no raid comes (wings 1 and 2, which bring bands and never raids: that no band comes,
+and none of their descriptions names a raid); the tutorial of wing 1 names its title. No description names an old
 warden of the former campaign or the word warden, and none calls the Ziv a worker. The expected titles and guilds are
 fixed here (structure and guild table of the raid campaign), counted once on this branch; the old wardens are the 31
 Warden values of the former Campaign.cfg.
@@ -55,6 +56,13 @@ if CONTENT is not None:
     TUTORIAL += [tuple(row) for row in CONTENT["tutorial"]]
     OLD_WARDENS += CONTENT["old_wardens"]
 
+#: Wings that bring bands, gangs and troupes and never raids (the number of the package folder wing<N> of the level):
+#: their descriptions never name a raid, and a bonus chamber of them says BAND_BONUS_TEXT instead of NO_RAID_TEXT
+BAND_WINGS = (1, 2)
+BAND_BONUS_TEXT = "No band"
+NO_RAID_TEXT = "No raid"
+RAID_WORD = re.compile(r"\braids?\b", re.I)
+
 #: Longest description in characters, so that it stays one readable line.
 MAX_LENGTH = 240
 
@@ -63,6 +71,12 @@ def names_of(warden):
     """The full name and the first name of an old warden, as whole-word patterns."""
     parts = warden.split()
     return [re.compile(r"\b%s\b" % re.escape(warden), re.I), re.compile(r"\b%s\b" % re.escape(parts[0]), re.I)]
+
+
+def wing_of(path):
+    """The wing of a level file: the number of its package folder wing<N>, None outside a wing package."""
+    match = re.match(r"^wing(\d+)$", os.path.basename(os.path.dirname(str(path))))
+    return int(match.group(1)) if match else None
 
 
 def description_lines(path):
@@ -110,7 +124,13 @@ def main():
         if guild:
             if guild not in text or "Moreya gate" not in text:
                 failures.append("%s: the description must name the %s and the Moreya gate" % (relative, guild))
-        elif guild is None and "No raid" not in text:
+        band_wing = wing_of(path) in BAND_WINGS
+        if band_wing and RAID_WORD.search(text):
+            failures.append("%s: the description names a raid, but wings 1 and 2 bring bands" % relative)
+        if guild is None and band_wing and BAND_BONUS_TEXT not in text:
+            failures.append("%s: the description of a bonus chamber of wings 1 and 2 must say that no band comes"
+                            % relative)
+        elif guild is None and not band_wing and NO_RAID_TEXT not in text:
             failures.append("%s: the description of a bonus chamber must say that no raid comes" % relative)
         if re.search(r"\bwardens?\b", text, re.I):
             failures.append("%s: the description names a warden" % relative)
