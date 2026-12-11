@@ -16,7 +16,8 @@ once):
    fixed regions (island, chambers, cave, tutorial regions).
 3. The keeper starts with 0 gold, 0 mana and exactly 4 Zivs and no other creature; the entries done from the start,
    researchable ones and the free level one entries the level withholds are the fixed lists, every other skill of
-   source/game/SkillType.h is forbidden; the [Info] block names the creature limit and the research level cap 1.
+   source/game/SkillType.h is forbidden (the research Portal, which the game gives with the first claimed portal, is no
+   decision of the level); the [Info] block names the research level cap 1 and no creature limit (the portal rule).
 4. The raid: gate tile and rotation, raid seat 2 against keeper seat 1, the countdown, the leader and the members
    (class, level, name) of the only raid group; levels without raid have no [Raid] section.
 5. The goal lists (main and optional goal IDs), the shard action only in level 2, the discovery of the bonus level
@@ -49,8 +50,9 @@ KEEPER, RAID_SEAT, NEUTRAL = 1, 2, 0
 #: Sketch mark of the old traps and doors -> trap type of the level file (source/traps/TrapType.h): spike trap, cannon,
 #: wooden door
 OLD_TRAP_KINDS = {"F": 2, "C": 1, "D": 4}
-#: Skills that are no research entry and are left out of the forbidden list (the Heartstone reward)
-NOT_RESEARCH = ("nullSkillType", "countSkill", "spellSummonChampion")
+#: Skills that are no research entry of a level and are left out of the forbidden list: the Heartstone reward and the
+#: research Portal, whose level 1 the game gives with the first claimed portal (the portal rule)
+NOT_RESEARCH = ("nullSkillType", "countSkill", "spellSummonChampion", "roomPortal")
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
@@ -237,7 +239,7 @@ def check_entities(name, level, text, sketch):
 
 
 def check_seat(name, level, text, skills):
-    """Item 3: start values, skill lists, creature limit and research level cap."""
+    """Item 3: start values, skill lists, no creature limit of the level (the portal rule) and research level cap."""
     seats = re.findall(r"^\[Seat\]\n(.*?)^\[/Seat\]", block(text, "Seats") or "", re.S | re.M)
     keeper = [s for s in seats if re.search(r"^seatId\t1$", s, re.M)]
     check(len(keeper) == 1, "%s: one keeper seat expected" % name)
@@ -259,8 +261,8 @@ def check_seat(name, level, text, skills):
         sorted(set(entries("SkillNotAllowed")) - set(forbidden))))
     check(entries("SkillPending") == [], "%s: no research queued at the start" % name)
     info = dict(r[:2] for r in lines_of(block(text, "Info")) if len(r) >= 2)
-    check(info.get("CreatureLimit") == str(level["creature_limit"]), "%s: creature limit %s, expected %d"
-          % (name, info.get("CreatureLimit"), level["creature_limit"]))
+    check(info.get("CreatureLimit") is None, "%s: creature limit %s, expected none (the portal rule)"
+          % (name, info.get("CreatureLimit")))
     check(info.get("ResearchLevelCap") == "1", "%s: research level cap %s, expected 1" % (name, info.get("ResearchLevelCap")))
 
 

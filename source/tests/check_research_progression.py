@@ -298,7 +298,7 @@ int main(int argc,char** argv){try {
     std::vector<SkillType> all;
     for(uint32_t i=1;i<static_cast<uint32_t>(SkillType::countSkill);++i)
         if(!Skills::isRewardSkill(static_cast<SkillType>(i)))all.push_back(static_cast<SkillType>(i));
-    check(all.size()==71,"all 71 research entries (65 and the 6 new spells)");
+    check(all.size()==72,"all 72 research entries (65, the 6 new spells and the research Portal)");
     check(ConfigManager::getSingleton().freeLevelOne.size()==6,"six free level one entries in skills.cfg");
     const std::vector<std::pair<SkillType,int> > none;
     // The research tree: tabs, tiers and parents of the production constructor
@@ -306,7 +306,20 @@ int main(int argc,char** argv){try {
     check(SkillManager::getSkillTab(SkillType::trapDoorWooden)==SkillTab::traps&&SkillManager::getSkillTab(SkillType::keeperHeartMending)==SkillTab::traps,"Heart Mending stands in the Traps tab");
     check(SkillManager::getSkillTab(SkillType::spellSummonWorker)==SkillTab::spells&&SkillManager::getSkillTab(SkillType::keeperManaFlow)==SkillTab::spells,"Mana Flow stands in the Spells tab");
     {std::vector<SkillType> rooms,traps,spells;SkillManager::listTabSkills(SkillTab::rooms,rooms);SkillManager::listTabSkills(SkillTab::traps,traps);SkillManager::listTabSkills(SkillTab::spells,spells);
-     check(rooms.size()==25&&traps.size()==21&&spells.size()==25,"25 + 21 + 25 entries in the three tabs");}
+     check(rooms.size()==26&&traps.size()==21&&spells.size()==25,"26 (the research Portal included) + 21 + 25 entries in the three tabs");}
+    // The portal rule: level 1 of the research Portal comes with the first claimed portal and is never researched;
+    // levels 2 and 3 are researched, and the research Portal is no entry of the tab gates of the other entries
+    {std::vector<SkillType> withoutPortal;for(SkillType type:all)if(type!=SkillType::roomPortal)withoutPortal.push_back(type);
+     Seat portal;portal.setSkillsDone(withoutPortal);portal.setSkillTree({SkillType::roomPortal});
+     check(portal.mSkillPending.empty(),"level 1 of the research Portal is never researched");
+     portal.addSkill(SkillType::roomPortal,false);portal.setSkillTree({SkillType::roomPortal});
+     check(portal.mSkillPending==std::vector<SkillType>{SkillType::roomPortal},"level 2 of the research Portal is researched");
+     check(!ConfigManager::getSingleton().isSkillFreeLevelOne("roomPortal"),"the research Portal is no free level one entry");
+     std::vector<SkillType> rooms;SkillManager::listTabSkills(SkillTab::rooms,rooms);std::vector<std::pair<SkillType,int> > queued;
+     for(SkillType type:rooms)if(type!=SkillType::roomPortal)queued.push_back(std::make_pair(type,1));
+     Seat gate;check(gate.canResearchLevel(SkillType::roomTreasury,3,{std::make_pair(SkillType::roomTreasury,2)})==false,"level 3 needs the entries of the tab");
+     std::vector<std::pair<SkillType,int> > full=queued;full.push_back(std::make_pair(SkillType::roomTreasury,2));
+     check(gate.canResearchLevel(SkillType::roomTreasury,3,full),"the research Portal at level 0 does not block level 3 of the other entries");}
     {const Skill* mending=SkillManager::getSkill(SkillType::keeperHeartMending);
      check(mending->getDependencies().size()==1&&mending->getDependencies()[0]->getType()==SkillType::keeperHeartFortitude,"Heart Mending needs only Heart Fortitude");
      const Skill* banner=SkillManager::getSkill(SkillType::trapWatchBanner);
@@ -460,7 +473,7 @@ int main(int argc,char** argv){try {
         {T::roomGhostRoom,"BeamRange",1,1,2,3},{T::roomGhostRoom,"CatchTime",20,20,16,13.34},
         {T::roomGhostRoom,"RevivePrice",14000,14000,12000,10000},{T::roomBridgeWooden,"ClaimResistance",1,1,1.25,1.5},{T::roomBridgeStone,"ClaimResistance",1,1,1.5,2},
         {T::roomTorture,"ConversionSpeed",1,1,1.218,1.436},{T::roomTemple,"PrayerMana",60,60,72,84},
-        {T::keeperDominion,"CreatureLimit",10,12,14,16},{T::tavernBeer,"PortalCooldown",50,50,45,40},
+        {T::keeperDominion,"CreatureLimit",0,2,4,6},{T::tavernBeer,"PortalCooldown",50,50,45,40},
         {T::trapCannon,"Damage",20.5,92.25,217.915,386.63},{T::trapSpike,"Damage",10,45,106.3,188.6},
         {T::trapAlarm,"Reload",100,100,80,66.7},{T::trapFear,"Duration",20,20,23.462,26.74},{T::trapFreeze,"Duration",28,28,32.8468,37.436},
         {T::trapWatchBanner,"AuraRadius",7,7,8.75,10.5},{T::trapTrigger,"Radius",1,1,2,3},

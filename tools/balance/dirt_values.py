@@ -46,6 +46,9 @@ ROOM_TILES = 25
 HEN_COUNT = 25
 # Hunger growth per turn of the reference creatures
 REFERENCE_HUNGER_GROWTH = 0.1
+# Creatures eating in the reference hatchery: the former limit of a keeper without a portal (global.cfg
+# MaxCreaturesPerSeatDefault, removed with the portal rule), kept as a fixed reference so the table stays as computed
+REFERENCE_CREATURES = 10
 # Prisoner turns per turn of a 25-tile prison (inner tiles + 1)
 PRISON_PRISONER_TURNS = 10
 # Mean length of one torture session in turns (use rate = SPOTS / this)
@@ -136,7 +139,7 @@ def compute():
     capacity = clean_rate * REFERENCE_CLEANING_SHARE
     toilet_turns = float(global_dirt['ToiletUseTurns'])
     hunger_per_meal = float(read_key(rooms_cfg, 'HatcheryHungerPerChicken'))
-    creatures = float(read_key(ROOT / 'config' / 'global.cfg', 'MaxCreaturesPerSeatDefault'))
+    creatures = float(REFERENCE_CREATURES)
     meals_per_turn = creatures * REFERENCE_HUNGER_GROWTH / hunger_per_meal
 
     def cooldown_rate(prefix):

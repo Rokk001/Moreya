@@ -124,6 +124,10 @@ enum class SkillType
     spellBreakWall,
     spellRevealEnemy,
 
+    // Added later, appended so that existing saves stay valid: the places of every own portal (portal rule); level 1
+    // comes with the first claimed portal, levels 2 and 3 are researched
+    roomPortal,
+
     // This should be the last
     countSkill
 };

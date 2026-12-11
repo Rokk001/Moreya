@@ -17,6 +17,7 @@
 
 #include "game/SkillManager.h"
 
+#include "game/CampaignLevelRules.h"
 #include "game/Player.h"
 #include "game/Skill.h"
 #include "game/Seat.h"
@@ -516,7 +517,8 @@ static void registerSkillDef(SkillDef* def, std::vector<const SkillDef*>& skills
 }
 
 //! \brief Registers the research tree with the room, trap, spell and keeper unlocks.
-//! \brief Registers the research tree, including equipment tools and the three new rooms.
+//! \brief Registers the research tree, including equipment tools, the three new rooms and the research Portal (Rooms
+//! tab, tier I, no parent).
 SkillManager::SkillManager() :
     mSkills(static_cast<uint32_t>(SkillType::countSkill)),
     mTabSkills(static_cast<uint32_t>(SkillTab::nb)),
@@ -566,6 +568,11 @@ SkillManager::SkillManager() :
     registerSkillDef(def, mSkills, mSkillsFamily, mTabSkills);
     skill = createSkill(mSkills, SkillType::roomTavern, NO_PARENTS);
     def = new SkillDefRoom(TREE_PREFIX_ROOMS, "TavernButton", skill, 1, RoomType::tavern);
+    registerSkillDef(def, mSkills, mSkillsFamily, mTabSkills);
+    // The places of every own portal: no build button (portals are claimed, not built); level 1 comes with the first
+    // claimed portal, levels 2 and 3 are researched (Seat::getResearchGateFailure)
+    skill = createSkill(mSkills, SkillType::roomPortal, NO_PARENTS);
+    def = new SkillDefPlain(TREE_PREFIX_ROOMS, "PortalButton", skill, 1);
     registerSkillDef(def, mSkills, mSkillsFamily, mTabSkills);
 
     // Rooms tab, tier II
@@ -1039,7 +1046,8 @@ enum class ResearchBaseSource
     traps,
     //! spells.cfg
     spells,
-    //! global.cfg MaxCreaturesPerSeatDefault
+    //! No config value: the extra places of Dominion come on top of the places of the portals, so the base is zero
+    //! (the old base, global.cfg MaxCreaturesPerSeatDefault, left with the portal rule)
     creatureLimit,
     //! No config value: the effect is a factor that starts at one
     factor
@@ -1144,7 +1152,7 @@ static const ResearchBase RESEARCH_BASES[] =
     {SkillType::spellRevealEnemy, "Duration", ResearchBaseSource::spells, "RevealEnemyTurns", ""}
 };
 
-//! \brief Reads the base value a config key of the given source holds
+//! \brief Reads the base value a config key of the given source holds; the extra places of Dominion start at zero
 //! \param source The config file of the key
 //! \param key The config key; empty for a factor, which starts at one
 //! \return The base value
@@ -1162,7 +1170,7 @@ static double readResearchBase(ResearchBaseSource source, const std::string& key
         case ResearchBaseSource::spells:
             return config.getSpellConfigDouble(key);
         case ResearchBaseSource::creatureLimit:
-            return static_cast<double>(config.getMaxCreaturesPerSeatDefault());
+            return 0.0;
         default:
             return 1.0;
     }
@@ -1188,12 +1196,15 @@ static std::string getResearchEffectText(const std::string& effect)
     return Translation::hasText(key) ? Translation::tr(key) : effect;
 }
 
-//! \brief The description sentence of a keeper skill in the chosen language, empty for every other skill
+//! \brief The description sentence of a keeper skill or of the research Portal in the chosen language, empty for every
+//! other skill
 //! \param type The skill
 static std::string getKeeperDescription(SkillType type)
 {
     switch(type)
     {
+        case SkillType::roomPortal:
+            return Translation::tr("research.roomportal.description");
         case SkillType::keeperDominion:
             return Translation::tr("research.keeper.dominion.description");
         case SkillType::keeperHeartFortitude:
@@ -1222,7 +1233,8 @@ static std::string getResearchValueText(const std::string& effect, double value)
 }
 }
 
-//! \brief Describes research effects, showing the merchant's actual whole places per table, in the chosen language.
+//! \brief Describes research effects, showing the merchant's actual whole places per table and the places per portal of
+//! the research Portal, in the chosen language.
 std::string SkillManager::getResearchDescription(SkillType type, uint32_t level)
 {
     const ConfigManager& config = ConfigManager::getSingleton();
@@ -1266,6 +1278,16 @@ std::string SkillManager::getResearchDescription(SkillType type, uint32_t level)
                 {"value", value}});
         else
             description += Translation::tr("research.effect.line", {{"name", getResearchEffectText(line.first)}, {"value", value}});
+    }
+
+    // The research Portal has no [ResearchEffects] line: its places per portal follow the portal rule
+    if(type == SkillType::roomPortal)
+    {
+        const std::string places = Helper::toString(CampaignLevelRules::portalPlaces(level, config.getCreaturesPerPortal()));
+        if(!description.empty())
+            description += "\n";
+        description += Translation::tr("research.effect.line", {{"name", getResearchEffectText(ResearchEffect::PortalPlaces)},
+            {"value", places}});
     }
 
     // The champion is not researched and has no effect line: it keeps its text

@@ -110,6 +110,7 @@
 
 
 #include "game/AggroRules.h"
+#include "game/CampaignLevelRules.h"
 #include "game/CombatGroupManager.h"
 #include "game/RaidManager.h"
 #include "game/CreatureAppearance.h"
@@ -1304,7 +1305,8 @@ std::string Creature::getCreatureStreamFormat()
 }
 
 //! \brief Writes the creature, its optional skill state and its trailing tagged item block, the optional [Plague]
-//! block of a sick creature and the running possession of an AI keeper with its follow group.
+//! block of a sick creature, the optional [Portal] block of a creature that a portal brought and the running
+//! possession of an AI keeper with its follow group.
 void Creature::exportToStream(std::ostream& os) const
 {
     const std::streamsize precision = os.precision();
@@ -1484,6 +1486,10 @@ void Creature::exportToStream(std::ostream& os) const
     // and for a creature that is not sick
     if(mPlagueSick)
         os << "\t[Plague] " << mPlagueSeatId << " [/Plague]";
+    // Optional portal block: the seat whose portal brought the creature (the portal rule). Missing in old saves and
+    // level files and for every creature that joined in another way: such a creature takes no portal place
+    if(mPortalSeatId >= 0)
+        os << "\t[Portal] " << mPortalSeatId << " [/Portal]";
     // The running possession of an AI keeper: the seat of the keeper, the turns it has lasted (free period and drain
     // follow from them) and no follower: the group that follows the creature is its combat group, saved with the
     // combat groups (combat system A10); older saves list the followers of the old follow group here. A human keeper
@@ -1508,8 +1514,9 @@ void Creature::exportToStream(std::ostream& os) const
     os.precision(precision);
 }
 
-//! \brief Reads legacy creature data with optional appearance, mana, skill state, item and possession data, and
-//! the optional [Plague] block of a sick creature. A removed class of an older savegame or level is loaded as its
+//! \brief Reads legacy creature data with optional appearance, mana, skill state, item and possession data, the
+//! optional [Plague] block of a sick creature and the optional [Portal] block of a creature that a portal brought (a
+//! creature without it takes no portal place). A removed class of an older savegame or level is loaded as its
 //! successor, and in a file written before the current creature roster a keeper-side or rogue creature of the class
 //! that moved to the hero side as that class's successor; the creature then takes the mesh of its new class. A former
 //! model file name is read as the current one.
@@ -1622,6 +1629,15 @@ bool Creature::importFromStream(std::istream& is)
                 return false;
             mPlagueSick = true;
             mPlagueSeatId = plagueSeatId;
+            continue;
+        }
+        if(appearanceToken == "[Portal]")
+        {
+            int32_t portalSeatId = -1;
+            std::string close;
+            if(!(is >> portalSeatId >> close) || close != "[/Portal]" || portalSeatId < 0)
+                return false;
+            mPortalSeatId = portalSeatId;
             continue;
         }
         if(appearanceToken == "[WorkerJob]")
@@ -14206,6 +14222,14 @@ void Creature::leaveDungeon()
     clearDestinations(EntityAnimation::idle_anim, true, true);
     clearActionQueue();
     pushAction(Utils::make_unique<CreatureActionLeaveDungeon>(*this));
+}
+
+//! \brief Only the keeper whose portal brought the creature gives it a portal place (CampaignLevelRules).
+bool Creature::takesPortalPlace() const
+{
+    if(getSeat() == nullptr)
+        return false;
+    return CampaignLevelRules::takesPortalPlace(mPortalSeatId, getSeat()->getId());
 }
 
 void Creature::changeSeat(Seat* newSeat)

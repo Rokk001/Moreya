@@ -109,7 +109,7 @@ struct RoomWorkshop:Room {GameMap* map=nullptr;GameMap* getGameMap()const{return
         ("source/rooms/RoomSpa.cpp", "SpaTileSet RoomSpa::getTakenSet("),
         ("source/rooms/RoomSpa.cpp", "bool RoomSpa::hasRoomManagerPlace("),
         ("source/rooms/RoomWorkshop.cpp", "RoomManagerDot RoomWorkshop::getRoomManagerDot("),
-        ("source/network/ODServer.cpp", "    std::array<RoomManagerEntry, 8> countRoomManagerEntries(")]:
+        ("source/network/ODServer.cpp", "    std::array<RoomManagerEntry, 9> countRoomManagerEntries(")]:
         code += body(path, signature) + "\n"
     code += r'''
 int main(){
@@ -148,7 +148,10 @@ int main(){
  check(!tavern.hasRoomManagerPlace(),"every tavern seat taken red");tavern.mSpots.erase(RoomTavernSeat(&tile,7));check(tavern.hasRoomManagerPlace(),"one tavern seat free green");
  tavern.mPendingSpots["guest"].mSeat=RoomTavernSeat(&tile,7);check(!tavern.hasRoomManagerPlace(),"saved tavern reservation taken");tavern.mPendingSpots.clear();
  Room ghost,merchant;ghost.type=RoomType::ghostRoom;ghost.seat=&owner;merchant.type=RoomType::merchant;merchant.seat=&owner;map.rooms={&ghost,&merchant};
- std::array<RoomManagerEntry,8> entries=countRoomManagerEntries(&map,&owner);check(entries[0].dot==RoomManagerDot::green,"ghost always green independently of loose ectoplasm");check(entries[1].dot==RoomManagerDot::none,"merchant no dot");
+ std::array<RoomManagerEntry,9> entries=countRoomManagerEntries(&map,&owner);check(entries[0].dot==RoomManagerDot::green,"ghost always green independently of loose ectoplasm");check(entries[1].dot==RoomManagerDot::none,"merchant no dot");
+ check(entries[8].type==RoomType::portal&&entries[8].dot==RoomManagerDot::none,"the portals of the portal rule have no dot");
+ {Room portal;portal.type=RoomType::portal;portal.seat=&owner;map.rooms={&portal};std::array<RoomManagerEntry,9> portals=countRoomManagerEntries(&map,&owner);
+  check(portals[8].count==1&&portals[8].dot==RoomManagerDot::none&&roomManagerButtonDot(portals)==RoomManagerDot::green,"an own portal is listed without dot and leaves the button green");map.rooms={&ghost,&merchant};}
  check(entries[0].count==1&&entries[1].count==1&&entries[2].count==0,"owned type counts");check(roomManagerButtonDot(entries)==RoomManagerDot::green,"absent red rows ignored");
  entries[5].count=1;entries[5].dot=RoomManagerDot::yellow;check(roomManagerButtonDot(entries)==RoomManagerDot::yellow,"yellow button if no red");entries[4].count=1;entries[4].dot=RoomManagerDot::red;check(roomManagerButtonDot(entries)==RoomManagerDot::red,"red button precedes yellow");
  map.rooms={&ghost,&merchant,&tavern,&spa,&first,&second,&lab,&casino,&workshop};entries=countRoomManagerEntries(&map,&owner);for(const RoomManagerEntry& entry:entries)check(entry.type==RoomType::alchemyLab||entry.dot!=RoomManagerDot::yellow,"yellow lab only");

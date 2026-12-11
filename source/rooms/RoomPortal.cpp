@@ -40,6 +40,7 @@
 #include "utils/Random.h"
 #include "utils/Translation.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
 #include <limits>
@@ -136,12 +137,20 @@ static RoomRegister reg(new RoomPortalFactory);
 RoomPortal::RoomPortal(GameMap* gameMap) :
         Room(gameMap),
         mSpawnCreatureCountdown(0),
-        mPortalObject(nullptr),
-        mNbCreatureMaxIncrease(0)
+        mPortalObject(nullptr)
 {
    setMeshName("");
 }
 
+//! \brief The places of the portal follow the research Portal of its owner; level 0 counts as level 1.
+uint32_t RoomPortal::getNbCreatureMaxIncrease() const
+{
+    const uint32_t level = (getSeat() == nullptr) ? 0 : getSeat()->getSkillLevel(SkillType::roomPortal);
+    return CampaignLevelRules::portalPlaces(level, ConfigManager::getSingleton().getCreaturesPerPortal());
+}
+
+//! \brief Merges another portal into this one; the places follow the research of the owner, so nothing is carried
+//! over.
 void RoomPortal::absorbRoom(Room *r)
 {
     if(r->getType() != getType())
@@ -149,26 +158,32 @@ void RoomPortal::absorbRoom(Room *r)
         OD_LOG_ERR("Trying to merge incompatible rooms: " + getName() + ", type=" + RoomManager::getRoomNameFromRoomType(getType()) + ", with " + r->getName() + ", type=" + RoomManager::getRoomNameFromRoomType(r->getType()));
         return;
     }
-    RoomPortal* oldRoom = static_cast<RoomPortal*>(r);
-    // We keep the number of creatures increased by this portal
-    mNbCreatureMaxIncrease = oldRoom->mNbCreatureMaxIncrease;
+    // The places of the merged portal follow the research Portal of the owner (getNbCreatureMaxIncrease), so the
+    // number of creatures increased by this portal is no longer kept here
 
     Room::absorbRoom(r);
 }
 
+//! \brief The portal changes seat as it is: the new owner gets its places (and level 1 of the research Portal with its
+//! first portal), the old owner loses them.
 void RoomPortal::changeOwner(Seat* seat)
 {
     // The portal stays the same object: it keeps its tiles, its mesh and the creatures
     // it adds to the limit of whoever holds it. Taking it over starts it again for the
     // new owner, who waits for the first creature the way a portal that has just been
     // claimed makes everyone wait, while the old owner loses what it produced and its
-    // share of the creature limit with the portal.
+    // share of the creature limit with the portal. Its portal creatures stay; the old
+    // owner's portals only bring no new ones while they fill the places left. A keeper
+    // that conquers its first portal gets level 1 of the research Portal with it.
     Seat* oldSeat = getSeat();
     mClaimHealth = 1.0;
     setSeat(seat);
 
     for(Tile* tile : mCoveredTiles)
         tile->claimTile(seat);
+
+    if(getGameMap()->isServerGameMap())
+        getGameMap()->grantPortalResearchLevelOne(seat);
 
     mSpawnCreatureCountdown =
         ConfigManager::getSingleton().getRoomConfigDoubleOrDefault("PortalFirstSpawnSeconds", DEFAULT_PORTAL_FIRST_SPAWN_SECONDS)
@@ -238,8 +253,9 @@ void RoomPortal::destroyMeshLocal(NodeType nt)
     mPortalObject = nullptr;
 }
 
-//! \brief Lets the portal bring a fighter now and then while the seat is below its creature limit (the limit of a
-//! campaign level included) and the level script has not switched the portals off.
+//! \brief Lets the portal bring a fighter now and then while the portal creatures of the seat are below its portal
+//! limit, all its fighters are below the absolute limit (the portal rule) and the level script has not switched the
+//! portals off.
 void RoomPortal::doUpkeep()
 {
     // Call the super class Room::doUpkeep() function to do any generic upkeep common to all rooms.
@@ -276,17 +292,21 @@ void RoomPortal::doUpkeep()
         return;
 
     // Randomly choose to spawn a creature.
-    const double maxCreatures = getSeat()->getNumCreaturesFightersMax();
-    // Count how many creatures are controlled by this seat
-    double numCreatures = getSeat()->getNumCreaturesFighters();
-    // The limit of the seat, the creature limit of a campaign level included, stops the portal (workers not counted)
-    if(!CampaignLevelRules::portalMaySpawn(numCreatures, maxCreatures))
+    const uint32_t portalLimit = static_cast<uint32_t>(std::max(0, getSeat()->getNumCreaturesFightersMax()));
+    // Count how many creatures are controlled by this seat: those that came through its portals and all fighters
+    const uint32_t portalCreatures = static_cast<uint32_t>(std::max(0, getSeat()->getNumCreaturesPortal()));
+    const uint32_t numCreatures = static_cast<uint32_t>(std::max(0, getSeat()->getNumCreaturesFighters()));
+    // The portal rule stops the portal: the portal creatures fill the places of the own portals (with Dominion), all
+    // fighters (those that joined in another way included) reach the absolute limit; workers are not counted
+    if(!CampaignLevelRules::portalMaySpawn(portalCreatures, portalLimit, numCreatures,
+        ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute()))
         return;
 
     spawnCreature();
 }
 
-//! \brief Spawns an eligible fighter and announces its first actual class arrival.
+//! \brief Spawns an eligible fighter, marks it as a portal creature of its keeper and announces its first actual class
+//! arrival.
 void RoomPortal::spawnCreature()
 {
     // We check if a creature can spawn
@@ -306,6 +326,8 @@ void RoomPortal::spawnCreature()
 
     // Create a new creature and copy over the class-based creature parameters.
     Creature* newCreature = new Creature(getGameMap(), classToSpawn, getSeat(), Ogre::Vector3(xPos, yPos, 0.0f));
+    // It came through a portal of its keeper: it takes one of the portal places of that keeper
+    newCreature->setPortalSeatId(getSeat()->getId());
 
     OD_LOG_INF("RoomPortal name=" + getName()
         + " spawns a creature class=" + classToSpawn->getClassName()
@@ -320,12 +342,11 @@ void RoomPortal::spawnCreature()
     ++getSeat()->getStatistics().mCreaturesEntered;
 }
 
-//! \brief Sets the room up and gives it the creatures per portal of the config.
+//! \brief Sets the room up; its places follow the research Portal of its owner.
 void RoomPortal::setupRoom(const std::string& name, Seat* seat, const std::vector<Tile*>& tiles)
 {
     Room::setupRoom(name, seat, tiles);
-    // By default, we allow some more creatures per portal
-    mNbCreatureMaxIncrease = ConfigManager::getSingleton().getCreaturesPerPortal();
+    // The places of the portal follow the research Portal of its owner (getNbCreatureMaxIncrease)
 }
 
 //! \brief Saves the portal health, capacity and spawn countdown.
@@ -334,7 +355,8 @@ void RoomPortal::exportToStream(std::ostream& os) const
     Room::exportToStream(os);
 
     // The health is written as a number of tiles, as it always was
-    os << (mClaimHealth * static_cast<double>(numCoveredTiles())) << "\t" << mNbCreatureMaxIncrease;
+    // The places follow the research of the owner; they are written for the layout of the line and not read back
+    os << (mClaimHealth * static_cast<double>(numCoveredTiles())) << "\t" << getNbCreatureMaxIncrease();
     const std::streamsize precision = os.precision();
     const std::ios::fmtflags flags = os.flags();
     os << "\tSpawnCountdown " << std::defaultfloat << std::setprecision(std::numeric_limits<double>::max_digits10) << mSpawnCreatureCountdown;
@@ -352,7 +374,9 @@ bool RoomPortal::importFromStream(std::istream& is)
     double claimedValue;
     if(!(is >> claimedValue))
         return false;
-    if(!(is >> mNbCreatureMaxIncrease))
+    // The places of older files are read and dropped: they follow the research Portal of the owner now
+    uint32_t savedPlaces = 0;
+    if(!(is >> savedPlaces))
         return false;
 
     std::string remainder;

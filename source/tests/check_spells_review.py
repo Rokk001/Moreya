@@ -125,8 +125,9 @@ need(spell_enum[-8:] == ["summonChampion", "curse", "blessing", "invisibility", 
 need(len(spell_enum) == 26, "SpellType holds nullSpellType, 24 spells and nbSpells: %d" % len(spell_enum))
 skill_type = read("source", "game", "SkillType.h")
 need(re.search(r"roomSpa,\s*(?://[^\n]*\s*)*spellCurse,\s*spellBlessing,\s*spellInvisibility,\s*spellPlague,\s*"
-               r"spellBreakWall,\s*spellRevealEnemy,\s*(?://[^\n]*\s*)*countSkill", skill_type) is not None,
-     "SkillType appends the six spell skills after roomSpa")
+               r"spellBreakWall,\s*spellRevealEnemy,\s*(?://[^\n]*\s*)*(?:roomPortal,\s*(?://[^\n]*\s*)*)?countSkill",
+               skill_type) is not None,
+     "SkillType appends the six spell skills after roomSpa (the research Portal of the portal rule follows them)")
 skill_type_cpp = read("source", "game", "SkillType.cpp")
 cmake = read("CMakeLists.txt")
 SPELLS = {
