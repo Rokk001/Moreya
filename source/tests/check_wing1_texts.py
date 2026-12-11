@@ -91,8 +91,10 @@ SAME_TEXT_ALLOWED = ('campaign.moldpit.guildorigin',)
 #: Dungeonherz and Kreatureneile that Mario chose the same day, the origins of the second and third gang, and the
 #: briefings that name gang, Moreya gate and raid size and the bonus texts that name the merchant unlock, and the L1
 #: raid goal shortened to fit the goal list; counted again on feature/wing2-campaign-texts with the two sentences of the
-#: portal rule added to tutorial step 9 and the fourth hint of the Rat Warren, both approved in the wing 1 design)
-GERMAN_DIGEST = '3fe9929920c451f5e36a7f23974d203777090a5fd2a93de8984c6c4be8a73738'
+#: portal rule added to tutorial step 9 and the fourth hint of the Rat Warren, both approved in the wing 1 design;
+#: counted again on the same branch after the Mold Pit hint 1, the Rat Warren briefing and the bonus briefing say band
+#: instead of raid, Mario's rule of 2026-12-10 for wings 1 and 2)
+GERMAN_DIGEST = 'ae0ef9f3be2143455975bc1ae751063181c16edbedd37b43ecd36de1b2c2dad1'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing1_texts.json'
 

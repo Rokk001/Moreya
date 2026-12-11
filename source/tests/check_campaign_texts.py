@@ -64,8 +64,8 @@ EXPECTED_KEYS = 244
 #: old wing 1 levels; the L1 raid goal shortened to fit the goal list; counted again on chore/remove-old-wings-2-6
 #: after the texts of the deleted old levels were removed; counted again on feature/wing2-campaign-texts with the 91
 #: wing 2 texts of campaign.txt and levels-wing2.txt, the two portal sentences of tutorial step 9 and the fourth hint
-#: of the Rat Warren)
-ENGLISH_DIGEST = '68aae25c0602b72dd2562c82d3e2a0ae7a39f04459be7d134e0462721272ce35'
+#: of the Rat Warren; counted again on the same branch after the wing 1 texts that named a raid say gang or band)
+ENGLISH_DIGEST = '16c4a35ee4c2c6c4b0b8bbf92e426744e83389d09637410834c854c03b1973ee'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')
 #: Prefix of the texts the campaign code shows itself (end message, missing wing, guild details; area of the world

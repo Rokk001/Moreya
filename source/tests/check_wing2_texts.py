@@ -89,8 +89,9 @@ RAID_WORDS = {'de': re.compile(r'Überfall|Raid', re.I), 'en': re.compile(r'\bra
 #: sha256 of the German texts of DESIGN_FILES (without NOT_DESIGN_KIND) as "<key>=<text>" lines sorted by key, each
 #: closed by a line feed (counted once on feature/wing2-campaign-texts of the content repository: the approved start
 #: and end texts of L1 to L3 and the approved hints of the wing 2 design, the bonus texts, titles, names, goals and band
-#: messages written from it)
-GERMAN_DIGEST = 'e3edd824f9f9c6d589dac150deff6b5f36ff322e946f8190d2bf4748820f1f39'
+#: messages written from it; counted again with the L2 hints that use the in-game name „Echsenmensch“ and the Ziv
+#: plural of wing 1, Mario 2026-12-11)
+GERMAN_DIGEST = 'f9ac52092a4d33dbe3dda46797b0d413290d2f79f1fbab9afb85cd2dc4c5bffd'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing2_texts.json'
 
