@@ -29,11 +29,13 @@
 #include "entities/Tile.h"
 #include "entities/TreasuryObject.h"
 #include "ODApplication.h"
+#include "game/BossRules.h"
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "game/SkillManager.h"
 #include "game/SkillType.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "gamemap/RoomObjectBounds.h"
 #include "giftboxes/GiftBoxBonus.h"
 #include "modes/InputCommand.h"
@@ -252,9 +254,11 @@ void giveDestroyedHeartReward(GameMap* gameMap, Seat* loserSeat, Seat* winnerSea
 class DungeonHeartObject : public PersistentObject
 {
 public:
+    //! \brief Creates the heart object; a heart hidden by the boss of its seat is created fully transparent (opacity
+    //! 0), so the clients do not show it.
     DungeonHeartObject(GameMap* gameMap, RoomDungeonTemple& room, Tile* tile,
-        const std::string& meshName) :
-        PersistentObject(gameMap, room, meshName, tile, 0.0, false, 1.0f, "Pulse", true),
+        const std::string& meshName, bool hidden) :
+        PersistentObject(gameMap, room, meshName, tile, 0.0, false, hidden ? 0.0f : 1.0f, "Pulse", true),
         mRoom(room)
     {
         setSeat(room.getSeat());
@@ -423,7 +427,10 @@ RoomDungeonTemple::RoomDungeonTemple(GameMap* gameMap) :
     mHeartHPFactor(1.0),
     mCriticalWarningSent(false),
     mCurrentHeartTier(HeartHealthTier::healthy),
-    mGoldChanged(false)
+    mGoldChanged(false),
+    mObjectHidden(false),
+    mBossSeen(false),
+    mBossMissingLogged(false)
 {
     setMeshName("DungeonTemple");
 }
@@ -469,7 +476,94 @@ bool RoomDungeonTemple::canAttackHeart(Tile* tile, Seat* seat) const
 {
     return seat != nullptr && getSeat() != nullptr && !getSeat()->isAlliedSeat(seat)
         && mTempleObject != nullptr && tile == mTempleObject->getPositionTile()
-        && getHP(nullptr) > 0.0;
+        && getHP(nullptr) > 0.0 && !isHiddenByBoss();
+}
+
+//! \brief The boss room of the seat in the level script holds the central tile of the heart (boss room variant A). The
+//! editor always shows the heart, so the level can still be built around it.
+bool RoomDungeonTemple::isHiddenByBoss() const
+{
+    if((getSeat() == nullptr) || (getGameMap() == nullptr) || !getIsOnServerMap() || getGameMap()->isInEditorMode())
+        return false;
+
+    const LevelScriptRegion* bossRoom = getGameMap()->getLevelScript().getBossRoom(getSeat()->getId());
+    if(bossRoom == nullptr)
+        return false;
+
+    Tile* centre = (mTempleObject != nullptr) ? mTempleObject->getPositionTile() : getCentralTile();
+    if(centre == nullptr)
+        return false;
+
+    const BossRules::Room room(bossRoom->mX1, bossRoom->mY1, bossRoom->mX2, bossRoom->mY2);
+    return BossRules::containsTile(room, centre->getX(), centre->getY());
+}
+
+//! \brief Lists every boss of the seat on the map (a fallen one with 0 points) and counts the living ones.
+void RoomDungeonTemple::collectBosses(uint32_t& livingBosses, std::vector<BossRules::Health>& healths) const
+{
+    livingBosses = 0;
+    healths.clear();
+    if((getSeat() == nullptr) || (getGameMap() == nullptr))
+        return;
+
+    for(Creature* creature : getGameMap()->getCreatures())
+    {
+        if((creature->getSeat() != getSeat()) || !creature->getDefinition()->isBoss())
+            continue;
+
+        // A boss knocked out to die has fallen as well
+        const bool alive = creature->isAlive() && !creature->isKoDeath();
+        if(alive)
+            ++livingBosses;
+        healths.push_back(BossRules::Health(alive ? creature->getHP() : 0.0, creature->getMaxHp()));
+    }
+}
+
+//! \brief The bosses of a hidden heart, else the heart itself.
+BossRules::Health RoomDungeonTemple::getShownHealth() const
+{
+    if(isHiddenByBoss())
+    {
+        uint32_t livingBosses = 0;
+        std::vector<BossRules::Health> healths;
+        collectBosses(livingBosses, healths);
+        if(!healths.empty())
+            return BossRules::shownHealth(healths);
+    }
+    return BossRules::Health(getHP(nullptr), getHeartMaxHP());
+}
+
+//! \brief Once a boss of the seat was seen, the hidden heart falls with its last boss: it loses all its health and the
+//! owner is told where it stood, so the existing path of a lost heart ends the level for the owner.
+void RoomDungeonTemple::checkBossFall()
+{
+    if(!getIsOnServerMap() || getGameMap()->isInEditorMode() || (getHP(nullptr) <= 0.0) || !isHiddenByBoss())
+        return;
+
+    uint32_t livingBosses = 0;
+    std::vector<BossRules::Health> healths;
+    collectBosses(livingBosses, healths);
+    if(livingBosses > 0)
+        mBossSeen = true;
+    else if(!mBossSeen && !mBossMissingLogged)
+    {
+        mBossMissingLogged = true;
+        OD_LOG_WRN("The heart " + getName() + " stands in the boss room of seat " + Helper::toString(getSeat()->getId())
+            + " but the seat has no boss");
+    }
+
+    if(!BossRules::heartFalls(mBossSeen, livingBosses))
+        return;
+
+    OD_LOG_INF("The last boss of seat " + Helper::toString(getSeat()->getId()) + " has fallen, the heart " + getName()
+        + " falls with it");
+    mHeartHP = 0.0;
+    Player* owner = getSeat()->getPlayer();
+    Tile* heartTile = getHeartTile();
+    if(owner != nullptr)
+        owner->recordHeartDestroyed(-1, heartTile != nullptr ? heartTile->getX() : -1,
+            heartTile != nullptr ? heartTile->getY() : -1);
+    fireEntityDead();
 }
 
 //! \brief Applies heart damage and reports fights, the critical health warning and the keeper line that the heart is
@@ -577,8 +671,10 @@ bool RoomDungeonTemple::removeCoveredTile(Tile* tile)
 }
 
 //! \brief Handles the heart object and the health: scales it when a research level was reached and heals a living heart.
+//! A heart hidden by the boss of its seat falls with its last boss first.
 void RoomDungeonTemple::doUpkeep()
 {
+    checkBossFall();
     if(getHP(nullptr) <= 0.0 && mTempleObject != nullptr && mTempleObject->notifyRemoveAsked())
     {
         // The heart is destroyed: only the heart object is released. The floor tiles stay
@@ -1003,8 +1099,9 @@ void RoomDungeonTemple::updateTemplePosition()
         return;
 
     mCurrentHeartTier = computeHeartHealthTier();
+    mObjectHidden = isHiddenByBoss();
     mTempleObject = new DungeonHeartObject(getGameMap(), *this, centralTile,
-        getMeshNameForHeartTier(mCurrentHeartTier));
+        getMeshNameForHeartTier(mCurrentHeartTier), mObjectHidden);
     addBuildingObject(centralTile, mTempleObject);
 }
 
@@ -1030,7 +1127,7 @@ const std::string& RoomDungeonTemple::getMeshNameForHeartTier(HeartHealthTier ti
     }
 }
 
-//! \brief Replaces only the heart object when its health tier changes, preserving the gold ring.
+//! \brief Replaces only the heart object when its health tier or its hidden state changes, preserving the gold ring.
 void RoomDungeonTemple::checkHeartHealthTier()
 {
     if(!getIsOnServerMap())
@@ -1044,18 +1141,21 @@ void RoomDungeonTemple::checkHeartHealthTier()
     if(getHP(nullptr) <= 0.0)
         return;
 
+    // A heart that the boss room of its seat hides keeps its object fully transparent
     HeartHealthTier tier = computeHeartHealthTier();
-    if(tier == mCurrentHeartTier)
+    const bool hidden = isHiddenByBoss();
+    if((tier == mCurrentHeartTier) && (hidden == mObjectHidden))
         return;
 
-    // The heart's health tier changed: rebuild only its object with the
-    // matching mesh/rig/animation, keeping its tile and every ring pile.
+    // The heart's health tier or its hidden state changed: rebuild only its object with the
+    // matching mesh/rig/animation and opacity, keeping its tile and every ring pile.
     Tile* tile = mTempleObject->getPositionTile();
     BuildingObject* replacement = new DungeonHeartObject(getGameMap(), *this, tile,
-        getMeshNameForHeartTier(tier));
+        getMeshNameForHeartTier(tier), hidden);
     replaceBuildingObject(tile, replacement);
     mTempleObject = replacement;
     mCurrentHeartTier = tier;
+    mObjectHidden = hidden;
 }
 
 void RoomDungeonTemple::destroyMeshLocal(NodeType nt)

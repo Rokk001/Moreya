@@ -305,7 +305,7 @@ def heart_health_after_load(marker, value, max_hp, research_factor):
 def check_part_h():
     """Values per creature type of section 4 (also in the level files) and the heart values and save markers of section 9."""
     creatures = stats_blocks(creatures_cfg)
-    assert len(creatures) == 36, len(creatures)
+    assert len(creatures) == 37, len(creatures)
     group_of = {}
     for group, members in GROUP_MEMBERS.items():
         for member in members.split():
@@ -322,7 +322,8 @@ def check_part_h():
         for member in members.split():
             assert member not in family_of, member
             family_of[member] = family
-    assert set(group_of) | {'ShadowLord'} == set(creatures), set(creatures) ^ (set(group_of) | {'ShadowLord'})
+    special = {'ShadowLord', 'MotherInLaw'}
+    assert set(group_of) | special == set(creatures), set(creatures) ^ (set(group_of) | special)
     assert set(family_of) == set(group_of), 'every type has a family'
     # Every attribute profile gives 5 attribute points per level
     for profile, values in GROUP_VALUES.items():
@@ -367,6 +368,10 @@ def check_part_h():
     champion = creatures['ShadowLord']
     check_values('ShadowLord', champion, 'mana40', 'none', 'none', 'none', 'none')
     assert float(champion['CritChanceBonus']) == CHAMPION_CRIT_BONUS
+    # The boss of wing 2: the attribute values of the Orc, no skill tree, no critical chance bonus
+    boss = creatures['MotherInLaw']
+    check_values('MotherInLaw', boss, profile_of['Orc'], 'none', 'none', 'none', 'none')
+    assert 'CritChanceBonus' not in boss
     # Worker hit points follow the rebalance (70)
     assert creatures['Ziv']['MinHP'] == '70' and creatures['DwarfWorker']['MinHP'] == '70'
 

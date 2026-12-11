@@ -21,6 +21,8 @@
 
 #include "ODApplication.h"
 
+#include "entities/CreatureDefinition.h"
+
 #include "network/ODServer.h"
 #include "network/ODClient.h"
 #include "network/ServerMode.h"
@@ -82,6 +84,12 @@
 #include <fstream>
 #include <exception>
 #include <pybind11/embed.h>
+
+//! \brief True if the model file is in one of the resource groups (the check of CreatureDefinition::getMeshName).
+static bool isModelInResources(const std::string& meshName)
+{
+    return Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(meshName);
+}
 
 //! \brief The existing folders of the loading pictures and of the fonts (materials/textures/loading and gui/fonts) in
 //! the game data and in the content packages, the picture folders first.
@@ -406,6 +414,8 @@ void ODApplication::startClient()
         LoadingScreen::beginGroupProgress(LoadingScreen::startupFraction(2.0f), LoadingScreen::startupFraction(3.0f));
         Ogre::ResourceGroupManager::getSingletonPtr()->initialiseAllResourceGroups();
         LoadingScreen::presentStartup(LoadingScreen::startupFraction(3.0f));
+        // A creature type with a fallback model (FallbackMeshName) shows it while its own model is not delivered
+        CreatureDefinition::setMeshExistsCheck(std::function<bool(const std::string&)>(isModelInResources));
 
         MusicPlayer musicPlayer(resMgr.getMusicPath(), resMgr.listAllMusicFiles());
         // The menu track already plays on the start-up screen and goes on into the main menu without restarting

@@ -75,6 +75,8 @@ EXPECTED_TYPES.update({name: ('hammer', 1) for name in ('BasicHammerDwarfWarrior
 EXPECTED_TYPES.update(OWN_WEAPON_TYPES)
 # The orc's own axe is a look-only copy of the one-handed HandAxe (2026-11-28)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
+# The rolling pin of the boss of wing 2 (MotherInLaw), a one-handed club
+EXPECTED_TYPES['RollingPin'] = ('club', 1)
 EXPECTED_TYPES.update({name: ('shield', 1) for name in ('OrcShield', 'KnightShield', 'PaladinShield',
                                                   'DwarfWarriorShield')})
 # The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of

@@ -300,7 +300,8 @@ namespace
     //! by at least one percentage point since the last message, when the heart is destroyed,
     //! and once when the game starts or is loaded (nothing was sent to this client yet). A drop
     //! since the last message means the heart is under attack. A change of the whole HP alone
-    //! (healing) is sent at most once per second.
+    //! (healing) is sent at most once per second. While the bosses of the seat hide the heart (boss room variant A),
+    //! their health is sent in place of the heart's (RoomDungeonTemple::getShownHealth).
     void notifyHeartHealth(GameMap* gameMap, ODSocketClient* sock, Player* player)
     {
         if(!player->getIsHuman() || player->getSeat() == nullptr)
@@ -319,8 +320,9 @@ namespace
             return;
 
         RoomDungeonTemple* temple = static_cast<RoomDungeonTemple*>(heart);
-        const float fraction = static_cast<float>(temple->getHeartHealthFraction());
-        const double heartHP = std::floor(temple->getHP(nullptr));
+        const BossRules::Health shown = temple->getShownHealth();
+        const float fraction = static_cast<float>(BossRules::healthFraction(shown));
+        const double heartHP = std::floor(shown.mHP);
         const float lastSent = sock->getHeartHealthSent();
         // The ring only needs a message per percentage point (or on destruction), the tooltip shows
         // the exact HP: a message that only carries a new whole HP is sent at most once per second
@@ -333,7 +335,7 @@ namespace
         const bool underAttack = lastSent >= 0.0f && fraction < lastSent;
         ServerNotification* serverNotification = new ServerNotification(
             ServerNotificationType::heartHealth, player);
-        serverNotification->mPacket << fraction << underAttack << heartHP << temple->getHeartMaxHP();
+        serverNotification->mPacket << fraction << underAttack << heartHP << shown.mMaxHP;
         ODServer::getSingleton().queueServerNotification(serverNotification);
         sock->setHeartHealthSent(fraction);
         sock->setHeartHPSent(heartHP);

@@ -348,6 +348,8 @@ set(OD_SOURCEFILES
     ${SRC}/creatureeffect/CreatureEffectPotion.cpp
     ${SRC}/creatureeffect/CreatureEffectTaunt.cpp
     ${SRC}/creatureeffect/CreatureEffectMark.cpp
+    ${SRC}/creatureeffect/CreatureEffectGuilt.cpp
+    ${SRC}/creatureeffect/CreatureEffectMonologue.cpp
     ${SRC}/creatureeffect/CreatureEffectHold.cpp
     ${SRC}/creatureeffect/CreatureEffectProtection.cpp
     ${SRC}/creatureeffect/CreatureEffectShield.cpp
@@ -413,6 +415,7 @@ set(OD_SOURCEFILES
     ${SRC}/creatureskill/CreatureSkillDamageOverTime.cpp
     ${SRC}/creatureskill/CreatureSkillCurseDot.cpp
     ${SRC}/creatureskill/CreatureSkillBleed.cpp
+    ${SRC}/creatureskill/CreatureSkillBoss.cpp
     ${SRC}/creatureskill/CreatureSkillPoison.cpp
     ${SRC}/creatureskill/CreatureSkillBurnDot.cpp
     ${SRC}/creatureskill/CreatureSkillMark.cpp
@@ -476,6 +479,7 @@ set(OD_SOURCEFILES
 	${SRC}/eventsystem/Subject.cpp		
 	
     ${SRC}/game/AggroRules.cpp
+    ${SRC}/game/BossRules.cpp
     ${SRC}/game/Campaign.cpp
     ${SRC}/game/CampaignPackages.cpp
     ${SRC}/game/CampaignWorld.cpp

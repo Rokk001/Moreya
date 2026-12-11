@@ -47,7 +47,11 @@
 //!   #        (BossRoom line) when the level has one, else to the central tile of the seat's dungeon heart
 //!   # Action stonedrop <owner> <identity> <seat> home   # the same destination for a dropped stone
 //!   BossRoom <seatId> <x1> <y1> <x2> <y2>    # the boss room of the seat (a boss stands in place of the heart); a stone
-//!                                             # sent home is delivered to its central tile
+//!                                             # sent home is delivered to its central tile. Variant A (game/BossRules.h):
+//!                                             # the dungeon heart of the seat whose centre lies in the room is not shown
+//!                                             # and cannot be attacked; the bosses of the seat (Boss 1 in creatures.cfg)
+//!                                             # stay in the room, their health is shown in place of the heart's and the
+//!                                             # heart falls (the level is lost) with the last of them
 //!   Stone <creatureName> [<x> <y>]           # legacy carrier and optional last-known drop position
 //!   DeathTile <creatureName> <x> <y>           # actual death tile of a named creature watched by killedin
 //!   Timer   <name> <running 0|1> <turns>      # written by the game: a timer started by an action, in game turns

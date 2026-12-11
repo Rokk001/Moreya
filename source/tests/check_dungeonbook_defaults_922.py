@@ -27,7 +27,7 @@ def field(block, key, default="none"):
 
 
 def main():
-    """Verify 36 classes, 24 distinct defaults, real atlas entries and production tooltip probe generation."""
+    """Verify 37 classes, 24 distinct defaults, real atlas entries and production tooltip probe generation."""
     creatures = blocks("config/creatures.cfg", "Creature")
     weapons = {field(b, "Name"): b for b in blocks("config/equipments.cfg", "Equipment")}
     defaults = {field(b, "WeaponSpawn" + hand) for b in creatures for hand in ("R", "L")} - {"none"}
@@ -44,11 +44,12 @@ def main():
     # Goblin's Knife, which the Dark Elf still holds, and DefenderHalberd that of DefenderWeapon, which was no default;
     # MinotaurAxe takes the place of BasicAxe and CyclopsClub is one beside the Troll's Club (41); the Dark Elf holds
     # its DarkElfDagger in both hands, so the Knife is no default any more, and ElfBow takes the place of Bow: 40
+    # The boss of wing 2 (MotherInLaw) is the 37th class and carries the rolling pin, the 41st default
     if content_packages.has_content(ROOT):
-        assert len(creatures) == 36, len(creatures)
-        assert len(defaults) == 40, defaults
+        assert len(creatures) == 37, len(creatures)
+        assert len(defaults) == 41, defaults
     else:
-        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 36 classes, 40 defaults"])
+        content_packages.unchecked("check_dungeonbook_defaults_922", ["config/creatures.cfg 37 classes, 41 defaults"])
     # The item catalogue and the item atlas lie in the content packages (core-config, core-gui)
     if not content_packages.has_content(ROOT):
         content_packages.unchecked("check_dungeonbook_defaults_922", ["config/items.cfg", "gui/Items.imageset coverage"])

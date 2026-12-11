@@ -71,9 +71,10 @@ for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', creatures_cfg, re.S):
             continue
         types[fields['Name']] = fields['MeshName']
 # Most creature rows are own rows of the content package core-config: without the content only the public rows count
-# 36 creature types since the creature roster change (13 hero, 15 keeper, 7 rogue and the Champion)
+# 36 creature types since the creature roster change (13 hero, 15 keeper, 7 rogue and the Champion), and the boss of
+# wing 2 (MotherInLaw): 37
 if HAS_CONTENT:
-    assert len(types) == 36, len(types)
+    assert len(types) == 37, len(types)
 else:
     content_packages.unchecked('check_dirt_assets', ['config/creatures.cfg own creature rows'])
 

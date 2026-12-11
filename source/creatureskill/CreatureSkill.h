@@ -107,6 +107,11 @@ public:
     inline double getTreeManaCost() const
     { return mTreeManaCost; }
 
+    //! \brief The mana one use of a skill line costs by its own line (an ability of a boss, paid from the mana of its
+    //! keeper); 0 for every other line, whose cost follows Creature::getSkillManaCost.
+    virtual double getLineManaCost() const
+    { return 0.0; }
+
     //! \brief Gives a skill made from the skill tree the properties of its rank (Rank1, Rank3, Rank5 or the
     //! Properties of a tier 4 skill). Each property is a token with the numbers that tune it.
     void setTreeProperties(const std::vector<CreatureSkillTree::RankProperty>& properties);

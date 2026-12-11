@@ -3867,6 +3867,10 @@ void Creature::doUpkeep()
         if(!skillData.mSkill->canBeUsedBy(this))
             continue;
 
+        // A creature silenced by the endless monologue of a boss uses no spell, heal or special skill
+        if(isSilenced())
+            continue;
+
         // A skill that costs more mana than the creature has is not used, like a skill on cooldown
         if(!hasManaFor(*skillData.mSkill))
             continue;
@@ -4176,6 +4180,13 @@ bool Creature::handleIdleAction()
     if(mDefinition->isChampion())
     {
         handleChampionIdle();
+        return false;
+    }
+
+    // A boss has no needs and does no work: it stays in its boss room and fights what comes
+    if(mDefinition->isBoss())
+    {
+        handleBossIdle();
         return false;
     }
 
@@ -4627,6 +4638,11 @@ bool Creature::searchBestTargetInList(const std::vector<GameEntity*>& listObject
             if(!hasManaFor(*skillDataTmp.mSkill))
                 continue;
 
+            // A creature silenced by the endless monologue of a boss keeps only its plain attacks
+            if(isSilenced() && !BossRules::silencedMayUse(skillDataTmp.mSkill->getSkillName(),
+                skillDataTmp.mSkill->isTreeSkill(), getSkillManaCost(*skillDataTmp.mSkill)))
+                continue;
+
             double skillRange = skillDataTmp.mSkill->getRangeMax(this, entityAttackCheck);
             if(skillRange <= 0)
                 continue;
@@ -4882,6 +4898,17 @@ double Creature::getMoveSpeed(Tile* tile) const
 
     if(getIsOnServerMap())
     {
+        // A boss that stands in its boss room never steps out of it, neither on its own nor possessed
+        BossRules::Room bossRoom;
+        if(getBoundBossRoom(bossRoom))
+        {
+            const Tile* myTile = getPositionTile();
+            const bool standsInRoom = (myTile != nullptr) &&
+                BossRules::containsTile(bossRoom, myTile->getX(), myTile->getY());
+            if(!BossRules::mayEnterTile(true, standsInRoom, BossRules::containsTile(bossRoom, tile->getX(), tile->getY())))
+                return 0.0;
+        }
+
         // Check if the covering building allows this creature to go through
         if(tile->getCoveringBuilding() != nullptr)
             return tile->getCoveringBuilding()->getCreatureSpeed(this, tile) * tiredFactor;
@@ -5437,10 +5464,18 @@ std::string Creature::getSkillPathText() const
 
 //! \brief Returns the ranked skills for the displays as "<name> <rank>, ..." ("none" while there are none); every
 //! part between the ", " is a text reference, which every client shows in its own language (Translation::resolve).
+//! A type with an Abilities line (a boss) shows the names of its abilities (creature.<class>.ability.<id>.name) first.
 std::string Creature::getSkillListText() const
 {
     const CreatureSkillTree::SkillTreeConfig& config = ConfigManager::getSingleton().getCreatureSkillTree();
     std::string result;
+    const std::string classKey = Translation::toKeyPart(mDefinition->getClassName());
+    for(const std::string& ability : mDefinition->getAbilities())
+    {
+        if(!result.empty())
+            result += ", ";
+        result += Translation::makeNameReference("creature." + classKey + ".ability." + ability + ".name", ability);
+    }
     for(std::map<std::string, uint32_t>::const_iterator it = mSkillBuild.mRanks.begin();
         it != mSkillBuild.mRanks.end(); ++it)
     {
@@ -7309,7 +7344,7 @@ double Creature::getManaCost(double baseCost) const
 
 //! \brief Returns the mana the skill costs this creature now: the rank cost of a skill of the skill tree, the shot cost
 //! of a caster's (mage, healer or supporter group) first MissileLaunch or of a second MissileLaunch line like the
-//! Dragon's (all with manacost%), 0 for
+//! Dragon's (all with manacost%), the ManaCost of an ability line of a boss, 0 for
 //! every free attack (Melee, the first MissileLaunch of a creature with a bow and the first MissileLaunch
 //! of the marksman group, the ranged fighters with weapons). FREE_AREA_CAST and MANA_DISCOUNT of the passives lower
 //! the cost of skill tree skills.
@@ -7328,6 +7363,10 @@ double Creature::getSkillManaCost(const CreatureSkill& skill) const
             cost *= std::max(0.0, 1.0 - getSkillPropertyValue("MANA_DISCOUNT", 0, 0.0));
         return cost;
     }
+
+    // An ability of a boss costs the mana of its own line
+    if(skill.getLineManaCost() > 0.0)
+        return skill.getLineManaCost();
 
     // Only the MissileLaunch attack lines cost mana per shot; Melee and the weapon shots of the first line are free
     if(skill.getSkillName() != "MissileLaunch")
@@ -7354,14 +7393,20 @@ double Creature::getSkillManaCost(const CreatureSkill& skill) const
     return getManaCost(ConfigManager::getSingleton().getManaPerDragonSecondShot());
 }
 
-//! \brief Returns true if the current mana covers the cost of the skill (a free skill is always affordable).
+//! \brief Returns true if the current mana covers the cost of the skill (a free skill is always affordable); for a
+//! boss the mana of its keeper.
 //! \param skill The skill or attack line to check.
 bool Creature::hasManaFor(const CreatureSkill& skill) const
 {
+    // A boss has no mana of its own: its keeper pays its abilities
+    if(mDefinition->isBoss() && (getSeat() != nullptr))
+        return BossRules::keeperCanPay(getSeat()->getMana(), getSkillManaCost(skill));
+
     return mMana >= getSkillManaCost(skill);
 }
 
-//! \brief Subtracts the mana cost of the skill; called when the skill or shot starts.
+//! \brief Subtracts the mana cost of the skill (a boss: from the mana of its keeper); called when the skill or shot
+//! starts.
 //! \param skill The skill or attack line that starts.
 void Creature::payManaFor(const CreatureSkill& skill)
 {
@@ -7375,6 +7420,13 @@ void Creature::payManaFor(const CreatureSkill& skill)
     const double cost = getSkillManaCost(skill);
     if(cost <= 0.0)
         return;
+
+    // A boss has no mana of its own: its keeper pays its abilities
+    if(mDefinition->isBoss() && (getSeat() != nullptr))
+    {
+        getSeat()->takeMana(cost);
+        return;
+    }
 
     setCurrentMana(mMana - cost);
 }
@@ -9973,6 +10025,10 @@ bool Creature::tryPickup(Seat* seat)
 
     // The champion cannot be held in the hand
     if(getDefinition()->isChampion())
+        return false;
+
+    // A boss never leaves its boss room, so it cannot be held in the hand either
+    if(getDefinition()->isBoss())
         return false;
 
     return true;
@@ -14543,6 +14599,82 @@ bool Creature::handleChampionUpkeep()
     return false;
 }
 
+//! \brief A boss whose seat has a boss room in the level script is bound to it.
+bool Creature::getBoundBossRoom(BossRules::Room& room) const
+{
+    if((mDefinition == nullptr) || !mDefinition->isBoss() || !getIsOnServerMap() || (getSeat() == nullptr))
+        return false;
+
+    const LevelScriptRegion* bossRoom = getGameMap()->getLevelScript().getBossRoom(getSeat()->getId());
+    if(bossRoom == nullptr)
+        return false;
+
+    room = BossRules::Room(bossRoom->mX1, bossRoom->mY1, bossRoom->mX2, bossRoom->mY2);
+    return true;
+}
+
+//! \brief A bound boss whose tile lies in its boss room.
+bool Creature::isHeldInBossRoom() const
+{
+    BossRules::Room room;
+    if(!getBoundBossRoom(room))
+        return false;
+
+    const Tile* myTile = getPositionTile();
+    return (myTile != nullptr) && BossRules::containsTile(room, myTile->getX(), myTile->getY());
+}
+
+//! \brief Silences the creature up to the next turn, so a monologue that runs on silences it again in time.
+void Creature::silenceForTurn()
+{
+    if(!getIsOnServerMap())
+        return;
+
+    mSilencedUntilTurn = getGameMap()->getTurnNumber() + 1;
+}
+
+//! \brief Silenced up to the turn the last monologue set.
+bool Creature::isSilenced() const
+{
+    return getIsOnServerMap() && (mSilencedUntilTurn >= 0) && (getGameMap()->getTurnNumber() <= mSilencedUntilTurn);
+}
+
+//! \brief The middle of the damage range of the first melee line, as a blow against a creature counts it, with the
+//! strength modifier of the creature.
+double Creature::getStrikeDamage() const
+{
+    for(const CreatureSkillData& skillData : mSkillData)
+    {
+        const CreatureSkillMeleeFight* melee = dynamic_cast<const CreatureSkillMeleeFight*>(skillData.mSkill);
+        if(melee == nullptr)
+            continue;
+
+        double minSum = 0.0;
+        double maxSum = 0.0;
+        melee->getCreatureDamageRange(*this, minSum, maxSum);
+        return 0.5 * (minSum + maxSum) * getModifierStrength();
+    }
+    return 0.0;
+}
+
+//! \brief A boss in its boss room waits there (its fights come through its behaviours); a boss outside walks to the
+//! central tile of the room.
+bool Creature::handleBossIdle()
+{
+    BossRules::Room room;
+    if(!getBoundBossRoom(room) || isHeldInBossRoom())
+        return false;
+
+    int32_t x = 0;
+    int32_t y = 0;
+    BossRules::centralTile(room, x, y);
+    Tile* centre = getGameMap()->getTile(x, y);
+    if(centre == nullptr)
+        return false;
+
+    return setDestination(centre);
+}
+
 bool Creature::handleChampionIdle()
 {
     Tile* myTile = getPositionTile();
@@ -14864,6 +14996,10 @@ bool isPossessedBasicAttack(const CreatureSkill& skill)
 //! \param skillData The state of the skill (cooldown and warmup turns left).
 bool isPossessedSkillReady(const Creature& creature, const CreatureSkillData& skillData)
 {
+    if(creature.isSilenced() && !BossRules::silencedMayUse(skillData.mSkill->getSkillName(),
+        skillData.mSkill->isTreeSkill(), creature.getSkillManaCost(*skillData.mSkill)))
+        return false;
+
     return (skillData.mCooldown <= 0.0) && (skillData.mWarmup <= 0.0) &&
         skillData.mSkill->canBeUsedBy(&creature) && creature.hasManaFor(*skillData.mSkill);
 }

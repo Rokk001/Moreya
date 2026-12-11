@@ -18,6 +18,7 @@
 #ifndef ROOMDUNGEONTEMPLE_H
 #define ROOMDUNGEONTEMPLE_H
 
+#include "game/BossRules.h"
 #include "rooms/HeartHealthTier.h"
 #include "rooms/Room.h"
 #include "rooms/RoomType.h"
@@ -48,8 +49,18 @@ public:
     { return false; }
 
     //! \brief Whether the seat can attack the heart on the given tile: only seats that are not allied with the
-    //! owner, only on the tile of the heart object and only while the heart has health left.
+    //! owner, only on the tile of the heart object, only while the heart has health left and never while the boss
+    //! room of its seat hides it (see isHiddenByBoss).
     bool canAttackHeart(Tile* tile, Seat* seat) const;
+
+    //! \brief Server side. True if the heart stands in the boss room that the level script marks for its seat (boss
+    //! room variant A): the heart is not shown and cannot be attacked, the bosses of the seat stand in its place, their
+    //! health is shown in place of its health and it falls with the last of them (see BossRules).
+    bool isHiddenByBoss() const;
+
+    //! \brief Server side. The health shown to the owner in place of the heart's: the health of the bosses of the
+    //! seat while they hide the heart, else the health of the heart.
+    BossRules::Health getShownHealth() const;
 
     //! \brief The remaining health of the heart. Until the heart is hit, or when an old save has no
     //! health record of the heart, this is the remaining health of the floor tiles.
@@ -167,14 +178,31 @@ private:
     //! True when the gold of a ring tile changed and its mesh needs a refresh in doUpkeep().
     bool mGoldChanged;
 
+    //! \brief True if the current heart object was built hidden by the boss of the seat (fully transparent).
+    bool mObjectHidden;
+
+    //! \brief True once a boss of the seat stood on the map (BossRules::heartFalls). Not saved: a living boss is seen
+    //! again at the first upkeep after loading.
+    bool mBossSeen;
+
+    //! \brief True once the missing boss of a hidden heart was logged.
+    bool mBossMissingLogged;
+
+    //! \brief Lists every boss of the seat on the map with its health (a fallen one with 0 points) and counts the
+    //! living ones.
+    void collectBosses(uint32_t& livingBosses, std::vector<BossRules::Health>& healths) const;
+
+    //! \brief Lets a heart hidden by the bosses of its seat fall when the last of them has fallen.
+    void checkBossFall();
+
     //! \brief Computes the heart's current health tier from its health fraction.
     HeartHealthTier computeHeartHealthTier() const;
 
     //! \brief Returns the mesh name to use for the given heart health tier.
     static const std::string& getMeshNameForHeartTier(HeartHealthTier tier);
 
-    //! \brief Rebuilds the temple object if the heart's health tier changed since
-    //! the last check.
+    //! \brief Rebuilds the temple object if the heart's health tier or its hidden state (isHiddenByBoss) changed
+    //! since the last check.
     void checkHeartHealthTier();
 };
 

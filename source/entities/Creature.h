@@ -31,6 +31,7 @@
 #include "creaturemood/CreatureMoodPleasure.h"
 #include "creatureskill/CreatureSkillTree.h"
 #include "eventsystem/Subject.h"
+#include "game/BossRules.h"
 #include "game/CreatureAppearance.h"
 #include "entities/ItemInstance.h"
 #include "entities/ItemAdvantages.h"
@@ -749,13 +750,16 @@ public:
     //! \param baseCost The cost before the passives.
     double getManaCost(double baseCost) const;
     //! \brief Returns the mana the skill costs this creature now: the rank cost of a skill tree skill, the shot cost
-    //! of a caster's first MissileLaunch or of a second MissileLaunch line (all with manacost%), 0 for every free attack.
+    //! of a caster's first MissileLaunch or of a second MissileLaunch line (all with manacost%), the ManaCost of an
+    //! ability line of a boss, 0 for every free attack.
     //! \param skill The skill or attack line to price.
     double getSkillManaCost(const CreatureSkill& skill) const;
-    //! \brief Returns true if the current mana covers the cost of the skill (a free skill is always affordable).
+    //! \brief Returns true if the current mana covers the cost of the skill (a free skill is always affordable); a boss
+    //! has no mana of its own, the mana of its keeper must cover it.
     //! \param skill The skill or attack line to check.
     bool hasManaFor(const CreatureSkill& skill) const;
-    //! \brief Subtracts the mana cost of the skill; called when the skill or shot starts.
+    //! \brief Subtracts the mana cost of the skill (a boss: from the mana of its keeper); called when the skill or shot
+    //! starts.
     //! \param skill The skill or attack line that starts.
     void payManaFor(const CreatureSkill& skill);
     //! \brief Adds one turn of mana regeneration: max mana / (ManaRefillSeconds x turns per second), capped at max.
@@ -2268,6 +2272,24 @@ public:
 
     void normalizeAmbient();
 
+    //! \brief Server side. The boss room this creature is bound to: true and the room when it is a boss (Boss 1 in
+    //! creatures.cfg) and the level script marks a boss room for its seat (BossRoom line), false otherwise.
+    bool getBoundBossRoom(BossRules::Room& room) const;
+
+    //! \brief Server side. True if the creature is bound to a boss room and stands in it (see BossRules::mayEnterTile).
+    bool isHeldInBossRoom() const;
+
+    //! \brief Server side. The creature is silenced for this turn and the next one by the endless monologue of a boss:
+    //! it can use only its plain attacks (see BossRules::silencedMayUse).
+    void silenceForTurn();
+
+    //! \brief Server side. True while the creature is silenced by the endless monologue of a boss.
+    bool isSilenced() const;
+
+    //! \brief The damage of one strike of the creature: the middle of the damage range of its melee line with its
+    //! strength modifier, 0 without a melee line.
+    double getStrikeDamage() const;
+
     //! Called on server side. True if a player controls this creature (possession)
     inline bool isPossessed() const
     { return mPossessor != nullptr; }
@@ -3084,6 +3106,14 @@ private:
 
     //! \brief Used on server side. The turn of the last work step of a possessed worker (one step per turn at most)
     int64_t                         mPossessionWorkTurn = -1;
+
+    //! \brief Used on server side. The last turn the creature is silenced by the endless monologue of a boss, -1 if
+    //! never (not saved: the monologue silences again every turn it runs)
+    int64_t                         mSilencedUntilTurn = -1;
+
+    //! \brief Used on server side. The idle of a boss: it stays in its boss room and walks back into it when it stands
+    //! outside; it has no needs and does no work. Returns true when it started to walk.
+    bool handleBossIdle();
 
     //! \brief Used on server side while a saved game is loaded. The seat of the AI keeper whose possession of this
     //! creature was saved, -1 if none. Read by restoreSavedPossession.

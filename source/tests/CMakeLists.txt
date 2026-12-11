@@ -416,6 +416,14 @@ add_boost_test(00-RaidHerbLoot
         ${SRC}/game/RaidHerbLoot.h
         ${SRC}/game/RaidHerbLoot.cpp)
 
+# The boss of a keeper in its boss room: confinement, ability costs and cone, health shown in place of the heart, the
+# heart falling with the last boss and the plain attacks left to a silenced creature
+add_boost_test(00-BossRules
+        SOURCES
+        test_BossRules.cpp
+        ${SRC}/game/BossRules.h
+        ${SRC}/game/BossRules.cpp)
+
 add_boost_test(00-PossessionBarRules
         SOURCES
         test_PossessionBarRules.cpp

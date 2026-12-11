@@ -89,6 +89,12 @@ namespace EntityAnimation
     static const std::string slap_anim = "Slap";
     //! Two guests of a tavern shake and throw dice (a skeleton without the clip plays Idle)
     static const std::string dice_anim = "Dice";
+    //! A boss looks reproachfully at a hero (ability BossGlare; a skeleton without the clip plays the attack clip)
+    static const std::string stare_anim = "Stare";
+    //! A boss breathes fire forward (ability BossFireCone; a skeleton without the clip plays the attack clip)
+    static const std::string fire_breath_anim = "FireBreath";
+    //! A boss talks without a pause and waves (ability BossMonologue; a skeleton without the clip plays the attack clip)
+    static const std::string monologue_anim = "Monologue";
     //! The loser of a slap duel lies on the floor (a skeleton without the clip plays Dragged, then Idle)
     static const std::string knockedout_anim = "KnockedOut";
     //! A guest of a tavern sits on a bench (a skeleton without the clip plays Idle)

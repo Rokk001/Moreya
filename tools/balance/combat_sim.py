@@ -134,11 +134,13 @@ class Roster:
                     return words, 9, 15
         raise ValueError("No level-one attack: " + name)
 
-    # Enumerate ordinary fighters, excluding the invulnerable summoned creature.
+    # Enumerate ordinary fighters, excluding the invulnerable summoned creature and the bosses of the keepers (Boss 1:
+    # they stand outside the balance of the roster, with no skill tree).
     def fighters(self):
         result = []
         for name, (fields, _) in self.creatures.items():
-            if fields.get("CreatureJob", [""])[0] == "Fighter" and self.number(fields, "Champion") != 1:
+            if (fields.get("CreatureJob", [""])[0] == "Fighter" and self.number(fields, "Champion") != 1
+                    and self.number(fields, "Boss") != 1):
                 self.attack(name)
                 result.append(name)
         return result

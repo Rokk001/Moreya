@@ -86,7 +86,9 @@ assert 'notifyHeartStages(gameMap, sock, player);' in server
 assert 'getHeartStagesSent()' in socket_h
 # The exact health is never in the event (only the step), the old owner message stays as it was
 assert 'getHeartHealthFraction' in notify and 'mValue2 = stage' in notify
-assert 'serverNotification->mPacket << fraction << underAttack << heartHP << temple->getHeartMaxHP();' in server
+# The owner message sends the shown health: the heart's, or the health of the bosses that hide it (boss room variant A)
+assert 'const BossRules::Health shown = temple->getShownHealth();' in server
+assert 'serverNotification->mPacket << fraction << underAttack << heartHP << shown.mMaxHP;' in server
 # Client: stores the step per seat, other clients (without the agreement) and older servers never get or send it
 assert 'event.is(CosmeticEventType::heartHealthStage)' in client
 assert 'mHeartStageFractions.clear();' in client
