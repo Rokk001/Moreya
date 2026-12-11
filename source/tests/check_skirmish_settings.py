@@ -60,15 +60,20 @@ if WITH_CONTENT:
     for first, second in zip(buttons, buttons[1:]):
         check(first[1] <= second[0], first[2] + " overlaps " + second[2])
     check("ComboMaxCreatures" not in windows and "TextGoldDensity" in windows, "settings must be in the settings window")
+    # The portal rule: the creature limit follows the portals, the lobby has no max creatures setting
+    check("SpinMaxCreatures" not in windows and "TextMaxCreatures" not in windows, "the max creatures setting is gone")
 check("Default (" not in mode, "the max creatures choices must be sorted, not a list that starts with Default")
 
 # The order of the values in the packet is the same on the server and on the client
-write_order = ["getGoldDensityPercent", "getManaRegenerationPercent", "getMaxCreaturesSetting", "getGameSpeedPercent",
+for text, label in ((server, "server"), (mode, "client")):
+    check("MaxCreaturesSetting" not in text and "maxCreaturesSetting" not in text and "SPINNER_MAX_CREATURES" not in text,
+          label + " still sends or reads the removed max creatures setting")
+write_order = ["getGoldDensityPercent", "getManaRegenerationPercent", "getGameSpeedPercent",
                "getGameDurationMinutes", "getIsFOWActivated", "getHeartDestroyedReward", "getCreatureClassLimit",
                "SkirmishSkillStates"]
 positions = [server.index(token, server.index("void ODServer::fireSeatConfigurationRefresh")) for token in write_order]
 check(positions == sorted(positions), "ODServer::fireSeatConfigurationRefresh writes the settings in another order")
-read_order = ["goldDensityPercent", "manaRegenerationPercent", "maxCreaturesSetting", "gameSpeedPercent",
+read_order = ["goldDensityPercent", "manaRegenerationPercent", "gameSpeedPercent",
               "gameDurationMinutes", "fogOfWar", "heartDestroyedReward", "nbCreatureLimits", "nbSkillStates"]
 for source, start, label in [(server, "case ClientNotificationType::seatConfigurationRefresh", "server read"),
                              (mode, "void MenuModeConfigureSeats::refreshSeatConfiguration", "client read")]:
@@ -76,7 +81,7 @@ for source, start, label in [(server, "case ClientNotificationType::seatConfigur
     reads = [source.index(">> " + token, base) for token in read_order]
     check(reads == sorted(reads), label + " reads the settings in another order")
 send = mode[mode.index("void MenuModeConfigureSeats::fireSeatConfigurationToServer"):]
-send_tokens = ["COMBOBOX_GOLD_DENSITY", "COMBOBOX_MANA_REGENERATION", "SPINNER_MAX_CREATURES", "SPINNER_GAME_SPEED",
+send_tokens = ["COMBOBOX_GOLD_DENSITY", "COMBOBOX_MANA_REGENERATION", "SPINNER_GAME_SPEED",
                "SPINNER_GAME_DURATION", "COMBOBOX_FOG_OF_WAR", "COMBOBOX_HEART_DESTROYED", "nbCreatureLimits",
                "nbSkillStates"]
 sends = [send.index(token) for token in send_tokens]

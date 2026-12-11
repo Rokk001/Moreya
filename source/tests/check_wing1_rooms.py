@@ -17,8 +17,8 @@ it replaces the rules WR1-WR3, WR5-WR7 of the former wing 1 rooms plan, whose ma
    reads and writes the section in level and save files and sends it to the clients. The behaviour (no free start,
    full cost, save and load) is run by the compiled probe of source/tests/check_research_progression.py.
 4. D1, D3, E2: every level starts with the heart only (no other room of the keeper), the 4 Zivs and no other keeper
-   creature, 0 gold, 0 mined gold and 0 mana; its [Info] block sets the highest research level 1 and the fixed keeper
-   creature limit.
+   creature, 0 gold, 0 mined gold and 0 mana; its [Info] block sets the highest research level 1 and no keeper creature
+   limit (the portal rule replaced the fixed limit of a level: the places of the portals count).
 5. The neutral portal of every level is the fixed 3x3 room, and no creature or trap of another seat stands on the open
    tiles joined to the heart and the portal.
 6. Every room a trigger condition of a level waits for can be built by the keeper there or stands on the map as a
@@ -59,10 +59,14 @@ ROOMS = ("roomAlchemyLab", "roomArena", "roomBridgeStone", "roomBridgeWooden", "
          "roomDormitory", "roomGhostRoom", "roomGuardRoom", "roomHatchery", "roomHerbGarden", "roomInfirmary",
          "roomLibrary", "roomMerchant", "roomPrison", "roomSpa", "roomTavern", "roomTemple", "roomToilet",
          "roomTorture", "roomTrainingHall", "roomTreasury", "roomWorkshop")
-# The skills of SkillType (72 without nullSkillType and the counter countSkill) that a level decides on: all but
-# Summon champion, which the campaign code gives with all Heartstone shards from wing 4 on (check_summon_champion.py)
-SKILL_COUNT = 72
-CAMPAIGN_SKILLS = ("spellSummonChampion",)
+# The skills of SkillType (73 without nullSkillType and the counter countSkill; 72 before the research Portal) that a
+# level decides on: all but Summon champion, which the campaign code gives with all Heartstone shards from wing 4 on
+# (check_summon_champion.py), and the research Portal, whose level 1 the game gives with the first claimed portal and
+# whose levels 2 and 3 the research level cap 1 of wing 1 refuses (the portal rule, check_portal_creature_limit.py)
+SKILL_COUNT = 73
+CAMPAIGN_SKILLS = ("spellSummonChampion", "roomPortal")
+# The research Portal is a skill of the Rooms tab but no room that can be built
+PORTAL_SKILL = "roomPortal"
 # The Tavern stays a free level one entry of config/skills.cfg (skirmish and multiplayer unchanged)
 FREE_TAVERN = "roomTavern"
 # The keeper's start in every wing 1 level (D1): 4 Zivs, nothing else; no gold, no mined gold, no mana
@@ -80,7 +84,6 @@ if WING1_ROWS is not None:
     START_SKILLS = {name: tuple(skills) for name, skills in WING1_ROWS["start_skills"].items()}
     RESEARCH_SKILLS = {name: tuple(skills) for name, skills in WING1_ROWS["research_skills"].items()}
     WITHHELD = {name: tuple(skills) for name, skills in WING1_ROWS["withheld"].items()}
-    CREATURE_LIMIT = WING1_ROWS["creature_limit"]
     RESEARCH_LEVEL_CAP = WING1_ROWS["research_level_cap"]
     PORTALS = {name: tuple(tuple(tile) for tile in tiles) for name, tiles in WING1_ROWS["portal"].items()}
     BONUS_LEVEL = WING1_ROWS["bonus_level"]
@@ -211,7 +214,7 @@ def check_skills(name, text, free, skills):
     check(not (done & forbidden) and not (withheld & done) and not (withheld & forbidden),
           name + ": a skill is both given and forbidden or withheld")
     check(set(CAMPAIGN_SKILLS).isdisjoint(done | forbidden | withheld),
-          name + ": Summon champion is left to the campaign code")
+          name + ": Summon champion and the research Portal are left to the game code")
     return set(room for room in ROOMS if room in start)
 
 
@@ -228,9 +231,9 @@ def check_start(name, text):
     check(own == [WORKER_CLASS] * WORKERS, name + ": the keeper must start with exactly %d Zivs, found %s"
           % (WORKERS, own))
     info = block(text, "Info") or ""
-    limit = re.search(r"^CreatureLimit\t(\S+)$", info, re.M)
-    check(limit is not None and limit.group(1) == str(CREATURE_LIMIT[name]),
-          name + ": the keeper creature limit must be %d" % CREATURE_LIMIT[name])
+    # The portal rule: no fixed creature limit of the level, the places of the portals count
+    check(re.search(r"^CreatureLimit\t", info, re.M) is None,
+          name + ": the level must not set a keeper creature limit (the portal rule)")
     cap = re.search(r"^ResearchLevelCap\t(\S+)$", info, re.M)
     check(cap is not None and cap.group(1) == str(RESEARCH_LEVEL_CAP),
           name + ": the highest research level must be %d" % RESEARCH_LEVEL_CAP)
@@ -333,7 +336,8 @@ def check_engine():
 
 def main():
     """Runs every item of the check and prints the result."""
-    room_skills = re.findall(r"^\s*(room[A-Z]\w*),", read("source/game/SkillType.h"), re.M)
+    room_skills = [skill for skill in re.findall(r"^\s*(room[A-Z]\w*),", read("source/game/SkillType.h"), re.M)
+                   if skill != PORTAL_SKILL]
     check(sorted(room_skills) == sorted(ROOMS), "the room skills changed: %s" % sorted(room_skills))
     skills = skill_names()
     free = check_engine()
@@ -342,7 +346,7 @@ def main():
           "is present: %s" % missing)
     content_packages.unchecked("check_wing1_rooms", ["wing 1 level " + name for name in missing])
     if WING1_ROWS is not None:
-        check(sorted(START_SKILLS) == sorted(RESEARCH_SKILLS) == sorted(WITHHELD) == sorted(CREATURE_LIMIT) ==
+        check(sorted(START_SKILLS) == sorted(RESEARCH_SKILLS) == sorted(WITHHELD) ==
               sorted(PORTALS) == sorted(LEVELS), "the rows of checks/wing1_rooms.json must name the %d levels"
               % len(LEVELS))
     for name in LEVELS:

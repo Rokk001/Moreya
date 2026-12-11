@@ -2211,6 +2211,21 @@ public:
     //! creature that joins a keeper counts as claimed for the level script.
     void changeSeat(Seat* newSeat);
 
+    //! \brief Marks the creature as brought by a portal of the given seat (the portal rule): it takes a portal place
+    //! of that seat as long as it serves it. -1 for a creature that no portal brought.
+    inline void setPortalSeatId(int32_t seatId)
+    { mPortalSeatId = seatId; }
+
+    //! \brief The seat whose portal brought the creature, -1 when no portal brought it.
+    inline int32_t getPortalSeatId() const
+    { return mPortalSeatId; }
+
+    //! \brief True when the creature takes a portal place of the keeper it serves now: a portal of that keeper brought
+    //! it. A creature that joined in another way (Torture Chamber, Prison, Crypt, a spell, the level file) or that
+    //! changed sides takes none; it counts only for the absolute limit. A creature that the Defector spell gives back
+    //! to the keeper whose portal brought it takes its place again.
+    bool takesPortalPlace() const;
+
     void stopWalking();
 
     //! \brief Server side. Moves the creature to the given tile at once, without walking, and tells the
@@ -2908,6 +2923,10 @@ private:
     //! \brief Used on server side. The seat that cast the plague the creature carries (-1 when unknown); its research
     //! of the Plague spell sets the damage, and the creatures it infects carry the same seat
     int32_t                         mPlagueSeatId = -1;
+
+    //! \brief Used on server side. The seat whose portal brought the creature (-1 when no portal brought it), saved in
+    //! the [Portal] block; see takesPortalPlace
+    int32_t                         mPortalSeatId = -1;
 
     //! \brief Used on client side. True if the server told us that the Invisibility spell hides the creature
     bool                            mSpellInvisible = false;

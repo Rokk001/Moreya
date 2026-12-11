@@ -17,23 +17,72 @@
 
 #include "game/CampaignLevelRules.h"
 
+#include <algorithm>
+
 namespace CampaignLevelRules
 {
 
-//! \brief A level limit replaces the default and the portal increase; without it the game rule stays.
-uint32_t baseCreatureLimit(uint32_t levelLimit, uint32_t setting, uint32_t defaultLimit, uint32_t portalIncrease)
+//! \brief Level 1 (and 0) gives the base places, every further level one more, capped at the highest level.
+uint32_t portalPlaces(uint32_t researchLevel, uint32_t placesLevelOne)
 {
-    if(levelLimit > 0)
-        return levelLimit;
-
-    uint32_t limit = (setting > 0) ? setting : defaultLimit;
-    return limit + portalIncrease;
+    uint32_t level = researchLevel;
+    if(level < 1)
+        level = 1;
+    if(level > RESEARCH_LEVEL_MAX)
+        level = RESEARCH_LEVEL_MAX;
+    return placesLevelOne + (level - 1);
 }
 
-//! \brief The portal stops at the limit: a seat at or above it gets no more fighters.
-bool portalMaySpawn(double fighters, double maxFighters)
+//! \brief Sums the places of the portals, adds Dominion only when there is a portal and caps at the absolute limit.
+uint32_t portalCreatureLimit(const std::vector<uint32_t>& portalPlaces, uint32_t dominionBonus, uint32_t absoluteLimit)
 {
-    return fighters < maxFighters;
+    if(portalPlaces.empty())
+        return 0;
+
+    uint32_t limit = dominionBonus;
+    for(uint32_t places : portalPlaces)
+        limit += places;
+    return std::min(limit, absoluteLimit);
+}
+
+//! \brief The portal stops at its own limit and at the absolute limit of all fighters.
+bool portalMaySpawn(uint32_t portalCreatures, uint32_t portalLimit, uint32_t fighters, uint32_t absoluteLimit)
+{
+    return (portalCreatures < portalLimit) && (fighters < absoluteLimit);
+}
+
+//! \brief The smaller of the free portal places and the room under the absolute limit.
+uint32_t portalFreePlaces(uint32_t portalCreatures, uint32_t portalLimit, uint32_t fighters, uint32_t absoluteLimit)
+{
+    const uint32_t freePortal = (portalCreatures < portalLimit) ? portalLimit - portalCreatures : 0;
+    const uint32_t freeAbsolute = (fighters < absoluteLimit) ? absoluteLimit - fighters : 0;
+    return std::min(freePortal, freeAbsolute);
+}
+
+//! \brief Fills the portals in order with the portal creatures.
+std::vector<uint32_t> portalPlacesUsed(const std::vector<uint32_t>& portalPlaces, uint32_t portalCreatures)
+{
+    std::vector<uint32_t> used;
+    uint32_t left = portalCreatures;
+    for(uint32_t places : portalPlaces)
+    {
+        const uint32_t taken = std::min(places, left);
+        used.push_back(taken);
+        left -= taken;
+    }
+    return used;
+}
+
+//! \brief Only the keeper whose portal brought the creature gives it a place.
+bool takesPortalPlace(int32_t portalSeatId, int32_t seatId)
+{
+    return (portalSeatId >= 0) && (portalSeatId == seatId);
+}
+
+//! \brief Refuses level 1 and everything the level cap does not allow.
+bool isPortalResearchLevel(int level, uint32_t levelCap)
+{
+    return (level >= 2) && isResearchLevelAllowed(level, levelCap);
 }
 
 //! \brief A cap of 0 or of the maximum and above leaves the maximum of the game.

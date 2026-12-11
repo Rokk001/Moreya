@@ -2233,18 +2233,24 @@ std::vector<std::pair<SkillType, int> > Seat::getQueuedLevels(const std::vector<
 }
 
 //! \brief Returns the reason research is blocked, using the configured tab shares and the research level cap of the
-//! level.
+//! level. Level 1 of the research Portal is never researched (the seat gets it with its first claimed portal) and the
+//! research Portal does not count among the entries of the tab gates of the other entries.
 const char* Seat::getResearchGateFailure(SkillType type, int level, const std::vector<std::pair<SkillType, int> >& queuedBefore) const
 {
     static const char* const REASON_NOT_ALLOWED = "not allowed by the level";
     static const char* const REASON_PARENT_MISSING = "parent missing";
     static const char* const REASON_TAB_NEEDS_MORE = "tab needs more entries at level 1";
+    static const char* const REASON_COMES_WITH_PORTAL = "level 1 comes with the first claimed portal";
 
     const Skill* skill = SkillManager::getSkill(type);
     // A campaign level can cap the research level (ResearchLevelCap, CampaignLevelRules)
     if((skill == nullptr) || Skills::isRewardSkill(type) || isSkillNotAllowed(type) ||
        !CampaignLevelRules::isResearchLevelAllowed(level, mGameMap->getResearchLevelCap()))
         return REASON_NOT_ALLOWED;
+
+    // The portal rule: only levels 2 and 3 of the research Portal are researched
+    if((type == SkillType::roomPortal) && !CampaignLevelRules::isPortalResearchLevel(level, mGameMap->getResearchLevelCap()))
+        return REASON_COMES_WITH_PORTAL;
 
     // The entry has to be at the level before the asked one
     if(static_cast<int>(getQueuedSkillLevel(type, queuedBefore)) != level - 1)
@@ -2270,7 +2276,8 @@ const char* Seat::getResearchGateFailure(SkillType type, int level, const std::v
     uint32_t nbAtLevelOne = 0;
     for(SkillType tabSkill : tabSkills)
     {
-        if(isSkillNotAllowed(tabSkill))
+        // The research Portal is no entry of the gate: its level 1 is not researched but comes with a portal
+        if(isSkillNotAllowed(tabSkill) || (tabSkill == SkillType::roomPortal))
             continue;
         ++nbAllowed;
         if(getQueuedSkillLevel(tabSkill, queuedBefore) >= 1)

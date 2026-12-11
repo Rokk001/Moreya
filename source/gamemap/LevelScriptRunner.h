@@ -33,13 +33,19 @@ namespace LevelScriptRunner
     void doTurn(GameMap& gameMap);
 
     //! \brief Carries out the standing order that a script action gave to the creature (go to
-    //! the dungeon of a player, walk to a point, hunt creatures, wait, steal gold). Server side only,
+    //! the dungeon of a player, walk to a point, hunt creatures, wait, steal gold, guard a post). Server side only,
     //! called when the creature has nothing to do. Returns true if the order takes the turn of the
     //! creature, false if the creature may do what it does without an order.
     bool doCreatureOrder(Creature& creature);
 
     //! \brief Leaves a carried portal stone on the creature's current tile before pickup; server side only.
     void dropCarriedStone(Creature& creature);
+
+    //! \brief Server side. The tile a stone sent home (Action stonecreate ... home) is delivered to: the central tile
+    //! of the seat's boss room when the level marks one (BossRoom line of the level script, the hook of the boss
+    //! room), otherwise the central tile of the seat's dungeon heart.
+    //! \return nullptr if the seat has neither a boss room nor a heart.
+    Tile* getStoneHomeTile(GameMap& gameMap, int32_t seatId);
 
     //! \brief The factor by which a running creature moves faster than a walking one (action speed run). The raid
     //! leader who flees to the gate runs with it.

@@ -132,8 +132,10 @@ def main():
     icon_array = re.search(r'ROOM_ICONS\[\]\s*=\s*\{(.*?)\};', manager, re.S)
     assert icon_array is not None, 'room centre list icon mapping exists'
     centre_refs = re.findall(r'"([^"]+)"', icon_array.group(1))
-    expected_refs = [MAPPINGS[button][1] for button in ROOM_CENTRE]
-    assert centre_refs == expected_refs, 'room centre list uses the matching selected icon for all eight rows'
+    # The ninth row, the portals of the portal rule, shows the portal icon of the editor bar until an own room centre
+    # icon of the portal exists
+    expected_refs = [MAPPINGS[button][1] for button in ROOM_CENTRE] + ['OpenDungeonsIcons/PortalButton']
+    assert centre_refs == expected_refs, 'room centre list uses the matching selected icon for all nine rows'
     refresh = re.search(r'void GameMode::refreshRoomManager\(\)(.*?)\n\}', manager, re.S)
     assert refresh is not None, 'room centre runtime refresh exists'
     runtime = refresh.group(1)

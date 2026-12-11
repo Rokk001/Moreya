@@ -2,7 +2,8 @@
 
 The level script parser and writer of the new conditions and actions are run by check_level_script.py
 (test_LevelScript.cpp). This check runs the Boost cases of the rules that need no game map
-(test_CampaignLevelRules.cpp: creature limit, research level cap, random loot bags, unowned traps;
+(test_CampaignLevelRules.cpp: the portal rule of the creature limit, research level cap, random loot bags, unowned
+traps;
 test_CampaignVoice.cpp: the recording families of the campaign texts) with a stand-in for the Boost.Test
 macros, and checks that the pieces that need the running game are connected, so a missing hook is found
 without playing:
@@ -12,15 +13,17 @@ without playing:
       green tick, glowing HUD button, arrow over a tile) and its network message in both directions
   J3  the inputs of the client (camera moved, zoomed, turned, build menu) and the hooks of ate, lootbag,
       trapfired on the server
-  J4  CreatureLimit of the [Info] block stops the portal
+  J4  the portal rule replaced CreatureLimit of the [Info] block: an older line is read and ignored, never written;
+      the portals stop at the places of the own portals and at the absolute limit (check_portal_creature_limit.py
+      checks the rest of the portal rule)
   J5  ResearchLevelCap of the [Info] block refuses research above it, on the server and in the client tree
   J6  the hidden stone counts in the third story level of a wing
   J7  RandomCommon of a campaign level rolls a Common weapon or armour line for the level's creature types
   J8  narrator for story and end texts, keeper voice for steps and hints, silent without a recording
   J9  traps of a seat without player (no keeper) aim at keeper creatures
 
-The fixed expected values (4 Boost cases of 00-CampaignLevelRules, 1 of 00-CampaignVoice) were counted once
-when the check was written.
+The fixed expected values (9 Boost cases of 00-CampaignLevelRules since the portal rule replaced the one case of the
+creature limit of a level with six cases, 4 before; 1 of 00-CampaignVoice) were counted once.
 """
 from pathlib import Path
 import os
@@ -33,7 +36,7 @@ repo = Path(__file__).resolve().parents[2]
 failures = []
 
 #: Boost cases of the rule tests, counted once (test_CampaignLevelRules.cpp, test_CampaignVoice.cpp)
-RULE_CASES = 4
+RULE_CASES = 9
 VOICE_CASES = 1
 
 
@@ -217,13 +220,16 @@ check('target->notifyTakenBy(creature.getSeat());' in read('source/creatureactio
 
 # J4 and J5 level limits
 map_handler = read('source/gamemap/MapHandler.cpp')
-for key in ('CreatureLimit', 'ResearchLevelCap'):
-    check('param = "%s\\t";' % key in map_handler and '"%s\\t" << gameMap.' % key in map_handler,
-          'J4/J5: %s of the [Info] block is not read and written' % key)
+check('param = "ResearchLevelCap\\t";' in map_handler and '"ResearchLevelCap\\t" << gameMap.' in map_handler,
+      'J5: ResearchLevelCap of the [Info] block is not read and written')
+# The portal rule: an older CreatureLimit line is read and ignored, never written
+check('param = "CreatureLimit\\t";' in map_handler and '"CreatureLimit\\t" << gameMap.' not in map_handler,
+      'J4: the removed CreatureLimit of the [Info] block is not read and ignored')
 limit = function(read('source/gamemap/GameMap.cpp'), 'uint32_t GameMap::getMaxNumberCreatures(')
-check('CampaignLevelRules::baseCreatureLimit(mLevelCreatureLimit' in limit, 'J4: the creature limit of the level is unused')
-check('CampaignLevelRules::portalMaySpawn(numCreatures, maxCreatures)' in read('source/rooms/RoomPortal.cpp'),
-      'J4: the portal does not stop at the limit')
+check('CampaignLevelRules::portalCreatureLimit(getPortalPlaces(seat), dominionBonus' in limit,
+      'J4: the creature limit does not follow the portals')
+check('CampaignLevelRules::portalMaySpawn(portalCreatures, portalLimit, numCreatures,' in read('source/rooms/RoomPortal.cpp'),
+      'J4: the portal does not stop at the portal limit and the absolute limit')
 seat = read('source/game/Seat.cpp')
 check('CampaignLevelRules::isResearchLevelAllowed(level, mGameMap->getResearchLevelCap())' in
       function(seat, 'const char* Seat::getResearchGateFailure('), 'J5: research above the cap is not refused')

@@ -1,4 +1,5 @@
 #include "modes/GameMode.h"
+#include "game/CampaignLevelRules.h"
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
@@ -7,6 +8,7 @@
 #include "rooms/RoomManager.h"
 #include "rooms/RoomManagerStatus.h"
 #include "render/Gui.h"
+#include "utils/ConfigManager.h"
 #include "utils/Helper.h"
 #include "utils/Translation.h"
 
@@ -16,12 +18,14 @@
 namespace
 {
 const char* const PAGE_NAMES[] = {"GhostPage", "MerchantPage", "TavernPage", "SpaPage",
-    "InfirmaryPage", "AlchemyPage", "CasinoPage", "WorkshopPage"};
+    "InfirmaryPage", "AlchemyPage", "CasinoPage", "WorkshopPage", "PortalPage"};
+//! The portal row shows the portal icon of the level editor until the room centre icon of the portal exists
 const char* const ROOM_ICONS[] = {"RoomCentreIconGhostRoom/Icon", "RoomCentreIconMerchant/Icon", "RoomCentreIconTavern/Icon", "RoomCentreIconSpa/Icon",
-    "RoomCentreIconInfirmary/Icon", "RoomCentreIconAlchemyLab/Icon", "RoomCentreIconCasino/Icon", "RoomCentreIconWorkshop/Icon"};
+    "RoomCentreIconInfirmary/Icon", "RoomCentreIconAlchemyLab/Icon", "RoomCentreIconCasino/Icon", "RoomCentreIconWorkshop/Icon",
+    "OpenDungeonsIcons/PortalButton"};
 const TileVisual ROOM_VISUALS[] = {TileVisual::ghostRoom, TileVisual::merchantRoom, TileVisual::tavernRoom,
     TileVisual::spaRoom, TileVisual::infirmaryRoom, TileVisual::alchemyLabRoom,
-    TileVisual::casinoRoom, TileVisual::workshopRoom};
+    TileVisual::casinoRoom, TileVisual::workshopRoom, TileVisual::portalRoom};
 
 //! \brief Sets the colour and visibility of a room indicator without sending notifications.
 void showRoomDot(CEGUI::Window* window, RoomManagerDot dot)
@@ -52,13 +56,14 @@ void GameMode::initializeRoomManager()
     }
 }
 
-//! \brief Refreshes the owned list and repairs selection when the last room of a type is lost.
+//! \brief Refreshes the owned list (the portals included) and repairs selection when the last room of a type is
+//! lost; an open portal page follows every seat update.
 void GameMode::refreshRoomManager()
 {
     Player* player = mGameMap->getLocalPlayer();
     Seat* seat = player == nullptr ? nullptr : player->getSeat();
-    std::array<uint32_t, 8> counts = {{0, 0, 0, 0, 0, 0, 0, 0}};
-    std::array<RoomManagerEntry, 8> entries = emptyRoomManagerEntries();
+    std::array<uint32_t, 9> counts = {{0, 0, 0, 0, 0, 0, 0, 0, 0}};
+    std::array<RoomManagerEntry, 9> entries = emptyRoomManagerEntries();
     if(seat != nullptr)
     {
         entries = seat->getRoomManagerEntries();
@@ -148,10 +153,54 @@ void GameMode::refreshRoomManager()
         default: break;
         }
     }
+    // The portal overview follows every seat update of the server
+    if(mRoomManagerPageType == RoomType::portal)
+        refreshPortalPage();
     for(std::size_t index = 0; index < counts.size(); ++index)
         frame->getChild(std::string("Pages/") + PAGE_NAMES[index])->setVisible(
             entries[index].type == mRoomManagerNavigation.selected());
     frame->show();
+}
+
+//! \brief Shows the portal overview of the room manager: every own portal with its places used and free (the portal
+//! creatures fill the portals in order) and the sum over all portals with the creatures that can still come.
+void GameMode::refreshPortalPage()
+{
+    Player* player = mGameMap->getLocalPlayer();
+    Seat* seat = player == nullptr ? nullptr : player->getSeat();
+    if(seat == nullptr)
+        return;
+
+    CEGUI::Window* page = mRootWindow->getChild("RoomManagerWindow/Pages/PortalPage");
+    const std::vector<uint32_t>& places = seat->getPortalPlaces();
+    const uint32_t portalCreatures = static_cast<uint32_t>(std::max(0, seat->getNumCreaturesPortal()));
+    const std::vector<uint32_t> used = CampaignLevelRules::portalPlacesUsed(places, portalCreatures);
+    std::string lines;
+    uint32_t placesSum = 0;
+    for(std::size_t index = 0; index < places.size(); ++index)
+    {
+        std::map<std::string, std::string> values;
+        values["number"] = Helper::toString(static_cast<uint32_t>(index + 1));
+        values["used"] = Helper::toString(used[index]);
+        values["free"] = Helper::toString(places[index] - used[index]);
+        values["places"] = Helper::toString(places[index]);
+        if(!lines.empty())
+            lines += "\n";
+        lines += Translation::tr("mode.game.room_manager.portal.line", values);
+        placesSum += places[index];
+    }
+    // The sum: the portal creatures, the places of all portals and how many creatures the portals can still bring
+    // (Dominion and the absolute limit included)
+    std::map<std::string, std::string> sumValues;
+    sumValues["used"] = Helper::toString(portalCreatures);
+    sumValues["places"] = Helper::toString(placesSum);
+    sumValues["free"] = Helper::toString(CampaignLevelRules::portalFreePlaces(portalCreatures,
+        static_cast<uint32_t>(std::max(0, seat->getNumCreaturesFightersMax())),
+        static_cast<uint32_t>(std::max(0, seat->getNumCreaturesFighters())),
+        ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute()));
+    page->getChild("Title")->setText(Gui::toCeguiText(Translation::tr("mode.game.room_manager.portal.title")));
+    page->getChild("Lines")->setText(Gui::toCeguiText(lines));
+    page->getChild("Sum")->setText(Gui::toCeguiText(Translation::tr("mode.game.room_manager.portal.sum", sumValues)));
 }
 
 //! \brief Toggles the HUD frame, opening the first owned room after closing other windows.

@@ -86,7 +86,11 @@ namespace ResearchEffect
     static const std::string ClaimResistance = "ClaimResistance";
     static const std::string ConversionSpeed = "ConversionSpeed";
     static const std::string PrayerMana = "PrayerMana";
+    //! Extra portal places of the Dominion research on top of the places of the portals.
     static const std::string CreatureLimit = "CreatureLimit";
+    //! Places of every own portal by the level of the research Portal (CampaignLevelRules::portalPlaces); it has no
+    //! [ResearchEffects] line, its tooltip line is written by SkillManager::getResearchDescription.
+    static const std::string PortalPlaces = "PortalPlaces";
     static const std::string Damage = "Damage";
     static const std::string Reload = "Reload";
     static const std::string Duration = "Duration";

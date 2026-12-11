@@ -244,7 +244,8 @@ double AiEvents::buildLookDue()
     return mBuildDue;
 }
 
-//! \brief Evaluates only own creatures, remembered terrain and enemy entities currently visible to the seat.
+//! \brief Evaluates only own creatures, remembered terrain and enemy entities currently visible to the seat; a
+//! surplus creature counts while the portal places of the seat are full.
 bool AiEvents::poll()
 {
     load();
@@ -324,7 +325,8 @@ bool AiEvents::poll()
     edge("WoundedCreature", AiEventType::WoundedCreature, wounded);
     std::sort(levels.begin(), levels.end());
     bool surplus = false;
-    if(!levels.empty() && seat->getNumCreaturesFighters() == seat->getNumCreaturesFightersMax())
+    // The portals bring no more creatures: their places are full (the portal rule)
+    if(!levels.empty() && seat->getNumCreaturesPortal() >= seat->getNumCreaturesFightersMax())
     {
         const std::size_t n = levels.size();
         const double median = (levels[(n - 1) / 2] + levels[n / 2]) / 2.0;

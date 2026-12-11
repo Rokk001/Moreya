@@ -955,7 +955,7 @@ def read_triggers(s):
     sizes = {"MinedGold": 5, "DeathTile": 4, "SpawnObservation": 6, "FatalShot": 3, "CrossingProgress": 8,
              "VictoryRequest": 2, "ObjectiveState": 4, "Flag": 3, "Timer": 4, "PortalOff": 2, "Block": 3, "Event": 4,
              "Member": 3, "TimeLimit": 2, "Countdown": 2, "WaveCountdown": 2, "SlapLimit": 2, "Slaps": 3, "Order": 6,
-             "Region": 6}
+             "Region": 6, "BossRoom": 6}
     cond_ok = check_condition
     while True:
         raw = s.line()
@@ -1030,9 +1030,11 @@ def check_condition(t):
              "event": (4, 6), "slaps": (5,), "furniture": (6,), "breached": (3,), "portal": (4,), "alive": (3, 4),
              "reached": (5,), "stone": (5,), "defeated": (3,), "held": (4,), "owns": (4,), "spell": (4,),
              "health": (5,), "built": (6,), "roomtiles": (6,), "roomsize": (6,), "timer": (5,), "region": (4, 6, 7),
-             "raid": (3, 4)}
+             "raid": (3, 4), "brewed": (5, 6), "researched": (6,), "herb": (5,), "roomseen": (6, 7)}
     if kind not in exact or n not in exact[kind]:
         return False
+    if kind == "herb":
+        return t[2] == "seen"
     if kind == "raid":
         return t[2] in ("arrived", "defeated", "escaped", "fleeing", "open") and (n == 3 or (is_int(t[3]) and int(t[3]) > 0))
     if kind in ("groundconnected", "roomclaimed", "groundclaimed"):
@@ -1065,10 +1067,11 @@ def check_action(t):
         return n == fixed[kind]
     if kind == "terrain":
         return n in (7, 8)
+    # a stone sent home names the word home instead of the two destination coordinates
     if kind == "stonecreate":
-        return n in (4, 8)
+        return n in (4, 8) or (n == 7 and t[6] == "home")
     if kind == "stonedrop":
-        return n in (4, 7)
+        return n in (4, 7) or (n == 6 and t[5] == "home")
     if kind == "order":
         return n >= 6
     if kind == "speed":
