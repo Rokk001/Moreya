@@ -36,6 +36,7 @@
 #include "game/SkillType.h"
 #include "gamemap/GameMap.h"
 #include "gamemap/LevelScript.h"
+#include "giftboxes/GiftBoxItem.h"
 #include "goals/Goal.h"
 #include "network/ODServer.h"
 #include "network/ServerNotification.h"
@@ -229,8 +230,46 @@ bool isItemBagSeen(GameMap& gameMap, const LevelScriptCondition& cond)
     }
     return false;
 }
+
+//! \brief True if the chest with the name of the condition (any chest for "any": an item gift box) lies on open ground
+//! that the seat sees now (condition chest seen); a chest in a hand or carried by a worker lies on no ground.
+bool isChestSeen(GameMap& gameMap, const LevelScriptCondition& cond)
+{
+    Seat* seat = gameMap.getSeatById(cond.mSeatId);
+    if(seat == nullptr)
+        return false;
+
+    for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
+    {
+        if((entity->getObjectType() != GameEntityType::giftBoxEntity) || !entity->getIsOnMap() ||
+           (static_cast<GiftBoxEntity*>(entity)->getGiftBoxType() != GiftBoxType::item))
+            continue;
+        if((cond.mName != "any") && (entity->getName() != cond.mName))
+            continue;
+        Tile* tile = entity->getPositionTile();
+        if((tile != nullptr) && !tile->isFullTile() && seat->hasVisionOnTile(tile))
+            return true;
+    }
+    return false;
+}
+
+//! \brief The chests of the level file that are not opened yet: on the ground, in a hand or carried by a worker
+//! (condition chest cracked all).
+uint32_t countUnopenedLevelChests(GameMap& gameMap)
+{
+    uint32_t count = 0;
+    for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
+    {
+        if((entity->getObjectType() != GameEntityType::giftBoxEntity) ||
+           (static_cast<GiftBoxEntity*>(entity)->getGiftBoxType() != GiftBoxType::item))
+            continue;
+        if(static_cast<GiftBoxItem*>(entity)->isLevelChest())
+            ++count;
+    }
+    return count;
+}
 //! \brief Evaluates gameplay conditions, living captivity and read-only objective presentation predicates, the
-//! state of the raid and the conditions of the tutorial and the campaign hints.
+//! state of the raid and the conditions of the tutorial and the campaign hints (the chests seen and cracked included).
 //! \param gameMap The server game map.
 //! \param script The level script (flags, timers, regions).
 //! \param cond The condition to test.
@@ -605,6 +644,12 @@ bool isConditionMet(GameMap& gameMap, const LevelScript& script, const LevelScri
             return script.isBagFound(cond.mSeatId, cond.mName);
         case LevelScriptConditionType::bagSeen:
             return isItemBagSeen(gameMap, cond);
+        case LevelScriptConditionType::chestSeen:
+            return isChestSeen(gameMap, cond);
+        case LevelScriptConditionType::chestCracked:
+            if(cond.mName == "all")
+                return script.areAllChestsCracked(cond.mSeatId, countUnopenedLevelChests(gameMap));
+            return script.isChestCracked(cond.mSeatId, cond.mName);
         case LevelScriptConditionType::deliveredStone:
             for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
             {

@@ -21,6 +21,7 @@
 #include "entities/Creature.h"
 #include "entities/CreatureDefinition.h"
 #include "entities/GameEntityType.h"
+#include "entities/HerbBundleEntity.h"
 #include "entities/ItemBagEntity.h"
 #include "entities/ItemInstance.h"
 #include "entities/Tile.h"
@@ -201,6 +202,7 @@ void RaidManager::clear()
     mLost = false;
     mPlundered.clear();
     mLoot.clear();
+    mHerbLoot.clear();
     mGateShown = false;
     mBonusLogged = false;
 }
@@ -291,8 +293,8 @@ double RaidManager::escapeShare() const
     return (mEscapeShare >= 0.0) ? mEscapeShare : raidConfig("RaidLeaderEscapeShare");
 }
 
-//! \brief Runs the raid for one turn: gate, countdown, arrivals, loot bags, plundering and the leaders with their
-//! followers.
+//! \brief Runs the raid for one turn: gate, countdown, arrivals, loot bags, the herb bundles of fallen members,
+//! plundering and the leaders with their followers.
 void RaidManager::update()
 {
     if(!mHasGate || !mGameMap.isServerGameMap())
@@ -323,6 +325,7 @@ void RaidManager::update()
         advanceSchedule(1.0 / ODApplication::turnsPerSecond);
 
     forgetMissingLoot();
+    dropHerbsOfFallen();
     plunder();
     updateLeaders();
 }
@@ -913,15 +916,16 @@ void RaidManager::restoreFlightSpeed()
     }
 }
 
-//! \brief The follower leaves the map through the gate with its gold and items; it counts as defeated (isStanding no
-//! longer finds it) and does not lose the level.
+//! \brief The follower leaves the map through the gate with its gold, items and stolen herbs; it counts as defeated
+//! (isStanding no longer finds it) and does not lose the level.
 void RaidManager::escapeMember(RaidGroupData& group, Creature& member)
 {
     const std::string name = member.getName();
     group.mEscapedMembers.push_back(name);
     mGameMap.getCombatGroups().setRaidMemberDetached(name, false);
+    const uint32_t herbUnits = mHerbLoot.carryOff(name);
     OD_LOG_INF("Raid member " + name + " followed its leader through the gate with "
-        + Helper::toString(member.getGoldCarried()) + " gold");
+        + Helper::toString(member.getGoldCarried()) + " gold and " + Helper::toString(herbUnits) + " herbs");
     member.clearDestinations(EntityAnimation::idle_anim, true, true);
     member.removeFromGameMap();
     member.deleteYourself();
@@ -950,15 +954,20 @@ void RaidManager::registerFallenDrop(const Creature& fallen, const ItemBagEntity
     mLoot.insert(bag.getName());
 }
 
-//! \brief Takes a loot bag on the creature's tile, else walks to the nearest reachable loot bag it sees.
+//! \brief Takes a loot bag on the creature's tile, else walks to the nearest reachable loot bag it sees; without a loot
+//! bag to take or reach it steals a herb bundle the same way (doStealHerbs).
 bool RaidManager::doLoot(Creature& creature)
 {
-    if(!mHasGate || mLoot.empty() || !creature.getIsOnServerMap() || (creature.getSeat() == nullptr))
+    if(!mHasGate || !creature.getIsOnServerMap() || (creature.getSeat() == nullptr))
         return false;
 
     const std::string& name = creature.getName();
     if((findGroupOfSpawned(name) == nullptr) || !isStanding(name) || isEscaping(name) || creature.isKo() ||
        creature.isActionInList(CreatureActionType::fight))
+        return false;
+
+    Tile* myTile = creature.getPositionTile();
+    if(myTile == nullptr)
         return false;
 
     // Exactly like the creatures: an item goes into a free inventory slot
@@ -968,12 +977,8 @@ bool RaidManager::doLoot(Creature& creature)
         if(item.get() == nullptr)
             freeSlot = true;
     }
-    if(!freeSlot)
-        return false;
-
-    Tile* myTile = creature.getPositionTile();
-    if(myTile == nullptr)
-        return false;
+    if(!freeSlot || mLoot.empty())
+        return doStealHerbs(creature, myTile);
 
     ItemBagEntity* bagHere = nullptr;
     std::vector<Tile*> lootTiles;
@@ -1022,9 +1027,101 @@ bool RaidManager::doLoot(Creature& creature)
     }
 
     if(lootTiles.empty())
-        return false;
+        return doStealHerbs(creature, myTile);
 
     return LevelScriptRunner::walkToNearestTile(creature, lootTiles);
+}
+
+//! \brief Takes a herb bundle on the member's tile into its hold, else walks to the nearest reachable herb bundle it
+//! sees. The theft is heard at the member and counts as the steals event of the level script, as a plunder of gold.
+bool RaidManager::doStealHerbs(Creature& creature, Tile* myTile)
+{
+    const std::string& name = creature.getName();
+    if((myTile == nullptr) || !mHerbLoot.mayTake(name))
+        return false;
+
+    HerbBundleEntity* bundleHere = nullptr;
+    std::vector<Tile*> herbTiles;
+    for(Tile* tile : creature.getVisibleTiles())
+    {
+        for(GameEntity* entity : tile->getEntitiesInTile())
+        {
+            if(entity->getObjectType() != GameEntityType::herbBundleEntity)
+                continue;
+
+            HerbBundleEntity* bundle = static_cast<HerbBundleEntity*>(entity);
+            if(!bundle->getIsOnMap() || (bundle->getCount() == 0) || bundle->getCarryLock(creature))
+                continue;
+
+            if(tile == myTile)
+            {
+                bundleHere = bundle;
+                break;
+            }
+
+            if(mGameMap.pathExists(&creature, myTile, tile))
+                herbTiles.push_back(tile);
+        }
+        if(bundleHere != nullptr)
+            break;
+    }
+
+    if(bundleHere != nullptr)
+    {
+        const std::string bundleName = bundleHere->getName();
+        const std::string herb = bundleHere->getHerb();
+        const uint32_t count = bundleHere->getCount();
+        if(!mHerbLoot.take(name, herb, count, myTile->getX(), myTile->getY()))
+            return false;
+
+        bundleHere->removeFromGameMap();
+        bundleHere->deleteYourself();
+        SoundEvents::fireAtCreature(creature, "Game/RaidPlunder");
+        mGameMap.getLevelScript().recordEvent(name, "steals");
+        OD_LOG_INF("Raid member " + name + " steals the herb bundle " + bundleName + " (" + herb + " x"
+            + Helper::toString(count) + ")");
+        return true;
+    }
+
+    if(herbTiles.empty())
+        return false;
+
+    return LevelScriptRunner::walkToNearestTile(creature, herbTiles);
+}
+
+//! \brief Standing holders keep their tile up to date; a fallen holder's bundles are created again on its tile (or the
+//! tile it was last seen on when the creature is gone).
+void RaidManager::dropHerbsOfFallen()
+{
+    for(const std::string& name : mHerbLoot.getHolders())
+    {
+        Creature* creature = mGameMap.getCreature(name);
+        Tile* tile = (creature != nullptr) ? creature->getPositionTile() : nullptr;
+        if(isStanding(name))
+        {
+            if(tile != nullptr)
+                mHerbLoot.moved(name, tile->getX(), tile->getY());
+            continue;
+        }
+
+        for(const RaidHerbLoot::Bundle& held : mHerbLoot.release(name))
+        {
+            Tile* dropTile = (tile != nullptr) ? tile : mGameMap.getTile(held.mX, held.mY);
+            if(dropTile == nullptr)
+            {
+                OD_LOG_WRN("Raid member " + name + " fell, no tile to drop its herb bundle " + held.mHerb);
+                continue;
+            }
+
+            HerbBundleEntity* bundle = new HerbBundleEntity(&mGameMap, held.mHerb, held.mCount);
+            bundle->addToGameMap();
+            bundle->createMesh();
+            bundle->setPosition(Ogre::Vector3(static_cast<Ogre::Real>(dropTile->getX()),
+                static_cast<Ogre::Real>(dropTile->getY()), 0.0f));
+            OD_LOG_INF("Raid member " + name + " fell and drops its herb bundle " + held.mHerb + " x"
+                + Helper::toString(held.mCount) + " on " + Tile::displayAsString(dropTile));
+        }
+    }
 }
 
 //! \brief The central tile of the gate.
@@ -1047,12 +1144,14 @@ double RaidManager::carryCapacity(const Creature& creature)
         raidConfig("RaidCarryTilesSmall"), raidConfig("RaidCarryTilesLarge"));
 }
 
-//! \brief The leader leaves the map through the gate with the gold he carries; the attacked keeper loses the level.
+//! \brief The leader leaves the map through the gate with the gold and the stolen herbs he carries; the attacked keeper
+//! loses the level.
 void RaidManager::escape(RaidGroupData& group, Creature& leader)
 {
     group.mLeaderState = RaidLeaderState::escaped;
+    const uint32_t herbUnits = mHerbLoot.carryOff(leader.getName());
     OD_LOG_INF("Raid leader " + group.mLeaderSpawned + " escaped through the gate with "
-        + Helper::toString(leader.getGoldCarried()) + " gold");
+        + Helper::toString(leader.getGoldCarried()) + " gold and " + Helper::toString(herbUnits) + " herbs");
     leader.clearDestinations(EntityAnimation::idle_anim, true, true);
     leader.removeFromGameMap();
     leader.deleteYourself();
@@ -1220,10 +1319,12 @@ std::string RaidManager::getStreamFormat()
         "EscapeShare Share|- | Group RaidGroupId LeaderName|- | Member RaidGroupId ClassName Level Name|- Template|- | "
         "State Started GateOpen NextGroup SecondsToNext Lost OpenByKeeper | Arrived RaidGroupId LeaderName|- LeaderState NbMembers "
         "Member... | Plundered CreatureName RoomName | Follower RaidGroupId CreatureName | Escaped RaidGroupId "
-        "CreatureName | Loot ItemBagName";
+        "CreatureName | Loot ItemBagName"
+        " | HerbBundle CreatureName Herb Count X Y | HerbsCarriedOff Units";
 }
 
-//! \brief Writes the level data and, in a saved game, the running state of the raid.
+//! \brief Writes the level data and, in a saved game, the running state of the raid (the herb bundles the members hold
+//! included).
 void RaidManager::exportToStream(std::ostream& os, bool isGameSave) const
 {
     if(!mHasGate)
@@ -1278,6 +1379,7 @@ void RaidManager::exportToStream(std::ostream& os, bool isGameSave) const
         }
         for(const std::string& bag : mLoot)
             os << "Loot\t" << bag << "\n";
+        mHerbLoot.exportToStream(os);
     }
 
     os << "[/Raid]\n";
@@ -1286,7 +1388,8 @@ void RaidManager::exportToStream(std::ostream& os, bool isGameSave) const
 
 //! \brief Reads the lines written by exportToStream; an unknown or broken line refuses the section. The groups come in
 //! the order of their Group lines; a fleeing leader and the followers that did not escape yet leave their combat group
-//! again. A saved game without Follower, Escaped and Loot lines (written before them) loads as before.
+//! again. A saved game without Follower, Escaped, Loot, HerbBundle and HerbsCarriedOff lines (written before them)
+//! loads as before.
 bool RaidManager::importFromStream(std::istream& is)
 {
     std::string token;
@@ -1534,6 +1637,26 @@ bool RaidManager::importFromStream(std::istream& is)
                 return false;
             }
             mLoot.insert(bag);
+            continue;
+        }
+
+        if(token == "HerbBundle")
+        {
+            if(!mHerbLoot.importBundleLine(rest))
+            {
+                OD_LOG_ERR("Invalid HerbBundle line=" + rest);
+                return false;
+            }
+            continue;
+        }
+
+        if(token == "HerbsCarriedOff")
+        {
+            if(!mHerbLoot.importCarriedOffLine(rest))
+            {
+                OD_LOG_ERR("Invalid HerbsCarriedOff line=" + rest);
+                return false;
+            }
             continue;
         }
 

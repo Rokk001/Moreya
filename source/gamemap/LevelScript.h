@@ -59,6 +59,7 @@
 //!   Order   <creatureName> <job> <seatId> <index> <x,y;x,y;...|->   # written by the game: the standing order of a creature (action order), index is the waypoint it walks to
 //!   Region  <name> <x1> <y1> <x2> <y2>        # a named rectangle of tiles (placed in the level editor)
 //!   BagFound <seatId> <bagName>               # written by the game: the seat took that item bag of the level file
+//!   ChestCracked <seatId> <chestName>         # written by the game: a Workshop of the seat opened that chest of the level file
 //!   Tutorial <seatId> <shown 0|1> <step> <total> <done 0|1> <continue 0|1> <glow|-> <arrow 0|1> <x> <y> <hintId|-> <voice|-> <text>   # written by the game: the tutorial window of the seat
 //!   [Trigger]
 //!   Name    <name>
@@ -133,6 +134,8 @@
 //!   Cond    ate <seatId> <op> <count> [<class>]   # meals (chickens) eaten by creatures of the seat (of that class) since the level start
 //!   Cond    lootbag seen <seatId> <bagName> | any   # that item bag (any item bag) lies on open ground the seat sees now
 //!   Cond    lootbag found <seatId> <bagName> | any   # the seat took that item bag of the level file (any of them): picked up with the hand, carried by a worker or taken by a creature
+//!   Cond    chest seen <seatId> <chestName> | any   # that chest (any chest: an item gift box) lies on open ground the seat sees now
+//!   Cond    chest cracked <seatId> <chestName> | any | all   # a Workshop of the seat opened that chest of the level file (any of them; all: every chest of the level file, at least one)
 //!   Cond    trapfired <seatId> <op> <count>   # shots of the traps of the seat (0: the traps that belong to no keeper); doors do not count
 //!   Cond    trapfired any                     # a trap that belongs to no keeper fired (the same as trapfired 0 >= 1)
 //!   Cond    raid <state> [<raidGroupId>]       # the raid of the [Raid] section (whole raid, or one raid group): arrived (every group came through the gate), defeated (every group came and no member stands any more: dead, imprisoned or won over, and no leader escaped), escaped (a raid leader got out through the gate; the level is already lost), fleeing (a raid leader runs to the gate), open (the gate is open)
@@ -319,7 +322,9 @@ enum class LevelScriptConditionType
     creaturesAte,
     bagSeen,
     bagFound,
-    trapFired
+    trapFired,
+    chestSeen,
+    chestCracked
 };
 
 //! \brief Distinguishes legacy descriptions, required goals, optional goals and goals activated by discovery.
@@ -738,7 +743,7 @@ public:
 
     //! \brief True when neither script definitions nor persistent runtime state exist.
     inline bool isEmpty() const
-    { return mTriggers.empty() && mFlags.empty() && mTimers.empty() && mEvents.empty() && mObjectiveStates.empty() && mVictoryRequests.empty() && mCrossingProgress.empty() && mFatalShots.empty() && mSpawnObservations.empty() && mMinedGold.empty() && mCreatureDeathTiles.empty() && !mFreePossession && mPortalOff.empty() && mBlocked.empty() && mRegions.empty() && (mTimeLimitSeconds == TIME_LIMIT_NOT_SET) && (mCountdownSeconds == COUNTDOWN_NOT_SET) && (mWaveCountdownSeconds == COUNTDOWN_NOT_SET) && mOrders.empty() && mSlaps.empty() && (mSlapLimit < 0) && mStoneCarriers.empty() && mBagsFound.empty() && mTutorialStates.empty(); }
+    { return mTriggers.empty() && mFlags.empty() && mTimers.empty() && mEvents.empty() && mObjectiveStates.empty() && mVictoryRequests.empty() && mCrossingProgress.empty() && mFatalShots.empty() && mSpawnObservations.empty() && mMinedGold.empty() && mCreatureDeathTiles.empty() && !mFreePossession && mPortalOff.empty() && mBlocked.empty() && mRegions.empty() && (mTimeLimitSeconds == TIME_LIMIT_NOT_SET) && (mCountdownSeconds == COUNTDOWN_NOT_SET) && (mWaveCountdownSeconds == COUNTDOWN_NOT_SET) && mOrders.empty() && mSlaps.empty() && (mSlapLimit < 0) && mStoneCarriers.empty() && mBagsFound.empty() && mChestsCracked.empty() && mTutorialStates.empty(); }
 
     //! \brief The triggers of the script. The caller may change them.
     inline std::vector<LevelScriptTrigger>& getTriggers()
@@ -815,6 +820,16 @@ public:
     void observeBagFound(int32_t seatId, const std::string& bagName);
     //! \brief True if the seat took the item bag of the level file with that name, or with "any" any of them.
     bool isBagFound(int32_t seatId, const std::string& bagName) const;
+
+    //! \brief Records that a Workshop of the seat opened the chest of the level file with that name (once per chest).
+    void observeChestCracked(int32_t seatId, const std::string& chestName);
+    //! \brief True if a Workshop of the seat opened the chest of the level file with that name, or with "any" any of
+    //! them.
+    bool isChestCracked(int32_t seatId, const std::string& chestName) const;
+    //! \brief True if the seat opened at least one chest of the level file and every chest of the level file that was
+    //! opened (by any seat) was opened by it, while remainingChests chests of the level file are not opened yet
+    //! (condition "chest cracked <seatId> all": true only when none remains).
+    bool areAllChestsCracked(int32_t seatId, uint32_t remainingChests) const;
 
     //! \brief The tutorial window of the seat (a closed window if the script never opened one).
     LevelScriptTutorialState getTutorialState(int32_t seatId) const;
@@ -992,6 +1007,8 @@ private:
     std::map<std::string, std::pair<int32_t, int32_t> > mStoneCarrierTiles;
     //! The names of the item bags of the level file each seat took
     std::map<int32_t, std::set<std::string> > mBagsFound;
+    //! The names of the chests of the level file the Workshops of each seat opened
+    std::map<int32_t, std::set<std::string> > mChestsCracked;
     //! The tutorial window of each seat that the script opened once
     std::map<int32_t, LevelScriptTutorialState> mTutorialStates;
     //! The seats whose tutorial window was sent to their player (not saved: a loaded game sends every window again)
