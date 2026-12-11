@@ -62,8 +62,10 @@ EXPECTED_KEYS = 244
 #: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed (counted
 #: once on feature/wing1-campaign-texts with the approved and translated wing 1 texts and without the unused keys of the
 #: old wing 1 levels; the L1 raid goal shortened to fit the goal list; counted again on chore/remove-old-wings-2-6
-#: after the texts of the deleted old levels were removed)
-ENGLISH_DIGEST = '3f0f0c2d086bdff0b4eafd177f4faa93e894fc28347f75a92f6810ac2bcc48d3'
+#: after the texts of the deleted old levels were removed; counted again on feature/wing2-campaign-texts with the 91
+#: wing 2 texts of campaign.txt and levels-wing2.txt, the two portal sentences of tutorial step 9 and the fourth hint
+#: of the Rat Warren)
+ENGLISH_DIGEST = '68aae25c0602b72dd2562c82d3e2a0ae7a39f04459be7d134e0462721272ce35'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')
 #: Prefix of the texts the campaign code shows itself (end message, missing wing, guild details; area of the world
