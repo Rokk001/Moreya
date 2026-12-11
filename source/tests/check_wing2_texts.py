@@ -1,24 +1,27 @@
 #!/usr/bin/env python3
 """Static check of the texts of wing 2 (wing 2 campaign plan I3, F3, B2, G3); compiles nothing, starts no game.
 
-The wing 2 texts are 103 keys of the language packages of the content: 27 in texts/campaign.txt (title, story text and
+The wing 2 texts are 106 keys of the language packages of the content: 27 in texts/campaign.txt (title, story text and
 end text of the three story levels and the bonus level, and the band, both leaders, the origin and the leader pair of
 the three story levels), 64 in texts/levels-wing2.txt (the 19 hints, the [Info]
-Description of the four level files, the 23 goals and the 18 band messages), 3 in texts/research.txt (name, tooltip
-title and description of the research "Portal") and 9 in texts/creatures.txt (the boss, the mother-in-law, and name
+Description of the four level files, the 23 goals and the 18 band messages), 3 in texts/research.txt (name, which is
+also the tooltip title, and description of the research "Portal", SkillType roomPortal, and the name of its effect line
+"places per portal"), 3 in texts/modes.txt (title, portal line and sum of the portal page of the room manager) and 9 in
+texts/creatures.txt (the boss, the mother-in-law, and name
 and one-line description of her four abilities; they are no creature skills of config/creatureSkills.cfg, whose area
 "skill." check_localization_tables_items.py keeps to the tables). The key list of the content repository
 (checks/wing2_texts.json, explained in docs/WING2-TEXT-KEYS.md) is the list the wing 2 package, its level files and
 the game code use. Checked:
-  - the key list is exactly the fixed list built from the constants below (103 keys: 27 + 64 + 3 + 9);
+  - the key list is exactly the fixed list built from the constants below (106 keys: 27 + 64 + 3 + 3 + 9);
   - every key has a text in the named file of every language of the game (game_languages.LANGUAGES, 16 languages), no
-    key is given twice in a language, no text is empty, has a line break or a placeholder;
+    key is given twice in a language, no text is empty or has a line break, and every text has exactly the
+    placeholders of PLACEHOLDERS (none for every other key);
   - the German texts of campaign.txt and levels-wing2.txt (without the level descriptions) are the master texts: the
     approved story texts, end texts and hints of the wing 2 design and the texts written from it; their sha256 is the
     fixed value GERMAN_DIGEST;
   - every other language has its own version: no text of another language equals the German text, and no text of a
-    third language equals the English text (except the name and title of the research "Portal", a word that several
-    languages share);
+    third language equals the English text (except the name of the research "Portal", a word that several languages
+    share);
   - wings 1 and 2 bring bands, never raids: no German or English text of these keys names a raid.
 
 Calls (from the repository root):
@@ -70,20 +73,28 @@ GOALS = {
 #: Band messages per story level (18 in all): one minute left, the first group or troupe comes, the second comes, the
 #: first leader flees, the second leader flees, the band is defeated
 BAND_MESSAGES = {'foolsgoldshaft': 6, 'plasteredpoets': 6, 'circusflatbroke': 6}
-#: The research "Portal" (texts/research.txt), shown like the keeper research: name, tooltip title, description
-RESEARCH_KEYS = ('research.keeperportal.name', 'research.keeper.portal.title', 'research.keeper.portal.description')
+#: The research "Portal" (texts/research.txt): the keys the code reads for SkillType roomPortal (name, also the tooltip
+#: title of its plain research entry, and description) and the name of its effect line ResearchEffect PortalPlaces
+RESEARCH_KEYS = ('research.roomportal.name', 'research.roomportal.description', 'research.effect.portalplaces')
+#: The portal page of the room manager (texts/modes.txt, GameMode::refreshPortalPage)
+ROOM_MANAGER_KEYS = ('mode.game.room_manager.portal.title', 'mode.game.room_manager.portal.line',
+                     'mode.game.room_manager.portal.sum')
+#: Placeholders of the keys that have some; every other key has none
+PLACEHOLDERS = {'mode.game.room_manager.portal.line': ['free', 'number', 'places', 'used'],
+                'mode.game.room_manager.portal.sum': ['free', 'places', 'used']}
 #: The boss of wing 2 (texts/creatures.txt)
 BOSS_KEYS = ('creature.motherinlaw.name',)
 #: Her four abilities (texts/creatures.txt, creature.motherinlaw.ability.<ability>.name and .description)
 ABILITIES = ('remedy', 'glare', 'dragon', 'monologue')
-#: Keys per language file, counted once for this branch (103 in all)
-EXPECTED_KEYS = {'campaign.txt': 27, 'levels-wing2.txt': 64, 'research.txt': 3, 'creatures.txt': 9}
+#: Keys per language file, counted once for this branch (106 in all; 103 before the research keys followed the code,
+#: SkillType roomPortal, and the effect line and the portal page of the room manager came)
+EXPECTED_KEYS = {'campaign.txt': 27, 'levels-wing2.txt': 64, 'research.txt': 3, 'modes.txt': 3, 'creatures.txt': 9}
 #: Language files of the master texts, which the German digest covers
 DESIGN_FILES = ('campaign.txt', 'levels-wing2.txt')
 #: Kind of the keys of DESIGN_FILES that are no master texts (the level descriptions), left out of the German digest
 NOT_DESIGN_KIND = '.description'
-#: Keys whose text may be the same in several languages (the research name and title "Portal")
-SAME_TEXT_ALLOWED = ('research.keeperportal.name', 'research.keeper.portal.title')
+#: Keys whose text may be the same in several languages (the research name "Portal")
+SAME_TEXT_ALLOWED = ('research.roomportal.name',)
 #: Words that name a raid, per language; wings 1 and 2 bring bands, gangs and troupes, never raids
 RAID_WORDS = {'de': re.compile(r'Überfall|Raid', re.I), 'en': re.compile(r'\braids?\b', re.I)}
 #: sha256 of the German texts of DESIGN_FILES (without NOT_DESIGN_KIND) as "<key>=<text>" lines sorted by key, each
@@ -113,7 +124,7 @@ def fixed_keys():
     for ability in ABILITIES:
         boss += ['creature.motherinlaw.ability.%s.name' % ability, 'creature.motherinlaw.ability.%s.description' % ability]
     return {'campaign.txt': campaign, 'levels-wing2.txt': levels, 'research.txt': list(RESEARCH_KEYS),
-            'creatures.txt': boss}
+            'modes.txt': list(ROOM_MANAGER_KEYS), 'creatures.txt': boss}
 
 
 def parse_texts(path, wanted):
@@ -152,8 +163,8 @@ def language_texts(folder, code, wanted):
 
 
 def check_languages(folder, wanted):
-    """Every key in every language, not empty, without line break or placeholder, its own version per language, no
-    raid in German or English."""
+    """Every key in every language, not empty, without line break, with exactly its fixed placeholders, its own
+    version per language, no raid in German or English."""
     codes = game_languages.codes()
     if len(codes) != EXPECTED_LANGUAGES:
         errors.append('expected %d languages of the game, found %d' % (EXPECTED_LANGUAGES, len(codes)))
@@ -168,8 +179,10 @@ def check_languages(folder, wanted):
                 errors.append('%s text is empty: %s' % (code, key))
             if '\\n' in text:
                 errors.append('%s text has a line break: %s' % (code, key))
-            if '{' in text or '}' in text:
-                errors.append('%s text has a placeholder: %s' % (code, key))
+            found = sorted(re.findall(r'\{([^{}]*)\}', text))
+            if found != PLACEHOLDERS.get(key, []) or text.count('{') != len(found) or text.count('}') != len(found):
+                errors.append('%s text has the placeholders %s, expected %s: %s'
+                              % (code, found, PLACEHOLDERS.get(key, []), key))
             if code in RAID_WORDS and RAID_WORDS[code].search(text):
                 errors.append('%s text names a raid: %s' % (code, key))
     german = all_texts.get('de', {})

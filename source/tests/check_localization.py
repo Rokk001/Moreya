@@ -47,8 +47,9 @@ EXPECTED_LANGUAGES = game_languages.names()
 # sliders of the Audio tab, their layout label and their value text, came to both languages; 9778 on the content main
 # of 2026-12-09; 9785 with the rebuilt wing 1: 105 new campaign and level texts, 98 texts of the old wing 1 levels
 # removed; 9018 after the texts of the deleted old levels of wings 2 to 6 and of the dropped maps were removed; 9122
-# with the 103 texts of wing 2 and the fourth hint of the Rat Warren)
-EXPECTED_ENTRIES = 9122
+# with the 103 texts of wing 2 and the fourth hint of the Rat Warren; 9125 with the research Portal under the keys of
+# SkillType roomPortal, its effect line and the three texts of the portal page of the room manager)
+EXPECTED_ENTRIES = 9125
 # Keys of the server messages and goal texts (prefixes msg. and goal.) that the code of source/ names, counted once for
 # this branch (localization plan R5): 85 messages and 20 goal texts
 EXPECTED_SERVER_KEYS = 105
