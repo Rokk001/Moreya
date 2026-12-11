@@ -313,13 +313,19 @@ else:
 # Expected result per level of the density rebalance: seats, gold tiles before, gold per seat after,
 # tiles per density 50/100/150, gold tiles added. The rows of the rebuilt wing 1 (MoldPit, DrownedLarder, RatWarren,
 # ForgottenPit) are counted once from its levels at CONTENT_LEVELS_BASE_COMMIT of the content repository; the tutorial
-# keeps the gold of its approved sketch and is not part of the pass (owner decision 2026-12-09). The rows of the old levels
-# of wings 2 to 6 and of the dropped maps were deleted with those levels (Mario, 2026-12-09).
+# keeps the gold of its approved sketch and is not part of the pass (owner decision 2026-12-09). The rows of the four
+# wing 2 levels and the Rat Warren with its second portal chamber (five gold tiles fewer) are counted once from their
+# levels at CONTENT_LEVELS_WING2_BASE_COMMIT of the content repository (feature/wing2-campaign-levels). The rows of the
+# old levels of wings 2 to 6 and of the dropped maps were deleted with those levels (Mario, 2026-12-09).
 EXPECTED_LEVELS = {
     'levels/campaign/DrownedLarder.level': ('1', '164', '490500', '55/55/54', '0'),
     'levels/campaign/ForgottenPit.level': ('1', '110', '328500', '37/37/36', '0'),
     'levels/campaign/MoldPit.level': ('1', '129', '387000', '43/43/43', '0'),
-    'levels/campaign/RatWarren.level': ('1', '254', '760500', '85/85/84', '0'),
+    'levels/campaign/RatWarren.level': ('1', '249', '747000', '83/83/83', '0'),
+    'levels/campaign/FoolsGoldShaft.level': ('1', '210', '630000', '70/70/70', '0'),
+    'levels/campaign/PlasteredPoets.level': ('1', '236', '706500', '79/79/78', '0'),
+    'levels/campaign/CircusFlatBroke.level': ('1', '267', '801000', '89/89/89', '0'),
+    'levels/campaign/BuriedGallery.level': ('1', '159', '477000', '53/53/53', '0'),
     'levels/skirmish/Barrackdeep.level': ('1', '75', '300000', '0/25/50', '0'),
     'levels/skirmish/Embervault.level': ('1', '79', '300000', '0/37/42', '0'),
     'levels/skirmish/FourThrones.level': ('4', '384', '300000', '96/160/128', '0'),
@@ -340,6 +346,8 @@ assert re.search(r'^NEW_LEVELS_BASE_COMMIT = "2ad2f576294eaf429d8aaf7a1b3a354633
 # The levels of the rebuilt wing 1 never lay in this repository: they are read from the content commit that holds them
 # before the density pass (after the raid gates moved inward); the tutorial is left out of the pass
 assert re.search(r'^CONTENT_LEVELS_BASE_COMMIT = "f3df2f915d41134e643a0101775ee0f9a9f895df"$', tool, re.M)
+# The levels of wing 2 and the Rat Warren with its second portal are read from the content commit before their pass
+assert re.search(r'^CONTENT_LEVELS_WING2_BASE_COMMIT = "4d482a0de8633bee2581bf313ae4f3d878fcc02b"$', tool, re.M)
 assert re.search(r'^EXCLUDED_LEVELS = \("levels/campaign/Tutorial\.level",\)$', tool, re.M)
 assert 'GOLD_TARGET_PER_KEEPER_SEAT = 300000' in tool
 result = subprocess.run([sys.executable, str(ROOT / 'tools' / 'balance' / 'rebalance_gold_density.py'), '--check'],

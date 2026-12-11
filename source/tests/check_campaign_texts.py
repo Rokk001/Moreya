@@ -43,22 +43,27 @@ ACTIONS = ('message', 'mainobjectiveid', 'objectiveid', 'optionalobjectiveid', '
 #: References in the Package.cfg files of the wings (counted once for this branch: 145 texts of the L0 inventory;
 #: 146 with the rebuilt wing 1: its 5 entries hold 25 texts, the 4 former entries held 24; 148 with the GuildOrigin of
 #: the second and third wing 1 gang; 27 after the old wings 2 to 6 were deleted for their new design, Mario 2026-12-09:
-#: only the package of wing 1 is left)
-EXPECTED_PACKAGE_REFERENCES = 27
+#: only the package of wing 1 is left; 54 with the package of wing 2 on feature/wing2-campaign-levels: its three story
+#: levels hold 8 texts each, its bonus level 3)
+EXPECTED_PACKAGE_REFERENCES = 54
 #: References in the level files of the public tree (32 files) and in the level files of the content (18 files: the 5 of
 #: wing 1 and the 13 skirmish maps, after the old levels of wings 2 to 6 and the dropped maps were deleted), per kind of text: [Info] Name, [Info] Description and the actions, the tutorial
-#: steps and hints of the tutorial window included (counted once for this branch)
+#: steps and hints of the tutorial window included (counted once for this branch; the content counted again on
+#: feature/wing2-campaign-levels: 22 files with the 4 of wing 2, 18 band messages, 11 main and 12 optional goals and
+#: 19 hints of wing 2 and the hint of the second portal of the Rat Warren)
 EXPECTED_PUBLIC_REFERENCES = {'Name': 32, 'Description': 32, 'message': 23, 'mainobjectiveid': 23, 'objectiveid': 3,
                               'optionalobjectiveid': 9, 'conditionalobjectiveid': 0, 'objective': 4, 'hint': 0,
                               'tutorialstep': 0, 'tutorialhint': 0}
-EXPECTED_CONTENT_REFERENCES = {'Name': 18, 'Description': 18, 'message': 102, 'mainobjectiveid': 11,
-                               'objectiveid': 0, 'optionalobjectiveid': 14, 'conditionalobjectiveid': 0,
-                               'objective': 3, 'hint': 0, 'tutorialstep': 19, 'tutorialhint': 14}
+EXPECTED_CONTENT_REFERENCES = {'Name': 22, 'Description': 22, 'message': 120, 'mainobjectiveid': 22,
+                               'objectiveid': 0, 'optionalobjectiveid': 26, 'conditionalobjectiveid': 0,
+                               'objective': 3, 'hint': 0, 'tutorialstep': 19, 'tutorialhint': 34}
 #: Different keys of the areas "campaign." and "level." in each language (campaign 145, levels 865; counted once after the
 #: texts of the deleted maps of the first game were removed; 1004 referenced keys with the rebuilt wing 1; 1011 with the
 #: own level descriptions of its five levels and the two gang origins; 244 after the old levels of wings 2 to 6 and the
-#: dropped maps were deleted with their texts)
-EXPECTED_KEYS = 244
+#: dropped maps were deleted with their texts; 336 on feature/wing2-campaign-levels: the 91 wing 2 keys of campaign.txt
+#: and levels-wing2.txt and the fourth hint of the Rat Warren are referenced by the wing 2 package, its levels and the
+#: Rat Warren)
+EXPECTED_KEYS = 336
 #: sha256 of the English texts of these keys, as "<key>=<text>" lines sorted by key, each closed by a line feed (counted
 #: once on feature/wing1-campaign-texts with the approved and translated wing 1 texts and without the unused keys of the
 #: old wing 1 levels; the L1 raid goal shortened to fit the goal list; counted again on chore/remove-old-wings-2-6
@@ -187,9 +192,9 @@ if not content_packages.has_content(repo):
 else:
     folder = campaign_packages.content_folder(repo)
     package_files = sorted(Path(folder).glob('wing*/Package.cfg'))
-    # Only wing 1 has a package; wings 2 to 6 are designed new
-    if len(package_files) != 1:
-        errors.append('expected 1 wing package, found %d' % len(package_files))
+    # Wings 1 and 2 have a package; wings 3 to 6 are designed new
+    if len(package_files) != 2:
+        errors.append('expected 2 wing packages, found %d' % len(package_files))
     references = 0
     for path in package_files:
         for key, value in package_references(path):
@@ -203,8 +208,8 @@ else:
                       % (EXPECTED_PACKAGE_REFERENCES, references))
 
     content_levels = sorted(Path(folder).glob('wing*/*.level')) + sorted(Path(folder).glob('core-levels/levels/*/*.level'))
-    if len(content_levels) != 18:
-        errors.append('expected 18 level files in the content, found %d' % len(content_levels))
+    if len(content_levels) != 22:
+        errors.append('expected 22 level files in the content, found %d' % len(content_levels))
     count_references(content_levels, EXPECTED_CONTENT_REFERENCES, 'content', keys)
 
     english = language_texts(folder, 'en')

@@ -42,6 +42,9 @@ For every level the state at the START of the game is checked (no trigger has fi
    that touch each other, or a block of WIDE_PASSAGE x WIDE_PASSAGE open non-room tiles
    next to one of them (passage wider than MAX_PASSAGE_WIDTH), is a FAIL.
 
+   A boss room (BossRoom line of the level script: the boss stands in place of the heart, wing 2 level 3) counts as
+   the dungeon temple of its seat in every rule.
+
 3. Safe zone around heart and nearest portal (SAFE_RADIUS, default 20 tiles, option
    --safe-radius N). The seat of the human player must be able to build up before it has
    to fight. The zone is every tile that is at most SAFE_RADIUS tiles away, over walkable
@@ -337,6 +340,16 @@ def parse_level(path):
             fields = line.split("	")
             if fields[0] == "Block" and len(fields) >= 3 and to_int(fields[1]) is not None:
                 level.blocked.append((to_int(fields[1]), fields[2].strip()))
+            elif fields[0] == "BossRoom" and len(fields) >= 6 and to_int(fields[1]) is not None:
+                # The boss room of a seat (level script BossRoom line, wing 2 level 3): the boss stands in place of the
+                # dungeon heart, so its rectangle counts as the seat's dungeon temple
+                x1, y1, x2, y2 = (to_int(value) for value in fields[2:6])
+                tiles = [(x, y) for x in range(min(x1, x2), max(x1, x2) + 1)
+                         for y in range(min(y1, y2), max(y1, y2) + 1)]
+                level.rooms.append((ROOM_TEMPLE, to_int(fields[1]), tiles))
+                level.room_lines.append(("BossRoom", index))
+                level.room_waves.append(0)
+                level.room_wave_classes.append([])
             elif fields[0] == "Name" and len(fields) >= 2:
                 trigger_name = fields[1].strip()
             elif fields[0] == "Cond" and len(fields) >= 2 and level.trigger_conds:

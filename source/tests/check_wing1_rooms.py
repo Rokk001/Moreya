@@ -19,8 +19,9 @@ it replaces the rules WR1-WR3, WR5-WR7 of the former wing 1 rooms plan, whose ma
 4. D1, D3, E2: every level starts with the heart only (no other room of the keeper), the 4 Zivs and no other keeper
    creature, 0 gold, 0 mined gold and 0 mana; its [Info] block sets the highest research level 1 and no keeper creature
    limit (the portal rule replaced the fixed limit of a level: the places of the portals count).
-5. The neutral portal of every level is the fixed 3x3 room, and no creature or trap of another seat stands on the open
-   tiles joined to the heart and the portal.
+5. The neutral start portal of every level is the fixed 3x3 room (the Rat Warren adds its second neutral portal in the
+   closed east chamber, the fixed second 3x3 room, guarded by Gnomes), and no creature or trap of another seat stands
+   on the open tiles joined to the heart and the start portal.
 6. Every room a trigger condition of a level waits for can be built by the keeper there or stands on the map as a
    neutral room he claims (the portal), no condition waits for a keeper trap or door, a goal door is destroyed by
    creatures (trapgone), and the bonus level keeps its fixed gold tiles to mine.
@@ -86,6 +87,9 @@ if WING1_ROWS is not None:
     WITHHELD = {name: tuple(skills) for name, skills in WING1_ROWS["withheld"].items()}
     RESEARCH_LEVEL_CAP = WING1_ROWS["research_level_cap"]
     PORTALS = {name: tuple(tuple(tile) for tile in tiles) for name, tiles in WING1_ROWS["portal"].items()}
+    # The second portal to conquer (wing 2 plan C1, Rat Warren), counted once on feature/wing2-campaign-levels
+    SECOND_PORTALS = {name: tuple(tuple(tile) for tile in tiles)
+                      for name, tiles in WING1_ROWS.get("second_portal", {}).items()}
     BONUS_LEVEL = WING1_ROWS["bonus_level"]
     BONUS_GOLD_TILES = WING1_ROWS["bonus_gold_tiles"]
 
@@ -240,16 +244,19 @@ def check_start(name, text):
 
 
 def check_portal(name, text):
-    """Item 5 for one level: the fixed neutral portal and no foreign creature or trap on the open tiles joined to the
-    heart and the portal."""
+    """Item 5 for one level: the fixed neutral portals and no foreign creature or trap on the open tiles joined to the
+    heart and the start portal (the guarded second portal lies in a closed chamber)."""
     portals = [(room, seat, fields) for kind, room, seat, fields in rooms(text) if kind == ROOM_PORTAL]
-    check([(room, seat, sorted(fields)) for room, seat, fields in portals] ==
-          [("Portal1", 0, sorted(PORTALS[name]))], name + ": the neutral portal must be the fixed 3x3 room, found %s"
-          % portals)
+    expected = [("Portal1", 0, sorted(PORTALS[name]))]
+    if name in SECOND_PORTALS:
+        expected.append(("Portal2", 0, sorted(SECOND_PORTALS[name])))
+    check([(room, seat, sorted(fields)) for room, seat, fields in portals] == expected,
+          name + ": the neutral portals must be the fixed 3x3 rooms, found %s" % portals)
     listed = tiles(text)
     room_tiles = set(tile for _, _, _, fields in rooms(text) for tile in fields)
-    start = set(tile for kind, _, seat, fields in rooms(text) if kind in (ROOM_TEMPLE, ROOM_PORTAL)
-                and seat in (KEEPER, 0) for tile in fields)
+    start = set(tile for kind, room, seat, fields in rooms(text)
+                if (kind == ROOM_TEMPLE or (kind == ROOM_PORTAL and room == "Portal1")) and seat in (KEEPER, 0)
+                for tile in fields)
 
     def open_tile(tile):
         """A tile the workers walk on without digging: a room tile or dug dirt, gold or gem."""

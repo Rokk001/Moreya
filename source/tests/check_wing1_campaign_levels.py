@@ -10,10 +10,12 @@ once):
    story levels name their gang with the fixed number of groups, group size and kind.
 2. Every map has the size of its sketch and every marked tile of the sketch: rock and impenetrable rock, earth, open
    floor, gold and water tiles; the dungeon heart (5x5 heart room of the keeper around the centre of the sketched
-   heart, with the fixed number of sketch tiles that its ring covers), the neutral portal room, the raid gate room of
-   the raid seat; loot bags (one random Common item each, owned by the keeper), Gnomes (neutral seat 0), old traps
+   heart, with the fixed number of sketch tiles that its ring covers), one neutral portal room per sketched portal
+   (Rat Warren: the start portal and the second portal in the east chamber), the raid gate room of the raid seat; loot
+   bags (one random Common item each, owned by the keeper), Gnomes (neutral seat 0; the Gnomes beside a portal guard it
+   with the order guard at the fixed level), old traps
    and doors of seat 0 by kind (spike trap, cannon, locked wooden door), the Heartstone shard and the hidden stone (created on their tiles and brought to the heart), and the
-   fixed regions (island, chambers, cave, tutorial regions).
+   fixed regions (island, chambers, cave, tutorial regions, the second portal chamber).
 3. The keeper starts with 0 gold, 0 mana and exactly 4 Zivs and no other creature; the entries done from the start,
    researchable ones and the free level one entries the level withholds are the fixed lists, every other skill of
    source/game/SkillType.h is forbidden (the research Portal, which the game gives with the first claimed portal, is no
@@ -22,7 +24,8 @@ once):
    (class, level, name) of the only raid group; levels without raid have no [Raid] section.
 5. The goal lists (main and optional goal IDs), the shard action only in level 2, the discovery of the bonus level
    only in level 3, the time goal of the bonus level, the training goal of level 3, and the tutorial (portal off, the
-   19 steps, three scripted Ghouls).
+   19 steps, three scripted Ghouls), and the fixed conditions of the hints that name them (Rat Warren: the second portal
+   seen, Cond roomseen with the region of its chamber).
 
 Nothing is derived from the files under test; the game is not started and nothing is compiled. Without the content
 the check names the wing 1 campaign as not checked.
@@ -100,6 +103,30 @@ def middle(tiles):
     return xs[len(xs) // 2], ys[len(ys) // 2]
 
 
+def portal_blocks(tiles):
+    """Returns the 4-connected blocks of the portal tiles of a sketch, each as a set (one portal room each)."""
+    left = set(tiles)
+    found = []
+    while left:
+        stack = [left.pop()]
+        group = set()
+        while stack:
+            tile = stack.pop()
+            group.add(tile)
+            for dx, dy in NEIGHBOURS:
+                other = (tile[0] + dx, tile[1] + dy)
+                if other in left:
+                    left.remove(other)
+                    stack.append(other)
+        found.append(group)
+    return found
+
+
+def room_key(room):
+    """Sort key of a room (type, seat, tiles) whose tiles are a set."""
+    return room[0], room[1], sorted(room[2])
+
+
 def triggers(text):
     """Returns the triggers of the level as {name: (conditions, actions)} with the fields of each line."""
     result = {}
@@ -162,7 +189,7 @@ def check_tiles(name, level, text):
     check(ring_cover == level["heart_ring_sketch_tiles"], "%s: the heart ring covers %d sketch tiles, expected %d"
           % (name, ring_cover, level["heart_ring_sketch_tiles"]))
     gate = set(marked(sketch, "T"))
-    portal = set(marked(sketch, "P"))
+    portals = portal_blocks(marked(sketch, "P"))
     wrong = []
     for tile, ch in sorted(sketch.items()):
         got = tiles.get(tile)
@@ -197,10 +224,11 @@ def check_tiles(name, level, text):
         header = rows[0]
         count = int(header[3])
         rooms.append((int(header[0]), int(header[2]), {(int(r[0]), int(r[1])) for r in rows[1:1 + count]}))
-    expected_rooms = [(ROOM_HEART, KEEPER, heart), (ROOM_PORTAL, NEUTRAL, portal)]
+    expected_rooms = [(ROOM_HEART, KEEPER, heart)] + [(ROOM_PORTAL, NEUTRAL, portal) for portal in portals]
     if gate:
         expected_rooms.append((ROOM_GATE, RAID_SEAT, gate))
-    check(sorted(rooms) == sorted(expected_rooms), "%s: rooms %s differ from heart, portal and gate of the sketch"
+    check(sorted(rooms, key=room_key) == sorted(expected_rooms, key=room_key),
+          "%s: rooms %s differ from heart, portals and gate of the sketch"
           % (name, [(r[0], r[1], len(r[2])) for r in rooms]))
     return sketch, heart
 
@@ -219,6 +247,17 @@ def check_entities(name, level, text, sketch):
     neutral = sorted((int(c[3]), int(c[4])) for c in creatures if c[0] == str(NEUTRAL) and c[6] == "Gnome")
     check(neutral == marked(sketch, "N"), "%s: Gnomes on %s, expected %s" % (name, neutral, marked(sketch, "N")))
     check(len(creatures) == 4 + len(neutral), "%s: no creature besides the Zivs and the Gnomes" % name)
+    # The Gnomes beside a portal guard it (portal rule, owner decision 2026-12-11): the order guard at their post and
+    # the fixed level of the guards
+    portal_tiles = set(marked(sketch, "P"))
+    guards = sorted(c for c in creatures if c[0] == str(NEUTRAL) and c[6] == "Gnome"
+                    and any((int(c[3]) + dx, int(c[4]) + dy) in portal_tiles for dx, dy in NEIGHBOURS))
+    guarded = sorted(n for a in all_actions(triggers(text), "order")
+                     if a[1:4] == ["guard", "-1", "-"] for n in a[4:])
+    check(guarded == sorted(c[1] for c in guards) and len(guards) == level.get("portal_guards", 0),
+          "%s: %d portal guards with the order guard, found %s" % (name, level.get("portal_guards", 0), guarded))
+    check(all(c[7] == str(level.get("portal_guard_level")) for c in guards),
+          "%s: portal guards of level %s" % (name, level.get("portal_guard_level")))
     # The old traps and doors of the sketch by kind (owner decision 2026-12-09 for the bonus level): F spike trap,
     # C cannon, D locked wooden door that has to be broken
     traps = {mark: [] for mark in OLD_TRAP_KINDS}
@@ -328,6 +367,10 @@ def check_script(name, level, text, sketch, bonus_file):
           % (name, ghouls, level["scripted_ghouls"]))
     steps = sorted(int(a[2]) for a in all_actions(trigs, "tutorialstep"))
     check(steps == list(range(1, level["tutorial_steps"] + 1)), "%s: tutorial steps %s" % (name, steps))
+    for trigger, conditions in level.get("hint_conditions", {}).items():
+        found = trigs.get(trigger, ([], []))
+        check(found[0] == conditions and any(a[0] == "tutorialhint" for a in found[1]),
+              "%s: hint trigger %s with the conditions %s, found %s" % (name, trigger, conditions, found[0]))
     if "training" in level:
         conds = [c for conds, _ in trigs.values() for c in conds if c[0] == "atlevel"]
         found = sorted((c[5], int(c[4])) for c in conds if len(c) == 6 and c[2] == "4" and c[3] == ">=")

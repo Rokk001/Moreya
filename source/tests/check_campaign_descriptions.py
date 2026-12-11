@@ -95,7 +95,8 @@ def main():
     """Checks every description and reports each failure."""
     started = time.monotonic()
     failures = []
-    expected = (3, 1, 1, 31) if CONTENT is not None else (0, 0, 0, 15)
+    # With the content: the levels of wings 1 and 2 (wing 2 counted once on feature/wing2-campaign-levels)
+    expected = (6, 2, 1, 31) if CONTENT is not None else (0, 0, 0, 15)
     if (len(STORY), len(BONUS), len(TUTORIAL), len(OLD_WARDENS)) != expected:
         failures.append("the fixed tables must hold %d story levels, %d bonus levels, %d tutorial and %d old wardens"
                         % expected)
