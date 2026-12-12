@@ -10821,6 +10821,7 @@ void Creature::releaseCarriedEntity()
     }
 }
 
+//! \brief True if the keeper of the given seat may slap this creature now (never a boss, a possessed or a dead one).
 bool Creature::canSlap(Seat* seat)
 {
     Tile* tile = getPositionTile();
@@ -10841,6 +10842,10 @@ bool Creature::canSlap(Seat* seat)
 
     // A creature controlled by a player cannot be slapped
     if(isPossessed())
+        return false;
+
+    // The keeper's hand never slaps a boss
+    if(mDefinition->isBoss())
         return false;
 
     // If the creature is in prison, it can be slapped by the jail owner only
