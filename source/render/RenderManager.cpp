@@ -3253,6 +3253,7 @@ void RenderManager::updateRenderAnimations(Ogre::Real timeSinceLastFrame)
 {
     updateCleaningBrooms();
     updateFollowingClipProps();
+    updateHangingWeaponParts();
     for(const std::pair<Creature* const, std::vector<Ogre::MaterialPtr>>& corpse : mCreatureDecayMaterials)
     {
         Ogre::AnimationState* state = corpse.first->getAnimationState();
@@ -5528,6 +5529,9 @@ void RenderManager::rrScaleCreature(Creature& creature)
     creature.getEntityNode()->setScale(Ogre::Vector3::UNIT_SCALE * scaleFactor);
 }
 
+//! The bone of a weapon model whose part hangs straight down (the body of the soul lantern below its handle)
+static const std::string HANG_BONE = "Hang";
+
 bool RenderManager::getWeaponMount(const Ogre::Skeleton* skeleton, const std::string& hand,
     const std::string& meshName, WeaponMount& mount)
 {
@@ -5545,7 +5549,8 @@ bool RenderManager::getWeaponMount(const Ogre::Skeleton* skeleton, const std::st
 }
 
 //! \brief Attaches the spawn mesh or the quality model of the worn weapon item, the Poor model while that quality
-//! model is not in the resources, without tint and without changing mounts or combat values.
+//! model is not in the resources, without tint and without changing mounts or combat values. A model with the bone
+//! "Hang" is remembered so that its hanging part is turned straight down every frame.
 void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapon, const std::string& hand)
 {
     // A weapon with the mesh name "none" is already part of the creature model, so nothing is attached
@@ -5605,8 +5610,44 @@ void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapo
 
     ent->attachObjectToBone(weaponBone->getName(), weaponEntity,
                             mount.mRotation, mount.mOffset);
+    // A weapon model with the bone "Hang" (the body of the soul lantern below its handle) hangs straight down
+    if(weaponEntity->hasSkeleton() && weaponEntity->getSkeleton()->hasBone(HANG_BONE))
+    {
+        weaponEntity->getSkeleton()->getBone(HANG_BONE)->setManuallyControlled(true);
+        mHangingWeapons.insert(weaponEntity->getName());
+    }
     // A guest that gets a weapon while it sits at a tavern table keeps it hidden like its other weapons
     CreatureCombatReactions::showWeaponsForClip(curCreature);
+}
+
+//! \brief Turns the bone "Hang" of every carried weapon model that has one so that its Y axis, along the hanging
+//! part, points straight down in the world; once per frame, so the part keeps hanging whatever the hand does.
+void RenderManager::updateHangingWeaponParts()
+{
+    for(std::set<std::string>::iterator it = mHangingWeapons.begin(); it != mHangingWeapons.end();)
+    {
+        if(!mSceneManager->hasEntity(*it))
+        {
+            it = mHangingWeapons.erase(it);
+            continue;
+        }
+
+        Ogre::Entity* weapon = mSceneManager->getEntity(*it);
+        ++it;
+        if(!weapon->isAttached() || !weapon->hasSkeleton() || (weapon->getParentNode() == nullptr))
+            continue;
+
+        Ogre::Bone* hang = weapon->getSkeleton()->getBone(HANG_BONE);
+        // The parent node of a model on a bone is its tag point; its derived orientation is the model's in the world
+        const Ogre::Quaternion modelWorld = weapon->getParentNode()->_getDerivedOrientation();
+        const Ogre::Node* hangParent = hang->getParent();
+        const Ogre::Quaternion parentWorld = modelWorld *
+            ((hangParent != nullptr) ? hangParent->_getDerivedOrientation() : Ogre::Quaternion::IDENTITY);
+        const Ogre::Quaternion hangWorld = parentWorld * hang->getOrientation();
+        const Ogre::Vector3 along = hangWorld * Ogre::Vector3::UNIT_Y;
+        const Ogre::Quaternion turn = along.getRotationTo(Ogre::Vector3::NEGATIVE_UNIT_Z);
+        hang->setOrientation(parentWorld.Inverse() * turn * hangWorld);
+    }
 }
 
 //! \brief Uses the second material's seal only while a bag is merchant-owned stock.
@@ -5651,9 +5692,11 @@ void RenderManager::rrRefreshItemBagAppearance(RenderedMovableEntity* bag, Quali
     }
 }
 
+//! \brief Removes the weapon model of the given hand from the creature and forgets its hanging part.
 void RenderManager::rrDestroyWeapon(Creature* curCreature, const Weapon* curWeapon, const std::string& hand)
 {
     std::string weaponEntityName = curWeapon->getOgreNamePrefix() + hand + "_" + curCreature->getName();
+    mHangingWeapons.erase(weaponEntityName);
     if(mSceneManager->hasEntity(weaponEntityName))
     {
         Ogre::Entity* weaponEntity = mSceneManager->getEntity(weaponEntityName);

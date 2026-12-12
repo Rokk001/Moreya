@@ -108,7 +108,8 @@ public:
     void rrSettleCreatureFall(const Creature* creature);
 
     //! \brief Loop through the render requests in the queue and process them
-    //! Advances hand animations in real time and world animations in unpaused game time.
+    //! Advances hand animations in real time and world animations in unpaused game time; hanging weapon parts follow
+    //! every frame, also while the game is paused.
     void updateRenderAnimations(Ogre::Real timeSinceLastFrame);
 
     void setPosition(Ogre::Camera* obj, const Ogre::Vector3& vec);
@@ -311,6 +312,7 @@ public:
     void rrRefreshItemBag(ItemBagEntity* bag);
     //! \brief Shares bag tint and seal appearance between floor bags and merchant table objects.
     void rrRefreshItemBagAppearance(RenderedMovableEntity* bag, Quality quality, bool sealed);
+    //! \brief Removes the weapon model of the given hand from the creature and forgets its hanging part.
     void rrDestroyWeapon(Creature* curCreature, const Weapon* curWeapon, const std::string& hand);
     //! \brief A worker whose model has no pick of its own and no weapon in the right hand carries a pickaxe model
     void rrCreateWorkerTool(Creature* curCreature);
@@ -1245,6 +1247,12 @@ private:
     void updateCleaningBrooms();
     //! The sweeping workers, as entity name and creature name joined by '|'
     std::set<std::string> mBroomHolders;
+
+    //! \brief Turns the bone "Hang" of every carried weapon model that has one so that the part on it points straight
+    //! down, like a lantern hanging from its handle; once per frame.
+    void updateHangingWeaponParts();
+    //! The weapon entities whose skeleton has the bone "Hang"
+    std::set<std::string> mHangingWeapons;
 
     //! \brief Gives the figure with that entity name the prop of the clip (Lean, Sharpen, HerbSniff, the jug of the
     //! innkeeper's Pour) and takes any other clip prop away.
