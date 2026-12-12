@@ -490,9 +490,8 @@ ConfigManager::ConfigManager(const std::string& configPath, const std::string& u
     mSoulCrystalHeroRareEnd(0.0),
     mCorpseLieSeconds(120.0),
     mCorpseDecaySeconds(240.0),
-    mMaxCreaturesPerSeatAbsolute(30),
-    mMaxCreaturesPerSeatDefault(10),
-    mCreaturesPerPortal(5),
+    mMaxCreaturesPerSeatAbsolute(40),
+    mCreaturesPerPortal(6),
     mCreatureBaseMood(1500),
     mCreatureMoodHappy(1200),
     mCreatureMoodUpset(1000),
@@ -1689,13 +1688,6 @@ bool ConfigManager::loadGlobalGameConfig(std::stringstream& configFile)
         {
             configFile >> nextParam;
             mMaxCreaturesPerSeatAbsolute = Helper::toUInt32(nextParam);
-            // Not mandatory
-        }
-
-        if(nextParam == "MaxCreaturesPerSeatDefault")
-        {
-            configFile >> nextParam;
-            mMaxCreaturesPerSeatDefault = Helper::toUInt32(nextParam);
             // Not mandatory
         }
 

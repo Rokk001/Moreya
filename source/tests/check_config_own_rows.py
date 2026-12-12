@@ -41,10 +41,12 @@ import content_packages  # noqa: E402
 #: The mixed data tables and interface files and their number of marker lines, counted once when the own rows were
 #: split off; equipments.cfg 147 since the Wand and Crossbow blocks left and the keeper weapons came in (counted on
 #: feature/drop-items-roster after the merge of main; was 155 on main), 42 since the 24 old shared weapons and
-#: shields left and 34 since Knife and Bow left too (counted on feature/weapon-items-content)
+#: shields left and 34 since Knife and Bow left too (counted on feature/weapon-items-content); MenuConfigureSeats.layout 17
+#: since the max creatures row of the lobby left with the portal rule (was 18; counted on feature/portal-creature-limit);
+#: creatures.cfg 608 and equipments.cfg 35 with the boss of wing 2 and its rolling pin (counted on feature/wing2-boss)
 OWN_ROW_TABLES = {
-    'config/creatures.cfg': 603,
-    'config/equipments.cfg': 34,
+    'config/creatures.cfg': 608,
+    'config/equipments.cfg': 35,
     'config/global.cfg': 17,
     'config/mainmenuscene.cfg': 19,
     'config/rooms.cfg': 25,
@@ -57,7 +59,7 @@ OWN_ROW_TABLES = {
     'gui/EditorNew.layout': 4,
     'gui/EditorSave.layout': 7,
     'gui/LoadConfirm.layout': 3,
-    'gui/MenuConfigureSeats.layout': 18,
+    'gui/MenuConfigureSeats.layout': 17,
     'gui/MenuEditorLoad.layout': 15,
     'gui/MenuEditorNew.layout': 6,
     'gui/MenuLoad.layout': 16,

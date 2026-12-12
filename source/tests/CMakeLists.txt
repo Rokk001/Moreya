@@ -387,12 +387,42 @@ add_boost_test(00-CampaignLevelRules
         ${SRC}/game/CampaignLevelRules.cpp
         ${SRC}/traps/TrapTargetRules.h)
 
+# The old locked doors of no keeper (campaign levels): they hold back the keepers' creatures until they are broken
+add_boost_test(00-TrapTargetRules
+        SOURCES
+        test_TrapTargetRules.cpp
+        ${SRC}/traps/TrapTargetRules.h)
+
 # Recording families of the campaign story, end, tutorial and hint texts
 add_boost_test(00-CampaignVoice
         SOURCES
         test_CampaignVoice.cpp
         ${SRC}/sound/CampaignVoice.h
         ${SRC}/sound/CampaignVoice.cpp)
+
+# Chests of a level opened at the Workshop: the tools Rare and Epic chests need and the roll for the level's creatures
+add_boost_test(00-ChestRules
+        SOURCES
+        test_ChestRules.cpp
+        ${SRC}/giftboxes/ChestRules.h
+        ${SRC}/giftboxes/ChestRules.cpp
+        ${SRC}/game/CampaignLevelRules.h
+        ${SRC}/game/CampaignLevelRules.cpp)
+
+# Herb bundles raid members steal, drop when they fall and carry off through the gate
+add_boost_test(00-RaidHerbLoot
+        SOURCES
+        test_RaidHerbLoot.cpp
+        ${SRC}/game/RaidHerbLoot.h
+        ${SRC}/game/RaidHerbLoot.cpp)
+
+# The boss of a keeper in its boss room: confinement, ability costs and cone, health shown in place of the heart, the
+# heart falling with the last boss and the plain attacks left to a silenced creature
+add_boost_test(00-BossRules
+        SOURCES
+        test_BossRules.cpp
+        ${SRC}/game/BossRules.h
+        ${SRC}/game/BossRules.cpp)
 
 add_boost_test(00-PossessionBarRules
         SOURCES

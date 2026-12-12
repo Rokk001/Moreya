@@ -37,6 +37,7 @@
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "rooms/RoomManager.h"
 #include "traps/Trap.h"
 #include "traps/TrapManager.h"
@@ -322,7 +323,8 @@ void RoomWorkshop::removeCreatureUsingRoom(Creature* c)
     mCreaturesSpots.erase(c);
 }
 
-//! \brief Cracks researched item boxes before starting a new trap job.
+//! \brief Cracks researched item boxes before starting a new trap job; an opened chest of the level file is counted
+//! for the level script condition "chest cracked".
 void RoomWorkshop::doUpkeep()
 {
     Room::doUpkeep();
@@ -364,6 +366,9 @@ void RoomWorkshop::doUpkeep()
                     bag->addToGameMap();
                     bag->createMesh();
                     bag->setPosition(tile->getPosition());
+                    // A chest of the level file opened here counts for the level script condition "chest cracked"
+                    if(mCrackBox->isLevelChest() && !getGameMap()->isInEditorMode())
+                        getGameMap()->getLevelScript().observeChestCracked(getSeat()->getId(), mCrackBox->getName());
                     mCrackBox->removeFromGameMap();
                     mCrackBox->deleteYourself();
                     CosmeticEvent event(CosmeticEventType::boxCracked);

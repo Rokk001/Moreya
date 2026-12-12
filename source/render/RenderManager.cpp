@@ -5590,6 +5590,12 @@ void RenderManager::rrCreateWeapon(Creature* curCreature, const Weapon* curWeapo
             }
         }
     }
+    // A weapon whose model is not delivered yet (the rolling pin of the boss before its model package) is not shown
+    if(!Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(meshName))
+    {
+        OD_LOG_WRN("The weapon model " + meshName + " of " + curCreature->getName() + " is not in the resources");
+        return;
+    }
     Ogre::Entity* weaponEntity = mSceneManager->createEntity(curWeapon->getOgreNamePrefix()
                                 + hand + "_" + curCreature->getName(),
                                 meshName);
@@ -6461,6 +6467,12 @@ void RenderManager::rrSetObjectAnimationState(MovableGameEntity* curAnimatedObje
                  anim == EntityAnimation::empty_anim)
         {
             // A hunter skeleton without the ghost hunting clips plays its attack clip
+            anim = EntityAnimation::attack_anim;
+        }
+        else if (anim == EntityAnimation::stare_anim || anim == EntityAnimation::fire_breath_anim ||
+                 anim == EntityAnimation::monologue_anim)
+        {
+            // A boss skeleton without the clips of its abilities (its fallback model) plays its attack clip
             anim = EntityAnimation::attack_anim;
         }
         else if (anim == EntityAnimation::relieve_pit_anim)
@@ -8761,18 +8773,37 @@ Ogre::ParticleSystem* RenderManager::rrEntityAddParticleEffect(GameEntity* entit
 
     Ogre::ParticleSystem* particleSystem = mSceneManager->createParticleSystem(particleName, particleScript);
 
+    // The mouth effect of a creature type (MouthEffect of creatures.cfg, the fire of a boss) hangs on the bone of its
+    // mouth when the model has it; every other effect, and the mouth effect of a model without the bone, on the node
+    if(entity->getObjectType() == GameEntityType::creature)
+    {
+        const CreatureDefinition* definition = static_cast<Creature*>(entity)->getDefinition();
+        const std::string entityName = entity->getOgreNamePrefix() + entity->getName();
+        if((definition != nullptr) && !definition->getMouthBone().empty() &&
+           (definition->getMouthEffect() == particleScript) && mSceneManager->hasEntity(entityName))
+        {
+            Ogre::Entity* body = mSceneManager->getEntity(entityName);
+            if(body->hasSkeleton() && body->getSkeleton()->hasBone(definition->getMouthBone()))
+            {
+                body->attachObjectToBone(definition->getMouthBone(), particleSystem);
+                return particleSystem;
+            }
+        }
+    }
+
     node->attachObject(particleSystem);
 
     return particleSystem;
 }
 
+//! \brief Detaches the effect from the node or the bone it hangs on and destroys it.
 void RenderManager::rrEntityRemoveParticleEffect(GameEntity* entity, Ogre::ParticleSystem* particleSystem)
 {
     if(particleSystem == nullptr)
         return;
 
-    Ogre::SceneNode* node = entity->getEntityNode();
-    node->detachObject(particleSystem);
+    if(particleSystem->isAttached())
+        particleSystem->detachFromParent();
     mSceneManager->destroyParticleSystem(particleSystem);
 }
 
@@ -10076,8 +10107,16 @@ void RenderManager::rrToggleHandSelectorVisibility()
         mHandKeeperNode->addChild(mHeldCreatureGrip);
 }
 
+//! \brief Gives every part of the entity the material copy of the opacity; an opacity of 0 (the dungeon heart hidden by
+//! the boss of its seat) hides the entity completely instead.
 void RenderManager::setEntityOpacity(Ogre::Entity* ent, float opacity)
 {
+    if(opacity <= 0.0f)
+    {
+        ent->setVisible(false);
+        return;
+    }
+
     for (unsigned int i = 0; i < ent->getNumSubEntities(); ++i)
     {
         Ogre::SubEntity* subEntity = ent->getSubEntity(i);

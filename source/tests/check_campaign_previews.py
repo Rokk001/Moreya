@@ -2,8 +2,8 @@
 """Check campaign preview assets without compiling or starting the game.
 
 Run with --self-test to exercise malformed assets entirely in memory. The levels come from the campaign wing packages
-(scripts/campaign_packages.py): the 5 of wing 1 (4 levels and its tutorial) with the content repository, none without
-it (the public tree holds no wing; wings 2 to 6 are designed new and have no package yet).
+(scripts/campaign_packages.py): the 5 of wing 1 (4 levels and its tutorial) and the 4 of wing 2 with the content
+repository, none without it (the public tree holds no wing; wings 3 to 6 are designed new and have no package yet).
 The image specification of a public level lies in materials/campaign-previews/, that of a content level in
 docs/previews/ of the content repository (wing 1: docs/design/materials/campaign-previews/, where its former public
 specifications moved). The layouts and fonts are files of the content packages (scripts/content_packages.py); without
@@ -24,8 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 
-# The 3 story levels, the bonus level and the tutorial of wing 1; the public tree alone has no campaign level
-EXPECTED_LEVELS = 5 if campaign_packages.has_content(Path(__file__).resolve().parents[2]) else 0
+# The 3 story levels, the bonus level and the tutorial of wing 1 and the 4 levels of wing 2; the public tree alone has
+# no campaign level
+EXPECTED_LEVELS = 9 if campaign_packages.has_content(Path(__file__).resolve().parents[2]) else 0
 #: Folders of the content repository with the image specifications of the content levels
 CONTENT_SPECIFICATIONS = ("docs/previews", "docs/design/materials/campaign-previews")
 #: The game data files the layout parts need (content packages)

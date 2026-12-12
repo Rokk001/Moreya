@@ -348,8 +348,6 @@ GameMap::GameMap(bool isServerGameMap, NodeType nt) :
         mNodeType(nt),
         mGoldDensityPercent(SKIRMISH_PERCENT_DEFAULT),
         mManaRegenerationPercent(SKIRMISH_PERCENT_DEFAULT),
-        mMaxCreaturesSetting(0),
-        mLevelCreatureLimit(0),
         mResearchLevelCap(0),
         mGameSpeedPercent(SKIRMISH_SPEED_DEFAULT),
         mGameDurationMinutes(0),
@@ -584,8 +582,6 @@ void GameMap::clearAll()
         mIsFOWActivated = true;
         mGoldDensityPercent = SKIRMISH_PERCENT_DEFAULT;
         mManaRegenerationPercent = SKIRMISH_PERCENT_DEFAULT;
-        mMaxCreaturesSetting = 0;
-        mLevelCreatureLimit = 0;
         mResearchLevelCap = 0;
         mGameSpeedPercent = SKIRMISH_SPEED_DEFAULT;
         mGameDurationMinutes = 0;
@@ -2294,7 +2290,8 @@ void GameMap::doPlayerAITurn(double timeSinceLastTurn)
 }
 
 //! \brief Updates upkeep, including payday notices for human and AI keepers. On the server the raid and then the
-//! combat groups are decided before the creatures act.
+//! combat groups are decided before the creatures act. Every seat gets the places of its portals, its portal limit and
+//! its count of portal creatures (the portal rule), and level 1 of the research Portal with its first portal.
 unsigned long int GameMap::doMiscUpkeep(double timeSinceLastTurn)
 {
     Tile *tempTile;
@@ -2366,10 +2363,15 @@ unsigned long int GameMap::doMiscUpkeep(double timeSinceLastTurn)
         if (!mIsSandbox && seat->checkAllGoals() == 0 && seat->numFailedGoals() == 0 && hasCompletedWinningGoal(seat))
             addWinningSeat(seat);
 
+        // The portal rule: the seat gets level 1 of the research Portal with its first claimed portal, every own portal
+        // gives places by that research and the portal limit follows from them
+        grantPortalResearchLevelOne(seat);
+        seat->mPortalPlaces = getPortalPlaces(seat);
         seat->mNumCreaturesFightersMax = getMaxNumberCreatures(seat);
 
         // Set the creatures count to 0. It will be reset by the next count in doTurn()
         seat->mNumCreaturesFighters = 0;
+        seat->mNumCreaturesPortal = 0;
         seat->mNumCreaturesWorkers = 0;
     }
 
@@ -2384,11 +2386,15 @@ unsigned long int GameMap::doMiscUpkeep(double timeSinceLastTurn)
         if(tempSeat == nullptr)
             continue;
 
-        // We only count fighters
+        // We only count fighters; the fighters that came through a portal of their keeper take its portal places
         if (creature->getDefinition()->isWorker())
             ++(tempSeat->mNumCreaturesWorkers);
         else
+        {
             ++(tempSeat->mNumCreaturesFighters);
+            if(creature->takesPortalPlace())
+                ++(tempSeat->mNumCreaturesPortal);
+        }
     }
 
     // At each upkeep, we re-compute tiles with vision
@@ -4866,34 +4872,52 @@ const TileSetValue& GameMap::getMeshForEdgeMark()
     return mTileSet->getTileValues(TileVisual::dirtFull).at(allNeighboursLinked).at(0);
 }
 
-//! \brief The number of creatures the seat can control: the limit of the level, or the default or setting with its
-//! portals, then the dominion research, at most the absolute limit.
-uint32_t GameMap::getMaxNumberCreatures(Seat* seat) const
+//! \brief The places of every own portal of the seat (portals it claimed or conquered), in the order of the rooms of
+//! the map: each by the level of the research Portal of the seat (CampaignLevelRules::portalPlaces).
+std::vector<uint32_t> GameMap::getPortalPlaces(const Seat* seat) const
 {
-    uint32_t portalIncrease = 0;
+    std::vector<uint32_t> places;
     std::vector<const Room*> portals = getRoomsByTypeAndSeat(RoomType::portal, seat);
     for(const Room* room : portals)
     {
         const RoomPortal* roomPortal = static_cast<const RoomPortal*>(room);
-        portalIncrease += roomPortal->getNbCreatureMaxIncrease();
+        places.push_back(roomPortal->getNbCreatureMaxIncrease());
     }
-    // A campaign level with its own limit is not raised by its portals (CampaignLevelRules)
-    uint32_t nbCreatures = CampaignLevelRules::baseCreatureLimit(mLevelCreatureLimit, mMaxCreaturesSetting,
-        ConfigManager::getSingleton().getMaxCreaturesPerSeatDefault(), portalIncrease);
-
-    // The Dominion research raises the limit further, up to the absolute limit
-    nbCreatures = static_cast<uint32_t>(std::max(0.0, SkillManager::getResearchValue(seat, SkillType::keeperDominion,
-        static_cast<double>(nbCreatures), ResearchEffect::CreatureLimit)));
-
-    return std::min(nbCreatures, ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute());
+    return places;
 }
 
-void GameMap::setSkirmishSettings(uint32_t goldDensityPercent, uint32_t manaRegenerationPercent,
-    uint32_t maxCreaturesSetting)
+//! \brief The number of portal creatures the seat can hold (the portal rule, CampaignLevelRules): the places of its
+//! portals, then the extra places of the Dominion research, at most the absolute limit; 0 without a portal. Creatures
+//! that joined in another way take no portal place, only the absolute limit counts them (RoomPortal::doUpkeep).
+uint32_t GameMap::getMaxNumberCreatures(Seat* seat) const
+{
+    // The Dominion research raises the limit further, up to the absolute limit
+    const uint32_t dominionBonus = static_cast<uint32_t>(std::max(0.0, SkillManager::getResearchValue(seat,
+        SkillType::keeperDominion, 0.0, ResearchEffect::CreatureLimit)));
+
+    return CampaignLevelRules::portalCreatureLimit(getPortalPlaces(seat), dominionBonus,
+        ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute());
+}
+
+//! \brief Gives the seat level 1 of the research Portal once it holds a portal: level 1 is not researched, it comes with
+//! the first portal the seat claims or conquers. It stays when the portal is lost.
+void GameMap::grantPortalResearchLevelOne(Seat* seat)
+{
+    if(seat->isRogueSeat() || seat->isSkillDone(SkillType::roomPortal))
+        return;
+    if(getRoomsByTypeAndSeat(RoomType::portal, seat).empty())
+        return;
+
+    OD_LOG_INF("seatId=" + Helper::toString(seat->getId()) + " claimed its first portal: research Portal level 1");
+    seat->addSkill(SkillType::roomPortal, false);
+}
+
+//! \brief Sets the gold density and the mana regeneration of a skirmish or multiplayer game; the creature limit
+//! follows the portals (the portal rule), so there is no setting for it.
+void GameMap::setSkirmishSettings(uint32_t goldDensityPercent, uint32_t manaRegenerationPercent)
 {
     mGoldDensityPercent = std::min<uint32_t>(std::max<uint32_t>(goldDensityPercent, SKIRMISH_PERCENT_MIN), SKIRMISH_PERCENT_MAX);
     mManaRegenerationPercent = std::min<uint32_t>(std::max<uint32_t>(manaRegenerationPercent, SKIRMISH_PERCENT_MIN), SKIRMISH_PERCENT_MAX);
-    mMaxCreaturesSetting = std::min<uint32_t>(maxCreaturesSetting, ConfigManager::getSingleton().getMaxCreaturesPerSeatAbsolute());
 }
 
 void GameMap::setGameRules(uint32_t gameSpeedPercent, uint32_t gameDurationMinutes, bool fogOfWar,

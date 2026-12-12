@@ -102,10 +102,6 @@
                         <Property name="BackgroundEnabled" value="False" />
                     </Window>
 <!--#@own 17-->
-                        <Property name="FrameEnabled" value="False" />
-                        <Property name="BackgroundEnabled" value="False" />
-                    </Window>
-<!--#@own 18-->
                 </Window>
             </Window>
         </Window>

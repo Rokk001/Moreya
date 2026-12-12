@@ -77,17 +77,20 @@ public:
     //! \brief Creates the door model closed when a mission key is still required.
     TrapEntity* getTrapEntity(Tile* tile) override;
 
-    //! \brief Blocks every creature while mission-locked; otherwise keeps ordinary door rules.
+    //! \brief Blocks every creature while mission-locked, and every creature of another seat at a locked old door of no
+    //! keeper (it has to be broken); otherwise keeps ordinary door rules.
     double getCreatureSpeed(const Creature* creature, Tile* tile) const override;
 
     //! \brief True only when ordinary ground passage needs no door destruction; attack-path exceptions are excluded.
     bool isGroundPassageOpen(Tile* tile) const
     { return !mKeyLocked && (!isActivated(tile) || (!mIsLocked && !mIsLockedState)); }
 
-    //! \brief Mission locks cannot be removed by claiming the door tile.
+    //! \brief Mission locks cannot be removed by claiming the door tile, nor a locked old door of no keeper (it has to be
+    //! broken).
     bool isClaimable(Seat* seat) const override;
 
-    //! \brief Keeps mission doors intact until delivery, otherwise applies ordinary capture.
+    //! \brief Keeps mission doors intact until delivery and a locked old door of no keeper until it is broken,
+    //! otherwise applies ordinary capture.
     void claimForSeat(Seat* seat, Tile* tile, double danceRate) override;
 
     bool permitsVision(Tile* tile) override;

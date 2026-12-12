@@ -29,9 +29,19 @@ def function(source, signature):
     return source[start:end]
 
 
-# creatures.cfg as the game reads it (its own rows from the content packages)
-models = sorted(set(re.findall(r'^\s*MeshName\s+(\S+)',
-                              content_packages.read_text(repo, 'config/creatures.cfg'), re.M)))
+# creatures.cfg as the game reads it (its own rows from the content packages); a type whose model is not delivered yet
+# shows its FallbackMeshName, as CreatureDefinition::getMeshName does
+models = set()
+for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', content_packages.read_text(repo, 'config/creatures.cfg'), re.S):
+    mesh = re.search(r'^\s*MeshName\s+(\S+)', block, re.M)
+    if mesh is None:
+        continue
+    fallback = re.search(r'^\s*FallbackMeshName\s+(\S+)', block, re.M)
+    if fallback is not None and content_packages.data_file(repo, 'models/' + mesh[1]) is None:
+        models.add(fallback[1])
+    else:
+        models.add(mesh[1])
+models = sorted(models)
 probe = r'''
 #include <Ogre.h>
 #include <OgreDefaultHardwareBufferManager.h>

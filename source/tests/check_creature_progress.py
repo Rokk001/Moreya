@@ -48,6 +48,7 @@ assert 'mSupportsCreatureProgress = false;' in (root / 'source/network/ODSocketC
 
 probe = r'''
 #include "network/ODPacket.h"
+#include "game/BossRules.h"
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -61,7 +62,8 @@ struct Player {};
 struct Seat {Player player; Player* getPlayer() const {return const_cast<Player*>(&player);}};
 struct ODServer {bool enabled=true;static ODServer& getSingleton(){static ODServer s;return s;}bool supportsCreatureProgress(Player*){return enabled;}};
 struct ODClient {bool enabled=true;static ODClient& getSingleton(){static ODClient s;return s;}bool supportsCreatureProgress(){return enabled;}};
-struct Definition {double needed=100;double getXPNeededWhenLevel(unsigned)const{return needed;}bool isWorker()const{return false;}};
+struct Definition {double needed=100;bool boss=false;double getXPNeededWhenLevel(unsigned)const{return needed;}bool isWorker()const{return false;}
+ bool isBoss()const{return boss;}};
 struct GameMap {double getGameSpeedFactor()const{return 1.0;}};
 //! \brief Minimal action identifiers used by the production packet selector.
 enum class CreatureActionType {nb, useRoom, crackBox, harvestHerbs, brewPotion};
@@ -145,6 +147,7 @@ int main(){int checks=0,failures=0;auto check=[&](bool ok,const char* why){++che
  ODPacket shortPacket;shortPacket<<.5;b.importProgressFromPacket(shortPacket);check(!b.mHasProgressInformation,"truncated payload rejected");
  a.mLevel=1;a.mExp=0;a.receiveExp(-1);check(a.mExp==0,"negative gain rejected");a.receiveExp(20);check(a.mExp==20&&a.mNeedFireRefresh,"XP changes schedule replication");
  a.trainer=25;a.mExp=0;a.receiveExp(20);check(a.mExp==25,"Trainer multiplies earned experience without rounding");a.trainer=0;
+ a.def.boss=true;a.mExp=0;a.receiveExp(20);check(a.mExp==0,"a boss gains no experience (it stays at its level)");a.def.boss=false;
  a.working=true;a.mAttackRecoveryTurns=0;a.mAttackRecoveryDuration=0;a.mAttackRecoverySerial=101;
  for(unsigned remaining:{5u,4u,1u,0u}){
   a.mJobCooldown=remaining;a.mJobCooldownDuration=5;
@@ -193,6 +196,6 @@ with tempfile.TemporaryDirectory(prefix='odp-progress-') as directory:
     (work / 'probe.cpp').write_text(probe)
     subprocess.run(['cl', '/nologo', '/EHsc', '/MD', '/std:c++17', f'/I{root / "source"}',
                     f'/I{prefix / "include"}', f'/I{prefix / "include/OGRE"}', 'probe.cpp',
-                    str(root / 'source/network/ODPacket.cpp'), '/Feprobe.exe', '/link',
+                    str(root / 'source/network/ODPacket.cpp'), str(root / 'source/game/BossRules.cpp'), '/Feprobe.exe', '/link',
                     f'/LIBPATH:{prefix / "lib"}', 'sfml-network.lib', 'sfml-system.lib', 'OgreMain.lib'], cwd=work, check=True)
     subprocess.run([str(work / 'probe.exe')], cwd=work, check=True)

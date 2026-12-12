@@ -82,6 +82,8 @@ struct PersistentObject:BuildingObject {
 enum class HeartHealthTier {healthy,damaged,critical};
 struct RoomDungeonTemple:Room {
  BuildingObject* mTempleObject=nullptr;HeartHealthTier mCurrentHeartTier=HeartHealthTier::healthy;
+ // Hiding the heart behind a boss is not what this fixture is about either: no level script marks a boss room
+ bool mObjectHidden=false;bool isHiddenByBoss()const{return false;}
  // The health tier is not what this fixture is about: the heart always counts as healthy here
  HeartHealthTier computeHeartHealthTier()const{return HeartHealthTier::healthy;}
  static const std::string& getMeshNameForHeartTier(HeartHealthTier){static const std::string name="DungeonTempleObject";return name;}
@@ -91,8 +93,8 @@ struct RoomDungeonTemple:Room {
  TEMPLE_OVERRIDE
 };
 struct DungeonHeartObject:PersistentObject {
- DungeonHeartObject(GameMap* m,RoomDungeonTemple& r,Tile* t,const std::string& meshName):
-  PersistentObject(m,r,meshName,t,0.0,false,1.0f,"Pulse",true){}
+ DungeonHeartObject(GameMap* m,RoomDungeonTemple& r,Tile* t,const std::string& meshName,bool hidden):
+  PersistentObject(m,r,meshName,t,0.0,false,hidden?0.0f:1.0f,"Pulse",true){}
 };
 struct RoomManager {static Room* createRoom(GameMap* m,int type){
  return type?static_cast<Room*>(new RoomDungeonTemple(m)):new Room(m);}};

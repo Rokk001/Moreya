@@ -1,21 +1,23 @@
 """Static checks of the campaign structure of Moreya; compiles nothing and never starts a game.
 
-The campaign is read from its wing packages (scripts/campaign_packages.py): the public tree holds no wing, wing 1
-comes from the content repository with its fixed rows (in its check data); wings 2 to 6 are designed new and have no
-package yet, so they must be missing (the campaign map shows them locked); without the content repository the
+The campaign is read from its wing packages (scripts/campaign_packages.py): the public tree holds no wing, wings 1
+and 2 come from the content repository with their fixed rows (in its check data); wings 3 to 6 are designed new and
+have no package yet, so they must be missing (the campaign map shows them locked); without the content repository the
 code is checked alone, wings 1 to 6 must be missing and the data parts that need the packages or the dropped maps
 (scripts/content_packages.py) are named as not checked.
 
-The wing package lists exactly the 3 story levels of wing 1 in the fixed order, its bonus level
-and the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
-Heartstone shard of wing 1 lies in its level 2; Summon champion comes from wing 4 with all shards;
+Each wing package lists exactly the 3 story levels of its wing in the fixed order and its bonus level, the package of
+wing 1 also the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
+Heartstone shards of wings 1 and 2 lie in their level 2; Summon champion comes from wing 4 with all shards;
 the first completion of a bonus level unlocks 1 Epic, 1 Rare and 1 Common item that the merchant of
 every later level sells once; every level starts fresh. The runtime rules themselves are covered by
 the Boost test 00-Campaign (test_Campaign.cpp); this check pins the data and the wiring.
 
 Campaign texts: every entry has a title, a briefing and a debriefing; no title names an old province or
 trial; every story briefing names its guild, leader, origin and raid size and its Warden key names the
-leader; bonus briefings and debriefings name the item unlock and no raid; no campaign text and no
+leader; bonus briefings and debriefings name the item unlock; the bonus briefing of a later wing says that no raid
+comes, the bonus briefing of wings 1 and 2 says that no band comes, and no title, briefing or debriefing of wings 1 and
+2 names a raid (they bring bands, gangs and troupes, never raids); no campaign text and no
 scripted message of the 24 levels calls the Ziv a worker or names a removed warden, wave, wagon,
 kept minion, Heartstone fragment or reputation.
 """
@@ -46,9 +48,9 @@ if CONTENT is not None:
     RAIDS += [(row[0], row[1], tuple(row[2]), row[3], row[4], row[5]) for row in CONTENT["raids"]]
 else:
     content_packages.unchecked("campaign wings", ["the structure and raid rows of the wings"])
-# Counts of the whole campaign, and of the public tree alone (no wing)
-STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (3, 1, 1, 1) if CONTENT is not None else (0, 0, 0, 0)
-WINGS = "1" if CONTENT is not None else ""
+# Counts of the whole campaign (wings 1 and 2), and of the public tree alone (no wing)
+STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (6, 2, 2, 1) if CONTENT is not None else (0, 0, 0, 0)
+WINGS = "12" if CONTENT is not None else ""
 # Names of the old provinces and trials that no level title may carry any more
 OLD_TITLE_NAMES = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate", "Tinmoor", "Greywater", "Highcairn", "Lanternhill",
                    "Saltmere", "Hollin Fen", "HollinFen", "Cinderhollow", "Ashcombe", "Ironbridge", "Bellwick", "Goldspire",
@@ -60,6 +62,12 @@ OLD_TITLE_NAMES = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate", "Tinmoo
 WORKER_WORD = re.compile(r"\bworkers?\b", re.I)
 REMOVED_WORDS = re.compile(r"\b(wardens?|waves?|wagons?|fragments?|reputation|keepminion|reeve|Osric|Tobin)\b", re.I)
 BONUS_UNLOCK_TEXT = "one Epic, one Rare and one Common item"
+# Wings that bring bands, gangs and troupes and never raids: their texts never name a raid, and their bonus briefing
+# says that no band comes (BAND_BONUS_TEXT) instead of NO_RAID_TEXT
+BAND_WINGS = ("1", "2")
+BAND_BONUS_TEXT = "No band"
+NO_RAID_TEXT = "No raid"
+RAID_WORD = re.compile(r"\braids?\b", re.I)
 
 failures = []
 
@@ -91,8 +99,8 @@ def body(source, signature):
 definition = campaign_packages.definition_text(ROOT)
 check(CONTENT is not None or campaign_packages.missing_wings(ROOT) == [1, 2, 3, 4, 5, 6],
       "without content packages wings 1 to 6 must be missing")
-check(CONTENT is None or campaign_packages.missing_wings(ROOT) == [2, 3, 4, 5, 6],
-      "wings 2 to 6 are designed new and must have no package yet")
+check(CONTENT is None or campaign_packages.missing_wings(ROOT) == [3, 4, 5, 6],
+      "wings 3 to 6 are designed new and must have no package yet")
 # Comment lines may name the section markers; only the setting lines count
 settings_text = "\n".join(line for line in definition.split("\n") if not line.startswith("#"))
 check(not settings_text.split("[Level]", 1)[0].strip(), "a Package.cfg has settings outside of the [Level] entries")
@@ -236,11 +244,16 @@ for entry in entries:
         check(name.lower() not in title.lower(), file + " must not be titled after the old province or trial " + name)
     for text in texts:
         check(WORKER_WORD.search(text) is None, file + " calls the Ziv a worker: " + text[:60])
+        check(entry.get("Wing") not in BAND_WINGS or RAID_WORD.search(text) is None,
+              file + " names a raid, but wings 1 and 2 bring bands: " + text[:60])
         found = REMOVED_WORDS.search(text)
         check(found is None, file + " still names " + (found.group(0) if found else "") + ": " + text[:60])
     if entry.get("Bonus") == "1":
         check("Warden" not in entry, file + " is a bonus level without a raid and needs no Warden key")
-        check("No raid" in briefing, file + " must tell that no raid comes")
+        if entry.get("Wing") in BAND_WINGS:
+            check(BAND_BONUS_TEXT in briefing, file + " must tell that no band comes")
+        else:
+            check(NO_RAID_TEXT in briefing, file + " must tell that no raid comes")
         check(BONUS_UNLOCK_TEXT in briefing and BONUS_UNLOCK_TEXT in debriefing,
               file + " must name the unlock of " + BONUS_UNLOCK_TEXT)
         check("Heartstone" not in briefing + debriefing, file + " carries no Heartstone shard")

@@ -57,6 +57,40 @@ std::string CreatureDefinition::getDisplayNameOf(const std::string& className)
     return Translation::tr(key);
 }
 
+namespace
+{
+//! \brief The check that tells whether a model file is in the resources (see CreatureDefinition::setMeshExistsCheck)
+std::function<bool(const std::string&)>& meshExistsCheck()
+{
+    static std::function<bool(const std::string&)> check;
+    return check;
+}
+}
+
+//! \brief Keeps the check; the definitions ask it the next time their model is read.
+void CreatureDefinition::setMeshExistsCheck(const std::function<bool(const std::string&)>& check)
+{
+    meshExistsCheck() = check;
+}
+
+//! \brief A type with a fallback model asks once whether its own model is in the resources and keeps the answer.
+const std::string& CreatureDefinition::getMeshName() const
+{
+    if(mFallbackMeshName.empty() || !meshExistsCheck())
+        return mMeshName;
+
+    if(mMeshChoice == 0)
+    {
+        mMeshChoice = meshExistsCheck()(mMeshName) ? 1 : 2;
+        if(mMeshChoice == 2)
+        {
+            OD_LOG_WRN("The model " + mMeshName + " of the creature type " + mClassName
+                + " is not in the resources, it is shown as " + mFallbackMeshName);
+        }
+    }
+    return (mMeshChoice == 2) ? mFallbackMeshName : mMeshName;
+}
+
 //! Default level-one combat ratings used by definitions without explicit ratings.
 static const double DEFAULT_ATTACK_RATING = 300.0;
 static const double DEFAULT_DEFENSE_RATING = 100.0;
@@ -109,6 +143,8 @@ CreatureDefinition::CreatureDefinition(
         mChampion (false),
         mPossessManaCost (0.0),
         mUndead (false),
+        mBoss (false),
+        mMeshChoice (0),
         mLowHealthWalkSpeedFactor (-1.0),
         mWalkClipRate (1.0),
         mWalkHurtClipRate (-1.0),
@@ -209,6 +245,12 @@ CreatureDefinition::CreatureDefinition(const CreatureDefinition& def) :
         mChampion(def.mChampion),
         mPossessManaCost(def.mPossessManaCost),
         mUndead(def.mUndead),
+        mBoss(def.mBoss),
+        mFallbackMeshName(def.mFallbackMeshName),
+        mMouthEffect(def.mMouthEffect),
+        mMouthBone(def.mMouthBone),
+        mAbilities(def.mAbilities),
+        mMeshChoice(0),
         mLowHealthWalkSpeedFactor(def.mLowHealthWalkSpeedFactor),
         mWalkClipRate(def.mWalkClipRate),
         mWalkHurtClipRate(def.mWalkHurtClipRate),
@@ -544,6 +586,13 @@ ODPacket& operator<<(ODPacket& os, const CreatureDefinition* c)
     os << c->mChampion;
     os << c->mPossessManaCost;
     os << c->mUndead;
+    os << c->mBoss;
+    os << c->mFallbackMeshName;
+    os << c->mMouthEffect;
+    os << c->mMouthBone;
+    os << static_cast<uint32_t>(c->mAbilities.size());
+    for(const std::string& ability : c->mAbilities)
+        os << ability;
     os << c->mLowHealthWalkSpeedFactor;
     os << c->mWalkClipRate;
     os << c->mWalkHurtClipRate;
@@ -633,6 +682,20 @@ ODPacket& operator>>(ODPacket& is, CreatureDefinition* c)
     is >> c->mChampion;
     is >> c->mPossessManaCost;
     is >> c->mUndead;
+    is >> c->mBoss;
+    is >> c->mFallbackMeshName;
+    is >> c->mMouthEffect;
+    is >> c->mMouthBone;
+    uint32_t nbAbilities = 0;
+    is >> nbAbilities;
+    c->mAbilities.clear();
+    for(uint32_t i = 0; i < nbAbilities; ++i)
+    {
+        std::string ability;
+        is >> ability;
+        c->mAbilities.push_back(ability);
+    }
+    c->mMeshChoice = 0;
     is >> c->mLowHealthWalkSpeedFactor;
     is >> c->mWalkClipRate;
     is >> c->mWalkHurtClipRate;
@@ -838,6 +901,36 @@ bool CreatureDefinition::update(CreatureDefinition* creatureDef, std::stringstre
                 creatureDef->mUndead = Helper::toBool(nextParam);
                 continue;
             }
+            else if (nextParam == "Boss")
+            {
+                defFile >> nextParam;
+                creatureDef->mBoss = Helper::toBool(nextParam);
+                continue;
+            }
+            else if (nextParam == "FallbackMeshName")
+            {
+                defFile >> creatureDef->mFallbackMeshName;
+                creatureDef->mMeshChoice = 0;
+                continue;
+            }
+            else if (nextParam == "MouthEffect")
+            {
+                // The particle script, then the bone of the model it hangs on
+                defFile >> creatureDef->mMouthEffect >> creatureDef->mMouthBone;
+                continue;
+            }
+            else if (nextParam == "Abilities")
+            {
+                // The ids of the abilities, up to the end of the line
+                std::string line;
+                std::getline(defFile, line);
+                std::stringstream abilities(line);
+                std::string ability;
+                creatureDef->mAbilities.clear();
+                while(abilities >> ability)
+                    creatureDef->mAbilities.push_back(ability);
+                continue;
+            }
             else if (nextParam == "LowHealthWalkSpeedFactor")
             {
                 defFile >> nextParam;
@@ -969,6 +1062,7 @@ bool CreatureDefinition::update(CreatureDefinition* creatureDef, std::stringstre
             {
                 defFile >> nextParam;
                 creatureDef->mMeshName = nextParam;
+                creatureDef->mMeshChoice = 0;
                 continue;
             }
             else if (nextParam == "BedMeshName")
@@ -1362,6 +1456,25 @@ void CreatureDefinition::writeCreatureDefinitionDiff(
 
     if((def1 == nullptr) ? def2->mUndead : (def1->mUndead != def2->mUndead))
         file << "    Undead\t" << (def2->mUndead ? 1 : 0) << std::endl;
+
+    if((def1 == nullptr) ? def2->mBoss : (def1->mBoss != def2->mBoss))
+        file << "    Boss\t" << (def2->mBoss ? 1 : 0) << std::endl;
+
+    if((def1 == nullptr) ? !def2->mFallbackMeshName.empty() : (def1->mFallbackMeshName != def2->mFallbackMeshName))
+        file << "    FallbackMeshName\t" << def2->mFallbackMeshName << std::endl;
+
+    if((def1 == nullptr) ? !def2->mMouthEffect.empty() :
+       ((def1->mMouthEffect != def2->mMouthEffect) || (def1->mMouthBone != def2->mMouthBone)))
+        file << "    MouthEffect\t" << def2->mMouthEffect << "\t" << def2->mMouthBone << std::endl;
+
+    if((def1 == nullptr) ? !def2->mAbilities.empty() : (def1->mAbilities != def2->mAbilities))
+    {
+        // The key, then the ids separated by tabs
+        file << "    Abilities\t";
+        for(std::vector<std::string>::const_iterator it = def2->mAbilities.begin(); it != def2->mAbilities.end(); ++it)
+            file << ((it == def2->mAbilities.begin()) ? "" : "\t") << *it;
+        file << std::endl;
+    }
 
     if((def1 == nullptr) ? (def2->mLowHealthWalkSpeedFactor >= 0.0) :
         (def1->mLowHealthWalkSpeedFactor != def2->mLowHealthWalkSpeedFactor))

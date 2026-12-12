@@ -31,6 +31,7 @@
 #include "creaturemood/CreatureMoodPleasure.h"
 #include "creatureskill/CreatureSkillTree.h"
 #include "eventsystem/Subject.h"
+#include "game/BossRules.h"
 #include "game/CreatureAppearance.h"
 #include "entities/ItemInstance.h"
 #include "entities/ItemAdvantages.h"
@@ -675,7 +676,8 @@ public:
     bool isItemEquippable(const ItemInstance& item) const;
     //! \brief Tests whether saving a full XP step is worth the supplied crystal price.
     bool wantsSoulCrystal(double price) const;
-    //! \brief Consumes a crystal below the level cap and grants exactly one level.
+    //! \brief Consumes a crystal below the level cap and grants exactly one level; a boss keeps its level and leaves
+    //! the crystal.
     bool breakSoulCrystal(std::unique_ptr<ItemInstance>& item);
     //! \brief Rates rolled bonuses with configured weights and identifies worthwhile crystals.
     double rateItem(const ItemInstance& item) const;
@@ -749,13 +751,16 @@ public:
     //! \param baseCost The cost before the passives.
     double getManaCost(double baseCost) const;
     //! \brief Returns the mana the skill costs this creature now: the rank cost of a skill tree skill, the shot cost
-    //! of a caster's first MissileLaunch or of a second MissileLaunch line (all with manacost%), 0 for every free attack.
+    //! of a caster's first MissileLaunch or of a second MissileLaunch line (all with manacost%), the ManaCost of an
+    //! ability line of a boss, 0 for every free attack.
     //! \param skill The skill or attack line to price.
     double getSkillManaCost(const CreatureSkill& skill) const;
-    //! \brief Returns true if the current mana covers the cost of the skill (a free skill is always affordable).
+    //! \brief Returns true if the current mana covers the cost of the skill (a free skill is always affordable); a boss
+    //! has no mana of its own, the mana of its keeper must cover it.
     //! \param skill The skill or attack line to check.
     bool hasManaFor(const CreatureSkill& skill) const;
-    //! \brief Subtracts the mana cost of the skill; called when the skill or shot starts.
+    //! \brief Subtracts the mana cost of the skill (a boss: from the mana of its keeper); called when the skill or shot
+    //! starts.
     //! \param skill The skill or attack line that starts.
     void payManaFor(const CreatureSkill& skill);
     //! \brief Adds one turn of mana regeneration: max mana / (ManaRefillSeconds x turns per second), capped at max.
@@ -1152,7 +1157,8 @@ public:
     double takeDamage(GameEntity* attacker, double absoluteDamage, double physicalDamage, double magicalDamage, double elementDamage,
         Tile *tileTakingDamage, bool ko) override;
 
-    //! \brief Conform: AttackableObject - Adds experience to this creature.
+    //! \brief Conform: AttackableObject - Adds experience to this creature; a boss gains none (it keeps the level of
+    //! the level file).
     void receiveExp(double experience);
 
     //! \brief Gets the number of cooldown turns that really applies after the given skill was used.
@@ -2211,6 +2217,21 @@ public:
     //! creature that joins a keeper counts as claimed for the level script.
     void changeSeat(Seat* newSeat);
 
+    //! \brief Marks the creature as brought by a portal of the given seat (the portal rule): it takes a portal place
+    //! of that seat as long as it serves it. -1 for a creature that no portal brought.
+    inline void setPortalSeatId(int32_t seatId)
+    { mPortalSeatId = seatId; }
+
+    //! \brief The seat whose portal brought the creature, -1 when no portal brought it.
+    inline int32_t getPortalSeatId() const
+    { return mPortalSeatId; }
+
+    //! \brief True when the creature takes a portal place of the keeper it serves now: a portal of that keeper brought
+    //! it. A creature that joined in another way (Torture Chamber, Prison, Crypt, a spell, the level file) or that
+    //! changed sides takes none; it counts only for the absolute limit. A creature that the Defector spell gives back
+    //! to the keeper whose portal brought it takes its place again.
+    bool takesPortalPlace() const;
+
     void stopWalking();
 
     //! \brief Server side. Moves the creature to the given tile at once, without walking, and tells the
@@ -2252,6 +2273,24 @@ public:
     void maxAmbient();
 
     void normalizeAmbient();
+
+    //! \brief Server side. The boss room this creature is bound to: true and the room when it is a boss (Boss 1 in
+    //! creatures.cfg) and the level script marks a boss room for its seat (BossRoom line), false otherwise.
+    bool getBoundBossRoom(BossRules::Room& room) const;
+
+    //! \brief Server side. True if the creature is bound to a boss room and stands in it (see BossRules::mayEnterTile).
+    bool isHeldInBossRoom() const;
+
+    //! \brief Server side. The creature is silenced for this turn and the next one by the endless monologue of a boss:
+    //! it can use only its plain attacks (see BossRules::silencedMayUse).
+    void silenceForTurn();
+
+    //! \brief Server side. True while the creature is silenced by the endless monologue of a boss.
+    bool isSilenced() const;
+
+    //! \brief The damage of one strike of the creature: the middle of the damage range of its melee line with its
+    //! strength modifier, 0 without a melee line.
+    double getStrikeDamage() const;
 
     //! Called on server side. True if a player controls this creature (possession)
     inline bool isPossessed() const
@@ -2909,6 +2948,10 @@ private:
     //! of the Plague spell sets the damage, and the creatures it infects carry the same seat
     int32_t                         mPlagueSeatId = -1;
 
+    //! \brief Used on server side. The seat whose portal brought the creature (-1 when no portal brought it), saved in
+    //! the [Portal] block; see takesPortalPlace
+    int32_t                         mPortalSeatId = -1;
+
     //! \brief Used on client side. True if the server told us that the Invisibility spell hides the creature
     bool                            mSpellInvisible = false;
 
@@ -3065,6 +3108,14 @@ private:
 
     //! \brief Used on server side. The turn of the last work step of a possessed worker (one step per turn at most)
     int64_t                         mPossessionWorkTurn = -1;
+
+    //! \brief Used on server side. The last turn the creature is silenced by the endless monologue of a boss, -1 if
+    //! never (not saved: the monologue silences again every turn it runs)
+    int64_t                         mSilencedUntilTurn = -1;
+
+    //! \brief Used on server side. The idle of a boss: it stays in its boss room and walks back into it when it stands
+    //! outside; it has no needs and does no work. Returns true when it started to walk.
+    bool handleBossIdle();
 
     //! \brief Used on server side while a saved game is loaded. The seat of the AI keeper whose possession of this
     //! creature was saved, -1 if none. Read by restoreSavedPossession.

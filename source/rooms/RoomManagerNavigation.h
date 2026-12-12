@@ -11,22 +11,22 @@ class RoomManagerNavigation
 {
 public:
     //! \brief Starts closed with no owned room types.
-    RoomManagerNavigation() : mCounts{{0, 0, 0, 0, 0, 0, 0, 0}},
+    RoomManagerNavigation() : mCounts{{0, 0, 0, 0, 0, 0, 0, 0, 0}},
         mSelected(RoomType::nullRoomType), mOpen(false)
     {
     }
 
     //! \brief Returns the fixed room-type order used by the list and ownership snapshots.
-    static const std::array<RoomType, 8>& order()
+    static const std::array<RoomType, 9>& order()
     {
-        static const std::array<RoomType, 8> types = {{RoomType::ghostRoom, RoomType::merchant,
+        static const std::array<RoomType, 9> types = {{RoomType::ghostRoom, RoomType::merchant,
             RoomType::tavern, RoomType::spa, RoomType::infirmary, RoomType::alchemyLab,
-            RoomType::casino, RoomType::workshop}};
+            RoomType::casino, RoomType::workshop, RoomType::portal}};
         return types;
     }
 
     //! \brief Updates ownership, repairing a lost selection or closing an empty manager.
-    void updateOwned(const std::array<uint32_t, 8>& counts)
+    void updateOwned(const std::array<uint32_t, 9>& counts)
     {
         mCounts = counts;
         if(listedCount() == 0)
@@ -102,7 +102,7 @@ public:
     }
 
 private:
-    std::array<uint32_t, 8> mCounts;
+    std::array<uint32_t, 9> mCounts;
     RoomType mSelected;
     bool mOpen;
 };

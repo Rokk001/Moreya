@@ -43,6 +43,15 @@
 //!   # Action stonedrop <owner> <identity> [<seat> <destinationX> <destinationY>] drops at actual death.
 //!   # Cond deliveredstone <identity> requires the physical item to have been delivered.
 //!   # Action stonecreate <x> <y> [<identity> <seat> <destinationX> <destinationY>] creates worker cargo.
+//!   # Action stonecreate <x> <y> <identity> <seat> home   # the worker brings it home: to the boss room of the seat
+//!   #        (BossRoom line) when the level has one, else to the central tile of the seat's dungeon heart
+//!   # Action stonedrop <owner> <identity> <seat> home   # the same destination for a dropped stone
+//!   BossRoom <seatId> <x1> <y1> <x2> <y2>    # the boss room of the seat (a boss stands in place of the heart); a stone
+//!                                             # sent home is delivered to its central tile. Variant A (game/BossRules.h):
+//!                                             # the dungeon heart of the seat whose centre lies in the room is not shown
+//!                                             # and cannot be attacked; the bosses of the seat (Boss 1 in creatures.cfg)
+//!                                             # stay in the room, their health is shown in place of the heart's and the
+//!                                             # heart falls (the level is lost) with the last of them
 //!   Stone <creatureName> [<x> <y>]           # legacy carrier and optional last-known drop position
 //!   DeathTile <creatureName> <x> <y>           # actual death tile of a named creature watched by killedin
 //!   Timer   <name> <running 0|1> <turns>      # written by the game: a timer started by an action, in game turns
@@ -59,6 +68,7 @@
 //!   Order   <creatureName> <job> <seatId> <index> <x,y;x,y;...|->   # written by the game: the standing order of a creature (action order), index is the waypoint it walks to
 //!   Region  <name> <x1> <y1> <x2> <y2>        # a named rectangle of tiles (placed in the level editor)
 //!   BagFound <seatId> <bagName>               # written by the game: the seat took that item bag of the level file
+//!   ChestCracked <seatId> <chestName>         # written by the game: a Workshop of the seat opened that chest of the level file
 //!   Tutorial <seatId> <shown 0|1> <step> <total> <done 0|1> <continue 0|1> <glow|-> <arrow 0|1> <x> <y> <hintId|-> <voice|-> <text>   # written by the game: the tutorial window of the seat
 //!   [Trigger]
 //!   Name    <name>
@@ -93,6 +103,15 @@
 //!   Cond    health <creatureName> <op> <percent>   # health of that living creature in percent of its maximum
 //!   Cond    spell <seatId> <skillName>        # the seat has the spell (or any other skill) researched
 //!   Cond    built <seatId> <trapName> <op> <count>   # tiles of traps or doors of that type (Cannon, DoorSteel, ...) of the seat; trapName any counts all
+//!           # placed traps count at once (also before a worker brought the crafted trap); trapName may also be
+//!           # trap (every trap that is not a door), door (every door) or a comma list such as Alarm,DoorBarricade
+//!   Cond    researched <seatId> <kinds> <op> <count>   # researched skills of the seat (also those the level file
+//!           # gives): kinds any, trap (traps that are not doors or tools), door, room, spell or a comma list of
+//!           # skill names such as trapGas,trapBoulder
+//!   Cond    brewed <seatId> <op> <count> [<potionId>]   # potions (of that recipe) brewed by the Alchemy Labs of the seat since the level start
+//!   Cond    herb seen <seatId> <herbId> | any   # a herb bundle (of that herb) lies on open ground the seat sees now
+//!   Cond    roomseen <seatId> <roomName> <op> <count> [<regionName>]   # rooms of that type of any owner (the seat's own
+//!           # too) that the seat sees a tile of now, optionally only rooms with a tile in the region
 //!   Cond    roomtiles <seatId> <roomName> <op> <count>   # tiles of all rooms of that type of the seat
 //!   Cond    roomsize <seatId> <roomName> <op> <count>    # tiles of the largest room of that type of the seat
 //!   Cond    room <seatId> <roomName> <count>  # seat owns at least count rooms of that type
@@ -133,6 +152,8 @@
 //!   Cond    ate <seatId> <op> <count> [<class>]   # meals (chickens) eaten by creatures of the seat (of that class) since the level start
 //!   Cond    lootbag seen <seatId> <bagName> | any   # that item bag (any item bag) lies on open ground the seat sees now
 //!   Cond    lootbag found <seatId> <bagName> | any   # the seat took that item bag of the level file (any of them): picked up with the hand, carried by a worker or taken by a creature
+//!   Cond    chest seen <seatId> <chestName> | any   # that chest (any chest: an item gift box) lies on open ground the seat sees now
+//!   Cond    chest cracked <seatId> <chestName> | any | all   # a Workshop of the seat opened that chest of the level file (any of them; all: every chest of the level file, at least one)
 //!   Cond    trapfired <seatId> <op> <count>   # shots of the traps of the seat (0: the traps that belong to no keeper); doors do not count
 //!   Cond    trapfired any                     # a trap that belongs to no keeper fired (the same as trapfired 0 >= 1)
 //!   Cond    raid <state> [<raidGroupId>]       # the raid of the [Raid] section (whole raid, or one raid group): arrived (every group came through the gate), defeated (every group came and no member stands any more: dead, imprisoned or won over, and no leader escaped), escaped (a raid leader got out through the gate; the level is already lost), fleeing (a raid leader runs to the gate), open (the gate is open)
@@ -164,7 +185,7 @@
 //!   Action  alliance <seatA> <seatB> make | break   # the seats become allies (they join one team) or the seat leaves its team
 //!   Action  generate <seatId> <class:level>   # a creature comes through a portal of the seat now
 //!   Action  timer <name> [<seconds>]          # starts (or restarts) the timer at that value, 0 if it is left out
-//!   Action  order <job> <seatId> <x,y;x,y;...|-> <name> [<name> ...]   # standing order for creatures (names or party tags): job killplayer (go to the dungeon of the seat and fight), goto (walk the waypoints, then wait), killcreatures (hunt the creatures of the seat, -1: of any other seat), wait (stand still), stealgold (go to the treasury of the seat and take its gold)
+//!   Action  order <job> <seatId> <x,y;x,y;...|-> <name> [<name> ...]   # standing order for creatures (names or party tags): job killplayer (go to the dungeon of the seat and fight), goto (walk the waypoints, then wait), killcreatures (hunt the creatures of the seat, -1: of any other seat), wait (stand still), stealgold (go to the treasury of the seat and take its gold), guard (stay at the post, the first waypoint or with - the tile the creature stands on when the order is given; it fights the enemies it sees and walks back to the post afterwards, e.g. the neutral Gnomes that guard a portal; the seat is the side it guards for, -1 its own seat, and a guard won over by another seat stops guarding)
 //!   Action  speed <run|walk> <name> [<name> ...]   # the creatures (names or party tags) run or walk again
 //!   Action  roomowner <x> <y> <seatId>        # the room that covers the tile belongs to the seat from now on
 //!   Action  slaplimit <count>                 # the players may only slap that many times (a slap beyond the limit does nothing)
@@ -203,6 +224,8 @@
 //! Story recipes made of the items above (no extra vocabulary needed):
 //!   escape / intercepted: Cond reached <name> region <exit> (escaped), Cond event <name> killed (intercepted), Cond alive <name> 0
 //!   portal stone brought home: Action stoneattach <name>, then Cond reached <name> heart <seatId>, then Action discover <levelFile>
+//!   hidden stone brought home by a worker: Action stonecreate <x> <y> <identity> <seatId> home, then Cond deliveredstone
+//!   <identity>, then Action discover <levelFile> (to the boss room of a BossRoom line, else to the heart)
 //!   Heartstone shard brought home: Action stoneattach <name> (or stonecreate), then Cond reached <name> heart <seatId>, then Action shard
 //!   open or close a passage: Action terrain <x1> <y1> <x2> <y2> path | rock | water | lava (a single tile: both corners equal)
 //!   win by destroying a heart: Cond defeated <seatId>, then Action win -1
@@ -253,6 +276,23 @@ const char* levelScriptCompareToken(LevelScriptCompare op);
 
 //! Reads an operator, false if the text is none of them
 bool levelScriptParseCompare(const std::string& token, LevelScriptCompare& op);
+
+//! \brief The destination coordinate of a stone that a worker brings home (to the boss room or the heart of its seat)
+//! instead of to a fixed tile (Action stonecreate ... home).
+const int32_t LEVEL_SCRIPT_STONE_HOME = -1;
+
+//! \brief True if the trap or door matches the kinds of a built condition: any, trap (not a door), door, or a comma
+//! list of trap names and of the words trap and door.
+//! \param kinds The kinds as written in the condition.
+//! \param trapName The name of the trap type (Cannon, DoorWooden, ...).
+//! \param isDoor True for a door.
+bool levelScriptTrapMatches(const std::string& kinds, const std::string& trapName, bool isDoor);
+
+//! \brief True if the skill matches the kinds of a researched condition: any, trap (a trap that is not a door and not
+//! the tools of the workshop), door, room, spell, or a comma list of skill names and of these words.
+//! \param kinds The kinds as written in the condition.
+//! \param skillName The skill type name as in the level files (trapSpike, roomWorkshop, spellCreatureHaste, ...).
+bool levelScriptSkillMatches(const std::string& kinds, const std::string& skillName);
 
 //! \brief The kinds of conditions a trigger can test (see the format above).
 enum class LevelScriptConditionType
@@ -319,7 +359,13 @@ enum class LevelScriptConditionType
     creaturesAte,
     bagSeen,
     bagFound,
-    trapFired
+    trapFired,
+    chestSeen,
+    chestCracked,
+    potionsBrewed,
+    skillsResearched,
+    herbSeen,
+    roomSeen
 };
 
 //! \brief Distinguishes legacy descriptions, required goals, optional goals and goals activated by discovery.
@@ -422,10 +468,12 @@ struct LevelScriptCondition
     int64_t mNumber;
     //! \brief Room name (room), goal name (goal/goalMet), objective ID (objectiveState),
     //! trigger name (triggerFired), flag name (flag), the state word (raidState) or, for region, the
-    //! name of a region of the script (empty when the rectangle is given by mX1 to mY2)
+    //! name of a region of the script (empty when the rectangle is given by mX1 to mY2); the kinds of a built or
+    //! researched condition, the herb of herb seen, the room name of roomseen
     std::string mName;
     //! The flag a flag condition compares with (empty when it compares with mNumber), or the creature class
-    //! that a creatures or region condition counts (empty: every creature)
+    //! that a creatures or region condition counts (empty: every creature); the potion of brewed, the region of
+    //! roomseen (empty: none)
     std::string mName2;
     //! A crossing is observed only after this trigger fired; empty means no ordering prerequisite.
     std::string mAfterTrigger;
@@ -654,11 +702,11 @@ public:
         mSlapLimit(-1)
     {}
 
-    //! \brief Reads definitions and saved state, including optional stone positions, after [Triggers] through [/Triggers].
-    //! Returns false on a malformed section. Existing content is replaced.
+    //! \brief Reads definitions and saved state, including optional stone positions and the boss rooms, after [Triggers]
+    //! through [/Triggers]. Returns false on a malformed section. Existing content is replaced.
     bool importFromStream(std::istream& is);
 
-    //! \brief Writes definitions and saved state, including known stone positions and both section tags.
+    //! \brief Writes definitions and saved state, including known stone positions, the boss rooms and both section tags.
     void exportToStream(std::ostream& os) const;
 
     //! \brief Removes all trigger definitions and their saved runtime state.
@@ -738,7 +786,7 @@ public:
 
     //! \brief True when neither script definitions nor persistent runtime state exist.
     inline bool isEmpty() const
-    { return mTriggers.empty() && mFlags.empty() && mTimers.empty() && mEvents.empty() && mObjectiveStates.empty() && mVictoryRequests.empty() && mCrossingProgress.empty() && mFatalShots.empty() && mSpawnObservations.empty() && mMinedGold.empty() && mCreatureDeathTiles.empty() && !mFreePossession && mPortalOff.empty() && mBlocked.empty() && mRegions.empty() && (mTimeLimitSeconds == TIME_LIMIT_NOT_SET) && (mCountdownSeconds == COUNTDOWN_NOT_SET) && (mWaveCountdownSeconds == COUNTDOWN_NOT_SET) && mOrders.empty() && mSlaps.empty() && (mSlapLimit < 0) && mStoneCarriers.empty() && mBagsFound.empty() && mTutorialStates.empty(); }
+    { return mTriggers.empty() && mFlags.empty() && mTimers.empty() && mEvents.empty() && mObjectiveStates.empty() && mVictoryRequests.empty() && mCrossingProgress.empty() && mFatalShots.empty() && mSpawnObservations.empty() && mMinedGold.empty() && mCreatureDeathTiles.empty() && !mFreePossession && mPortalOff.empty() && mBlocked.empty() && mRegions.empty() && mBossRooms.empty() && (mTimeLimitSeconds == TIME_LIMIT_NOT_SET) && (mCountdownSeconds == COUNTDOWN_NOT_SET) && (mWaveCountdownSeconds == COUNTDOWN_NOT_SET) && mOrders.empty() && mSlaps.empty() && (mSlapLimit < 0) && mStoneCarriers.empty() && mBagsFound.empty() && mChestsCracked.empty() && mTutorialStates.empty(); }
 
     //! \brief The triggers of the script. The caller may change them.
     inline std::vector<LevelScriptTrigger>& getTriggers()
@@ -816,6 +864,16 @@ public:
     //! \brief True if the seat took the item bag of the level file with that name, or with "any" any of them.
     bool isBagFound(int32_t seatId, const std::string& bagName) const;
 
+    //! \brief Records that a Workshop of the seat opened the chest of the level file with that name (once per chest).
+    void observeChestCracked(int32_t seatId, const std::string& chestName);
+    //! \brief True if a Workshop of the seat opened the chest of the level file with that name, or with "any" any of
+    //! them.
+    bool isChestCracked(int32_t seatId, const std::string& chestName) const;
+    //! \brief True if the seat opened at least one chest of the level file and every chest of the level file that was
+    //! opened (by any seat) was opened by it, while remainingChests chests of the level file are not opened yet
+    //! (condition "chest cracked <seatId> all": true only when none remains).
+    bool areAllChestsCracked(int32_t seatId, uint32_t remainingChests) const;
+
     //! \brief The tutorial window of the seat (a closed window if the script never opened one).
     LevelScriptTutorialState getTutorialState(int32_t seatId) const;
     //! \brief Changes the tutorial window of the seat; a change is marked to be sent to the player.
@@ -885,6 +943,30 @@ public:
 
     //! \brief Replaces all the regions, used by the editor when the server sends them
     void setRegions(const std::vector<LevelScriptRegion>& regions);
+
+    //! \brief Marks the boss room of the seat (the BossRoom line): the hook of a level whose boss stands in place of
+    //! the heart. A stone sent home goes to its central tile. A second call for the seat moves it.
+    //! \param seatId The seat the boss room belongs to.
+    //! \param area The rectangle of the room (the name is not used).
+    void setBossRoom(int32_t seatId, const LevelScriptRegion& area);
+
+    //! \brief The boss room of the seat, nullptr if the level marks none.
+    const LevelScriptRegion* getBossRoom(int32_t seatId) const;
+
+    //! \brief All boss rooms, by seat.
+    inline const std::map<int32_t, LevelScriptRegion>& getBossRooms() const
+    { return mBossRooms; }
+
+    //! \brief The tile a stone sent home is delivered to: the central tile of the seat's boss room when the level marks
+    //! one, otherwise the central tile of its dungeon heart.
+    //! \param seatId The seat of the worker that brings the stone.
+    //! \param hasHeart True if the seat has a dungeon heart.
+    //! \param heartX The central tile of the heart (used only when hasHeart is true).
+    //! \param heartY The central tile of the heart (used only when hasHeart is true).
+    //! \param x Receives the tile.
+    //! \param y Receives the tile.
+    //! \return False if the seat has neither a boss room nor a heart.
+    bool getStoneHomeTile(int32_t seatId, bool hasHeart, int32_t heartX, int32_t heartY, int32_t& x, int32_t& y) const;
 
     //! \brief All slap counts, by seat id.
     inline const std::map<int32_t, int64_t>& getSlapCounts() const
@@ -982,6 +1064,8 @@ private:
     mutable std::set<std::string> mWatched;
     mutable bool mWatchedValid;
     std::vector<LevelScriptRegion> mRegions;
+    //! The boss room of each seat that has one (BossRoom lines)
+    std::map<int32_t, LevelScriptRegion> mBossRooms;
     int64_t mTimeLimitSeconds;
     int64_t mCountdownSeconds;
     int64_t mWaveCountdownSeconds;
@@ -992,6 +1076,8 @@ private:
     std::map<std::string, std::pair<int32_t, int32_t> > mStoneCarrierTiles;
     //! The names of the item bags of the level file each seat took
     std::map<int32_t, std::set<std::string> > mBagsFound;
+    //! The names of the chests of the level file the Workshops of each seat opened
+    std::map<int32_t, std::set<std::string> > mChestsCracked;
     //! The tutorial window of each seat that the script opened once
     std::map<int32_t, LevelScriptTutorialState> mTutorialStates;
     //! The seats whose tutorial window was sent to their player (not saved: a loaded game sends every window again)

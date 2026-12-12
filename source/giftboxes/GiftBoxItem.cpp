@@ -2,7 +2,9 @@
 
 #include "entities/Creature.h"
 #include "entities/Tile.h"
+#include "game/Campaign.h"
 #include "game/ItemDrops.h"
+#include "giftboxes/ChestRules.h"
 #include "game/Seat.h"
 #include "game/SkillType.h"
 #include "gamemap/GameMap.h"
@@ -14,6 +16,12 @@
 #include <istream>
 #include <ostream>
 #include <sstream>
+
+namespace
+{
+//! The prefix of a chest of the level file that is not opened yet in a saved game
+const std::string LEVEL_CHEST_TOKEN = "LevelChest";
+}
 
 //! \brief Creates a deferred random box or resolves the explicitly supplied item instance.
 GiftBoxItem::GiftBoxItem(GameMap* map, const std::string& content) :
@@ -43,31 +51,43 @@ Quality GiftBoxItem::getItemQuality() const
     return Quality::common;
 }
 
-//! \brief Allows ordinary boxes immediately and requires the specified researched tools for Rare or Epic.
+//! \brief Allows ordinary boxes immediately and requires the specified researched tools for Rare or Epic
+//! (ChestRules::canOpen).
 bool GiftBoxItem::canCrack(const Seat& seat) const
 {
-    const Quality quality = getItemQuality();
-    if(quality == Quality::epic) return seat.isSkillDone(SkillType::trapMasterTools);
-    if(quality == Quality::rare) return seat.isSkillDone(SkillType::trapFineTools);
-    return true;
+    return ChestRules::canOpen(getItemQuality(), seat.isSkillDone(SkillType::trapFineTools),
+        seat.isSkillDone(SkillType::trapMasterTools));
 }
 
-//! \brief Resolves random content only when cracking, respecting map-wide Epic uniqueness.
+//! \brief Resolves random content only when cracking, respecting map-wide Epic uniqueness. A chest of a campaign level
+//! with RandomCommon holds a Common weapon or armour piece for a keeper creature type of the level, rolled when it is
+//! opened, so every play of the level rolls it anew (the roll of the wing 1 loot bags, GameMap::rollLevelLootItem).
 std::unique_ptr<ItemInstance> GiftBoxItem::crack()
 {
     if(mItem.get() == nullptr)
-        mItem = ItemDrops::resolve(*getGameMap(), mRandomQuality);
+    {
+        const bool campaignLevel = getGameMap()->isServerGameMap() && !getGameMap()->isInEditorMode() &&
+            Campaign::getSingleton().isActive();
+        if(ChestRules::rollsForLevelCreatures(mRandomQuality, campaignLevel))
+            mItem = getGameMap()->rollLevelLootItem();
+        else
+            mItem = ItemDrops::resolve(*getGameMap(), mRandomQuality);
+    }
     mRandomQuality.clear();
     return std::move(mItem);
 }
 
-//! \brief Leaves stored boxes alone until an eligible own workshop has space for them.
+//! \brief Leaves stored boxes alone until an eligible own workshop has space for them; a box already in an own
+//! Workshop that cracks it is where it belongs.
 EntityCarryType GiftBoxItem::getEntityCarryType(Creature* carrier)
 {
     if(carrier == nullptr || !getIsOnMap())
         return EntityCarryType::notCarryable;
     Tile* tile = getPositionTile();
     Room* storage = tile == nullptr ? nullptr : tile->getCoveringRoom();
+    if(storage != nullptr && storage->getType() == RoomType::workshop && storage->getSeat() == carrier->getSeat() &&
+       carrier->getSeat() != nullptr && canCrack(*carrier->getSeat()))
+        return EntityCarryType::notCarryable;
     if(storage != nullptr && storage->getType() == RoomType::treasury)
     {
         for(Room* room : getGameMap()->getRoomsByTypeAndSeat(RoomType::workshop, carrier->getSeat()))
@@ -78,15 +98,45 @@ EntityCarryType GiftBoxItem::getEntityCarryType(Creature* carrier)
     return EntityCarryType::giftBox;
 }
 
-//! \brief Writes the fixed instance or deferred token following the standard gift-box placement.
+//! \brief The editor takes every box; in the game the keeper takes a box he sees on open ground that lies in no room of
+//! another keeper.
+bool GiftBoxItem::tryPickup(Seat* seat)
+{
+    if(!getIsOnMap() || seat == nullptr)
+        return false;
+    if(getGameMap()->isInEditorMode())
+        return GiftBoxEntity::tryPickup(seat);
+    Tile* tile = getPositionTile();
+    if(tile == nullptr || tile->isFullTile() || !seat->hasVisionOnTile(tile))
+        return false;
+    // A box in the Workshop or Treasury of another keeper stays his
+    Room* room = tile->getCoveringRoom();
+    return room == nullptr || room->getSeat() == nullptr || room->getSeat() == seat;
+}
+
+//! \brief Tests the visible, non-solid ground rule of the hand in the game and the editor's own rule in the editor.
+bool GiftBoxItem::tryDrop(Seat* seat, Tile* tile)
+{
+    if(seat == nullptr || tile == nullptr)
+        return false;
+    if(getGameMap()->isInEditorMode())
+        return GiftBoxEntity::tryDrop(seat, tile);
+    return !tile->isFullTile() && seat->hasVisionOnTile(tile);
+}
+
+//! \brief Writes the fixed instance or deferred token following the standard gift-box placement; a saved game marks a
+//! chest of the level file that is not opened yet.
 void GiftBoxItem::exportToStream(std::ostream& stream) const
 {
     GiftBoxEntity::exportToStream(stream);
+    if(mLevelChest && getGameMap()->isServerGameMap() && !getGameMap()->isInEditorMode())
+        stream << LEVEL_CHEST_TOKEN << " ";
     if(mItem.get() != nullptr) mItem->exportToStream(stream);
     else stream << mRandomQuality;
 }
 
-//! \brief Reads one saved content record and rebuilds registration for fixed Epics.
+//! \brief Reads one saved content record and rebuilds registration for fixed Epics; every box of a level file (not in
+//! the editor) and every box a saved game marks is a chest of the level.
 bool GiftBoxItem::importFromStream(std::istream& stream)
 {
     if(!GiftBoxEntity::importFromStream(stream))
@@ -94,6 +144,14 @@ bool GiftBoxItem::importFromStream(std::istream& stream)
     std::string id;
     if(!(stream >> id))
         return false;
+    if(id == LEVEL_CHEST_TOKEN)
+    {
+        mLevelChest = true;
+        if(!(stream >> id))
+            return false;
+    }
+    else if(!getGameMap()->isInEditorMode() && (getGameMap()->getSavedTurnNumber() == 0))
+        mLevelChest = true;
     if(id == "RandomEpic" || id == "RandomRare" || id == "RandomCommon")
     {
         mRandomQuality = id;

@@ -32,8 +32,9 @@ sys.path.insert(0, str(repo / 'source/tests'))
 import game_languages  # noqa: E402
 
 # Entries counted once for this branch: the lines of social-texts.cfg per key type (ClassName is not here: it belongs to
-# the creature class names), the pool entries of social-names.cfg and the lines of dungeonbook-quirks.cfg
-EXPECTED_SOCIAL_TEXTS = {'bio': 28, 'dislike': 50, 'job': 38, 'like': 65, 'mood': 44, 'post': 460, 'quirk': 19,
+# the creature class names), the pool entries of social-names.cfg and the lines of dungeonbook-quirks.cfg; job 39 with
+# the Job line of the boss of wing 2 (MotherInLaw, counted on feature/wing2-boss)
+EXPECTED_SOCIAL_TEXTS = {'bio': 28, 'dislike': 50, 'job': 39, 'like': 65, 'mood': 44, 'post': 460, 'quirk': 19,
                          'relation': 14}
 EXPECTED_NAME_ENTRIES = {'agejoke': 5, 'hometown': 112, 'title': 136}
 EXPECTED_QUIRKS = 4678
@@ -93,7 +94,7 @@ CODE_TEXTS = {
     'social.code.fallback.quirk': 'daydreaming', 'social.code.fallback.bio': 'A mysterious minion from {hometown}.',
 }
 EXPECTED_CODE_TEXTS = 31
-EXPECTED_TOTAL = 718 + 253 + 4678 + EXPECTED_CODE_TEXTS
+EXPECTED_TOTAL = 719 + 253 + 4678 + EXPECTED_CODE_TEXTS
 MAX_BIO_LENGTH = 160
 
 failures = []

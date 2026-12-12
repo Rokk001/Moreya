@@ -71,9 +71,10 @@ for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', creatures_cfg, re.S):
             continue
         types[fields['Name']] = fields['MeshName']
 # Most creature rows are own rows of the content package core-config: without the content only the public rows count
-# 36 creature types since the creature roster change (13 hero, 15 keeper, 7 rogue and the Champion)
+# 36 creature types since the creature roster change (13 hero, 15 keeper, 7 rogue and the Champion), and the boss of
+# wing 2 (MotherInLaw): 37
 if HAS_CONTENT:
-    assert len(types) == 36, len(types)
+    assert len(types) == 37, len(types)
 else:
     content_packages.unchecked('check_dirt_assets', ['config/creatures.cfg own creature rows'])
 
@@ -158,7 +159,11 @@ for name, mesh in types.items():
     assert found, mesh + ' has no skeleton'
     skeletons[name] = found[0].decode('ascii') + '.skeleton'
 bent_over = set()
+# The boss of wing 2 has only her seven clips (wing 2 plan G5) and no needs, so no relieve clip
+NO_RELIEVE = {'MotherInLaw'}
 for name, skeleton in skeletons.items():
+    if name in NO_RELIEVE:
+        continue
     clips = data_path('models/' + skeleton).read_bytes()
     if b'RelievePit\n' in clips:
         bent_over.add(name)
@@ -221,7 +226,7 @@ if HAS_CONTENT:
     assert re.search(r'^gui/ODIcons\.png \(ToiletButton\)', credits, re.M), 'CREDITS row for the toilet icon'
 else:
     content_packages.unchecked('check_dirt_assets', ['CREDITS row of the toilet icon'])
-for skeleton in sorted(set(skeletons.values())):
+for skeleton in sorted(set(skeleton for name, skeleton in skeletons.items() if name not in NO_RELIEVE)):
     if not HAS_CONTENT and not re.search(r'^models/' + re.escape(skeleton) + r' \(clip', credits, re.M | re.I):
         # the row may stand in the CREDITS of the content repository
         content_packages.unchecked('check_dirt_assets', ['CREDITS row of the clip in models/' + skeleton])

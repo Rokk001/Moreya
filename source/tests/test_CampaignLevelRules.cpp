@@ -50,21 +50,101 @@ CampaignLevelRules::CreatureType creatureType(const std::string& className, cons
 }
 }
 
-//! \brief Checks that the creature limit of a level replaces the default and the portal increase and stops the portal
-//! at the limit, while a level without a limit keeps the default with its portals (skirmish and multiplayer).
-BOOST_AUTO_TEST_CASE(level_creature_limit_stops_the_portal)
+//! \brief Checks that a seat without a portal holds no portal creature, also with Dominion, so that its portals bring
+//! none (no creature without a portal; workers are never counted).
+BOOST_AUTO_TEST_CASE(no_creature_without_a_portal)
 {
-    // Level limit 6 with three portals (5 each): the limit stays 6
-    const uint32_t limit = CampaignLevelRules::baseCreatureLimit(6, 0, 10, 15);
-    BOOST_CHECK_EQUAL(limit, 6u);
-    BOOST_CHECK(CampaignLevelRules::portalMaySpawn(5.0, static_cast<double>(limit)));
-    BOOST_CHECK(!CampaignLevelRules::portalMaySpawn(6.0, static_cast<double>(limit)));
-    BOOST_CHECK(!CampaignLevelRules::portalMaySpawn(7.0, static_cast<double>(limit)));
+    const std::vector<uint32_t> noPortal;
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalCreatureLimit(noPortal, 0, 40), 0u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalCreatureLimit(noPortal, 6, 40), 0u);
+    BOOST_CHECK(!CampaignLevelRules::portalMaySpawn(0, 0, 0, 40));
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalFreePlaces(0, 0, 0, 40), 0u);
+}
 
-    // Without a level limit: the default (or the skirmish setting) plus the portals, as before
-    BOOST_CHECK_EQUAL(CampaignLevelRules::baseCreatureLimit(0, 0, 10, 5), 15u);
-    BOOST_CHECK_EQUAL(CampaignLevelRules::baseCreatureLimit(0, 20, 10, 5), 25u);
-    BOOST_CHECK(CampaignLevelRules::portalMaySpawn(14.0, 15.0));
+//! \brief Checks the places of a portal by the level of the research Portal: 6 at level 1, 7 at level 2, 8 at level 3,
+//! level 0 as level 1 and nothing above level 3; the level counts for every own portal, conquered ones included.
+BOOST_AUTO_TEST_CASE(portal_places_by_research_level)
+{
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalPlaces(1, 6), 6u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalPlaces(2, 6), 7u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalPlaces(3, 6), 8u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalPlaces(0, 6), 6u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalPlaces(4, 6), 8u);
+
+    // Three portals at level 2 (the start portal and two conquered ones): 21 places; Dominion adds its places on top
+    const std::vector<uint32_t> threePortals(3, CampaignLevelRules::portalPlaces(2, 6));
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalCreatureLimit(threePortals, 0, 40), 21u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalCreatureLimit(threePortals, 4, 40), 25u);
+}
+
+//! \brief Checks that level 1 of the research Portal is never researched (the seat gets it with its first claimed
+//! portal) and that levels 2 and 3 are, up to the research level cap of the level.
+BOOST_AUTO_TEST_CASE(portal_research_level_one_comes_with_the_portal)
+{
+    BOOST_CHECK(!CampaignLevelRules::isPortalResearchLevel(1, 0));
+    BOOST_CHECK(CampaignLevelRules::isPortalResearchLevel(2, 0));
+    BOOST_CHECK(CampaignLevelRules::isPortalResearchLevel(3, 0));
+    BOOST_CHECK(!CampaignLevelRules::isPortalResearchLevel(4, 0));
+    // Wing 1 caps the research at level 1, wing 2 at level 2
+    BOOST_CHECK(!CampaignLevelRules::isPortalResearchLevel(2, 1));
+    BOOST_CHECK(CampaignLevelRules::isPortalResearchLevel(2, 2));
+    BOOST_CHECK(!CampaignLevelRules::isPortalResearchLevel(3, 2));
+}
+
+//! \brief Checks that only a creature that came through a portal of its keeper takes a portal place: a creature that
+//! joined in another way or changed sides from another keeper comes on top and counts only for the absolute limit.
+BOOST_AUTO_TEST_CASE(creature_that_changed_sides_takes_no_portal_place)
+{
+    BOOST_CHECK(CampaignLevelRules::takesPortalPlace(1, 1));
+    BOOST_CHECK(!CampaignLevelRules::takesPortalPlace(-1, 1));
+    BOOST_CHECK(!CampaignLevelRules::takesPortalPlace(2, 1));
+
+    // 3 portals at level 1 give 18 places; 12 portal creatures leave 6 free; 10 creatures won by changing sides bring
+    // the keeper to 22 fighters and the portals still bring 6 more
+    const std::vector<uint32_t> threePortals(3, CampaignLevelRules::portalPlaces(1, 6));
+    const uint32_t limit = CampaignLevelRules::portalCreatureLimit(threePortals, 0, 40);
+    BOOST_CHECK_EQUAL(limit, 18u);
+    BOOST_CHECK(CampaignLevelRules::portalMaySpawn(12, limit, 22, 40));
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalFreePlaces(12, limit, 22, 40), 6u);
+    BOOST_CHECK(CampaignLevelRules::portalMaySpawn(17, limit, 27, 40));
+    BOOST_CHECK(!CampaignLevelRules::portalMaySpawn(18, limit, 28, 40));
+}
+
+//! \brief Checks the absolute limit of 40 fighters: it counts every fighter, also those that take no portal place, and
+//! stops the portals even with free portal places; the portal limit never exceeds it.
+BOOST_AUTO_TEST_CASE(absolute_limit_counts_every_fighter)
+{
+    const std::vector<uint32_t> fivePortals(5, CampaignLevelRules::portalPlaces(3, 6));
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalCreatureLimit(fivePortals, 0, 40), 40u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalCreatureLimit(fivePortals, 6, 40), 40u);
+    BOOST_CHECK(CampaignLevelRules::portalMaySpawn(10, 40, 39, 40));
+    BOOST_CHECK(!CampaignLevelRules::portalMaySpawn(10, 40, 40, 40));
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalFreePlaces(10, 40, 38, 40), 2u);
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalFreePlaces(10, 40, 40, 40), 0u);
+}
+
+//! \brief Checks that a lost portal takes its places away: the creatures already there stay, the remaining portal
+//! brings no new ones while the portal creatures fill its places, and the overview fills the portals in order.
+BOOST_AUTO_TEST_CASE(lost_portal_sends_no_new_creatures)
+{
+    std::vector<uint32_t> portals(2, CampaignLevelRules::portalPlaces(1, 6));
+    BOOST_CHECK(CampaignLevelRules::portalMaySpawn(11, CampaignLevelRules::portalCreatureLimit(portals, 0, 40), 11, 40));
+    std::vector<uint32_t> used = CampaignLevelRules::portalPlacesUsed(portals, 9);
+    BOOST_REQUIRE_EQUAL(used.size(), 2u);
+    BOOST_CHECK_EQUAL(used[0], 6u);
+    BOOST_CHECK_EQUAL(used[1], 3u);
+
+    // One portal is lost with 12 portal creatures in the dungeon: 6 places are left and no new creature comes
+    portals.pop_back();
+    const uint32_t limit = CampaignLevelRules::portalCreatureLimit(portals, 0, 40);
+    BOOST_CHECK_EQUAL(limit, 6u);
+    BOOST_CHECK(!CampaignLevelRules::portalMaySpawn(12, limit, 12, 40));
+    BOOST_CHECK_EQUAL(CampaignLevelRules::portalFreePlaces(12, limit, 12, 40), 0u);
+    used = CampaignLevelRules::portalPlacesUsed(portals, 12);
+    BOOST_REQUIRE_EQUAL(used.size(), 1u);
+    BOOST_CHECK_EQUAL(used[0], 6u);
+    // Once fewer portal creatures than places are left, the portal brings new ones again
+    BOOST_CHECK(CampaignLevelRules::portalMaySpawn(5, limit, 5, 40));
 }
 
 //! \brief Checks that research beyond the research level cap of a level is refused, and that a level without a cap

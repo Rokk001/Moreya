@@ -19,6 +19,7 @@
 #define RAIDMANAGER_H
 
 #include "ai/KeeperAIType.h"
+#include "game/RaidHerbLoot.h"
 #include "game/RaidRules.h"
 
 #include <cstdint>
@@ -101,7 +102,8 @@ struct RaidGroupData
 //! Hell, each with its own length; on Easy and Medium no countdown runs and every raid group waits until the player
 //! opens the gate), the early opening by the player, the raid
 //! groups that come through the gate one after the other, their march to the dungeon heart of the attacked keeper with
-//! the plundering of the treasuries on the way, the looting of the items fallen keeper creatures dropped, the flight of
+//! the plundering of the treasuries on the way, the looting of the items fallen keeper creatures dropped and the theft
+//! of the herb bundles lying in the dungeon (dropped again by a member that falls, lost with one that escapes), the flight of
 //! a raid leader to the gate with the members of his group that follow him, and the defeat of the whole raid. The level data is the [Raid] section of the level file; a saved game adds the running state. Without a [Raid]
 //! section nothing happens, so skirmish and multiplayer games stay as they are. Only the level that is played is
 //! attacked: the raid exists only in the level file that is loaded.
@@ -175,9 +177,14 @@ public:
 
     //! \brief A standing raid member that does not flee, does not fight and has a free inventory slot loots an item a
     //! fallen keeper creature dropped that it sees and can reach: on the tile of the item it takes it, else it walks
-    //! there. Called by the formation of the raid members and by the raid order of the leader.
-    //! \return True when the creature takes an item or walks to one now (this takes its turn).
+    //! there. Without such an item a member that holds no herb bundle yet steals a herb bundle it sees and can reach
+    //! the same way (J7, doStealHerbs). Called by the formation of the raid members and by the raid order of the leader.
+    //! \return True when the creature takes an item or a herb bundle or walks to one now (this takes its turn).
     bool doLoot(Creature& creature);
+
+    //! \brief The herb bundles the raid members hold and the herb units they carried off through the gate.
+    inline const RaidHerbLoot& getHerbLoot() const
+    { return mHerbLoot; }
 
     //! \brief A keeper creature died and dropped the item bag: raid members may loot it (RA12). Ignored without a raid,
     //! on a client and for a creature that is not a keeper's.
@@ -279,6 +286,17 @@ private:
     //! \brief Forgets the loot bags that are no longer on the map (taken, carried off or gone).
     void forgetMissingLoot();
 
+    //! \brief J7: the member takes a herb bundle that lies on its tile (the bundle leaves the floor, the member holds
+    //! it as it holds plundered gold), else walks to the nearest herb bundle it sees and can reach. Only a member that
+    //! may hold one more bundle (RaidHerbLoot::mayTake).
+    //! \return True when the member takes a bundle or walks to one now (this takes its turn).
+    bool doStealHerbs(Creature& creature, Tile* myTile);
+
+    //! \brief Remembers the tile of every standing member that holds herb bundles, and drops the bundles of a member
+    //! that fell (dead, imprisoned or won over) on the tile it fell on, so that the keeper's workers can carry them
+    //! back to the Alchemy Lab.
+    void dropHerbsOfFallen();
+
     //! \brief True while a raid member stands: alive (unconscious included), on the map or in a keeper's hand, not
     //! imprisoned and not won over by a keeper. Dead, imprisoned, converted and escaped members have fallen.
     bool isStanding(const std::string& creatureName) const;
@@ -342,6 +360,8 @@ private:
     std::set<std::pair<std::string, std::string> > mPlundered;
     //! \brief Names of the item bags fallen keeper creatures dropped that raid members may loot.
     std::set<std::string> mLoot;
+    //! \brief The herb bundles the raid members hold and the herb units carried off through the gate (J7).
+    RaidHerbLoot mHerbLoot;
     //! \brief Transient: true once the gate room shows the gate model in this game.
     bool mGateShown;
     //! \brief Transient: true once the bonus level message was logged.

@@ -178,10 +178,11 @@ namespace
         ODServer::getSingleton().queueServerNotification(notification);
     }
 
-    //! \brief Collects owner-only managed rooms and aggregates their physical availability every turn.
-    std::array<RoomManagerEntry, 8> countRoomManagerEntries(GameMap* gameMap, Seat* seat)
+    //! \brief Collects owner-only managed rooms (the portals included, without a status dot) and aggregates their
+    //! physical availability every turn.
+    std::array<RoomManagerEntry, 9> countRoomManagerEntries(GameMap* gameMap, Seat* seat)
     {
-        std::array<RoomManagerEntry, 8> entries = emptyRoomManagerEntries();
+        std::array<RoomManagerEntry, 9> entries = emptyRoomManagerEntries();
         for(RoomManagerEntry& entry : entries)
         {
             const std::vector<Room*> rooms = gameMap->getRoomsByTypeAndSeat(entry.type, seat);
@@ -299,7 +300,8 @@ namespace
     //! by at least one percentage point since the last message, when the heart is destroyed,
     //! and once when the game starts or is loaded (nothing was sent to this client yet). A drop
     //! since the last message means the heart is under attack. A change of the whole HP alone
-    //! (healing) is sent at most once per second.
+    //! (healing) is sent at most once per second. While the bosses of the seat hide the heart (boss room variant A),
+    //! their health is sent in place of the heart's (RoomDungeonTemple::getShownHealth).
     void notifyHeartHealth(GameMap* gameMap, ODSocketClient* sock, Player* player)
     {
         if(!player->getIsHuman() || player->getSeat() == nullptr)
@@ -318,8 +320,9 @@ namespace
             return;
 
         RoomDungeonTemple* temple = static_cast<RoomDungeonTemple*>(heart);
-        const float fraction = static_cast<float>(temple->getHeartHealthFraction());
-        const double heartHP = std::floor(temple->getHP(nullptr));
+        const BossRules::Health shown = temple->getShownHealth();
+        const float fraction = static_cast<float>(BossRules::healthFraction(shown));
+        const double heartHP = std::floor(shown.mHP);
         const float lastSent = sock->getHeartHealthSent();
         // The ring only needs a message per percentage point (or on destruction), the tooltip shows
         // the exact HP: a message that only carries a new whole HP is sent at most once per second
@@ -332,7 +335,7 @@ namespace
         const bool underAttack = lastSent >= 0.0f && fraction < lastSent;
         ServerNotification* serverNotification = new ServerNotification(
             ServerNotificationType::heartHealth, player);
-        serverNotification->mPacket << fraction << underAttack << heartHP << temple->getHeartMaxHP();
+        serverNotification->mPacket << fraction << underAttack << heartHP << shown.mMaxHP;
         ODServer::getSingleton().queueServerNotification(serverNotification);
         sock->setHeartHealthSent(fraction);
         sock->setHeartHPSent(heartHP);
@@ -1413,7 +1416,7 @@ bool isEditorTileChangeValid(GameMap* gameMap, TileType tileType, double tileFul
 //! included.
 //! \brief Processes one client notification, including Dungeonbook subscriptions. A player who possesses a creature
 //! cannot save the game. The hello of a client that lacks a room package of the server is refused with the names of
-//! the missing packages.
+//! the missing packages. A seat configuration carries no creature limit setting (the portal rule).
 bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
 {
     if (!clientSocket)
@@ -2051,10 +2054,8 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
             // The skirmish game settings follow the seats
             uint32_t goldDensityPercent = GameMap::SKIRMISH_PERCENT_DEFAULT;
             uint32_t manaRegenerationPercent = GameMap::SKIRMISH_PERCENT_DEFAULT;
-            uint32_t maxCreaturesSetting = 0;
             packetReceived >> goldDensityPercent;
             packetReceived >> manaRegenerationPercent;
-            packetReceived >> maxCreaturesSetting;
 
             uint32_t gameSpeedPercent = GameMap::SKIRMISH_SETTING_UNCHOSEN;
             uint32_t gameDurationMinutes = GameMap::SKIRMISH_SETTING_UNCHOSEN;
@@ -2106,9 +2107,8 @@ bool ODServer::processClientNotifications(ODSocketClient* clientSocket)
                 goldDensityPercent = gameMap->getGoldDensityPercent();
             if(manaRegenerationPercent == GameMap::SKIRMISH_SETTING_UNCHOSEN)
                 manaRegenerationPercent = gameMap->getManaRegenerationPercent();
-            if(maxCreaturesSetting == GameMap::SKIRMISH_SETTING_UNCHOSEN)
-                maxCreaturesSetting = gameMap->getMaxCreaturesSetting();
-            gameMap->setSkirmishSettings(goldDensityPercent, manaRegenerationPercent, maxCreaturesSetting);
+            // The creature limit has no setting: it follows the portals (the portal rule)
+            gameMap->setSkirmishSettings(goldDensityPercent, manaRegenerationPercent);
 
             if(gameSpeedPercent == GameMap::SKIRMISH_SETTING_UNCHOSEN)
                 gameSpeedPercent = gameMap->getGameSpeedPercent();
@@ -4968,6 +4968,8 @@ bool ODServer::waitEndGame()
     return true;
 }
 
+//! \brief Sends the seat configuration and the game settings to the clients of the lobby; the creature limit has no
+//! setting (it follows the portals).
 void ODServer::fireSeatConfigurationRefresh()
 {
     ODPacket packetSend;
@@ -5014,8 +5016,7 @@ void ODServer::fireSeatConfigurationRefresh()
             packetSend << teamId;
         }
     }
-    packetSend << mGameMap->getGoldDensityPercent() << mGameMap->getManaRegenerationPercent()
-        << mGameMap->getMaxCreaturesSetting();
+    packetSend << mGameMap->getGoldDensityPercent() << mGameMap->getManaRegenerationPercent();
     packetSend << mGameMap->getGameSpeedPercent() << mGameMap->getGameDurationMinutes()
         << static_cast<uint32_t>(mGameMap->getIsFOWActivated() ? 1 : 0) << mGameMap->getHeartDestroyedReward();
 

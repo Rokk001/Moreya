@@ -25,7 +25,17 @@ if not content_packages.has_content(repo):
                                                                  'walking bounds probe'])
     sys.exit(0)
 creatures_cfg = content_packages.read_text(repo, 'config/creatures.cfg')
-models = set(re.findall(r'^\s*MeshName\s+(\S+)', creatures_cfg, re.M))
+# A type whose model is not delivered yet walks with its FallbackMeshName, as CreatureDefinition::getMeshName does
+models = set()
+for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', creatures_cfg, re.S):
+    mesh = re.search(r'^\s*MeshName\s+(\S+)', block, re.M)
+    if mesh is None:
+        continue
+    fallback = re.search(r'^\s*FallbackMeshName\s+(\S+)', block, re.M)
+    if fallback is not None and content_packages.data_file(repo, 'models/' + mesh[1]) is None:
+        models.add(fallback[1])
+    else:
+        models.add(mesh[1])
 catalog = set(re.findall(r'\{"([^"\n]+\.mesh)"', (repo / 'source/gamemap/RoomObjectBounds.h').read_text()))
 assert models == catalog, f'Walking bounds catalog mismatch: {models ^ catalog}'
 assert args.bone_profile is None or args.bone_profile in catalog

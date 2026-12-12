@@ -958,6 +958,8 @@ REMOVED_LINES = ('HasteSelf', 'Teleport', 'HealSelf', 'Explosion', 'DefenseSelf'
                  'GuidedBolt', 'Grenade')
 # Skill lines that stay in a skill list
 KEPT_LINES = ('Melee', 'MissileLaunch')
+# The ability lines of the boss of wing 2 (class MotherInLaw), after its Melee line (wing 2 plan G3)
+BOSS_LINES = ('BossGlare', 'BossFireCone', 'BossMonologue')
 # Kinds whose skill scales a line of the base line table (the chain lightning scales the line of a guided bolt)
 KINDS_WITH_LINE = {
     'BUFF_SELF_StrengthChange': 'StrengthSelf', 'BUFF_SELF_SpeedChange': 'HasteSelf', 'BUFF_SELF_Defense': 'DefenseSelf',
@@ -1195,6 +1197,10 @@ def check_removed_lines():
             for keys, skill_lines in entries:
                 names = [tokens[0] for tokens in skill_lines]
                 if name == 'ShadowLord':
+                    continue
+                # The boss keeps its strike and exactly its three ability lines
+                if name == 'MotherInLaw':
+                    assert names == ['Melee'] + list(BOSS_LINES), (relative, name, names)
                     continue
                 for line_name in names:
                     assert line_name not in REMOVED_LINES, (relative, name, line_name)

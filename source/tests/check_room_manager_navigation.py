@@ -1,10 +1,10 @@
 """T-C1: exercise production Room Manager navigation and check its GUI integration.
 
-The runtime probe includes the real navigation header and fixes the expected eight
-types, room counts and selection transitions. Use --source-only to check the GUI
+The runtime probe includes the real navigation header and fixes the expected nine
+types (the portals of the portal rule as the ninth since feature/portal-creature-limit, eight before), room counts and selection transitions. Use --source-only to check the GUI
 contracts without compiling the small standalone probe.
 
-The Room Manager window, its eight pages, the Dungeonbook layout and the font are game data of the content packages
+The Room Manager window, its nine pages, the Dungeonbook layout and the font are game data of the content packages
 (scripts/content_packages.py): they are read from the public tree or from the content packages. Without the content
 their contracts are named as not checked; the code contracts, the HUD layout and the probe (it needs no data file) run.
 """
@@ -27,7 +27,7 @@ import content_packages  # noqa: E402
 
 #: The HUD and options layouts are whole only with their own rows of the content (core-gui)
 WITH_CONTENT = content_packages.has_content(ROOT)
-PAGE_KINDS = ('Ghost', 'Merchant', 'Tavern', 'Spa', 'Infirmary', 'Alchemy', 'Casino', 'Workshop')
+PAGE_KINDS = ('Ghost', 'Merchant', 'Tavern', 'Spa', 'Infirmary', 'Alchemy', 'Casino', 'Workshop', 'Portal')
 #: The game data files of the window contracts; they lie in the public tree or in a content package
 DATA_FILES = (('gui/WindowRoomManager.layout', 'gui/WindowSocial.layout', 'gui/fonts/SourceSerif4-Semibold.ttf')
               + tuple('gui/RoomManager' + kind + 'Page.layout' for kind in PAGE_KINDS))
@@ -162,9 +162,9 @@ void expect(bool condition, const char* message)
 //! \brief Exercises ownership, first-row opening, shortcuts and room-loss transitions.
 int main()
 {
-    const std::array<RoomType, 8> expected = {{RoomType::ghostRoom, RoomType::merchant,
+    const std::array<RoomType, 9> expected = {{RoomType::ghostRoom, RoomType::merchant,
         RoomType::tavern, RoomType::spa, RoomType::infirmary, RoomType::alchemyLab,
-        RoomType::casino, RoomType::workshop}};
+        RoomType::casino, RoomType::workshop, RoomType::portal}};
     expect(RoomManagerNavigation::order() == expected, "fixed room order");
     RoomManagerNavigation nav;
     expect(!nav.isOpen() && nav.listedCount() == 0, "starts closed with hidden button");
@@ -172,12 +172,12 @@ int main()
     expect(!nav.isOpen(), "button cannot open an empty manager");
 
     // Exhaust all owned-type subsets and every shortcut target against fixed expectations.
-    for(unsigned mask = 0; mask < 256; ++mask)
+    for(unsigned mask = 0; mask < 512; ++mask)
     {
-        std::array<uint32_t, 8> counts = {{0,0,0,0,0,0,0,0}};
+        std::array<uint32_t, 9> counts = {{0,0,0,0,0,0,0,0,0}};
         unsigned listed = 0;
         RoomType first = RoomType::nullRoomType;
-        for(unsigned index = 0; index < 8; ++index)
+        for(unsigned index = 0; index < 9; ++index)
         {
             if((mask & (1u << index)) == 0)
                 continue;
@@ -193,7 +193,7 @@ int main()
         expect(nav.isOpen() == (listed != 0) && nav.selected() == first, "button opens first owned row");
         nav.close();
         expect(!nav.isOpen(), "button closes manager");
-        for(unsigned index = 0; index < 8; ++index)
+        for(unsigned index = 0; index < 9; ++index)
         {
             nav.openFirst();
             const bool owned = (mask & (1u << index)) != 0;
@@ -225,7 +225,7 @@ int main()
         expect(!nav.isOpen() && !nav.owned(RoomType::library), "unmanaged types never create a row");
     }
 
-    std::array<uint32_t, 8> counts = {{1,2,0,0,3,1,0,1}};
+    std::array<uint32_t, 9> counts = {{1,2,0,0,3,1,0,1,0}};
     nav.updateOwned(counts);
     nav.selectType(RoomType::infirmary);
     counts[4] = 2;
@@ -234,7 +234,7 @@ int main()
     counts[4] = 0;
     nav.updateOwned(counts);
     expect(nav.isOpen() && nav.selected() == RoomType::ghostRoom, "losing selected type selects first row");
-    counts = {{0,0,0,0,0,0,0,1}};
+    counts = {{0,0,0,0,0,0,0,1,0}};
     nav.updateOwned(counts);
     expect(nav.isOpen() && nav.selected() == RoomType::workshop, "first remaining row becomes selected");
     counts[7] = 0;
@@ -280,7 +280,7 @@ if window_data:
     check_page_bounds(layout)
     rows = layout.find("Window[@name='Rows']")
     assert rows is not None
-    assert len(rows.findall('Window')) == 8, 'fixed eight room-type row slots'
+    assert len(rows.findall('Window')) == 9, 'fixed nine room-type row slots (the portals included)'
     book = ET.ElementTree(ET.fromstring(content_packages.read_layout_text(ROOT, 'gui/WindowSocial.layout'))).getroot().find('Window')
     book_row = book.find("Window[@name='HomePage']/Window[@name='ListRows']/Window[@name='Row0']")
     for row in rows.findall('Window'):
@@ -289,7 +289,7 @@ if window_data:
         height = re.findall(r'-?\d+(?:\.\d+)?', props(row)['Area'])
         assert float(height[7]) - float(height[3]) == 66, 'Dungeonbook design row height'
         assert row.find("Window[@name='Icon']") is not None and row.find("Window[@name='Button']") is not None
-    assert len(list(layout.iter('LayoutImport'))) == 8, 'eight room pages inside shared frame'
+    assert len(list(layout.iter('LayoutImport'))) == 9, 'nine room pages inside shared frame (the portals included)'
 if WITH_CONTENT:
     hud = ET.fromstring(content_packages.read_layout_text(ROOT, 'gui/ModeGame.layout'))
     windows = {node.get('name'): node for node in hud.iter('Window')}

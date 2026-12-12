@@ -122,14 +122,15 @@ FACTORS = {}
 for names, cleanliness, dirt_factor in [
         # Roster change (CREATURE-ROSTER W4a): every new type has the row of its predecessor (the Vampire of the Lich)
         ('Banshee Witch Ghoul CaveHornet Priestess', '0.25', '1.75'),
-        ('Orc Troll Goblin PitDemon Butcher CrystalGolem Cyclops Werewolf Gnoll Minotaur LizardMan', '0.5', '1.5'),
+        # The boss of wing 2 (MotherInLaw) has the row of the Orc, whose base values she has
+        ('Orc Troll Goblin PitDemon Butcher CrystalGolem Cyclops Werewolf Gnoll Minotaur LizardMan MotherInLaw', '0.5', '1.5'),
         ('Skeleton Lich Vampire', '0.5', '0.25'),
         ('Ziv DwarfWorker Hunter DwarfWarrior RunelordDwarf Gnome Cultist Dragon Paladin ShadowLord', '1', '1'),
         ('Adventurer Monk Knight Wizard Defender', '1.5', '0.75'),
         ('Elf DarkElf', '2', '0.5')]:
     for name in names.split():
         FACTORS[name] = (cleanliness, dirt_factor)
-assert len(FACTORS) == 36, len(FACTORS)
+assert len(FACTORS) == 37, len(FACTORS)
 seen = set()
 for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', creatures_cfg, re.S):
     fields = {}

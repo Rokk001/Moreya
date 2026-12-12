@@ -9,7 +9,7 @@ heart, the former room tiles, if any, claimable floor, a treasury buildable from
 room type), a main goal completed by "Cond raid defeated", exactly its fixed main goals and victory triggers, every
 victory requiring "Cond raid defeated" and the reached state of every main goal (RA9), and no more creatures or spawns
 for the keeper than the level had before the rebuild (wing 1: the 4 Zivs of the start conditions and no spawn).
-Heartstone shards are found (brought home) in exactly DrownedLarder (wings 2 and 3 have no package yet); the stone to a bonus level
+Heartstone shards are found (brought home) in exactly DrownedLarder and PlasteredPoets (wing 3 has no package yet); the stone to a bonus level
 is found in exactly the third story level of its wing (wing 1 plan A2, J6: the campaign counts the stone only there).
 Bonus levels and the tutorial of wing 1 have no raid, no shard, no discovery and no kept minion.
 
@@ -37,7 +37,7 @@ START = time.perf_counter()
 FAILURES = []
 
 # Story levels in campaign order: (map, gate tile, raid group sizes, leader of each group (None: not fixed),
-# accepted names of the named leader of the last group). Wings 2 to 6 are designed new and have no package yet.
+# accepted names of the named leader of the last group). Wings 3 to 6 are designed new and have no package yet.
 # Wing 1: the gates stand in the outer wall of the map (owner's decision of 2026-11-23, check_moreya_gate_wall.py); the
 # rows of the rebuilt wing 1 are counted once on feature/wing1-campaign-levels (a7ed454b); the wing 1 gates moved one
 # tile inward on 2026-12-09 (owner's approval of the gate rule for wing 1).
@@ -45,37 +45,54 @@ STORY = (
     ("MoldPit", (20, 38), (5,), (None,), ("HinnerkHumpen",)),
     ("DrownedLarder", (1, 22), (5,), (None,), ("GesineGruetze",)),
     ("RatWarren", (23, 1), (10,), (None,), ("KalleKrummbogen",)),
+    # Wing 2 (member tables of the wing 2 design, counted once on feature/wing2-campaign-levels): two groups of five,
+    # in level 3 two troupes of ten, each group with its own leader
+    ("FoolsGoldShaft", (25, 50), (5, 5), ("GustavGoldzahn", None), ("KunoKohlenstaub",)),
+    ("PlasteredPoets", (54, 28), (5, 5), ("ReimundReimlos", None), ("SelmaSonett",)),
+    ("CircusFlatBroke", (28, 1), (10, 10), ("ZoraZuckerbrot", None), ("MaxManege",)),
 )
 
 # Bonus levels in campaign order with the story level of their wing whose hidden stone discovers them: the third story
 # level of every wing (wing 1 plan A2, J6; Campaign::STONE_LEVEL_ORDER), counted from the structure table.
 BONUS = (
     ("ForgottenPit", "RatWarren"),
+    ("BuriedGallery", "CircusFlatBroke"),
 )
 
 # The tutorial of the campaign (wing 1 package, Tutorial=1): no story level, no raid, no shard, no discovery.
 TUTORIALS = ("Tutorial",)
 
-# The levels that hide a Heartstone shard: level 2 of wings 1 to 3; wings 2 and 3 have no package yet.
-SHARD_LEVELS = ("DrownedLarder",)
+# The levels that hide a Heartstone shard: level 2 of wings 1 to 3; wing 3 has no package yet.
+SHARD_LEVELS = ("DrownedLarder", "PlasteredPoets")
 
 # Keeper seat creatures in [Creatures] and creatures spawned or generated for the keeper seat by the level script,
 # counted once before the rebuild; the rebuild adds none (MAP7, no extra troops for the keeper). The rebuilt wing 1
 # starts with the 4 Zivs and spawns nothing for the keeper (wing 1 plan D1, counted on feature/wing1-campaign-levels).
 KEEPER_BEFORE = {
     "MoldPit": (4, 0), "DrownedLarder": (4, 0), "RatWarren": (4, 0),
+    # Wing 2 (start conditions of the wing 2 design): the 4 Zivs, no spawn
+    "FoolsGoldShaft": (4, 0), "PlasteredPoets": (4, 0),
+    # Wing 2 level 3: the 4 Zivs and the boss, the mother-in-law, in the boss room (counted on feature/wing2-boss)
+    "CircusFlatBroke": (5, 0),
 }
 
 # RA9: the main goals of each story level (the kept main goals of the table "Per-map goals after the rebuild" plus
 # the raid goal) and the triggers that may win it, counted once on feature/raid-campaign-r5 after the RA9 repair, the
-# rebuilt wing 1 (goals of the wing 1 plan G1-goals) on feature/wing1-campaign-levels; wings 2 to 6 have no package
-# yet: 3 levels, 9 main goals, 3 victory triggers. Every victory trigger must require "Cond raid defeated" and the reached state of every main goal of
+# rebuilt wing 1 (goals of the wing 1 plan G1-goals) on feature/wing1-campaign-levels, wing 2 on
+# feature/wing2-campaign-levels; wings 3 to 6 have no package yet: 6 levels, 19 main goals, 6 victory triggers. Every victory trigger must require "Cond raid defeated" and the reached state of every main goal of
 # its level.
 MAIN_GOALS = {
     "MoldPit": (("moldpit-main-rooms", "moldpit-main-raid"), ("victory",)),
     "DrownedLarder": (("drownedlarder-main-library", "drownedlarder-main-research", "drownedlarder-main-healer",
                        "drownedlarder-main-raid"), ("victory",)),
     "RatWarren": (("ratwarren-main-hall", "ratwarren-main-training", "ratwarren-main-raid"), ("victory",)),
+    # Wing 2 (goal tables of the wing 2 design, counted once on feature/wing2-campaign-levels)
+    "FoolsGoldShaft": (("foolsgoldshaft-main-rooms", "foolsgoldshaft-main-trap", "foolsgoldshaft-main-raid"),
+                       ("victory",)),
+    "PlasteredPoets": (("plasteredpoets-main-lab", "plasteredpoets-main-strength", "plasteredpoets-main-trap",
+                        "plasteredpoets-main-raid"), ("victory",)),
+    "CircusFlatBroke": (("circusflatbroke-main-rooms", "circusflatbroke-main-trap", "circusflatbroke-main-raid"),
+                        ("victory",)),
 }
 
 # Skill templates a raid member may be fixed to (fighter templates of config/creatureSkills.cfg; workers do not raid).
@@ -94,7 +111,15 @@ BUILT_TREASURY_MAPS = {
     "MoldPit": (),
     "DrownedLarder": (),
     "RatWarren": (),
+    # Wing 2 starts with the heart only (level 3 with the heart hidden in the boss room), no tile left over
+    "FoolsGoldShaft": (),
+    "PlasteredPoets": (),
+    "CircusFlatBroke": (),
 }
+# Story maps whose keeper has a boss room in place of the dungeon heart (BossRoom line; wing 2 level 3). Boss room
+# variant A: the keeper owns the dungeon heart in the boss room, which the game hides behind the boss, and no other
+# room at the start (as every other story map)
+BOSS_ROOM_MAPS = ("CircusFlatBroke",)
 
 PORTAL_WAVE_ROOM = 10
 TREASURY_ROOM = 3
@@ -310,6 +335,15 @@ def check_built_treasury(name, text, human, tiles):
     keeper_rooms = [(kind, room) for kind, room, seat, _ in rooms(text) if seat == human]
     check(keeper_rooms == [(DUNGEON_TEMPLE_ROOM, "DungeonTemple1")],
           name + ": the keeper must own no room besides the dungeon heart at the start, found %s" % keeper_rooms)
+    if name in BOSS_ROOM_MAPS:
+        # Variant A: every tile of the heart lies in the boss room of the keeper (its BossRoom line)
+        line = re.search(r"^BossRoom\s+%d\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % human, text, re.M)
+        heart = [room_tiles for kind, _, seat, room_tiles in rooms(text) if kind == DUNGEON_TEMPLE_ROOM and seat == human]
+        inside = False
+        if line is not None and heart:
+            x1, y1, x2, y2 = (int(value) for value in line.groups())
+            inside = all(min(x1, x2) <= x <= max(x1, x2) and min(y1, y2) <= y <= max(y1, y2) for x, y in heart[0])
+        check(inside, name + ": the dungeon heart of the keeper lies in its boss room (BossRoom line)")
     listed = {}
     for fields in rows(section(text, "Tiles")):
         if len(fields) >= 4 and fields[0].isdigit() and fields[1].isdigit():
@@ -410,7 +444,8 @@ def main():
         if name in SHARD_LEVELS:
             check(len(shards) > 0, name + ": the Heartstone shard is missing (Action shard)")
         else:
-            check(not shards, name + ": only DrownedLarder hides a Heartstone shard")
+            check(not shards,
+                  name + ": only level 2 of a wing (DrownedLarder, PlasteredPoets) hides a Heartstone shard")
         for trigger, conditions in shards:
             check(brought_home(conditions, human), name + ": the shard of trigger %s must be brought home" % trigger)
         targets = {target for _, _, target in discovers}

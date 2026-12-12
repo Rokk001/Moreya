@@ -2,14 +2,14 @@
 """Static check of the texts of the rebuilt tutorial and wing 1 (wing 1 campaign plan I3, I4, F3); compiles nothing,
 starts no game.
 
-The tutorial and wing 1 texts are 105 keys of the language packages of the content: 24 in texts/campaign.txt (title,
+The tutorial and wing 1 texts are 106 keys of the language packages of the content: 24 in texts/campaign.txt (title,
 story text and end text of the tutorial, Mold Pit, Drowned Larder, Rat Warren and The Forgotten Pit, the gang and leader
-names and origins of the three story levels), 75 in texts/levels-wing1.txt (the 19 tutorial steps, the
-14 hints, the [Info] Description of the five level files, the 25 goals and the 12 raid messages) and 6 in
+names and origins of the three story levels), 76 in texts/levels-wing1.txt (the 19 tutorial steps, the
+15 hints, the [Info] Description of the five level files, the 25 goals and the 12 raid messages) and 6 in
 texts/modes.txt (the interface texts of the tutorial window and of the tutorial buttons of the campaign table). The key
 list of the content repository (checks/wing1_texts.json, explained in docs/WING1-TEXT-KEYS.md) is the list the level
 package and the tutorial code use. Checked:
-  - the key list is exactly the fixed list built from the constants below (105 keys: 24 + 75 + 6);
+  - the key list is exactly the fixed list built from the constants below (106 keys: 24 + 76 + 6);
   - every key has a text in the named file of every language of the game (game_languages.LANGUAGES, 16 languages), no
     key is given twice in a language, no text is empty or has a line break, and every text has exactly the
     placeholders of PLACEHOLDERS (none for every other key);
@@ -55,8 +55,9 @@ CAMPAIGN_FIELDS = {
 }
 #: Tutorial steps of the tutorial table
 TUTORIAL_STEPS = 19
-#: Hints per level (14 in all)
-HINTS = {'moldpit': 5, 'drownedlarder': 5, 'ratwarren': 3, 'forgottenpit': 1}
+#: Hints per level (15 in all; the fourth of the Rat Warren, "second portal seen", came with the portal rule of
+#: wing 2)
+HINTS = {'moldpit': 5, 'drownedlarder': 5, 'ratwarren': 4, 'forgottenpit': 1}
 #: Goals per level (25 in all): the name part of the keys level.<level>.objective.<level>-<name>, main goals first
 GOALS = {
     'tutorial': ('main-gnome',),
@@ -72,10 +73,10 @@ RAID_MESSAGES = {'moldpit': 4, 'drownedlarder': 4, 'ratwarren': 4}
 #: Interface keys of the tutorial window and of the campaign table (texts/modes.txt)
 INTERFACE_KEYS = ('mode.game.tutorial.step', 'mode.game.tutorial.hint', 'mode.game.tutorial.continue',
                   'mode.game.tutorial.skip', 'mode.menu.campaign.tutorial', 'mode.menu.campaign.tutorial_skip')
-#: Keys per language file, counted once for this branch (105 in all; 55 before the 6 interface keys came, 61 before the
+#: Keys per language file, counted once for this branch (106 in all; 55 before the 6 interface keys came, 61 before the
 #: 5 level descriptions came, 66 before the 25 goals and 12 raid messages came, 103 before the origins of the second and
-#: third gang came)
-EXPECTED_KEYS = {'campaign.txt': 24, 'levels-wing1.txt': 75, 'modes.txt': 6}
+#: third gang came, 105 before the fourth hint of the Rat Warren came)
+EXPECTED_KEYS = {'campaign.txt': 24, 'levels-wing1.txt': 76, 'modes.txt': 6}
 #: Placeholders of the keys that have some; every other key has none
 PLACEHOLDERS = {'mode.game.tutorial.step': ['step', 'total']}
 #: Language files of the approved design texts, which the German digest covers
@@ -89,8 +90,11 @@ SAME_TEXT_ALLOWED = ('campaign.moldpit.guildorigin',)
 #: of the wing 1 design with the goals and raid messages approved on 2026-12-09 and the in-game names Brüterei,
 #: Dungeonherz and Kreatureneile that Mario chose the same day, the origins of the second and third gang, and the
 #: briefings that name gang, Moreya gate and raid size and the bonus texts that name the merchant unlock, and the L1
-#: raid goal shortened to fit the goal list)
-GERMAN_DIGEST = '592a1cd6249e175db30b34aa2449865767074a23c2c1744dd494d43350e6ef1f'
+#: raid goal shortened to fit the goal list; counted again on feature/wing2-campaign-texts with the two sentences of the
+#: portal rule added to tutorial step 9 and the fourth hint of the Rat Warren, both approved in the wing 1 design;
+#: counted again on the same branch after the Mold Pit hint 1, the Rat Warren briefing and the bonus briefing say band
+#: instead of raid, Mario's rule of 2026-12-10 for wings 1 and 2)
+GERMAN_DIGEST = 'ae0ef9f3be2143455975bc1ae751063181c16edbedd37b43ecd36de1b2c2dad1'
 #: The key list of the content repository
 KEY_LIST = 'checks/wing1_texts.json'
 

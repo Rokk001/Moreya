@@ -106,7 +106,8 @@ private:
     //! \brief Shows a message below the seat list; an empty message hides it.
     void showLobbyMessage(const std::string& message);
 
-    //! \brief Fills the skirmish setting combos and the maximum creatures, game speed and game duration spinners with their choices
+    //! \brief Fills the skirmish setting combos and the game speed and game duration spinners with their choices (the
+    //! creature limit has no setting: it follows the portals)
     void initSettingCombos();
 
     //! \brief Fills the pages of the Game settings window with one line per creature, room, spell, trap and door

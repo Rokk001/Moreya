@@ -21,6 +21,7 @@
 #include <Ogre.h>
 
 #include <algorithm>
+#include <functional>
 #include <string>
 #include <iosfwd>
 #include <cstdint>
@@ -252,6 +253,19 @@ public:
     inline bool                 isChampion      () const    { return mChampion; }
     //! \brief Mana taken per second while a player possesses a creature of this definition (after the free period).
     inline double               getPossessManaCost () const { return mPossessManaCost; }
+    //! \brief True for a boss of a keeper (Boss 1): bound to the boss room of its seat (BossRoom line of the level
+    //! script), no needs, never held in the hand; its health is shown in place of the heart's and its abilities cost
+    //! the mana of the keeper (see game/BossRules.h).
+    inline bool                 isBoss          () const    { return mBoss; }
+    //! \brief The model shown while the model of MeshName is not in the resources (FallbackMeshName), empty for none.
+    inline const std::string&   getFallbackMeshName () const { return mFallbackMeshName; }
+    //! \brief The particle script the creature shows at its mouth (first value of MouthEffect), empty for none.
+    inline const std::string&   getMouthEffect  () const    { return mMouthEffect; }
+    //! \brief The bone of the model the mouth effect hangs on (second value of MouthEffect), empty for none.
+    inline const std::string&   getMouthBone    () const    { return mMouthBone; }
+    //! \brief The ids of the abilities shown for the type (Abilities line); their names are the texts
+    //! creature.<class>.ability.<id>.name. Empty for a type without such a line.
+    inline const std::vector<std::string>& getAbilities () const { return mAbilities; }
     //! \brief Own walk speed factor of a badly hurt creature of this type, negative when the global value applies
     inline double               getLowHealthWalkSpeedFactor () const    { return mLowHealthWalkSpeedFactor; }
     //! \brief Speed factor of the walk clips of this type on the client (1 = as authored), limited to 0.2 - 8.0
@@ -350,7 +364,13 @@ public:
     //! \brief The name the player sees for this creature class in the chosen language.
     std::string getDisplayName() const { return getDisplayNameOf(mClassName); }
 
-    inline const std::string&   getMeshName     () const    { return mMeshName; }
+    //! \brief The model of the type: MeshName, or FallbackMeshName while the model of MeshName is not in the resources
+    //! (asked once through the check of setMeshExistsCheck; without a check or a fallback it is MeshName).
+    const std::string&          getMeshName     () const;
+
+    //! \brief Sets the check that tells whether a model file is in the resources; the application sets it once the
+    //! resources are known. An empty function removes it (getMeshName then always returns MeshName).
+    static void setMeshExistsCheck(const std::function<bool(const std::string&)>& check);
 
     inline const std::string&   getBedMeshName  () const    { return mBedMeshName; }
     inline int                  getBedDim1      () const    { return mBedDim1; }
@@ -472,6 +492,19 @@ private:
     double mPossessManaCost;
     //! \brief True for undead creatures (Optional Undead, default 0): never knocked out, no corpse, no ghost
     bool mUndead;
+    //! \brief Optional (Boss, default 0): true for a boss of a keeper (see isBoss)
+    bool mBoss;
+    //! \brief Optional (FallbackMeshName): the model shown while the model of MeshName is not in the resources
+    std::string mFallbackMeshName;
+    //! \brief Optional (MouthEffect, first value): particle script shown at the mouth of the creature
+    std::string mMouthEffect;
+    //! \brief Optional (MouthEffect, second value): bone of the model the mouth effect hangs on
+    std::string mMouthBone;
+    //! \brief Optional (Abilities): ids of the abilities shown for the type
+    std::vector<std::string> mAbilities;
+    //! \brief Whether getMeshName already asked the check of setMeshExistsCheck: 0 not yet, 1 the model of MeshName
+    //! is used, 2 the fallback model is used
+    mutable int mMeshChoice;
 
     //! \brief Optional (LowHealthWalkSpeedFactor): negative means the value of global.cfg is used
     double mLowHealthWalkSpeedFactor;

@@ -953,13 +953,15 @@ void auditSpa(KeeperAI& ai)
     }
 }
 
-//! \brief Drops a complete configured recipe's weakest surplus inputs into a temple pool.
+//! \brief Drops a complete configured recipe's weakest surplus inputs into a temple pool while the portal places of
+//! the seat are full.
 void templeSacrifice(KeeperAI& ai)
 {
     // AI row B20
     const bool mistake = ai.getMind().slip("B20");
     Seat* seat = ai.getControlledPlayer().getSeat();
-    if(seat->getNumCreaturesFighters() != seat->getNumCreaturesFightersMax())
+    // Only while the portals bring no more creatures: their places are full (the portal rule)
+    if(seat->getNumCreaturesPortal() < seat->getNumCreaturesFightersMax())
         return;
     std::vector<Creature*> fighters;
     std::vector<uint32_t> levels;

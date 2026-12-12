@@ -345,8 +345,8 @@ OfficialLevels::EditorSaveTarget resolveEditorSaveTarget(const std::string& targ
 //! [CombatGroups] section (raid registry and running combat groups) and the optional [Raid] section (gate, countdown
 //! and raid groups) come last. A shipped level is first compared with the checksum compiled into the game. The
 //! creatures and ghosts of a file without the CreatureRoster line of the [Info] block are read as those of an older
-//! roster. The [Info] block of a campaign level may set its keeper creature limit (CreatureLimit) and its highest
-//! research level (ResearchLevelCap).
+//! roster. The [Info] block of a campaign level may set its highest research level (ResearchLevelCap); the line of the
+//! removed keeper creature limit (CreatureLimit) of older files is read and ignored (the portal rule).
 bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool strictOfficialCheck)
 {
     lastLoadError.clear();
@@ -502,11 +502,12 @@ bool readGameMapFromFile(const std::string& fileName, GameMap& gameMap, bool str
             continue;
         }
 
-        // A campaign level sets its keeper creature limit and its highest research level (CampaignLevelRules)
+        // A campaign level sets its highest research level (CampaignLevelRules). The keeper creature limit of a level
+        // left with the portal rule: an older level or saved game may still carry its line, which is read and ignored
         param = "CreatureLimit\t";
         if (nextParam.compare(0, param.size(), param) == 0)
         {
-            gameMap.setLevelCreatureLimit(static_cast<uint32_t>(std::max(0, Helper::toInt(nextParam.substr(param.size())))));
+            OD_LOG_INF("Ignored the removed creature limit of the level: " + nextParam.substr(param.size()));
             continue;
         }
 
@@ -1453,9 +1454,8 @@ bool writeGameMapToFile(const std::string& fileName, GameMap& gameMap)
         levelFile << "Sandbox\t1" << std::endl;
         gameMap.getSandboxMode().exportInfo(levelFile);
     }
-    // The keeper creature limit and the highest research level of a campaign level stay with its saved games
-    if(gameMap.getLevelCreatureLimit() > 0)
-        levelFile << "CreatureLimit\t" << gameMap.getLevelCreatureLimit() << std::endl;
+    // The highest research level of a campaign level stays with its saved games (the keeper creature limit of a level
+    // left with the portal rule and is no longer written)
     if(gameMap.getResearchLevelCap() > 0)
         levelFile << "ResearchLevelCap\t" << gameMap.getResearchLevelCap() << std::endl;
     // Levels and saved games are written with the current creature roster

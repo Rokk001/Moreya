@@ -87,12 +87,13 @@ def imports(layout, seen):
 
 INGAME = imports('ModeGame.layout', set()) | imports('ModeEditor.layout', set()) | set(CODE_LOADED)
 # The build bar tabs, the room manager pages and the chat line are parts of windows or of the HUD, not windows; they
-# are measured with their windows below. Counted once on this branch: 43 layouts (the group window of the combat
+# are measured with their windows below. Counted once on this branch: 44 layouts (the portal page of the room manager
+# came with the portal rule; 43 before it: the group window of the combat
 # system K3 came; 42 before it, 43 before INGAME-QS-12: the creature
 # skill tree window of integration/all became the Skills page of the Dungeonbook with K7; 45 before INGAME-QS-11: the
 # player information window left the game with K7, its KO setting is on the Game page of the settings window, and the
 # shared creature profile page was deleted, owner decision 2026-11-18).
-assert len(INGAME) == 43 or not WITH_CONTENT, (len(INGAME), sorted(INGAME))
+assert len(INGAME) == 44 or not WITH_CONTENT, (len(INGAME), sorted(INGAME))
 assert 'WindowCreatureSkillTree.layout' not in INGAME and \
     content_packages.data_file(repo, 'gui/WindowCreatureSkillTree.layout') is None, \
     'the skill tree is a page of the Dungeonbook, no window of its own (INGAME-QS-12 K7)'
