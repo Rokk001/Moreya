@@ -46,7 +46,8 @@ if WITH_CONTENT:
     assert value(boss, "CreatureJob") == ["Fighter"]
     assert value(boss, "MeshName") == ["MotherInLaw.mesh"]
     assert value(boss, "FallbackMeshName") == ["Orc.mesh"], "the Orc model while the boss model is not delivered"
-    assert value(boss, "MouthEffect") == ["Flame", "Head"], "today's flame effect at her mouth"
+    # today's flame effect at her mouth: the Mouth bone of her model sits in front of her mouth (plan G5)
+    assert value(boss, "MouthEffect") == ["Flame", "Mouth"], "today's flame effect at her mouth"
     assert value(boss, "Abilities") == ["remedy", "glare", "dragon", "monologue"], "the four ability names"
     assert value(boss, "WeaponSpawnR") == ["RollingPin"], "one weapon, the rolling pin"
     assert "WeaponSpawnL" not in boss, "the other hand stays free"
