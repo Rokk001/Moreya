@@ -7,9 +7,11 @@ What is checked
             together with the shared sound (owner decision E19, fireCreatureSound); the snore loop runs on the client
             while the sleep clip is shown; the innkeeper greets new guests and laughs when a game ends
   config    with the content: every one of the 37 classes of the joined config/creatures.cfg names one family
-            "<class>/<category>" for each of the 16 categories
+            "<class>/<category>" for each of its categories: the 16 for the 36 roster classes, only the seven that can
+            play for her for the boss MotherInLaw, and no key of the other nine for her
   files     with the content: every family has its fixed number of own recordings (part 3 of the audio list:
-            32 per class, 1184 in all) and the innkeeper families 2 each, all mono 44100 Hz Vorbis
+            32 per roster class, 15 for the boss, 1167 in all) and the innkeeper families 2 each, all mono 44100 Hz
+            Vorbis
   credits   with the content: every file has a CREDITS row of the content repository marked
             "AI-generated with ElevenLabs" and "All rights reserved"
 
@@ -33,13 +35,17 @@ CATEGORIES = (('BattleCry', 2), ('AttackGrunt', 3), ('Pain', 3), ('Death', 2), (
               ('Dropped', 2), ('Happy', 2), ('Angry', 2), ('Laugh', 2), ('Idle', 2), ('Sleep', 1), ('Eat', 2),
               ('Drink', 1), ('LevelUp', 1), ('Flee', 2))
 # The classes of the creature table (fixed, counted once on this branch: the 36 of the roster and the boss of wing 2,
-# MotherInLaw, whose own recordings are still to be made)
+# MotherInLaw)
 CLASSES = ('Adventurer', 'Banshee', 'Butcher', 'CaveHornet', 'CrystalGolem', 'Cultist', 'Cyclops', 'DarkElf',
            'Defender', 'Dragon', 'DwarfWarrior', 'DwarfWorker', 'Elf', 'Ghoul', 'Gnoll', 'Gnome', 'Goblin', 'Hunter', 'Knight',
            'Lich', 'LizardMan', 'Minotaur', 'Monk', 'MotherInLaw', 'Orc', 'Paladin', 'PitDemon', 'Priestess', 'RunelordDwarf',
            'ShadowLord', 'Skeleton', 'Troll', 'Vampire', 'Werewolf', 'Witch', 'Wizard', 'Ziv')
 FILES_PER_CLASS = 32
-CLASS_FILES = 1184
+# The boss gets only the categories that can play for her (boss voice plan R1): no pickup, drop, mood, needs, level,
+# flight or slap; counted once on this branch
+BOSS_CATEGORIES = {'MotherInLaw': ('BattleCry', 'AttackGrunt', 'Pain', 'Death', 'Laugh', 'Idle', 'Drink')}
+BOSS_FILES = 15
+CLASS_FILES = 1167
 # The innkeeper families of the tavern and their fixed number of files
 INNKEEPER_FAMILIES = (('Rooms/Tavern/InnkeeperGreeting', 2), ('Rooms/Tavern/InnkeeperLaugh', 2))
 # The call sites of the categories with their own event: (file, text that must be in it)
@@ -148,16 +154,30 @@ else:
     if tuple(sorted(classes)) != CLASSES:
         problems.append('the classes of config/creatures.cfg are not the fixed 37: %s' % sorted(classes))
     expected = []
+    boss_files = 0
     for name in CLASSES:
         fields = classes.get(name, {})
+        own = BOSS_CATEGORIES.get(name, tuple(category for category, _ in CATEGORIES))
         for category, count in CATEGORIES:
             value = fields.get('SoundFamily' + category)
+            if category not in own:
+                if value is not None:
+                    problems.append('%s: SoundFamily%s is %s, but the boss has no %s sound' % (name, category, value,
+                                                                                                 category))
+                continue
             if value != '%s/%s' % (name, category):
                 problems.append('%s: SoundFamily%s is %s, not %s/%s' % (name, category, value, name, category))
             expected += ['sounds/Spatial/Creatures/%s/%s/%02d.ogg' % (name, category, number)
                          for number in range(1, count + 1)]
-    if len(expected) != CLASS_FILES or sum(count for _, count in CATEGORIES) != FILES_PER_CLASS:
-        problems.append('the class files are not %d (32 per class): %d' % (CLASS_FILES, len(expected)))
+            if name in BOSS_CATEGORIES:
+                boss_files += count
+    if len(expected) != CLASS_FILES or sum(count for _, count in CATEGORIES) != FILES_PER_CLASS or \
+            boss_files != BOSS_FILES:
+        problems.append('the class files are not %d (32 per roster class, %d for the boss): %d' % (
+            CLASS_FILES, BOSS_FILES, len(expected)))
+    boss_dir = content_packages.data_glob(root, 'sounds/Spatial/Creatures/MotherInLaw', '*/*.ogg')
+    if len(boss_dir) != BOSS_FILES:
+        problems.append('sounds/Spatial/Creatures/MotherInLaw has %d files, not %d' % (len(boss_dir), BOSS_FILES))
     expected += ['sounds/Spatial/%s/%02d.ogg' % (family, number) for family, count in INNKEEPER_FAMILIES
                  for number in range(1, count + 1)]
     for family in sorted(set(p[len("sounds/Spatial/"):p.rindex("/")] for p in expected)):

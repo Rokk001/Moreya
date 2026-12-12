@@ -113,6 +113,9 @@ move = move[:move.index("\n}\n")]
 assert "getBoundBossRoom(bossRoom)" in move and "BossRules::mayEnterTile" in move, "confined in its automatic fight and possessed"
 pickup = creature[creature.index("A creature controlled by a player cannot be picked up"):]
 assert "isBoss()" in pickup[:400], "never held in the hand"
+slap = creature[creature.index("bool Creature::canSlap(Seat* seat)"):]
+slap = slap[:slap.index("\n}\n")]
+assert "mDefinition->isBoss()" in slap, "the keeper's hand never slaps her"
 has_mana = creature[creature.index("bool Creature::hasManaFor(const CreatureSkill& skill) const"):]
 assert "BossRules::keeperCanPay(getSeat()->getMana()" in has_mana[:400], "the keeper mana gates the abilities"
 pay_mana = creature[creature.index("void Creature::payManaFor(const CreatureSkill& skill)"):]
