@@ -24,7 +24,8 @@ With the content present:
   * the language packages of KEEPER_LANGUAGES (lang-de, lang-en, lang-ru, lang-fr, lang-pl, lang-it, lang-es,
     lang-pt-br, lang-zh-hans, lang-zh-hant, lang-ja, lang-ko, lang-tr, lang-hr, lang-cs, lang-uk) hold, for every
     family, exactly the files <moment>_1.ogg to
-    <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording;
+    <moment>_<count>.ogg of MOMENTS below sounds/Relative/Default/Keeper/<family>/ and no other recording (the
+    recordings of the campaign texts below the folders of CAMPAIGN_FOLDERS are not keeper moments and not counted);
     lang-zh-hans and lang-zh-hant hold the same Mandarin recordings, byte for byte (the voice lookup goes from the
     chosen language straight to English);
   * every language of the game (source/tests/game_languages.py) is one of KEEPER_LANGUAGES, so the keeper speaks
@@ -101,6 +102,8 @@ MOMENTS = (
 EXPECTED_MOMENTS = 60
 EXPECTED_LINES_PER_LANGUAGE = 190
 KEEPER_FOLDER = 'sounds/Relative/Default/Keeper'
+#: The folders of the campaign recordings in a language package (sound/CampaignVoice.h): keeper voice and narrator
+CAMPAIGN_FOLDERS = (KEEPER_FOLDER + '/Campaign/', 'sounds/Relative/Narrator/Campaign/')
 TABLE_NAME = 'KEEPER-LINES.md'
 
 boost_shim = r'''
@@ -338,7 +341,11 @@ def check_content():
                                                                     game_languages.package_name(original)))
     for language in KEEPER_LANGUAGES:
         package = Path(found[game_languages.package_name(language)])
-        recordings = sorted(path.relative_to(package).as_posix() for path in (package / 'sounds').rglob('*.ogg'))
+        # The recordings of the campaign texts (sound/CampaignVoice.h) are their own families below the campaign
+        # folders and not lines of the keeper moments
+        recordings = sorted(name for name in (path.relative_to(package).as_posix()
+                                              for path in (package / 'sounds').rglob('*.ogg'))
+                            if not name.startswith(CAMPAIGN_FOLDERS))
         wanted = sorted('%s/%s/%s_%d.ogg' % (KEEPER_FOLDER, family, moment, index)
                         for moment, family, count in MOMENTS for index in range(1, count + 1))
         check(recordings == wanted, '%s: %d recordings, expected the %d files of MOMENTS'
