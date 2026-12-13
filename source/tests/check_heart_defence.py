@@ -81,6 +81,8 @@ struct SandboxMode {static bool isHeroSeat(const Seat* seat){return seat!=nullpt
 struct Creature {
  Seat* seat;bool alive=true;bool onMap=true;Tile* tile;
  int koCounter=0;bool contained=false;
+ // False for a creature walled in away from the heart (the probe's stand-in for the flood fill)
+ bool reachesHeart=true;
  const CreatureDefinition* definition;
  Creature(Seat* s,const CreatureDefinition* d,Tile* t):seat(s),definition(d),tile(t){}
  Seat* getSeat()const{return seat;}
@@ -115,6 +117,8 @@ struct GameMap {
  std::vector<Creature*>& getCreatures(){return mCreatures;}
  void fireRelativeSound(const std::vector<Seat*>& seats, const std::string& soundFamily)
  {(void)seats;if(soundFamily.compare(0,7,"Keeper/")==0){++alarms;lastSound=soundFamily;}else if(soundFamily==SoundInterface::UnderAttack){++stings;}}
+ // Stands in for the flood fill test of the game map: the creature tells whether it can walk to the heart
+ bool pathExists(const Creature* creature, Tile* start, Tile* end){(void)start;(void)end;return creature->reachesHeart;}
  void updateSeatHeartDefense(Seat* seat);
  Tile* getHeartDefenceTargetTile(Creature& runner, Seat* seat);
 };
@@ -150,6 +154,19 @@ int main(){
  check(map.stings==1,"the defence start sounds the alarm sting under the call");
  map.updateSeatHeartDefense(&owner);
  check(map.alarms==1,"the alarm call does not sound again while the defence is on");
+
+ // An enemy in range that cannot walk to the heart (a sealed cave) is no attack: the defence ends and no new alarm
+ enemy.reachesHeart=false;
+ map.updateSeatHeartDefense(&owner);
+ check(!owner.mHeartDefenceActive,"an enemy in range without a way to the heart does not hold the defence");
+ owner.mHeartDefenceActive=false;
+ map.alarms=0;map.stings=0;
+ map.updateSeatHeartDefense(&owner);
+ check(!owner.mHeartDefenceActive&&map.alarms==0&&map.stings==0,
+  "an enemy in range without a way to the heart starts no defence and no alarm");
+ enemy.reachesHeart=true;
+ map.updateSeatHeartDefense(&owner);
+ check(owner.mHeartDefenceActive&&map.alarms==1,"the same enemy with a way to the heart starts the defence");
 
  // An enemy eight tiles away: out of range, everyone returns to work
  enemy.tile=&at8;
@@ -263,6 +280,8 @@ assert "HeartUnderAttack" in defence, "the defence start sounds the alarm call (
 assert "playerIsFighting" not in defence and "playerFighting" not in defence, \
     "the defence does not start the combat music"
 assert "heartDefenceRangeSquared()" in defence, "the heart defence reach is read from the room config"
+assert "!pathExists(creature, creatureTile, heartTile)" in defence, \
+    "an enemy in range without a way to the heart does not count"
 # Owner decision 791: knocked-out-to-death and imprisoned enemies are skipped before their distance counts.
 assert "if (creature->isKoDeath() || creature->isInContainment())\n            continue;" in defence, \
     "a knocked-out or imprisoned enemy does not hold the heart defence"

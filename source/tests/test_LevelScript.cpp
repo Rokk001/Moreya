@@ -2329,6 +2329,129 @@ BOOST_AUTO_TEST_CASE(tutorial_window_actions_and_state)
     BOOST_REQUIRE_EQUAL(loaded.getUnsentTutorialSeats().size(), 1u);
     BOOST_CHECK_EQUAL(loaded.getUnsentTutorialSeats()[0], 1);
 }
+
+//! \brief Checks the option area=x1,y1,x2,y2 of the tutorial steps and hints: alone, with an arrow and in any option
+//! order, corners given in reverse order are sorted, the round trip writes it back, malformed areas are refused, and the
+//! saved window keeps its area in its own TutorialArea line (a save without that line still loads without an area).
+BOOST_AUTO_TEST_CASE(tutorial_area_option_and_state)
+{
+    const std::string text =
+        "[Trigger]\nName\tt\nMode\tonce\nCond\ttime\t0\n"
+        "Action\ttutorialstep\t1\t6\tarea=14,9,15,12\t@level.tutorial.step.06\n"
+        "Action\ttutorialstep\t1\t8\tarrow=4,10\tarea=7,10,6,10\tcontinue\t@level.tutorial.step.08\n"
+        "Action\ttutorialhint\t1\thint02\tglow=research\tarea=1,2,3,4\tvoice=K41\tPlain hint text\n"
+        "Action\ttutorialstep\t1\t9\tarrow=4,10\t@level.tutorial.step.09\n"
+        "[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    const std::vector<LevelScriptAction>& a = script.getTriggers()[0].mActions;
+    BOOST_REQUIRE_EQUAL(a.size(), 4u);
+    BOOST_CHECK(a[0].mArea);
+    BOOST_CHECK_EQUAL(a[0].mX2, 0);
+    BOOST_CHECK_EQUAL(a[0].mAreaX1, 14);
+    BOOST_CHECK_EQUAL(a[0].mAreaY1, 9);
+    BOOST_CHECK_EQUAL(a[0].mAreaX2, 15);
+    BOOST_CHECK_EQUAL(a[0].mAreaY2, 12);
+    BOOST_CHECK_EQUAL(a[0].mText, "@level.tutorial.step.06");
+    // With an arrow and continue; the corners given from right to left are sorted
+    BOOST_CHECK(a[1].mArea);
+    BOOST_CHECK_EQUAL(a[1].mX2, 1);
+    BOOST_CHECK_EQUAL(a[1].mY2, 1);
+    BOOST_CHECK_EQUAL(a[1].mAreaX1, 6);
+    BOOST_CHECK_EQUAL(a[1].mAreaY1, 10);
+    BOOST_CHECK_EQUAL(a[1].mAreaX2, 7);
+    BOOST_CHECK_EQUAL(a[1].mAreaY2, 10);
+    BOOST_CHECK(a[2].mArea);
+    BOOST_CHECK_EQUAL(a[2].mAreaX1, 1);
+    BOOST_CHECK_EQUAL(a[2].mAreaY2, 4);
+    BOOST_CHECK_EQUAL(a[2].mGlow, "research");
+    BOOST_CHECK_EQUAL(a[2].mParty, "K41");
+    BOOST_CHECK_EQUAL(a[2].mText, "Plain hint text");
+    BOOST_CHECK(!a[3].mArea);
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    const std::string written = os.str();
+    BOOST_CHECK(written.find("Action\ttutorialstep\t1\t6\tarea=14,9,15,12\t@level.tutorial.step.06\n") != std::string::npos);
+    BOOST_CHECK(written.find("Action\ttutorialstep\t1\t8\tcontinue\tarrow=4,10\tarea=6,10,7,10\t@level.tutorial.step.08\n")
+        != std::string::npos);
+    BOOST_CHECK(written.find("Action\ttutorialhint\t1\thint02\tarea=1,2,3,4\tglow=research\tvoice=K41\tPlain hint text\n")
+        != std::string::npos);
+    BOOST_CHECK(written.find("Action\ttutorialstep\t1\t9\tarrow=4,10\t@level.tutorial.step.09\n") != std::string::npos);
+    LevelScript again;
+    std::istringstream input2(written.substr(11));
+    BOOST_REQUIRE(again.importFromStream(input2));
+    std::ostringstream os2;
+    again.exportToStream(os2);
+    BOOST_CHECK_EQUAL(os2.str(), written);
+
+    const char* malformed[] = {
+        "Action\ttutorialstep\t1\t6\tarea=14,9,15\ttext\n",
+        "Action\ttutorialstep\t1\t6\tarea=14,9,15,12,1\ttext\n",
+        "Action\ttutorialstep\t1\t6\tarea=14,-9,15,12\ttext\n",
+        "Action\ttutorialstep\t1\t6\tarea=14,9,,12\ttext\n",
+        "Action\ttutorialstep\t1\t6\tarea=\ttext\n",
+        "Action\ttutorialstep\t1\t6\tarea=1,2,3,4\n"};
+    for(const char* line : malformed)
+    {
+        LevelScript bad;
+        std::istringstream badInput(std::string("[Trigger]\nName\tx\nCond\ttime\t0\n") + line + "[/Trigger]\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!bad.importFromStream(badInput), line);
+    }
+
+    // The saved window keeps its area in a TutorialArea line after its Tutorial line
+    LevelScriptTutorialState state;
+    state.mShown = true;
+    state.mStep = 6;
+    state.mTotal = 19;
+    state.mText = "@level.tutorial.step.06";
+    state.mArea = true;
+    state.mAreaX1 = 14;
+    state.mAreaY1 = 9;
+    state.mAreaX2 = 15;
+    state.mAreaY2 = 12;
+    LevelScriptTutorialState withoutArea = state;
+    withoutArea.mArea = false;
+    withoutArea.mAreaX1 = 0;
+    withoutArea.mAreaY1 = 0;
+    withoutArea.mAreaX2 = 0;
+    withoutArea.mAreaY2 = 0;
+    BOOST_CHECK(!(withoutArea == state));
+    script.setTutorialState(1, state);
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    const std::string savedText = saved.str();
+    const std::string::size_type tutorialLine =
+        savedText.find("Tutorial\t1\t1\t6\t19\t0\t0\t-\t0\t0\t0\t-\t-\t@level.tutorial.step.06\n");
+    const std::string::size_type areaLine = savedText.find("TutorialArea\t1\t14\t9\t15\t12\n");
+    BOOST_REQUIRE(tutorialLine != std::string::npos);
+    BOOST_REQUIRE(areaLine != std::string::npos);
+    BOOST_CHECK(tutorialLine < areaLine);
+    LevelScript loaded;
+    std::istringstream savedInput(savedText.substr(11));
+    BOOST_REQUIRE(loaded.importFromStream(savedInput));
+    BOOST_CHECK(loaded.getTutorialState(1) == state);
+
+    // A save of an older game has no TutorialArea line: its window has no area
+    std::string oldSave = savedText.substr(11);
+    oldSave.erase(oldSave.find("TutorialArea\t"), std::string("TutorialArea\t1\t14\t9\t15\t12\n").size());
+    LevelScript oldLoaded;
+    std::istringstream oldInput(oldSave);
+    BOOST_REQUIRE(oldLoaded.importFromStream(oldInput));
+    BOOST_CHECK(oldLoaded.getTutorialState(1) == withoutArea);
+
+    // An area line without the window of its seat or with crossed corners is refused
+    const char* badSaves[] = {"TutorialArea\t2\t1\t1\t2\t2\n", "TutorialArea\t1\t5\t1\t2\t2\n", "TutorialArea\t1\t1\t1\t2\n"};
+    for(const char* line : badSaves)
+    {
+        std::string badSave = savedText.substr(11);
+        badSave.replace(badSave.find("TutorialArea\t"), std::string("TutorialArea\t1\t14\t9\t15\t12\n").size(), line);
+        LevelScript bad;
+        std::istringstream badInput(badSave);
+        BOOST_CHECK_MESSAGE(!bad.importFromStream(badInput), line);
+    }
+}
 //! \brief Checks the conditions of the wing 2 goals and hints (brewed with and without a recipe, researched by kind,
 //! herb seen, roomseen with and without a region, built with a comma list or a kind), their round trip and the
 //! malformed lines that are refused.

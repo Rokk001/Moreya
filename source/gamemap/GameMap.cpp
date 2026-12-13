@@ -2751,7 +2751,8 @@ void GameMap::updateSeatAutoWorkers(Seat* seat, double timeSinceLastTurn)
 }
 
 //! \brief Starts and ends the heart defence of the seat and notes whether heroes are among the enemies at the heart;
-//! when it starts, a human keeper hears the alarm sting and the keeper line.
+//! when it starts, a human keeper hears the alarm sting and the keeper line. Only an enemy that can walk to the heart
+//! counts: a creature in range behind earth or rock (a sealed cave) is no attack on the heart.
 void GameMap::updateSeatHeartDefense(Seat* seat)
 {
     // Only a living heart is defended
@@ -2801,6 +2802,10 @@ void GameMap::updateSeatHeartDefense(Seat* seat)
         if (creatureTile == nullptr)
             continue;
         const int distanceSquared = Pathfinding::squaredDistanceTile(*heartTile, *creatureTile);
+        // An enemy in range that has no way to the heart (walled in, for example the sealed cave of a level) does
+        // not attack it: it neither starts the defence nor sounds the alarm
+        if ((distanceSquared <= heartDefenceRangeSquared()) && !pathExists(creature, creatureTile, heartTile))
+            continue;
         if ((distanceSquared <= heartDefenceRangeSquared()) && SandboxMode::isHeroSeat(creature->getSeat()))
             heroInRange = true;
         if (distanceSquared < nearestDistanceSquared)

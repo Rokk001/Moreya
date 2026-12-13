@@ -1234,9 +1234,37 @@ bool parseAction(const std::string& line, const std::vector<std::string>& t, Lev
     return parseTutorialAction(line, t, action);
 }
 
-//! \brief Reads the options of a tutorial step or hint (continue, arrow=x,y, glow=<button>, and for a hint
-//! voice=<line>) from token first on, in any order, and the text after them. Returns false if the text is missing or
-//! an option is malformed.
+//! \brief Reads the tile area "x1,y1,x2,y2" of the option area= (both corners included, not negative) into the action;
+//! the corners may be given in any order, the action keeps the smaller coordinates in mAreaX1 and mAreaY1. Returns
+//! false if the text is not four numbers or a number is negative.
+bool parseTutorialArea(const std::string& text, LevelScriptAction& action)
+{
+    std::vector<int32_t> values;
+    std::string::size_type start = 0;
+    while(start <= text.size())
+    {
+        std::string::size_type end = text.find(',', start);
+        if(end == std::string::npos)
+            end = text.size();
+        int32_t value = 0;
+        if(!parseNonnegativeInt32(text.substr(start, end - start), value))
+            return false;
+        values.push_back(value);
+        start = end + 1;
+    }
+    if(values.size() != 4)
+        return false;
+    action.mArea = true;
+    action.mAreaX1 = std::min(values[0], values[2]);
+    action.mAreaY1 = std::min(values[1], values[3]);
+    action.mAreaX2 = std::max(values[0], values[2]);
+    action.mAreaY2 = std::max(values[1], values[3]);
+    return true;
+}
+
+//! \brief Reads the options of a tutorial step or hint (continue, arrow=x,y, area=x1,y1,x2,y2, glow=<button>, and for
+//! a hint voice=<line>) from token first on, in any order, and the text after them. Returns false if the text is
+//! missing or an option is malformed.
 bool parseTutorialOptions(const std::string& line, const std::vector<std::string>& t, uint32_t first, bool hint,
     LevelScriptAction& action)
 {
@@ -1255,6 +1283,11 @@ bool parseTutorialOptions(const std::string& line, const std::vector<std::string
             action.mX2 = 1;
             action.mX = tiles[0].first;
             action.mY = tiles[0].second;
+        }
+        else if(token.compare(0, 5, "area=") == 0)
+        {
+            if(!parseTutorialArea(token.substr(5), action))
+                return false;
         }
         else if(token.compare(0, 5, "glow=") == 0)
         {
@@ -1606,6 +1639,8 @@ void writeTutorialOptions(std::ostream& os, const LevelScriptAction& a)
         os << "\tcontinue";
     if(a.mX2 != 0)
         os << "\tarrow=" << a.mX << "," << a.mY;
+    if(a.mArea)
+        os << "\tarea=" << a.mAreaX1 << "," << a.mAreaY1 << "," << a.mAreaX2 << "," << a.mAreaY2;
     if(!a.mGlow.empty())
         os << "\tglow=" << a.mGlow;
     if(!a.mParty.empty())
@@ -2115,6 +2150,11 @@ bool LevelScript::importFromStream(std::istream& is)
             if(inTrigger || !importTutorialLine(line, t))
                 return false;
         }
+        else if(key == "TutorialArea")
+        {
+            if(inTrigger || !importTutorialAreaLine(t))
+                return false;
+        }
         else if(key == "DeathTile")
         {
             int32_t x = -1;
@@ -2490,6 +2530,10 @@ void LevelScript::exportToStream(std::ostream& os) const
            << "\t" << (state.mArrow ? 1 : 0) << "\t" << state.mArrowX << "\t" << state.mArrowY << "\t"
            << (state.mHintId.empty() ? "-" : state.mHintId) << "\t" << (state.mVoice.empty() ? "-" : state.mVoice)
            << "\t" << (state.mText.empty() ? "-" : state.mText) << "\n";
+        // The area to mark has its own line, so that a Tutorial line keeps the form older saves have
+        if(state.mArea)
+            os << "TutorialArea\t" << tutorial.first << "\t" << state.mAreaX1 << "\t" << state.mAreaY1 << "\t"
+               << state.mAreaX2 << "\t" << state.mAreaY2 << "\n";
     }
 
     for(const LevelScriptTrigger& trigger : mTriggers)
@@ -3158,13 +3202,15 @@ bool LevelScript::wasShotKilled(int32_t attackingSeat, const std::string& creatu
     return getEventCount(creature, "shotkilled:" + std::to_string(attackingSeat)) > 0;
 }
 
-//! \brief Compares every field the tutorial window shows.
+//! \brief Compares every field the tutorial window shows, the area to mark included.
 bool LevelScriptTutorialState::operator==(const LevelScriptTutorialState& other) const
 {
     return (mShown == other.mShown) && (mStep == other.mStep) && (mTotal == other.mTotal) && (mDone == other.mDone) &&
         (mContinue == other.mContinue) && (mHintId == other.mHintId) && (mVoice == other.mVoice) &&
         (mText == other.mText) && (mGlow == other.mGlow) && (mArrow == other.mArrow) &&
-        (mArrowX == other.mArrowX) && (mArrowY == other.mArrowY);
+        (mArrowX == other.mArrowX) && (mArrowY == other.mArrowY) && (mArea == other.mArea) &&
+        (mAreaX1 == other.mAreaX1) && (mAreaY1 == other.mAreaY1) && (mAreaX2 == other.mAreaX2) &&
+        (mAreaY2 == other.mAreaY2);
 }
 
 //! \brief Counts the event under the tag of the seat; recordEvent drops it when no condition watches the tag.
@@ -3343,5 +3389,29 @@ bool LevelScript::importTutorialLine(const std::string& line, const std::vector<
     if(state.mText == "-")
         state.mText.clear();
     mTutorialStates[seatId] = state;
+    return true;
+}
+
+//! \brief Reads "TutorialArea <seatId> <x1> <y1> <x2> <y2>" into the window of the seat that its Tutorial line set
+//! before; the corners are not negative and x1 <= x2, y1 <= y2.
+bool LevelScript::importTutorialAreaLine(const std::vector<std::string>& t)
+{
+    int32_t seatId = -1;
+    int32_t x1 = 0;
+    int32_t y1 = 0;
+    int32_t x2 = 0;
+    int32_t y2 = 0;
+    if((t.size() != 6) || !parseNonnegativeInt32(t[1], seatId) || !parseNonnegativeInt32(t[2], x1) ||
+       !parseNonnegativeInt32(t[3], y1) || !parseNonnegativeInt32(t[4], x2) || !parseNonnegativeInt32(t[5], y2) ||
+       (x1 > x2) || (y1 > y2))
+        return false;
+    std::map<int32_t, LevelScriptTutorialState>::iterator it = mTutorialStates.find(seatId);
+    if(it == mTutorialStates.end())
+        return false;
+    it->second.mArea = true;
+    it->second.mAreaX1 = x1;
+    it->second.mAreaY1 = y1;
+    it->second.mAreaX2 = x2;
+    it->second.mAreaY2 = y2;
     return true;
 }
