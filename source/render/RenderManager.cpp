@@ -2679,8 +2679,8 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     // root of the hand lie on the red and blue points of the hammer shaft, on its striking side, and the shaft is turned about that line toward the middle between the palm normal and the thumb root; set with Blender
     // constraints on the hand model of the creatures package (2026-12-13). The pickaxe's Y shaft and X head take
     // the same place as the hammer's Z shaft and Y head.
-    const Ogre::Vector3 toolGripOffset(-0.009258f, 0.031672f, 0.008927f);
-    const Ogre::Quaternion hammerGripTurn(0.729643f, -0.076718f, 0.677971f, -0.045718f);
+    const Ogre::Vector3 toolGripOffset(-0.009295f, 0.031996f, 0.009227f);
+    const Ogre::Quaternion hammerGripTurn(0.648973f, 0.283421f, 0.620648f, 0.336606f);
     Ogre::TagPoint* toolGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandPickaxe, hammerGripTurn *
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z) *
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_X), toolGripOffset);
