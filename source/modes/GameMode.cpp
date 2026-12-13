@@ -982,7 +982,7 @@ GameMode::GameMode(ModeManager *modeManager):
     std::function<void(const std::string&)> tutorialContinue = std::bind(&GameMode::onTutorialContinue, this,
         std::placeholders::_1);
     std::function<void()> tutorialSkip = std::bind(&GameMode::onTutorialSkip, this);
-    mTutorialWindow.reset(new TutorialWindow(mRootWindow, tutorialContinue, tutorialSkip));
+    mTutorialWindow.reset(new TutorialWindow(mRootWindow, modeManager->getGui(), tutorialContinue, tutorialSkip));
 
     addEventConnection(mRootWindow->getChild("RoomManagerWindow/Pages/AlchemyPage/ModeButton")->subscribeEvent(
         CEGUI::PushButton::EventClicked, CEGUI::Event::Subscriber(&GameMode::cycleLabMode, this)));

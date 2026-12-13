@@ -37,6 +37,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <iterator>
 #include <sstream>
@@ -46,10 +47,14 @@ const std::string TutorialWindow::WINDOW_NAME = "TutorialWindow";
 
 namespace
 {
-//! Size of the window in pixels of the 1024 x 768 layout and its distance from the top of the screen
+//! Size of the window in pixels of the 1024 x 768 layout and its distance from the top of the screen; the height is
+//! the first height only, fitToText sets the height the text needs
 const float WINDOW_WIDTH = 620.0f;
 const float WINDOW_HEIGHT = 190.0f;
 const float WINDOW_TOP = 8.0f;
+//! Free space in pixels of the 1024 x 768 layout below the last line of the text, so that the low strokes of the last
+//! line are never cut
+const float TEXT_BOTTOM_PADDING = 4.0f;
 //! Height of the buttons at the bottom of the window and the free space around them
 const float BUTTON_HEIGHT = 34.0f;
 const float BUTTON_WIDTH = 200.0f;
@@ -112,12 +117,20 @@ CEGUI::Window* createChild(CEGUI::Window* parent, const std::string& type, const
     parent->addChild(window);
     return window;
 }
+
+//! \brief The width in screen pixels of a UTF-8 text in the font.
+float measureText(const CEGUI::Font* font, const std::string& text)
+{
+    return font->getTextExtent(Gui::toCeguiText(text));
+}
 }
 
-//! \brief Builds the window from the widgets of the in-game windows and connects its buttons; nothing is shown yet.
-TutorialWindow::TutorialWindow(CEGUI::Window* rootWindow, const std::function<void(const std::string&)>& onContinue,
-    const std::function<void()>& onSkip) :
+//! \brief Builds the window from the widgets of the in-game windows and connects its buttons; nothing is shown yet. The
+//! window lets the camera keys, the mouse wheel and the screen edge move the view while it is open.
+TutorialWindow::TutorialWindow(CEGUI::Window* rootWindow, Gui& gui,
+    const std::function<void(const std::string&)>& onContinue, const std::function<void()>& onSkip) :
     mRootWindow(rootWindow),
+    mGui(gui),
     mWindow(nullptr),
     mText(nullptr),
     mTick(nullptr),
@@ -140,6 +153,11 @@ TutorialWindow::TutorialWindow(CEGUI::Window* rootWindow, const std::function<vo
     mWindow->setProperty("SizingEnabled", "False");
     mWindow->setProperty("DragMovingEnabled", "False");
     mWindow->setAlwaysOnTop(true);
+    // The tutorial tells the player to move, zoom and turn the view while the window is open: it must not stop the
+    // camera like the other in-game windows do (GameEditorModeBase::cameraInputBlocked), and the mouse at the top
+    // edge of the screen scrolls over it as well
+    mWindow->setUserString(Gui::ALLOW_CAMERA_INPUT, "true");
+    mWindow->setUserString("AllowEdgeScrolling", "true");
 
     mText = createChild(mWindow, "OD/StaticText", "Text");
     mText->setArea(CEGUI::UDim(0.0f, MARGIN), CEGUI::UDim(0.0f, MARGIN),
@@ -282,19 +300,25 @@ void TutorialWindow::applyState(const LevelScriptTutorialState& state)
         return;
     }
 
+    // A step shows no title: no step number and no step count, the tutorial is no slide show and the player just
+    // plays; a hint keeps its title
     if(state.mStep > 0)
     {
-        mWindow->setText(Gui::toCeguiText(Translation::tr("mode.game.tutorial.step",
-            {{"step", Helper::toString(static_cast<int32_t>(state.mStep))},
-             {"total", Helper::toString(static_cast<int32_t>(state.mTotal))}})));
+        mWindow->setProperty("TitlebarEnabled", "False");
+        mWindow->setText(CEGUI::String());
     }
     else
+    {
+        mWindow->setProperty("TitlebarEnabled", "True");
         mWindow->setText(Gui::trCegui("mode.game.tutorial.hint"));
-    mText->setText(Gui::toCeguiText(LevelText::display(state.mText)));
+    }
+    const std::string text = LevelText::display(state.mText);
+    mText->setText(Gui::toCeguiText(text));
     mTick->setVisible(state.mDone);
     mContinueButton->setVisible(state.mContinue && !state.mDone);
     // Only the tutorial itself (a level with steps) can be skipped, not the hints of the later levels
     mSkipButton->setVisible(state.mStep > 0);
+    fitToText(text, mContinueButton->isVisible() || mSkipButton->isVisible());
     mWindow->setVisible(true);
     mWindow->moveToFront();
 
@@ -305,6 +329,44 @@ void TutorialWindow::applyState(const LevelScriptTutorialState& state)
         if(!family.empty())
             SoundEffectsManager::getSingleton().playKeeperVoiceLine(family);
     }
+}
+
+//! \brief Counts the lines of the word wrapped text in the font and width of the text window (Translation::
+//! countWrappedLines wraps like CEGUI, Chinese and Japanese between their characters) and measures the frame and the
+//! title bar of the window; the window then gets the height of frame, margins, text lines and button row, all in
+//! design pixels of the 1024 x 768 layout (Gui::setScaledArea), so a longer text or a larger font makes the window
+//! taller instead of cutting the text.
+void TutorialWindow::fitToText(const std::string& text, bool withButtons)
+{
+    const CEGUI::Font* font = mText->getFont();
+    const float scale = mGui.getLayoutScale();
+    const float textWidth = mText->getPixelSize().d_width;
+    if((font == nullptr) || (scale <= 0.0f) || (textWidth <= 0.0f))
+        return;
+
+    const std::function<float(const std::string&)> measure = std::bind(&measureText, font, std::placeholders::_1);
+    const size_t lines = Translation::countWrappedLines(text, textWidth, measure);
+    const float textHeight = static_cast<float>(lines) * font->getLineSpacing() / scale + TEXT_BOTTOM_PADDING;
+
+    // The frame and the title bar (hidden for a step) take what the window is higher than its client area; the
+    // cached client area is renewed first, as switching the title bar does not renew it
+    mWindow->notifyScreenAreaChanged(true);
+    const float frameHeight = std::max(0.0f, (mWindow->getUnclippedOuterRect().get().getHeight() -
+        mWindow->getUnclippedInnerRect().get().getHeight()) / scale);
+
+    const float buttonTop = MARGIN + textHeight + MARGIN;
+    float contentHeight = withButtons ? buttonTop + BUTTON_HEIGHT + MARGIN : MARGIN + textHeight + MARGIN;
+    // The green tick at the top right fits as well
+    contentHeight = std::max(contentHeight, MARGIN + TICK_SIZE + MARGIN);
+
+    mGui.setScaledArea(mText, CEGUI::URect(CEGUI::UDim(0.0f, MARGIN), CEGUI::UDim(0.0f, MARGIN),
+        CEGUI::UDim(1.0f, -MARGIN - TICK_SIZE), CEGUI::UDim(0.0f, MARGIN + textHeight)));
+    mGui.setScaledArea(mContinueButton, CEGUI::URect(CEGUI::UDim(1.0f, -MARGIN - BUTTON_WIDTH),
+        CEGUI::UDim(0.0f, buttonTop), CEGUI::UDim(1.0f, -MARGIN), CEGUI::UDim(0.0f, buttonTop + BUTTON_HEIGHT)));
+    mGui.setScaledArea(mSkipButton, CEGUI::URect(CEGUI::UDim(0.0f, MARGIN), CEGUI::UDim(0.0f, buttonTop),
+        CEGUI::UDim(0.0f, MARGIN + BUTTON_WIDTH), CEGUI::UDim(0.0f, buttonTop + BUTTON_HEIGHT)));
+    mGui.setScaledArea(mWindow, CEGUI::URect(CEGUI::UDim(0.5f, -WINDOW_WIDTH / 2.0f), CEGUI::UDim(0.0f, WINDOW_TOP),
+        CEGUI::UDim(0.5f, WINDOW_WIDTH / 2.0f), CEGUI::UDim(0.0f, WINDOW_TOP + frameHeight + contentHeight)));
 }
 
 //! \brief Advances the tick, then moves the glowing frame onto its HUD button and the arrow over its tile.

@@ -27,6 +27,8 @@
 #include <string>
 #include <vector>
 
+class Gui;
+
 namespace CEGUI
 {
 class Window;
@@ -39,11 +41,14 @@ class Camera;
 
 //! \brief The tutorial window of a campaign level (level script actions tutorialstep, tutorialtick, tutorialhint,
 //! tutorialhintclose): a window at the top centre of the HUD in the look of the in-game windows (OD/SheetWindow, the
-//! window of the in-game UI sheet) with the step number ("Step 3 of 19") or the hint title, the text, a "Continue"
-//! button when the step or hint waits for it, a button to skip the tutorial (steps only), a green tick when the step or
-//! hint is done, a glowing frame around a HUD button and an arrow over a map tile. The keeper voice reads the text when
-//! a recording of its text key exists (CampaignVoice.h). The window is created by the game mode in its HUD sheet; the
-//! server sends what it shows (ServerNotificationType::tutorialWindow).
+//! window of the in-game UI sheet) with the text (a step has no title and shows no step number or step count, the
+//! player just plays; a hint has the hint title), a "Continue" button when the step or hint waits for it, a button to
+//! skip the tutorial (steps only), a green tick when the step or hint is done, a glowing frame around a HUD button and
+//! an arrow over a map tile. The window grows in height so that its word wrapped text fits above the buttons in every
+//! language, and it does not stop the camera: the keys, the mouse wheel and the screen edge move the view while it is
+//! open (Gui::ALLOW_CAMERA_INPUT). The keeper voice reads the text when a recording of its text key exists
+//! (CampaignVoice.h). The window is created by the game mode in its HUD sheet; the server sends what it shows
+//! (ServerNotificationType::tutorialWindow).
 class TutorialWindow
 {
 public:
@@ -52,9 +57,10 @@ public:
     //! \brief Name of the tutorial window in the HUD sheet.
     static const std::string WINDOW_NAME;
 
-    //! \brief Creates the window (hidden) in the root window of the HUD. onContinue gets the step number or hint id
-    //! whose "Continue" button was pressed, onSkip is called by the skip button.
-    TutorialWindow(CEGUI::Window* rootWindow, const std::function<void(const std::string&)>& onContinue,
+    //! \brief Creates the window (hidden) in the root window of the HUD; gui sets its areas in design pixels for the
+    //! UI scale. onContinue gets the step number or hint id whose "Continue" button was pressed, onSkip is called by the
+    //! skip button.
+    TutorialWindow(CEGUI::Window* rootWindow, Gui& gui, const std::function<void(const std::string&)>& onContinue,
         const std::function<void()>& onSkip);
     //! \brief Disconnects the buttons and destroys the windows.
     ~TutorialWindow();
@@ -85,6 +91,9 @@ public:
 private:
     //! \brief Shows the state: texts, buttons, glow and arrow, and starts the keeper voice for a new text.
     void applyState(const LevelScriptTutorialState& state);
+    //! \brief Sets the height of the window and the places of the text and the buttons so that the word wrapped text
+    //! (plain UTF-8, as shown) fits above the buttons; withButtons is false when no button is shown.
+    void fitToText(const std::string& text, bool withButtons);
     //! \brief The "Continue" button.
     bool onContinueClicked(const CEGUI::EventArgs& e);
     //! \brief The skip button.
@@ -93,6 +102,8 @@ private:
     bool loadArrowImage();
 
     CEGUI::Window* mRootWindow;
+    //! The gui that scales the design areas of the window
+    Gui& mGui;
     CEGUI::Window* mWindow;
     CEGUI::Window* mText;
     CEGUI::Window* mTick;

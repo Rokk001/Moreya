@@ -9,8 +9,9 @@ macros, and checks that the pieces that need the running game are connected, so 
 without playing:
 
   J1  Tutorial=1 of a wing package, the skip of the campaign table and of the tutorial window
-  J2  the tutorial window (top centre, the window of the in-game UI sheet, step number, Continue, skip,
-      green tick, glowing HUD button, arrow over a tile) and its network message in both directions
+  J2  the tutorial window (top centre, the window of the in-game UI sheet, no step counter, Continue, skip,
+      green tick, glowing HUD button, arrow over a tile, height fitted to the wrapped text, camera not blocked)
+      and its network message in both directions
   J3  the inputs of the client (camera moved, zoomed, turned, build menu) and the hooks of ate, lootbag,
       trapfired on the server
   J4  the portal rule replaced CreatureLimit of the [Info] block: an older line is read and ignored, never written;
@@ -163,9 +164,19 @@ check('fillTutorialButtons();' in function(menu, 'void MenuModeCampaign::activat
 # J2 tutorial window and its messages
 window = read('source/render/TutorialWindow.cpp')
 for needle in ('"OD/SheetWindow"', '"OD/MenuTextButton"', 'mode.game.tutorial.continue', 'mode.game.tutorial.skip',
-               'mode.game.tutorial.step', 'TICK_IMAGE = "GoalStatus/Reached"', '"FrameColours", glowColour(',
+               'mode.game.tutorial.hint', 'TICK_IMAGE = "GoalStatus/Reached"', '"FrameColours", glowColour(',
                'projectToScreen(camera', 'CEGUI::UDim(0.5f, -WINDOW_WIDTH / 2.0f), CEGUI::UDim(0.0f, WINDOW_TOP)'):
     check(needle in window, 'J2: the tutorial window lacks ' + needle)
+# The tutorial is no slide show: the window shows no step number and no step count
+check('mode.game.tutorial.step' not in window and 'mTotal' not in window,
+      'J2: the tutorial window must not show a step counter')
+check('Translation::countWrappedLines(text, textWidth, measure)' in function(window, 'void TutorialWindow::fitToText(')
+      and 'fitToText(text, ' in function(window, 'void TutorialWindow::applyState('),
+      'J2: the tutorial window does not fit its height to the wrapped text')
+check('mWindow->setUserString(Gui::ALLOW_CAMERA_INPUT, "true");' in window and
+      'child->getUserString(Gui::ALLOW_CAMERA_INPUT) == "true"' in
+      function(read('source/modes/GameEditorModeBase.cpp'), 'bool GameEditorModeBase::cameraInputBlocked('),
+      'J3: the open tutorial window blocks the camera keys it asks for')
 server_names = read('source/network/ServerNotification.h')
 client_names = read('source/network/ClientNotification.h')
 check('    possessionSkillBar,\n' in server_names and 'tutorialWindow\n};' in server_names,

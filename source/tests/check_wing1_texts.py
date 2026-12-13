@@ -2,14 +2,15 @@
 """Static check of the texts of the rebuilt tutorial and wing 1 (wing 1 campaign plan I3, I4, F3); compiles nothing,
 starts no game.
 
-The tutorial and wing 1 texts are 106 keys of the language packages of the content: 24 in texts/campaign.txt (title,
+The tutorial and wing 1 texts are 105 keys of the language packages of the content: 24 in texts/campaign.txt (title,
 story text and end text of the tutorial, Mold Pit, Drowned Larder, Rat Warren and The Forgotten Pit, the gang and leader
 names and origins of the three story levels), 76 in texts/levels-wing1.txt (the 19 tutorial steps, the
-15 hints, the [Info] Description of the five level files, the 25 goals and the 12 raid messages) and 6 in
-texts/modes.txt (the interface texts of the tutorial window and of the tutorial buttons of the campaign table). The key
+15 hints, the [Info] Description of the five level files, the 25 goals and the 12 raid messages) and 5 in
+texts/modes.txt (the interface texts of the tutorial window and of the tutorial buttons of the campaign table; the
+tutorial window shows no step counter, so there is no key for one). The key
 list of the content repository (checks/wing1_texts.json, explained in docs/WING1-TEXT-KEYS.md) is the list the level
 package and the tutorial code use. Checked:
-  - the key list is exactly the fixed list built from the constants below (106 keys: 24 + 76 + 6);
+  - the key list is exactly the fixed list built from the constants below (105 keys: 24 + 76 + 5);
   - every key has a text in the named file of every language of the game (game_languages.LANGUAGES, 16 languages), no
     key is given twice in a language, no text is empty or has a line break, and every text has exactly the
     placeholders of PLACEHOLDERS (none for every other key);
@@ -71,14 +72,16 @@ GOALS = {
 #: Raid messages per story level (12 in all): one minute left, the gang comes, the leader flees, the gang is defeated
 RAID_MESSAGES = {'moldpit': 4, 'drownedlarder': 4, 'ratwarren': 4}
 #: Interface keys of the tutorial window and of the campaign table (texts/modes.txt)
-INTERFACE_KEYS = ('mode.game.tutorial.step', 'mode.game.tutorial.hint', 'mode.game.tutorial.continue',
-                  'mode.game.tutorial.skip', 'mode.menu.campaign.tutorial', 'mode.menu.campaign.tutorial_skip')
-#: Keys per language file, counted once for this branch (106 in all; 55 before the 6 interface keys came, 61 before the
+INTERFACE_KEYS = ('mode.game.tutorial.hint', 'mode.game.tutorial.continue', 'mode.game.tutorial.skip',
+                  'mode.menu.campaign.tutorial', 'mode.menu.campaign.tutorial_skip')
+#: Keys per language file, counted once for this branch (105 in all since the step counter key of the tutorial window
+#: was removed; 106 before that; 55 before the 6 interface keys came, 61 before the
 #: 5 level descriptions came, 66 before the 25 goals and 12 raid messages came, 103 before the origins of the second and
 #: third gang came, 105 before the fourth hint of the Rat Warren came)
-EXPECTED_KEYS = {'campaign.txt': 24, 'levels-wing1.txt': 76, 'modes.txt': 6}
-#: Placeholders of the keys that have some; every other key has none
-PLACEHOLDERS = {'mode.game.tutorial.step': ['step', 'total']}
+EXPECTED_KEYS = {'campaign.txt': 24, 'levels-wing1.txt': 76, 'modes.txt': 5}
+#: Placeholders of the keys that have some; every other key has none (the only one, the step counter key with step and
+#: total, was removed)
+PLACEHOLDERS = {}
 #: Language files of the approved design texts, which the German digest covers
 DESIGN_FILES = ('campaign.txt', 'levels-wing1.txt')
 #: Kind of the keys of DESIGN_FILES that are no design texts (the level descriptions), left out of the German digest
