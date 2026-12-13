@@ -363,7 +363,12 @@ def check_assets():
     assert texture[:8] == b'\x89PNG\r\n\x1a\n' and struct.unpack('>II', texture[16:24]) == (64, 64)
     for name in NEW_WEAPONS:
         assert WEAPON_MATERIALS[name].encode('ascii') in data('models/' + name + '.mesh').read_bytes(), name
-    assert b'StaffLich.skeleton' in data('models/StaffLich.mesh').read_bytes()
+    # Since the Lich grip (2026-12-11) the lich staff and its quality copies are static meshes set in the space of the
+    # lich's weapon bone Weapon_R, like every other held weapon; they link no skeleton any more
+    for name in ('StaffLich', 'StaffLich_common', 'StaffLich_rare', 'StaffLich_epic'):
+        staff = data('models/' + name + '.mesh')
+        assert staff is not None and staff.is_file(), name
+        assert b'.skeleton' not in staff.read_bytes(), name
 
 
 # Check actual client/server type mappings, serialization and the creature-only timing compensation path.
