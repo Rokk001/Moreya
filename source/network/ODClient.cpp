@@ -2838,10 +2838,12 @@ bool ODClient::processMessage(ServerNotificationType cmd, ODPacket& packetReceiv
 
         case ServerNotificationType::tutorialWindow:
         {
-            // The tutorial window of the keeper: a step or a hint, its glowing HUD button and the arrow over a tile
+            // The tutorial window of the keeper: a step or a hint, its glowing HUD button, the arrow over a tile and
+            // the tile area to mark
             LevelScriptTutorialState state;
             if(!(packetReceived >> state.mShown >> state.mStep >> state.mTotal >> state.mDone >> state.mContinue >> state.mHintId
-                >> state.mVoice >> state.mText >> state.mGlow >> state.mArrow >> state.mArrowX >> state.mArrowY))
+                >> state.mVoice >> state.mText >> state.mGlow >> state.mArrow >> state.mArrowX >> state.mArrowY >> state.mArea
+                >> state.mAreaX1 >> state.mAreaY1 >> state.mAreaX2 >> state.mAreaY2))
             {
                 OD_LOG_ERR("Invalid tutorialWindow packet");
                 break;

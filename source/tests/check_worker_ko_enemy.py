@@ -106,6 +106,8 @@ struct RoomDungeonTemple:Room { Tile* heart;RoomDungeonTemple(Seat* s,Tile* h):R
 struct GameMap { std::vector<Room*> mRooms;std::vector<Creature*> mCreatures;
  std::vector<Room*>& getRooms(){return mRooms;} std::vector<Creature*>& getCreatures(){return mCreatures;}
  void fireRelativeSound(const std::vector<Seat*>&,const std::string&){}
+ // Every creature of this probe can walk to the heart
+ bool pathExists(const Creature*,Tile*,Tile*){return true;}
  void updateSeatHeartDefense(Seat* seat); };
 CONSTANTS
 DEFENCE

@@ -2790,7 +2790,7 @@ void GameMode::onFrameStarted(const Ogre::FrameEvent& evt)
     const CEGUI::Sizef tutorialScreen = CEGUI::System::getSingleton().getDefaultGUIContext().getSurfaceSize();
     mTutorialWindow->update(evt.timeSinceLastFrame,
         (tutorialViewport != nullptr) ? tutorialViewport->getCamera() : nullptr, tutorialScreen.d_width,
-        tutorialScreen.d_height);
+        tutorialScreen.d_height, mGameMap);
 
     HeartHealthRing::BadgeState& heartBadge = ODClient::getSingleton().getHeartBadge();
     heartBadge.update(evt.timeSinceLastFrame);
@@ -3015,10 +3015,15 @@ bool GameMode::onClickYesQuitMenu(const CEGUI::EventArgs& /*arg*/)
     return true;
 }
 
-//! \brief Hands the tutorial window the state the server sent.
+//! \brief Hands the tutorial window the state the server sent. A step or hint that asks for the build panel while the
+//! panel is already open counts as opened at once: the panel of the HUD starts open, and the keeper would otherwise
+//! have to close it and open it again.
 void GameMode::setTutorialWindow(const LevelScriptTutorialState& state)
 {
     mTutorialWindow->setState(state);
+    if(state.mShown && !state.mDone && (state.mGlow == "buildmenu") &&
+       mRootWindow->getChild(Gui::MAIN_TABCONTROL)->getChild("__auto_TabPane__")->isVisible())
+        reportTutorialInput("menu:build");
 }
 
 //! \brief Sends an input kind once per game; the server counts it for the level script of the keeper's seat.

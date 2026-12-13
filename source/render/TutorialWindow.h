@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+class GameMap;
 class Gui;
 
 namespace CEGUI
@@ -43,8 +44,9 @@ class Camera;
 //! tutorialhintclose): a window at the top centre of the HUD in the look of the in-game windows (OD/SheetWindow, the
 //! window of the in-game UI sheet) with the text (a step has no title and shows no step number or step count, the
 //! player just plays; a hint has the hint title), a "Continue" button when the step or hint waits for it, a button to
-//! skip the tutorial (steps only), a green tick when the step or hint is done, a glowing frame around a HUD button and
-//! an arrow over a map tile. The window grows in height so that its word wrapped text fits above the buttons in every
+//! skip the tutorial (steps only), a green tick when the step or hint is done, a glowing frame around a HUD button, an
+//! arrow over a map tile and the tile area the player has to mark, drawn in the world over its tiles as an outlined
+//! and hatched rectangle (it lets every click through to the tiles). The window grows in height so that its word wrapped text fits above the buttons in every
 //! language, and it does not stop the camera: the keys, the mouse wheel and the screen edge move the view while it is
 //! open (Gui::ALLOW_CAMERA_INPUT). The keeper voice reads the text when a recording of its text key exists
 //! (CampaignVoice.h). The window is created by the game mode in its HUD sheet; the server sends what it shows
@@ -69,11 +71,12 @@ public:
     //! for TICK_SECONDS.
     void setState(const LevelScriptTutorialState& state);
 
-    //! \brief Called every frame: lets the tick time pass, pulses the glowing frame around its HUD button and moves the
-    //! arrow over its tile (projected with the camera onto the screen of that size).
-    void update(float elapsed, const Ogre::Camera* camera, float screenWidth, float screenHeight);
+    //! \brief Called every frame: lets the tick time pass, pulses the glowing frame around its HUD button, moves the
+    //! arrow over its tile (projected with the camera onto the screen of that size) and draws the area to mark over the
+    //! tops of the tiles of gameMap (hidden without a game map).
+    void update(float elapsed, const Ogre::Camera* camera, float screenWidth, float screenHeight, GameMap* gameMap);
 
-    //! \brief Closes the window, its glow and its arrow (leaving the game).
+    //! \brief Closes the window, its glow, its arrow and its area (leaving the game).
     void close();
 
     //! \brief The HUD window a glow name of the level script means: buildmenu the button that opens the build panel,
@@ -100,6 +103,16 @@ private:
     bool onSkipClicked(const CEGUI::EventArgs& e);
     //! \brief Loads the arrow picture once; false if it cannot be read.
     bool loadArrowImage();
+    //! \brief Makes the plain white picture of the glowing frame once and sets it on its bars; true when it is there.
+    bool loadGlowImage();
+    //! \brief Shows the area to mark of the shown step or hint over the tops of its tiles, or hides it when there is
+    //! none, the step or hint is done or the window is closed; the shapes are built again only when the area or the
+    //! height of its tiles changes.
+    void updateArea(GameMap* gameMap);
+    //! \brief Hides the drawn area (it stays in the scene for the next step).
+    void hideArea();
+    //! \brief Removes the drawn area from the scene, if the scene still holds it.
+    void destroyArea();
 
     CEGUI::Window* mRootWindow;
     //! The gui that scales the design areas of the window
@@ -109,7 +122,9 @@ private:
     CEGUI::Window* mTick;
     CEGUI::Window* mContinueButton;
     CEGUI::Window* mSkipButton;
+    //! The glowing frame: a frameless window whose four bars (mGlowBars) lie along its edges
     CEGUI::Window* mGlow;
+    std::vector<CEGUI::Window*> mGlowBars;
     CEGUI::Window* mArrow;
     std::function<void(const std::string&)> mOnContinue;
     std::function<void()> mOnSkip;
@@ -127,6 +142,15 @@ private:
     //! True once the arrow picture was read (or could not be read)
     bool mArrowImageTried;
     bool mArrowImageLoaded;
+    //! True once the white picture of the glowing frame was made
+    bool mGlowImageLoaded;
+    //! True while the shapes of the area in the scene are those of mAreaBuiltX1 to mAreaBuiltY2 at mAreaBuiltHeight
+    bool mAreaBuilt;
+    int32_t mAreaBuiltX1;
+    int32_t mAreaBuiltY1;
+    int32_t mAreaBuiltX2;
+    int32_t mAreaBuiltY2;
+    float mAreaBuiltHeight;
 };
 
 #endif // TUTORIALWINDOW_H

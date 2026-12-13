@@ -1017,8 +1017,9 @@ int64_t getTutorialStepCount(const LevelScript& script)
 }
 
 //! \brief Changes the tutorial window of the seat by a tutorial action: a step or a hint opens it with its text, its
-//! "Continue" button, arrow and glowing HUD button; a tick marks the shown step as done; closing a hint marks it done
-//! and closes the window (the client shows the green tick before it disappears).
+//! "Continue" button, arrow, tile area to mark and glowing HUD button; a tick marks the shown step as done (without
+//! glow, arrow and area); closing a hint marks it done and closes the window (the client shows the green tick before it
+//! disappears).
 void changeTutorialWindow(LevelScript& script, int32_t seatId, const LevelScriptAction& action)
 {
     LevelScriptTutorialState state = script.getTutorialState(seatId);
@@ -1040,6 +1041,11 @@ void changeTutorialWindow(LevelScript& script, int32_t seatId, const LevelScript
             state.mArrow = (action.mX2 != 0);
             state.mArrowX = state.mArrow ? action.mX : 0;
             state.mArrowY = state.mArrow ? action.mY : 0;
+            state.mArea = action.mArea;
+            state.mAreaX1 = state.mArea ? action.mAreaX1 : 0;
+            state.mAreaY1 = state.mArea ? action.mAreaY1 : 0;
+            state.mAreaX2 = state.mArea ? action.mAreaX2 : 0;
+            state.mAreaY2 = state.mArea ? action.mAreaY2 : 0;
             break;
         }
         case LevelScriptActionType::tutorialTick:
@@ -1049,6 +1055,7 @@ void changeTutorialWindow(LevelScript& script, int32_t seatId, const LevelScript
             state.mContinue = false;
             state.mGlow.clear();
             state.mArrow = false;
+            state.mArea = false;
             break;
         case LevelScriptActionType::tutorialHintClose:
             if(!state.mShown || (state.mStep != 0) || (state.mHintId != action.mObjectiveId))
@@ -1058,6 +1065,7 @@ void changeTutorialWindow(LevelScript& script, int32_t seatId, const LevelScript
             state.mContinue = false;
             state.mGlow.clear();
             state.mArrow = false;
+            state.mArea = false;
             break;
         default:
             return;
@@ -1806,7 +1814,8 @@ void sendTutorialWindows(GameMap& gameMap, LevelScript& script)
         const LevelScriptTutorialState state = script.getTutorialState(seatId);
         ServerNotification* notification = new ServerNotification(ServerNotificationType::tutorialWindow, player);
         notification->mPacket << state.mShown << state.mStep << state.mTotal << state.mDone << state.mContinue << state.mHintId
-            << state.mVoice << state.mText << state.mGlow << state.mArrow << state.mArrowX << state.mArrowY;
+            << state.mVoice << state.mText << state.mGlow << state.mArrow << state.mArrowX << state.mArrowY << state.mArea
+            << state.mAreaX1 << state.mAreaY1 << state.mAreaX2 << state.mAreaY2;
         ODServer::getSingleton().queueServerNotification(notification);
     }
 }
