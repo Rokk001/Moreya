@@ -77,6 +77,8 @@ EXPECTED_TYPES.update(OWN_WEAPON_TYPES)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
 # The rolling pin of the boss of wing 2 (MotherInLaw), a one-handed club
 EXPECTED_TYPES['RollingPin'] = ('club', 1)
+# The Wizard holds his staff in the right hand only (owner decision 2026-12-13)
+EXPECTED_TYPES['WizardStaff'] = ('staff', 1)
 EXPECTED_TYPES.update({name: ('shield', 1) for name in ('OrcShield', 'KnightShield', 'PaladinShield',
                                                   'DwarfWarriorShield')})
 # The skeleton file of each armed creature class (the skeleton of its MeshName in creatures.cfg) and the bone that holds its Weapon_R mount: the right hand bone RightHand of the 24-bone humanoid rig of
@@ -272,8 +274,11 @@ def check_equipment(equipment):
             assert float(item[field]) == 0, (name, field)
         assert int(item['CooldownNbTurns']) == 1, name
         assert tuple(float(item[key]) for key in ('ParryBase', 'ParryPerLevel', 'ParryMax')) == (10.5, 0, 15), name
+    # A hero copy keeps the values of its original except a hand count the owner set for it (EXPECTED_TYPES)
     for name, original in list(HERO_COPIES.items()) + list(OWN_WEAPON_COPIES.items()):
         expected = dict(reference_values(equipment, original), Name=name, MeshName=name + '.mesh')
+        if name == 'WizardStaff':
+            expected['Hands'] = str(EXPECTED_TYPES[name][1])
         copy = dict(equipment[name])
         copy.pop('DisplayName', None)
         assert copy == expected, (name, copy, expected)
