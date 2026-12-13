@@ -659,7 +659,7 @@ void alignKeeperHandPointer(Ogre::Entity* hand, Ogre::AnimationState* animation,
     const Ogre::Bone* index = hand->getSkeleton()->getBone("Index3");
     // Centre of the distal fingertip cap in Keeperhand.mesh, in Index3 bind space (measured on the hand model of
     // the creatures content package with Moreya-Internal tools/content-split/cs10a/hand_points.py).
-    const Ogre::Vector3 tipLocal(-0.001542f, 0.009951f, -0.000393f);
+    const Ogre::Vector3 tipLocal(0.001542f, 0.009951f, -0.000393f);
     const Ogre::Vector3 tip = index->_getDerivedPosition() +
         index->_getDerivedOrientation() * (index->_getDerivedScale() * tipLocal);
     model->setPosition(-(model->getOrientation() * tip) * weight);
@@ -2609,10 +2609,10 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     Ogre::Overlay* handKeeperOverlay = overlayManager.create(keeperHandEnt->getName() + "_Ov");
     mHandKeeperNode = mSceneManager->createSceneNode(keeperHandEnt->getName() + "_node");
     Ogre::SceneNode* handModelNode = mHandKeeperNode->createChildSceneNode();
-    // The hand model of the creatures package lies with its palm where the former hand had its back, and its bones
-    // are turned half a turn about the finger axis (Y) against the former rig. The last half turn about Y gives back
-    // the former view: the back of the hand faces the camera and the wrist and grip turns below keep their former
-    // values (the construction hammer points up).
+    // The right hand model of the creatures package and its bones are turned half a turn about the finger axis (Y)
+    // against the former rig. The last half turn about Y gives back the former view: the back of the hand faces the
+    // camera, the thumb sits on its former side and the wrist and grip turns below keep their former values (the
+    // construction hammer points up).
     handModelNode->setOrientation(Ogre::Quaternion(Ogre::Degree(65.0f), Ogre::Vector3::UNIT_Z) *
         Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y) *
         Ogre::Quaternion(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y));
@@ -2656,7 +2656,7 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     mHandPickaxe->end();
     // The closed fingers wrap around the shaft across the palm, below its back. Both tools share this grip; the
     // point lies in Hand2 bind space at the same place of the hand as on the former model (hand_points.py).
-    const Ogre::Vector3 toolGripOffset(-0.010930f, 0.027735f, 0.002928f);
+    const Ogre::Vector3 toolGripOffset(0.010930f, 0.027735f, 0.002928f);
     Ogre::TagPoint* toolGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandPickaxe,
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z) *
         Ogre::Quaternion(Ogre::Degree(55.0f), Ogre::Vector3::UNIT_Y), toolGripOffset);
