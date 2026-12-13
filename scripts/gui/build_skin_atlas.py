@@ -266,6 +266,18 @@ KEPT_STATE_NAMES = (
 )
 
 
+# The outer band of the hover frame of OD/GameTabButton (section hover_outer of the look): name, left, top, width and
+# height inside the ButtonHoverEffect tile, measured on its 240-pixel size. The band leaves out the inner band of the
+# frame, so the hover frame does not cover the edge of the button picture.
+HOVER_OUTER_TILE = 240
+HOVER_OUTER_PARTS = (
+    ("ButtonHoverOuterTop", 0, 0, 240, 21),
+    ("ButtonHoverOuterBottom", 0, 216, 240, 24),
+    ("ButtonHoverOuterLeft", 0, 21, 29, 195),
+    ("ButtonHoverOuterRight", 210, 21, 30, 195),
+)
+
+
 # Place all rectangles in a deterministic skyline, sharing identical source recipes.
 def pack_tiles(tiles):
     skyline = [(0, 0, 2048)]
@@ -375,6 +387,14 @@ def main():
         x, y = positions[name]
         ET.SubElement(imageset, "Image", {"name": name, "xPos": str(x), "yPos": str(y),
                                           "width": str(tile.width), "height": str(tile.height)})
+    # the four sides of the outer band of the hover frame are rectangles inside the ButtonHoverEffect tile
+    hover_x, hover_y = positions[aliases.get("ButtonHoverEffect", "ButtonHoverEffect")]
+    hover_scale = int(definitions["ButtonHoverEffect"]["width"]) * SCALE / HOVER_OUTER_TILE
+    for name, left, top, width, height in HOVER_OUTER_PARTS:
+        ET.SubElement(imageset, "Image", {"name": name, "xPos": str(hover_x + round(left * hover_scale)),
+                                          "yPos": str(hover_y + round(top * hover_scale)),
+                                          "width": str(round(width * hover_scale)),
+                                          "height": str(round(height * hover_scale))})
     ET.indent(imageset, space="    ")
     ET.ElementTree(imageset).write(content_gui("gui-skin") / "ODSkin.imageset", encoding="utf-8", xml_declaration=True)
     Image.open(SOURCES / "stone.png").convert("RGBA").resize((3548, 1774), Image.Resampling.LANCZOS).save(content_gui("core-gui") / "ODHudSurface.png")

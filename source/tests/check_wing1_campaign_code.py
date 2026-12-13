@@ -164,9 +164,28 @@ check('fillTutorialButtons();' in function(menu, 'void MenuModeCampaign::activat
 # J2 tutorial window and its messages
 window = read('source/render/TutorialWindow.cpp')
 for needle in ('"OD/SheetWindow"', '"OD/MenuTextButton"', 'mode.game.tutorial.continue', 'mode.game.tutorial.skip',
-               'mode.game.tutorial.hint', 'TICK_IMAGE = "GoalStatus/Reached"', '"FrameColours", glowColour(',
+               'mode.game.tutorial.hint', 'TICK_IMAGE = "GoalStatus/Reached"',
+               'bar->setProperty("ImageColours", colour);', 'const std::string colour = glowColour(mAnimationTime);',
                'projectToScreen(camera', 'CEGUI::UDim(0.5f, -WINDOW_WIDTH / 2.0f), CEGUI::UDim(0.0f, WINDOW_TOP)'):
     check(needle in window, 'J2: the tutorial window lacks ' + needle)
+# The glowing frame is a gold tinted white picture: the dark brown frame pictures of the skin tinted gold stayed
+# nearly black, so the button of a step did not glow
+check('"FrameColours", glowColour(' not in window and 'texture.loadFromMemory(&white[0]' in
+      function(window, 'bool TutorialWindow::loadGlowImage('),
+      'J2: the glowing frame must be the gold tinted white picture, not the tinted frame of the skin')
+# A step that asks for the build panel counts it as opened when the panel is already open (it starts open)
+check('reportTutorialInput("menu:build")' in function(read('source/modes/GameMode.cpp'),
+      'void GameMode::setTutorialWindow('),
+      'J3: a build panel that is already open does not complete the step that asks for it')
+# The area to mark: drawn in the world over its tiles while the step is shown, never caught by a scene query
+area = function(window, 'void TutorialWindow::updateArea(')
+check('!mShown.mArea' in area and 'mShown.mDone' in area and 'hideArea();' in area and
+      'setQueryFlags(0)' in area and 'addAreaShape(*marking' in area and 'addAreaShape(*shadow' in area,
+      'J2: the tutorial window does not draw the area to mark')
+check('updateArea(gameMap);' in function(window, 'void TutorialWindow::update(') and
+      'hideArea();' in function(window, 'void TutorialWindow::close(') and
+      'destroyArea();' in function(window, 'TutorialWindow::~TutorialWindow('),
+      'J2: the area to mark is not shown, hidden and removed with the window')
 # The tutorial is no slide show: the window shows no step number and no step count
 check('mode.game.tutorial.step' not in window and 'mTotal' not in window,
       'J2: the tutorial window must not show a step counter')
@@ -190,7 +209,7 @@ send = function(runner, 'void sendTutorialWindows(')
 client = read('source/network/ODClient.cpp')
 receive = client[client.index('case ServerNotificationType::tutorialWindow:'):]
 fields = ['mShown', 'mStep', 'mTotal', 'mDone', 'mContinue', 'mHintId', 'mVoice', 'mText', 'mGlow', 'mArrow',
-          'mArrowX', 'mArrowY']
+          'mArrowX', 'mArrowY', 'mArea', 'mAreaX1', 'mAreaY1', 'mAreaX2', 'mAreaY2']
 check(' << '.join('state.' + f for f in fields) in send.replace('\n            << ', ' << ').replace('\n        << ', ' << '),
       'J2: the server writes the tutorial window in another order')
 check(' >> '.join('state.' + f for f in fields) in receive[:900].replace('\n                >> ', ' >> '),

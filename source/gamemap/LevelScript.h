@@ -70,6 +70,7 @@
 //!   BagFound <seatId> <bagName>               # written by the game: the seat took that item bag of the level file
 //!   ChestCracked <seatId> <chestName>         # written by the game: a Workshop of the seat opened that chest of the level file
 //!   Tutorial <seatId> <shown 0|1> <step> <total> <done 0|1> <continue 0|1> <glow|-> <arrow 0|1> <x> <y> <hintId|-> <voice|-> <text>   # written by the game: the tutorial window of the seat
+//!   TutorialArea <seatId> <x1> <y1> <x2> <y2>   # written by the game after the Tutorial line of the seat: the marked tile area of its window
 //!   [Trigger]
 //!   Name    <name>
 //!   Mode    once | repeat <cooldownSeconds>
@@ -208,14 +209,16 @@
 //!           # The same registry can be written in the [CombatGroups] section of the level file: RaidGroup <raidGroupId> <leaderName> and RaidMember <creatureName> <raidGroupId> <template|->
 //!   Action  raidopen                          # the Moreya gate opens now, as when the attacked keeper opens it early with the button of the HUD: the first raid group comes at once (only while the gate is closed)
 //!   Action  raidcountdown <seconds>           # the next raid group of the [Raid] section comes in that many seconds (the HUD countdown shows them)
-//!   Action  tutorialstep <seatId> <step> [continue] [arrow=<x>,<y>] [glow=<button>] <text>   # the tutorial window (top centre) shows
+//!   Action  tutorialstep <seatId> <step> [continue] [arrow=<x>,<y>] [area=<x1>,<y1>,<x2>,<y2>] [glow=<button>] <text>   # the tutorial window (top centre) shows
 //!           # step <step> (of the highest step of the script) with the text; continue adds the "Continue" button (Cond
-//!           # tutorialcontinue), arrow points at that map tile, glow puts a glowing frame around that HUD button (buildmenu,
-//!           # research, spells, or the name of a window of the HUD sheet). The keeper voice reads the text when a
-//!           # recording of its text key exists (see sound/CampaignVoice.h).
+//!           # tutorialcontinue), arrow points at that map tile, area draws an outlined and hatched rectangle over the
+//!           # tiles x1,y1 to x2,y2 (both corners included) that the player has to mark, glow puts a glowing frame around
+//!           # that HUD button (buildmenu, research, spells, or the name of a window of the HUD sheet). Arrow and area may
+//!           # be given together. The keeper voice reads the text when a recording of its text key exists (see
+//!           # sound/CampaignVoice.h).
 //!   Action  tutorialtick <seatId> <step>      # the step is done: it gets its green tick (the next step follows with its own action)
-//!   Action  tutorialhint <seatId> <hintId> [continue] [arrow=<x>,<y>] [glow=<button>] [voice=<line>] <text>   # the tutorial window shows
-//!           # a hint (no step number); voice= plays an existing keeper line instead of the recording of the text key
+//!   Action  tutorialhint <seatId> <hintId> [continue] [arrow=<x>,<y>] [area=<x1>,<y1>,<x2>,<y2>] [glow=<button>] [voice=<line>] <text>   # the tutorial window shows
+//!           # a hint (no step number); arrow, area and glow as for tutorialstep; voice= plays an existing keeper line instead of the recording of the text key
 //!           # (K08 the fleeing leader, K41 a new spell, or a keeper family "Keeper/...")
 //!   Action  tutorialhintclose <seatId> <hintId>   # the hint is done: its green tick, then the window closes (only if that hint is shown)//!   State   <timesFired> <lastFiredTurn>      # written by the game, only needed in savegames
 //!   [/Trigger]
@@ -492,7 +495,12 @@ struct LevelScriptAction
         mY2(0),
         mTargetSeatId(-1),
         mNumber(0),
-        mObjectiveGroup(LevelScriptObjectiveGroup::legacy)
+        mObjectiveGroup(LevelScriptObjectiveGroup::legacy),
+        mArea(false),
+        mAreaX1(0),
+        mAreaY1(0),
+        mAreaX2(0),
+        mAreaY2(0)
     {}
 
     LevelScriptActionType mType;
@@ -531,6 +539,13 @@ struct LevelScriptAction
     std::vector<std::pair<int32_t, int32_t> > mWaypoints;
     //! \brief tutorialStep, tutorialHint: the HUD button with the glowing frame (glow=), empty for none
     std::string mGlow;
+    //! \brief tutorialStep, tutorialHint: true when the tile area mAreaX1, mAreaY1 to mAreaX2, mAreaY2 (both corners
+    //! included, mAreaX1 <= mAreaX2 and mAreaY1 <= mAreaY2) is drawn as the area to mark (area=)
+    bool mArea;
+    int32_t mAreaX1;
+    int32_t mAreaY1;
+    int32_t mAreaX2;
+    int32_t mAreaY2;
 };
 
 //! \brief A named rectangle of tiles, both corners included. The level editor places them
@@ -643,11 +658,12 @@ struct LevelScriptCrossingProgress
     int32_t mY;
 };
 
-//! \brief What the tutorial window of one seat shows: a step or a hint, its text, the glowing HUD button and the arrow
-//! over a map tile. The server keeps it (saved with the game) and sends it to the player of the seat when it changes.
+//! \brief What the tutorial window of one seat shows: a step or a hint, its text, the glowing HUD button, the arrow
+//! over a map tile and the tile area to mark. The server keeps it (saved with the game) and sends it to the player of
+//! the seat when it changes.
 struct LevelScriptTutorialState
 {
-    //! \brief Creates a closed window without glow and arrow.
+    //! \brief Creates a closed window without glow, arrow and area.
     LevelScriptTutorialState() :
         mShown(false),
         mStep(0),
@@ -656,7 +672,12 @@ struct LevelScriptTutorialState
         mContinue(false),
         mArrow(false),
         mArrowX(0),
-        mArrowY(0)
+        mArrowY(0),
+        mArea(false),
+        mAreaX1(0),
+        mAreaY1(0),
+        mAreaX2(0),
+        mAreaY2(0)
     {}
 
     //! \brief True when both states show the same window.
@@ -684,6 +705,12 @@ struct LevelScriptTutorialState
     bool mArrow;
     int32_t mArrowX;
     int32_t mArrowY;
+    //! True if the tiles mAreaX1, mAreaY1 to mAreaX2, mAreaY2 (both corners included) are drawn as the area to mark
+    bool mArea;
+    int32_t mAreaX1;
+    int32_t mAreaY1;
+    int32_t mAreaX2;
+    int32_t mAreaY2;
 };
 
 //! \brief Holds trigger definitions and saved runtime state, including identified objective states.
@@ -1040,6 +1067,9 @@ public:
 private:
     //! \brief Reads a saved Tutorial line (tokens t of the line). Returns false if it is malformed.
     bool importTutorialLine(const std::string& line, const std::vector<std::string>& t);
+    //! \brief Reads a saved TutorialArea line (tokens t) into the window of its seat read before. Returns false if it
+    //! is malformed or no Tutorial line of the seat came before it.
+    bool importTutorialAreaLine(const std::vector<std::string>& t);
 
     bool mHasCrossingObservers;
     bool mHasShotObservers;

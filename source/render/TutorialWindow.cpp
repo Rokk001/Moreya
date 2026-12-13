@@ -17,7 +17,10 @@
 
 #include "render/TutorialWindow.h"
 
+#include "entities/Tile.h"
+#include "gamemap/GameMap.h"
 #include "render/Gui.h"
+#include "render/RenderManager.h"
 #include "sound/CampaignVoice.h"
 #include "sound/KeeperLines.h"
 #include "sound/SoundEffectsManager.h"
@@ -33,6 +36,7 @@
 #include <CEGUI/ImageManager.h>
 
 #include <Ogre.h>
+#include <OgreManualObject.h>
 
 #include <algorithm>
 #include <cmath>
@@ -66,8 +70,13 @@ const std::string TICK_IMAGE = "GoalStatus/Reached";
 //! Font of the text
 const std::string TEXT_FONT = "MedievalSharp-10";
 //! The glowing frame: the warm gold of the selected room button, its opacity swells and fades once per period, and
-//! the frame stands this many pixels around the button
+//! the frame stands this many pixels around the button. Its four bars are a plain white picture tinted with that gold
+//! (the frame pictures of the skin are dark brown, so tinting them left the frame nearly black), each this many
+//! pixels thick
 const std::string GLOW_RGB = "FFD060";
+const std::string GLOW_IMAGE = "TutorialGlowWhite";
+const float GLOW_THICKNESS = 4.0f;
+const uint32_t GLOW_IMAGE_SIZE = 4;
 const float GLOW_PERIOD = 1.4f;
 const float GLOW_MIN_ALPHA = 0.35f;
 const float GLOW_MAX_ALPHA = 1.0f;
@@ -82,6 +91,33 @@ const float ARROW_TILE_HEIGHT = 1.2f;
 const float ARROW_BOB = 10.0f;
 const float ARROW_PERIOD = 1.2f;
 const float TWO_PI = 6.2831853f;
+//! The area to mark: two flat shapes over the tops of its tiles, a dark shadow drawn first and the bright marking on
+//! it, so that it reads on dark ground as well as on the light gold of a vein. Names of the scene node and the shapes
+const std::string AREA_NODE = "TutorialAreaNode";
+const std::string AREA_SHADOW = "TutorialAreaShadow";
+const std::string AREA_MARKING = "TutorialAreaMarking";
+//! The vertex colour material of the tile selection frames (lighting off, alpha blended, depth tested)
+const std::string AREA_MATERIAL = "debug_draw";
+const std::string AREA_MATERIAL_GROUP = "Graphics";
+//! The render queues after the main queue: the shadow first, then the marking over it
+const Ogre::uint8 AREA_SHADOW_QUEUE = Ogre::RENDER_QUEUE_MAIN + 1;
+const Ogre::uint8 AREA_MARKING_QUEUE = Ogre::RENDER_QUEUE_MAIN + 2;
+//! The gold of the glowing frame for the marking and a dark brown for its shadow
+const Ogre::ColourValue AREA_COLOUR(1.0f, 0.816f, 0.376f, 1.0f);
+const Ogre::ColourValue AREA_HATCH_COLOUR(1.0f, 0.816f, 0.376f, 0.85f);
+const Ogre::ColourValue AREA_SHADOW_COLOUR(0.06f, 0.04f, 0.02f, 0.7f);
+//! Widths in tiles of the outline and of a hatch line, how much wider their shadow is, and the distance of two hatch
+//! lines along a tile edge
+const float AREA_OUTLINE_WIDTH = 0.10f;
+const float AREA_HATCH_WIDTH = 0.05f;
+const float AREA_SHADOW_EXTRA = 0.05f;
+const float AREA_HATCH_SPACING = 0.40f;
+//! Half the side of a tile, the height of a tile without a wall and how far the shapes float above the tops of the
+//! tiles (the marking a little higher than its shadow)
+const float AREA_TILE_HALF = 0.5f;
+const float AREA_FLOOR_HEIGHT = 0.04f;
+const float AREA_LIFT = 0.03f;
+const float AREA_MARKING_LIFT = 0.005f;
 
 //! \brief The glow colour (CEGUI ARGB hex) at a time of the pulse.
 std::string glowColour(float time)
@@ -108,6 +144,88 @@ bool projectToScreen(const Ogre::Camera* camera, const Ogre::Vector3& position, 
     x = (0.5f + projected.x / projected.w * 0.5f) * screenWidth;
     y = (0.5f - projected.y / projected.w * 0.5f) * screenHeight;
     return true;
+}
+
+//! \brief Adds a flat band of the width from one point to another at the height z to the triangle list in progress,
+//! seen from above and from below (both windings); each end reaches half the width past its point, so that the bands
+//! of an outline close its corners.
+void addAreaBand(Ogre::ManualObject& object, const Ogre::Vector2& from, const Ogre::Vector2& to, float width, float z,
+    const Ogre::ColourValue& colour)
+{
+    Ogre::Vector2 along = to - from;
+    if(along.squaredLength() < 1e-8f)
+        return;
+    along.normalise();
+    const Ogre::Vector2 half = along * (width / 2.0f);
+    const Ogre::Vector2 side(-half.y, half.x);
+    const Ogre::Vector2 start = from - half;
+    const Ogre::Vector2 end = to + half;
+    const Ogre::Vector3 corners[] = {
+        Ogre::Vector3(start.x + side.x, start.y + side.y, z),
+        Ogre::Vector3(end.x + side.x, end.y + side.y, z),
+        Ogre::Vector3(end.x - side.x, end.y - side.y, z),
+        Ogre::Vector3(start.x - side.x, start.y - side.y, z)
+    };
+    const int order[] = {0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3};
+    for(int index : order)
+    {
+        object.position(corners[index]);
+        object.colour(colour);
+    }
+}
+
+//! \brief Adds the outline of the rectangle minX to maxX, minY to maxY (world units) and its diagonal hatching to the
+//! triangle list in progress; the outline lies inside the rectangle along its edge, the hatch lines run at 45 degrees
+//! between the inner edges of the outline. extra widens every band (for the shadow).
+void addAreaShape(Ogre::ManualObject& object, float minX, float minY, float maxX, float maxY, float z, float extra,
+    const Ogre::ColourValue& outlineColour, const Ogre::ColourValue& hatchColour)
+{
+    const float inset = AREA_OUTLINE_WIDTH / 2.0f;
+    const Ogre::Vector2 corners[] = {
+        Ogre::Vector2(minX + inset, minY + inset),
+        Ogre::Vector2(maxX - inset, minY + inset),
+        Ogre::Vector2(maxX - inset, maxY - inset),
+        Ogre::Vector2(minX + inset, maxY - inset)
+    };
+    for(int i = 0; i < 4; ++i)
+        addAreaBand(object, corners[i], corners[(i + 1) % 4], AREA_OUTLINE_WIDTH + extra, z, outlineColour);
+
+    // The hatch lines x - y = c, c from the lower right to the upper left corner of the inner rectangle
+    const float innerMinX = minX + AREA_OUTLINE_WIDTH;
+    const float innerMinY = minY + AREA_OUTLINE_WIDTH;
+    const float innerMaxX = maxX - AREA_OUTLINE_WIDTH;
+    const float innerMaxY = maxY - AREA_OUTLINE_WIDTH;
+    if((innerMaxX <= innerMinX) || (innerMaxY <= innerMinY))
+        return;
+    const float first = innerMinX - innerMaxY + AREA_HATCH_SPACING / 2.0f;
+    const float last = innerMaxX - innerMinY;
+    for(int k = 0; ; ++k)
+    {
+        const float c = first + static_cast<float>(k) * AREA_HATCH_SPACING;
+        if(c >= last)
+            break;
+        const float startX = std::max(innerMinX, innerMinY + c);
+        const float endX = std::min(innerMaxX, innerMaxY + c);
+        if(endX - startX < AREA_HATCH_WIDTH)
+            continue;
+        addAreaBand(object, Ogre::Vector2(startX, startX - c), Ogre::Vector2(endX, endX - c), AREA_HATCH_WIDTH + extra,
+            z, hatchColour);
+    }
+}
+
+//! \brief The height of the top of the rendered tile: its wall (or the representation of a tile never seen) for a
+//! full or never seen tile, the floor otherwise.
+float tileTopHeight(Ogre::SceneManager& sceneManager, Tile& tile)
+{
+    if(tile.getEverVisible() && !tile.isFullTile())
+        return AREA_FLOOR_HEIGHT;
+    Ogre::MovableObject* wall = tile.getFogOfWarMesh();
+    const std::string meshName = tile.getOgreNamePrefix() + tile.getName() + "_tileMesh";
+    if(sceneManager.hasEntity(meshName))
+        wall = sceneManager.getEntity(meshName);
+    if(wall == nullptr)
+        return AREA_FLOOR_HEIGHT;
+    return std::max(AREA_FLOOR_HEIGHT, wall->getWorldBoundingBox(true).getMaximum().z);
 }
 
 //! \brief Creates a child window of the type with the area in pixels and the properties of a plain picture or text.
@@ -144,7 +262,14 @@ TutorialWindow::TutorialWindow(CEGUI::Window* rootWindow, Gui& gui,
     mTickTime(0.0f),
     mAnimationTime(0.0f),
     mArrowImageTried(false),
-    mArrowImageLoaded(false)
+    mArrowImageLoaded(false),
+    mGlowImageLoaded(false),
+    mAreaBuilt(false),
+    mAreaBuiltX1(0),
+    mAreaBuiltY1(0),
+    mAreaBuiltX2(0),
+    mAreaBuiltY2(0),
+    mAreaBuiltHeight(0.0f)
 {
     mWindow = createChild(mRootWindow, "OD/SheetWindow", WINDOW_NAME);
     mWindow->setArea(CEGUI::UDim(0.5f, -WINDOW_WIDTH / 2.0f), CEGUI::UDim(0.0f, WINDOW_TOP),
@@ -192,13 +317,32 @@ TutorialWindow::TutorialWindow(CEGUI::Window* rootWindow, Gui& gui,
 
     mWindow->setVisible(false);
 
-    // The glowing frame lies over the HUD and lets every click through to the button below it
-    mGlow = createChild(mRootWindow, "OD/StaticText", WINDOW_NAME + "Glow");
-    mGlow->setProperty("FrameEnabled", "True");
-    mGlow->setProperty("BackgroundEnabled", "False");
+    // The glowing frame lies over the HUD and lets every click through to the button below it: four bars of the gold
+    // tinted white picture along the edges of its area
+    mGlow = createChild(mRootWindow, "DefaultWindow", WINDOW_NAME + "Glow");
     mGlow->setMousePassThroughEnabled(true);
     mGlow->setAlwaysOnTop(true);
     mGlow->setProperty("ClippedByParent", "False");
+    const CEGUI::URect bars[] = {
+        CEGUI::URect(CEGUI::UDim(0.0f, 0.0f), CEGUI::UDim(0.0f, 0.0f), CEGUI::UDim(1.0f, 0.0f),
+            CEGUI::UDim(0.0f, GLOW_THICKNESS)),
+        CEGUI::URect(CEGUI::UDim(0.0f, 0.0f), CEGUI::UDim(1.0f, -GLOW_THICKNESS), CEGUI::UDim(1.0f, 0.0f),
+            CEGUI::UDim(1.0f, 0.0f)),
+        CEGUI::URect(CEGUI::UDim(0.0f, 0.0f), CEGUI::UDim(0.0f, GLOW_THICKNESS), CEGUI::UDim(0.0f, GLOW_THICKNESS),
+            CEGUI::UDim(1.0f, -GLOW_THICKNESS)),
+        CEGUI::URect(CEGUI::UDim(1.0f, -GLOW_THICKNESS), CEGUI::UDim(0.0f, GLOW_THICKNESS), CEGUI::UDim(1.0f, 0.0f),
+            CEGUI::UDim(1.0f, -GLOW_THICKNESS))
+    };
+    const char* const barNames[] = {"Top", "Bottom", "Left", "Right"};
+    for(int i = 0; i < 4; ++i)
+    {
+        CEGUI::Window* bar = createChild(mGlow, "OD/StaticImage", barNames[i]);
+        bar->setArea(bars[i]);
+        bar->setProperty("FrameEnabled", "False");
+        bar->setProperty("BackgroundEnabled", "False");
+        bar->setMousePassThroughEnabled(true);
+        mGlowBars.push_back(bar);
+    }
     mGlow->setVisible(false);
 
     mArrow = createChild(mRootWindow, "OD/StaticImage", WINDOW_NAME + "Arrow");
@@ -210,12 +354,13 @@ TutorialWindow::TutorialWindow(CEGUI::Window* rootWindow, Gui& gui,
     mArrow->setVisible(false);
 }
 
-//! \brief Disconnects the buttons and destroys the windows of the tutorial.
+//! \brief Disconnects the buttons and destroys the windows and the drawn area of the tutorial.
 TutorialWindow::~TutorialWindow()
 {
     for(CEGUI::Event::Connection& connection : mConnections)
         connection->disconnect();
     mConnections.clear();
+    destroyArea();
     CEGUI::WindowManager& windowManager = CEGUI::WindowManager::getSingleton();
     windowManager.destroyWindow(mArrow);
     windowManager.destroyWindow(mGlow);
@@ -297,6 +442,7 @@ void TutorialWindow::applyState(const LevelScriptTutorialState& state)
         mWindow->setVisible(false);
         mGlow->setVisible(false);
         mArrow->setVisible(false);
+        hideArea();
         return;
     }
 
@@ -369,8 +515,10 @@ void TutorialWindow::fitToText(const std::string& text, bool withButtons)
         CEGUI::UDim(0.5f, WINDOW_WIDTH / 2.0f), CEGUI::UDim(0.0f, WINDOW_TOP + frameHeight + contentHeight)));
 }
 
-//! \brief Advances the tick, then moves the glowing frame onto its HUD button and the arrow over its tile.
-void TutorialWindow::update(float elapsed, const Ogre::Camera* camera, float screenWidth, float screenHeight)
+//! \brief Advances the tick, then moves the glowing frame onto its HUD button and the arrow over its tile and draws the
+//! area to mark over its tiles.
+void TutorialWindow::update(float elapsed, const Ogre::Camera* camera, float screenWidth, float screenHeight,
+    GameMap* gameMap)
 {
     mAnimationTime = std::fmod(mAnimationTime + std::max(0.0f, elapsed), GLOW_PERIOD * ARROW_PERIOD * 10.0f);
     if(mTickTime > 0.0f)
@@ -400,8 +548,10 @@ void TutorialWindow::update(float elapsed, const Ogre::Camera* camera, float scr
         mGlow->setArea(CEGUI::UDim(0.0f, area.left() - GLOW_PADDING), CEGUI::UDim(0.0f, area.top() - GLOW_PADDING),
             CEGUI::UDim(0.0f, area.getWidth() + 2.0f * GLOW_PADDING),
             CEGUI::UDim(0.0f, area.getHeight() + 2.0f * GLOW_PADDING));
-        mGlow->setProperty("FrameColours", glowColour(mAnimationTime));
-        mGlow->setVisible(true);
+        const std::string colour = glowColour(mAnimationTime);
+        for(CEGUI::Window* bar : mGlowBars)
+            bar->setProperty("ImageColours", colour);
+        mGlow->setVisible(loadGlowImage());
         mGlow->moveToFront();
     }
     else
@@ -421,6 +571,9 @@ void TutorialWindow::update(float elapsed, const Ogre::Camera* camera, float scr
     }
     else
         mArrow->setVisible(false);
+
+    // The area to mark over the tops of its tiles
+    updateArea(gameMap);
 }
 
 //! \brief Hides everything and forgets the state.
@@ -433,6 +586,7 @@ void TutorialWindow::close()
     mWindow->setVisible(false);
     mGlow->setVisible(false);
     mArrow->setVisible(false);
+    hideArea();
 }
 
 //! \brief True while the window is open.
@@ -507,5 +661,131 @@ bool TutorialWindow::loadArrowImage()
     }
     mArrow->setProperty("Image", ARROW_IMAGE);
     mArrowImageLoaded = true;
+    return true;
+}
+
+//! \brief Finds the highest top of the tiles of the area, makes the shapes in the scene when they are missing (a new
+//! level clears the scene), builds them again when the area or that height changed and shows them; hides them when the
+//! shown step or hint has no area, is done or the window is closed.
+void TutorialWindow::updateArea(GameMap* gameMap)
+{
+    RenderManager* renderManager = RenderManager::getSingletonPtr();
+    Ogre::SceneManager* sceneManager = (renderManager != nullptr) ? renderManager->getSceneManager() : nullptr;
+    if(!mShown.mShown || mShown.mDone || !mShown.mArea || (gameMap == nullptr) || (sceneManager == nullptr))
+    {
+        hideArea();
+        return;
+    }
+
+    // The shapes float over the highest top of the tiles of the area
+    float top = AREA_FLOOR_HEIGHT;
+    for(int32_t x = mShown.mAreaX1; x <= mShown.mAreaX2; ++x)
+    {
+        for(int32_t y = mShown.mAreaY1; y <= mShown.mAreaY2; ++y)
+        {
+            Tile* tile = gameMap->getTile(x, y);
+            if(tile != nullptr)
+                top = std::max(top, tileTopHeight(*sceneManager, *tile));
+        }
+    }
+    const float z = top + AREA_LIFT;
+
+    if(!sceneManager->hasSceneNode(AREA_NODE) || !sceneManager->hasManualObject(AREA_SHADOW) ||
+       !sceneManager->hasManualObject(AREA_MARKING))
+    {
+        destroyArea();
+        Ogre::SceneNode* node = sceneManager->getRootSceneNode()->createChildSceneNode(AREA_NODE);
+        Ogre::ManualObject* created = sceneManager->createManualObject(AREA_SHADOW);
+        created->setRenderQueueGroup(AREA_SHADOW_QUEUE);
+        node->attachObject(created);
+        created = sceneManager->createManualObject(AREA_MARKING);
+        created->setRenderQueueGroup(AREA_MARKING_QUEUE);
+        node->attachObject(created);
+        for(const std::string& name : {AREA_SHADOW, AREA_MARKING})
+        {
+            // Only drawn: no shadow, and no scene query (mouse picking) ever finds it
+            Ogre::ManualObject* shape = sceneManager->getManualObject(name);
+            shape->setDynamic(true);
+            shape->setCastShadows(false);
+            shape->setQueryFlags(0);
+        }
+    }
+
+    if(!mAreaBuilt || (mAreaBuiltX1 != mShown.mAreaX1) || (mAreaBuiltY1 != mShown.mAreaY1) ||
+       (mAreaBuiltX2 != mShown.mAreaX2) || (mAreaBuiltY2 != mShown.mAreaY2) || (std::fabs(mAreaBuiltHeight - z) > 0.001f))
+    {
+        const float minX = static_cast<float>(mShown.mAreaX1) - AREA_TILE_HALF;
+        const float minY = static_cast<float>(mShown.mAreaY1) - AREA_TILE_HALF;
+        const float maxX = static_cast<float>(mShown.mAreaX2) + AREA_TILE_HALF;
+        const float maxY = static_cast<float>(mShown.mAreaY2) + AREA_TILE_HALF;
+        Ogre::ManualObject* shadow = sceneManager->getManualObject(AREA_SHADOW);
+        shadow->clear();
+        shadow->begin(AREA_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, AREA_MATERIAL_GROUP);
+        addAreaShape(*shadow, minX, minY, maxX, maxY, z, AREA_SHADOW_EXTRA, AREA_SHADOW_COLOUR, AREA_SHADOW_COLOUR);
+        shadow->end();
+        Ogre::ManualObject* marking = sceneManager->getManualObject(AREA_MARKING);
+        marking->clear();
+        marking->begin(AREA_MATERIAL, Ogre::RenderOperation::OT_TRIANGLE_LIST, AREA_MATERIAL_GROUP);
+        addAreaShape(*marking, minX, minY, maxX, maxY, z + AREA_MARKING_LIFT, 0.0f, AREA_COLOUR, AREA_HATCH_COLOUR);
+        marking->end();
+        mAreaBuilt = true;
+        mAreaBuiltX1 = mShown.mAreaX1;
+        mAreaBuiltY1 = mShown.mAreaY1;
+        mAreaBuiltX2 = mShown.mAreaX2;
+        mAreaBuiltY2 = mShown.mAreaY2;
+        mAreaBuiltHeight = z;
+    }
+    sceneManager->getSceneNode(AREA_NODE)->setVisible(true);
+}
+
+//! \brief Hides the scene node of the area if the scene holds it.
+void TutorialWindow::hideArea()
+{
+    RenderManager* renderManager = RenderManager::getSingletonPtr();
+    Ogre::SceneManager* sceneManager = (renderManager != nullptr) ? renderManager->getSceneManager() : nullptr;
+    if((sceneManager != nullptr) && sceneManager->hasSceneNode(AREA_NODE))
+        sceneManager->getSceneNode(AREA_NODE)->setVisible(false);
+}
+
+//! \brief Destroys the shapes and the scene node of the area that the scene still holds.
+void TutorialWindow::destroyArea()
+{
+    mAreaBuilt = false;
+    RenderManager* renderManager = RenderManager::getSingletonPtr();
+    Ogre::SceneManager* sceneManager = (renderManager != nullptr) ? renderManager->getSceneManager() : nullptr;
+    if(sceneManager == nullptr)
+        return;
+    if(sceneManager->hasManualObject(AREA_SHADOW))
+        sceneManager->destroyManualObject(AREA_SHADOW);
+    if(sceneManager->hasManualObject(AREA_MARKING))
+        sceneManager->destroyManualObject(AREA_MARKING);
+    if(sceneManager->hasSceneNode(AREA_NODE))
+        sceneManager->destroySceneNode(AREA_NODE);
+}
+
+//! \brief Makes the plain white picture of the glowing frame once (a small white texture) and gives it to the four
+//! bars of the frame; their gold comes from their image colours.
+bool TutorialWindow::loadGlowImage()
+{
+    if(mGlowImageLoaded)
+        return true;
+    CEGUI::ImageManager& images = CEGUI::ImageManager::getSingleton();
+    if(!images.isDefined(GLOW_IMAGE))
+    {
+        CEGUI::Renderer* renderer = CEGUI::System::getSingleton().getRenderer();
+        CEGUI::Texture& texture = renderer->isTextureDefined(GLOW_IMAGE) ? renderer->getTexture(GLOW_IMAGE) :
+            renderer->createTexture(GLOW_IMAGE);
+        const std::vector<uint8_t> white(GLOW_IMAGE_SIZE * GLOW_IMAGE_SIZE * 4, 255);
+        texture.loadFromMemory(&white[0], CEGUI::Sizef(static_cast<float>(GLOW_IMAGE_SIZE),
+            static_cast<float>(GLOW_IMAGE_SIZE)), CEGUI::Texture::PF_RGBA);
+        CEGUI::BasicImage& image = static_cast<CEGUI::BasicImage&>(images.create("BasicImage", GLOW_IMAGE));
+        image.setTexture(&texture);
+        // The inner texels only, so that the filtering never blends in the border of the texture
+        image.setArea(CEGUI::Rectf(1.0f, 1.0f, static_cast<float>(GLOW_IMAGE_SIZE - 1),
+            static_cast<float>(GLOW_IMAGE_SIZE - 1)));
+    }
+    for(CEGUI::Window* bar : mGlowBars)
+        bar->setProperty("Image", GLOW_IMAGE);
+    mGlowImageLoaded = true;
     return true;
 }
