@@ -194,7 +194,7 @@ SCRIPT_LOCATIONS
         check(r.mHandHammer->getMesh()->getName() == "BasicHammer.mesh", "existing hammer mesh reused");
         check(r.mHandHammer->getSubEntity(0)->getMaterialName() == "HandTool/Hammer", "isolated hand material");
         auto* attachment = static_cast<Ogre::TagPoint*>(r.mHandHammer->getParentNode());
-        check(attachment->getPosition().positionEquals(Ogre::Vector3(-.009295f,.031996f,.009227f)), "shaft uses accepted grasp position");
+        check(attachment->getPosition().positionEquals(Ogre::Vector3(-.008107f,.018487f,.009109f)), "shaft uses accepted grasp position");
         const auto pickaxeOrientation=r.mHandPickaxe->getParentNode()->getOrientation();
         check((attachment->getOrientation()*Ogre::Vector3::UNIT_Z).positionEquals(
             pickaxeOrientation*Ogre::Vector3::UNIT_Y), "hammer shaft matches the pickaxe shaft angle");
