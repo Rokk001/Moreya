@@ -497,8 +497,8 @@ const float TILE_PREVIEW_FLOOR_HEIGHT = 0.04f;
 
 //! \brief Adds the poses Point, Dig, Build and Hold and the clip PointTransition to the keeper hand skeleton: the
 //! closed fingers come from the middle of the Pickup clip, the wrist angles are those of the former rig. When the
-//! skeleton has the clip ToolGrip, the thumb of the tool poses Dig and Build comes from it: the thumb closed round
-//! the tool shaft from the side opposite the fingers.
+//! skeleton has the clip ToolGrip, the fingers and the thumb of the tool poses Dig and Build come from it: the
+//! fingers closed round the tool shaft and the thumb closed round it from the opposite side.
 void createKeeperHandPoses(Ogre::Entity* hand)
 {
     Ogre::Skeleton* skeleton = hand->getMesh()->getSkeleton().get();
@@ -516,15 +516,21 @@ void createKeeperHandPoses(Ogre::Entity* hand)
                 const bool finger = (pose != "Hold" && (name.find("Middle") == 0 || name.find("Midlle") == 0 ||
                     name.find("Ring") == 0 || name.find("Little") == 0)) || name.find("Thumb") == 0 ||
                     ((pose == "Dig" || pose == "Build" || pose == "Hold") && name.find("Index") == 0);
-                if(!finger || !pickup->hasNodeTrack(b))
-                    continue;
+                const bool toolPose = toolGrip != nullptr && (pose == "Dig" || pose == "Build");
                 Ogre::TransformKeyFrame sampled(nullptr, 0);
-                const bool toolThumb = toolGrip != nullptr && (pose == "Dig" || pose == "Build") &&
-                    name.find("Thumb") == 0 && toolGrip->hasNodeTrack(b);
-                if(toolThumb)
+                if(toolPose)
+                {
+                    // The tool grip holds every finger bone it keys, the palm bones of the fingers included
+                    if(!toolGrip->hasNodeTrack(b))
+                        continue;
                     toolGrip->getNodeTrack(b)->getInterpolatedKeyFrame(Ogre::TimeIndex(0), &sampled);
+                }
                 else
+                {
+                    if(!finger || !pickup->hasNodeTrack(b))
+                        continue;
                     pickup->getNodeTrack(b)->getInterpolatedKeyFrame(Ogre::TimeIndex(pickup->getLength() * 0.5f), &sampled);
+                }
                 Ogre::TransformKeyFrame* frame = animation->createNodeTrack(b)->createNodeKeyFrame(0);
                 frame->setRotation(sampled.getRotation());
                 frame->setTranslate(sampled.getTranslate());
@@ -2668,13 +2674,13 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
         0.008f, Ogre::ColourValue::White, headSurface, metalArea);
     mHandPickaxe->end();
     // The closed fingers wrap around the shaft across the palm. Both tools share this grip. The hammer's place in
-    // the Hand2 frame of the closed hand (the fingers of the Pickup clip at its middle, as in Dig and Build) comes
+    // the Hand2 frame (fixed to the palm, the points taken on the open hand) comes
     // from the approved grip points: the red point at the index finger root and the blue point at the little finger
     // root of the hand lie on the red and blue points of the hammer shaft, on its striking side, and the shaft is turned about that line toward the middle between the palm normal and the thumb root; set with Blender
     // constraints on the hand model of the creatures package (2026-12-13). The pickaxe's Y shaft and X head take
     // the same place as the hammer's Z shaft and Y head.
-    const Ogre::Vector3 toolGripOffset(-0.008721f, 0.026473f, 0.013152f);
-    const Ogre::Quaternion hammerGripTurn(0.618265f, -0.366738f, 0.635406f, -0.281978f);
+    const Ogre::Vector3 toolGripOffset(-0.009258f, 0.031672f, 0.008927f);
+    const Ogre::Quaternion hammerGripTurn(0.729643f, -0.076718f, 0.677971f, -0.045718f);
     Ogre::TagPoint* toolGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandPickaxe, hammerGripTurn *
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z) *
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_X), toolGripOffset);
