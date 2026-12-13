@@ -156,6 +156,9 @@ private:
     //! \brief Puts the buttons of the tutorial on the campaign table while it is neither won nor skipped: one opens
     //! its story window (as a click on its cave), one skips it.
     void fillTutorialButtons();
+    //! \brief Places the play and the skip button of the tutorial one above the other over the tutorial's cave (the
+    //! main gate), above its arrow and clear of the title and the progress panel, large enough for their captions
+    void placeTutorialButtons(CEGUI::Window* play, CEGUI::Window* skip, size_t tutorial);
     //! \brief The tutorial button of the campaign table: opens the story window of the tutorial.
     bool tutorialButtonPressed(const CEGUI::EventArgs& e);
     //! \brief The skip button of the campaign table: the tutorial counts as completed and the map is drawn again.
