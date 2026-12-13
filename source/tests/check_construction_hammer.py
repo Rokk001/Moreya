@@ -60,8 +60,7 @@ end = source.index('    mHandHammer->setVisible(false);', start) + len('    mHan
 factory = source[start:end]
 # The fixture node below takes the fixed orientation of the hand model node of createScene
 assert '''    handModelNode->setOrientation(Ogre::Quaternion(Ogre::Degree(65.0f), Ogre::Vector3::UNIT_Z) *
-        Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y) *
-        Ogre::Quaternion(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y));''' in source.replace('\r\n', '\n')
+        Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y));''' in source.replace('\r\n', '\n')
 probe = r'''
 #include <Ogre.h>
 #include <OgreBone.h>
@@ -172,8 +171,7 @@ SCRIPT_LOCATIONS
         auto* hand = r.mSceneManager->createEntity("keeperHandEnt", "Keeperhand.mesh", "Graphics");
         auto* node = r.mSceneManager->getRootSceneNode()->createChildSceneNode();
         node->setOrientation(Ogre::Quaternion(Ogre::Degree(65), Ogre::Vector3::UNIT_Z) *
-            Ogre::Quaternion(Ogre::Degree(35), Ogre::Vector3::UNIT_Y) *
-            Ogre::Quaternion(Ogre::Degree(180), Ogre::Vector3::UNIT_Y));
+            Ogre::Quaternion(Ogre::Degree(35), Ogre::Vector3::UNIT_Y));
         node->attachObject(hand);
         r.mHeldCreatureGrip = r.mSceneManager->createSceneNode();
         createKeeperHandPoses(hand); createKeeperHandDigAnimation(hand);
@@ -196,7 +194,7 @@ SCRIPT_LOCATIONS
         check(r.mHandHammer->getMesh()->getName() == "BasicHammer.mesh", "existing hammer mesh reused");
         check(r.mHandHammer->getSubEntity(0)->getMaterialName() == "HandTool/Hammer", "isolated hand material");
         auto* attachment = static_cast<Ogre::TagPoint*>(r.mHandHammer->getParentNode());
-        check(attachment->getPosition().positionEquals(Ogre::Vector3(.003457f,.029894f,-.008746f)), "shaft uses accepted grasp position");
+        check(attachment->getPosition().positionEquals(Ogre::Vector3(-.010930f,.027735f,.002928f)), "shaft uses accepted grasp position");
         const auto pickaxeOrientation=r.mHandPickaxe->getParentNode()->getOrientation();
         check((attachment->getOrientation()*Ogre::Vector3::UNIT_Z).positionEquals(
             pickaxeOrientation*Ogre::Vector3::UNIT_Y), "hammer shaft matches the pickaxe shaft angle");
@@ -349,7 +347,7 @@ SCRIPT_LOCATIONS
                     "watch and yo-yo keep the empty hand angle for their entire duration");
                 if(choice==1&&i>0&&i<12) {
                     const auto* finger=hand->getSkeleton()->getBone("Index3");
-                    const Ogre::Vector3 anchor=finger->_getDerivedPosition()+finger->_getDerivedOrientation()*Ogre::Vector3(.001542f,.009951f,-.000393f);
+                    const Ogre::Vector3 anchor=finger->_getDerivedPosition()+finger->_getDerivedOrientation()*Ogre::Vector3(-.001542f,.009951f,-.000393f);
                     const auto* data=r.mHandIdleProp->getSection(0)->getRenderOperation()->vertexData;
                     const auto* element=data->vertexDeclaration->findElementBySemantic(Ogre::VES_POSITION);
                     auto buffer=data->vertexBufferBinding->getBuffer(element->getSource());
@@ -370,7 +368,7 @@ SCRIPT_LOCATIONS
                     }
                     const auto* finger=hand->getSkeleton()->getBone("Index3");
                     return finger->_getDerivedPosition()+finger->_getDerivedOrientation()*
-                        Ogre::Vector3(.001542f,.009951f,-.000393f);
+                        Ogre::Vector3(-.001542f,.009951f,-.000393f);
                 };
                 for(int cycle=0;cycle<3;++cycle) {
                     const auto release=sampleFinger(.6f+cycle);

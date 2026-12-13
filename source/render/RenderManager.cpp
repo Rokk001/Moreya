@@ -501,13 +501,6 @@ void createKeeperHandPoses(Ogre::Entity* hand)
 {
     Ogre::Skeleton* skeleton = hand->getMesh()->getSkeleton().get();
     const Ogre::Animation* pickup = skeleton->getAnimation("Pickup");
-    // A wrist (Hand1) rotation of the former hand rig becomes formerWristFrame * rotation * formerPalmFrame on the
-    // hand of the creatures package, so the posed palm (Hand2) ends at the same angle on screen as before:
-    // formerWristFrame turns the Hand1 bind frame of that hand, seen through the hand model node of createScene, onto
-    // the former one (9.3 degrees), formerPalmFrame adds the bend of the former palm against its wrist bone (4.8
-    // degrees), which the new rig does not have (both measured on the two rigs in their bind pose).
-    const Ogre::Quaternion formerWristFrame(0.996735f, 0.034560f, -0.072106f, -0.011151f);
-    const Ogre::Quaternion formerPalmFrame(0.999137f, -0.006550f, 0.003409f, -0.040866f);
     // Reuse the existing rig's closed fingers; the index stays extended when pointing.
     for(const std::string pose : {"Point", "Dig", "Build", "Hold"})
     {
@@ -533,17 +526,17 @@ void createKeeperHandPoses(Ogre::Entity* hand)
             {
                 Ogre::TransformKeyFrame* wrist = animation->createNodeTrack(
                     skeleton->getBone("Hand1")->getHandle())->createNodeKeyFrame(0);
-                wrist->setRotation(formerWristFrame *
-                    Ogre::Quaternion(Ogre::Degree(-15.0f), Ogre::Vector3::UNIT_Z) *
-                    Ogre::Quaternion(Ogre::Degree(30.0f), Ogre::Vector3::UNIT_Y) * formerPalmFrame);
+                // The former wrist turn of -15 degrees about Z; the Hand1 frame of the hand model of the creatures
+                // package is turned half a turn about Y, which flips the sign of a turn about Z.
+                wrist->setRotation(Ogre::Quaternion(Ogre::Degree(15.0f), Ogre::Vector3::UNIT_Z) *
+                    Ogre::Quaternion(Ogre::Degree(30.0f), Ogre::Vector3::UNIT_Y));
             }
             if(pose == "Dig" || pose == "Build")
             {
                 // Turn the gripping wrist so the tool emerges above the thumb.
                 Ogre::TransformKeyFrame* wrist = animation->createNodeTrack(
                     skeleton->getBone("Hand1")->getHandle())->createNodeKeyFrame(0);
-                wrist->setRotation(formerWristFrame *
-                    Ogre::Quaternion(Ogre::Degree(120.0f), Ogre::Vector3::UNIT_Y) * formerPalmFrame);
+                wrist->setRotation(Ogre::Quaternion(Ogre::Degree(120.0f), Ogre::Vector3::UNIT_Y));
             }
         }
         if(!hand->hasAnimationState(pose))
@@ -670,7 +663,7 @@ void alignKeeperHandPointer(Ogre::Entity* hand, Ogre::AnimationState* animation,
     const Ogre::Bone* index = hand->getSkeleton()->getBone("Index3");
     // Centre of the distal fingertip cap in Keeperhand.mesh, in Index3 bind space (measured on the hand model of
     // the creatures content package with Moreya-Internal tools/content-split/cs10a/hand_points.py).
-    const Ogre::Vector3 tipLocal(0.001542f, 0.009951f, -0.000393f);
+    const Ogre::Vector3 tipLocal(-0.001542f, 0.009951f, -0.000393f);
     const Ogre::Vector3 tip = index->_getDerivedPosition() +
         index->_getDerivedOrientation() * (index->_getDerivedScale() * tipLocal);
     model->setPosition(-(model->getOrientation() * tip) * weight);
@@ -911,7 +904,7 @@ void updateKeeperHandIdleProp(Ogre::Entity* hand, const Ogre::AnimationState* an
         const Ogre::Bone* finger = hand->getSkeleton()->getBone("Index3");
         // The string starts at the index fingertip, the point alignKeeperHandPointer puts on the pointer.
         const Ogre::Vector3 anchor = finger->_getDerivedPosition() + finger->_getDerivedOrientation() *
-            Ogre::Vector3(.001542f,.009951f,-.000393f);
+            Ogre::Vector3(-.001542f,.009951f,-.000393f);
         const Ogre::Quaternion view = hand->getParentSceneNode()->getOrientation().Inverse();
         const float cycle = getYoyoCycle(time);
         const float drop = .5f - .5f * std::cos(cycle * Ogre::Math::TWO_PI);
@@ -2621,13 +2614,10 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     Ogre::Overlay* handKeeperOverlay = overlayManager.create(keeperHandEnt->getName() + "_Ov");
     mHandKeeperNode = mSceneManager->createSceneNode(keeperHandEnt->getName() + "_node");
     Ogre::SceneNode* handModelNode = mHandKeeperNode->createChildSceneNode();
-    // The right hand model of the creatures package and its bones are turned half a turn about the finger axis (Y)
-    // against the former rig. The last half turn about Y gives back the former view: the back of the hand faces the
-    // camera, the thumb sits on its former side and the wrist and grip turns below keep their former values (the
-    // construction hammer points up).
+    // The right hand model of the creatures package lies like the former hand: with these turns its back faces the
+    // camera in the idle state and the thumb sits on the former side (measured against the former hand).
     handModelNode->setOrientation(Ogre::Quaternion(Ogre::Degree(65.0f), Ogre::Vector3::UNIT_Z) *
-        Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y) *
-        Ogre::Quaternion(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y));
+        Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y));
     handModelNode->attachObject(keeperHandEnt);
     createKeeperHandDigAnimation(keeperHandEnt);
     createKeeperHandBuildAnimation(keeperHandEnt);
@@ -2667,11 +2657,12 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
         0.008f, Ogre::ColourValue::White, headSurface, metalArea);
     mHandPickaxe->end();
     // The closed fingers wrap around the shaft across the palm, below its back. Both tools share this grip; the
-    // point lies in Hand2 bind space at the same place of the hand as on the former model: the shaft runs through
-    // the ring of the closed middle and ring fingers of the Dig pose, offset from its centre as on the former hand
-    // (measured on the hand model of the creatures package; the earlier point lay beside the fist at the knuckles).
-    const Ogre::Vector3 toolGripOffset(0.003457f, 0.029894f, -0.008746f);
-    Ogre::TagPoint* toolGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandPickaxe,
+    // point lies in Hand2 bind space at the same place of the hand as on the former model (hand_points.py). The
+    // bone frames of the hand model of the creatures package are turned half a turn about Y against the former
+    // rig, so the former tool turns follow that half turn (TOOL_FRAME_TURN).
+    const Ogre::Vector3 toolGripOffset(-0.010930f, 0.027735f, 0.002928f);
+    const Ogre::Quaternion TOOL_FRAME_TURN(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y);
+    Ogre::TagPoint* toolGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandPickaxe, TOOL_FRAME_TURN *
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z) *
         Ogre::Quaternion(Ogre::Degree(55.0f), Ogre::Vector3::UNIT_Y), toolGripOffset);
     toolGrip->setScale(0.6f, 0.6f, 0.6f);
@@ -2683,7 +2674,7 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     mHandHammer->setLightMask(0);
     mHandHammer->setRenderQueueGroup(OD_RENDER_QUEUE_ID_GUI);
     // Match the pickaxe's Y shaft and X head using the hammer's authored Z shaft and Y head.
-    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer,
+    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, TOOL_FRAME_TURN *
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z) *
         Ogre::Quaternion(Ogre::Degree(55.0f), Ogre::Vector3::UNIT_Y) *
         Ogre::Quaternion(Ogre::Degree(-90.0f), Ogre::Vector3::UNIT_X) *
