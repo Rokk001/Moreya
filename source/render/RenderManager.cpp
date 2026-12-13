@@ -871,7 +871,10 @@ void updateKeeperHandIdleProp(Ogre::Entity* hand, const Ogre::AnimationState* an
     if(animation->getAnimationName() == "IdleWatch")
     {
         const Ogre::Bone* wrist = hand->getSkeleton()->getBone("Hand1");
-        const Ogre::Quaternion rotation = wrist->_getDerivedOrientation();
+        // The Hand1 frame of the hand model of the creatures package is turned half a turn about Y against the
+        // former rig; the half turn puts the watch face back on the back of the wrist.
+        const Ogre::Quaternion rotation = wrist->_getDerivedOrientation() *
+            Ogre::Quaternion(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y);
         const Ogre::Vector3 origin = wrist->_getDerivedPosition();
         const WatchPropFrame frame = {origin, rotation, envelope};
         for(int i = 0; i < PROP_CIRCLE_SEGMENTS; ++i)
