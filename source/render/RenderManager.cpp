@@ -5712,10 +5712,14 @@ void RenderManager::rrDestroyWeapon(Creature* curCreature, const Weapon* curWeap
 
 namespace
 {
-const std::string WORKER_TOOL_MESH = "DwarfPick.mesh";
 const std::string WORKER_TOOL_PREFIX = "WorkerTool_";
 }
 
+//! \brief A worker without a weapon in the right hand (a worker placed by a level file with "none") carries the model
+//! of its own type's spawn weapon (WeaponSpawnR) on Weapon_R: the Ziv its ZivPick, the dwarf worker the DwarfPick of
+//! its Pickaxe. Each model is set in the space of the Weapon_R bone of its own type, so the model of another type
+//! would hang at a wrong size and place (the DwarfPick on the Ziv was twice as long as the ZivPick and about one and
+//! a half times the height of the Ziv). A type without a spawn weapon model carries nothing.
 void RenderManager::rrCreateWorkerTool(Creature* curCreature)
 {
     const CreatureDefinition* definition = curCreature->getDefinition();
@@ -5728,18 +5732,27 @@ void RenderManager::rrCreateWorkerTool(Creature* curCreature)
 
     Ogre::Entity* ent = mSceneManager->getEntity(curCreature->getOgreNamePrefix() + curCreature->getName());
     Ogre::Skeleton* skeleton = ent->getSkeleton();
-    // The ziv has a pick in its own model; the dwarf worker has the bone for a weapon only
+    // A worker model with a pick of its own (the bone "Pick" of the former Ziv model) needs no tool; the Ziv and
+    // the dwarf worker of today have the bone for a weapon only
     if((skeleton == nullptr) || skeleton->hasBone("Pick") || !skeleton->hasBone("Weapon_R"))
         return;
 
-    if(!Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(WORKER_TOOL_MESH))
+    if(definition->getWeaponSpawnR() == "none")
+        return;
+
+    const Weapon* ownWeapon = curCreature->getGameMap()->getWeapon(definition->getWeaponSpawnR());
+    if((ownWeapon == nullptr) || (ownWeapon->getMeshName() == "none"))
+        return;
+
+    const std::string toolMesh = ownWeapon->getMeshName();
+    if(!Ogre::ResourceGroupManager::getSingleton().resourceExistsInAnyGroup(toolMesh))
         return;
 
     WeaponMount mount;
-    if(!getWeaponMount(skeleton, "R", WORKER_TOOL_MESH, mount))
+    if(!getWeaponMount(skeleton, "R", toolMesh, mount))
         return;
 
-    Ogre::Entity* toolEntity = mSceneManager->createEntity(toolName, WORKER_TOOL_MESH);
+    Ogre::Entity* toolEntity = mSceneManager->createEntity(toolName, toolMesh);
     ent->attachObjectToBone(mount.mBoneName, toolEntity, mount.mRotation, mount.mOffset);
 }
 
