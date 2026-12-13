@@ -58,6 +58,10 @@ methods += '\n' + hand_update
 start = source.index('    mHandPickaxe = mSceneManager->createManualObject(')
 end = source.index('    mHandHammer->setVisible(false);', start) + len('    mHandHammer->setVisible(false);')
 factory = source[start:end]
+# The fixture node below takes the fixed orientation of the hand model node of createScene
+assert '''    handModelNode->setOrientation(Ogre::Quaternion(Ogre::Degree(65.0f), Ogre::Vector3::UNIT_Z) *
+        Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y) *
+        Ogre::Quaternion(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y));''' in source.replace('\r\n', '\n')
 probe = r'''
 #include <Ogre.h>
 #include <OgreBone.h>
@@ -113,6 +117,7 @@ struct RenderManager {
     // The per-frame prop updates at the start of updateRenderAnimations have no props in this fixture
     void updateCleaningBrooms() {}
     void updateFollowingClipProps() {}
+    void updateHangingWeaponParts() {}
     Ogre::AnimationState* setEntityAnimation(Ogre::Entity*, const std::string&, bool);
     void createTools(Ogre::Entity* keeperHandEnt) { FACTORY }
 };
@@ -167,7 +172,8 @@ SCRIPT_LOCATIONS
         auto* hand = r.mSceneManager->createEntity("keeperHandEnt", "Keeperhand.mesh", "Graphics");
         auto* node = r.mSceneManager->getRootSceneNode()->createChildSceneNode();
         node->setOrientation(Ogre::Quaternion(Ogre::Degree(65), Ogre::Vector3::UNIT_Z) *
-            Ogre::Quaternion(Ogre::Degree(35), Ogre::Vector3::UNIT_Y));
+            Ogre::Quaternion(Ogre::Degree(35), Ogre::Vector3::UNIT_Y) *
+            Ogre::Quaternion(Ogre::Degree(180), Ogre::Vector3::UNIT_Y));
         node->attachObject(hand);
         r.mHeldCreatureGrip = r.mSceneManager->createSceneNode();
         createKeeperHandPoses(hand); createKeeperHandDigAnimation(hand);
@@ -227,6 +233,10 @@ SCRIPT_LOCATIONS
         check(readyFace.length()<.00001f,"left hammer face is the pointer while selecting a tile");
         const auto rightFace=node->_getFullTransform()*(attachment->_getFullLocalTransform()*oppositeFace);
         check(rightFace.x>readyFace.x,"the cursor face is visibly left of the opposite hammer end");
+        // The camera looks along -Z with +Y up: the shaft runs from the grip up to the head, as with the former hand.
+        const Ogre::Vector3 shaftUp=(node->_getFullTransform()*(attachment->_getFullLocalTransform()*Ogre::Vector3::UNIT_Z))-
+            (node->_getFullTransform()*(attachment->_getFullLocalTransform()*Ogre::Vector3::ZERO));
+        check(shaftUp.normalisedCopy().y>.7f,"the hammer shaft points up on screen");
         r.mHandAnimationState=r.setEntityAnimation(hand,"Build",true);
         for(float scale : {.8f, 1.f, 1.2f}) {
             node->setScale(scale, scale, scale);

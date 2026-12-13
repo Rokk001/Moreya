@@ -2609,8 +2609,13 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     Ogre::Overlay* handKeeperOverlay = overlayManager.create(keeperHandEnt->getName() + "_Ov");
     mHandKeeperNode = mSceneManager->createSceneNode(keeperHandEnt->getName() + "_node");
     Ogre::SceneNode* handModelNode = mHandKeeperNode->createChildSceneNode();
+    // The hand model of the creatures package lies with its palm where the former hand had its back, and its bones
+    // are turned half a turn about the finger axis (Y) against the former rig. The last half turn about Y gives back
+    // the former view: the back of the hand faces the camera and the wrist and grip turns below keep their former
+    // values (the construction hammer points up).
     handModelNode->setOrientation(Ogre::Quaternion(Ogre::Degree(65.0f), Ogre::Vector3::UNIT_Z) *
-        Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y));
+        Ogre::Quaternion(Ogre::Degree(35.0f), Ogre::Vector3::UNIT_Y) *
+        Ogre::Quaternion(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y));
     handModelNode->attachObject(keeperHandEnt);
     createKeeperHandDigAnimation(keeperHandEnt);
     createKeeperHandBuildAnimation(keeperHandEnt);
