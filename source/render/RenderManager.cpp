@@ -496,11 +496,14 @@ namespace
 const float TILE_PREVIEW_FLOOR_HEIGHT = 0.04f;
 
 //! \brief Adds the poses Point, Dig, Build and Hold and the clip PointTransition to the keeper hand skeleton: the
-//! closed fingers come from the middle of the Pickup clip, the wrist angles are those of the former rig.
+//! closed fingers come from the middle of the Pickup clip, the wrist angles are those of the former rig. When the
+//! skeleton has the clip ToolGrip, the thumb of the tool poses Dig and Build comes from it: the thumb closed round
+//! the tool shaft from the side opposite the fingers.
 void createKeeperHandPoses(Ogre::Entity* hand)
 {
     Ogre::Skeleton* skeleton = hand->getMesh()->getSkeleton().get();
     const Ogre::Animation* pickup = skeleton->getAnimation("Pickup");
+    const Ogre::Animation* toolGrip = skeleton->hasAnimation("ToolGrip") ? skeleton->getAnimation("ToolGrip") : nullptr;
     // Reuse the existing rig's closed fingers; the index stays extended when pointing.
     for(const std::string pose : {"Point", "Dig", "Build", "Hold"})
     {
@@ -516,7 +519,12 @@ void createKeeperHandPoses(Ogre::Entity* hand)
                 if(!finger || !pickup->hasNodeTrack(b))
                     continue;
                 Ogre::TransformKeyFrame sampled(nullptr, 0);
-                pickup->getNodeTrack(b)->getInterpolatedKeyFrame(Ogre::TimeIndex(pickup->getLength() * 0.5f), &sampled);
+                const bool toolThumb = toolGrip != nullptr && (pose == "Dig" || pose == "Build") &&
+                    name.find("Thumb") == 0 && toolGrip->hasNodeTrack(b);
+                if(toolThumb)
+                    toolGrip->getNodeTrack(b)->getInterpolatedKeyFrame(Ogre::TimeIndex(0), &sampled);
+                else
+                    pickup->getNodeTrack(b)->getInterpolatedKeyFrame(Ogre::TimeIndex(pickup->getLength() * 0.5f), &sampled);
                 Ogre::TransformKeyFrame* frame = animation->createNodeTrack(b)->createNodeKeyFrame(0);
                 frame->setRotation(sampled.getRotation());
                 frame->setTranslate(sampled.getTranslate());
