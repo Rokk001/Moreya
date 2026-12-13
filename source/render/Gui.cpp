@@ -3001,6 +3001,7 @@ bool Gui::playButtonClickSound(const CEGUI::EventArgs& e)
  */
 const std::string Gui::TEXT_KEY_PREFIX = "@";
 const std::string Gui::INFO_WINDOW_TEXT = "TextDisplay";
+const std::string Gui::ALLOW_CAMERA_INPUT = "AllowCameraInput";
 const std::string Gui::DISPLAY_GOLD = "HorizontalPipe/GoldDisplay";
 const std::string Gui::DISPLAY_MANA = "HorizontalPipe/ManaDisplay";
 const std::string Gui::MINIMAP = "MiniMap";

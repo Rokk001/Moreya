@@ -201,6 +201,9 @@ void GameEditorModeBase::connectGuiAction(const std::string& buttonName, Abstrac
     );
 }
 
+//! \brief True while the camera may not be moved: outside the normal input mode, without a connection, with an
+//! inactive render window or while a frame window of the root is open. A frame window with the user string
+//! AllowCameraInput set to true (the tutorial window, which tells the player to move the view) does not block it.
 bool GameEditorModeBase::cameraInputBlocked()
 {
     if(mCurrentInputMode != InputModeNormal || !isConnected() ||
@@ -209,6 +212,8 @@ bool GameEditorModeBase::cameraInputBlocked()
     for(size_t i = 0; i < mRootWindow->getChildCount(); ++i)
     {
         CEGUI::Window* child = mRootWindow->getChildAtIdx(i);
+        if(child->isUserStringDefined(Gui::ALLOW_CAMERA_INPUT) && child->getUserString(Gui::ALLOW_CAMERA_INPUT) == "true")
+            continue;
         if(child->isVisible() && dynamic_cast<CEGUI::FrameWindow*>(child) != nullptr)
             return true;
     }

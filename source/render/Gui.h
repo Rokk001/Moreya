@@ -193,6 +193,9 @@ public:
     // Access names of the GUI elements
     //! Name of the text area inside the window created by createInfoWindow().
     static const std::string INFO_WINDOW_TEXT;
+    //! User string that, set to "true" on a frame window of the root, lets the camera keys, the mouse wheel and the
+    //! screen edge move the view while the window is open (GameEditorModeBase::cameraInputBlocked).
+    static const std::string ALLOW_CAMERA_INPUT;
     static const std::string ROOT;
     static const std::string DISPLAY_GOLD;
     static const std::string DISPLAY_MANA;
