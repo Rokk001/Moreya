@@ -521,6 +521,33 @@ if HAS_DATA:
         for second_name, second in caves_and_labels[i + 1:]:
             check(not overlap(first, second), "%s and %s overlap on the map" % (first_name, second_name))
 
+    # The tutorial is the painted main gate at the top centre of the table (Mario): its cave covers the gate point of
+    # the map and is named in its tooltip only. With the larger ring of the current level it touches no other cave,
+    # label or seal, and its arrow (at its highest bob) neither; the bottom controls below must not cover it either.
+    tutorial_cave = world.get("tutorial")
+    check(tutorial_cave is not None or CONTENT is None, "the map has no tutorial cave")
+    tutorial_arrow = None
+    if tutorial_cave is not None:
+        gate_x, gate_y = world["gate"]
+        tutorial_x, tutorial_y = tutorial_cave["pos"]
+        check(math.hypot(tutorial_x - gate_x, tutorial_y - gate_y) <= tutorial_cave["size"] / 2,
+              "the tutorial cave must lie on the main gate of the map")
+        check("label" not in tutorial_cave, "the tutorial cave is named in its tooltip only")
+        current_scale = float(constant("CURRENT_CAVE_SCALE"))
+        ring = tutorial_cave["size"] * float(constant("HOVER_SCALE")) * current_scale
+        tutorial_ring = [tutorial_x - ring / 2, tutorial_y - ring / 2, ring, ring]
+        pointer_width, pointer_height = float(constant("POINTER_WIDTH")), float(constant("POINTER_HEIGHT"))
+        arrow_top = (tutorial_y - tutorial_cave["size"] * current_scale / 2 - float(constant("POINTER_GAP"))
+                     - pointer_height - float(constant("POINTER_BOB")))
+        tutorial_arrow = [tutorial_x - pointer_width / 2, arrow_top, pointer_width, tutorial_y - ring / 2 - arrow_top]
+        for name, rect in (("the tutorial cave", tutorial_ring), ("the tutorial arrow", tutorial_arrow)):
+            check(inside(rect, [0, 0, MAP_SIZE[0], MAP_SIZE[1]]), name + " lies outside the map")
+            for other_name, other in caves_and_labels + [("title", world["title_cartouche"]),
+                                                         ("progress", world["progress_panel"])]:
+                check(not overlap(rect, other), "%s and %s overlap on the map" % (name, other_name))
+        map_items.append(("the tutorial cave", tutorial_ring))
+        map_items.append(("the tutorial arrow", tutorial_arrow))
+
     controls = ("ControlBackdrop", "DifficultyButton", "RelationshipsCheckbox", "BackButton", "LoadingText")
     control_areas = {}
     for name in controls:
@@ -533,6 +560,42 @@ if HAS_DATA:
     tooltip_texts += ["%s\n%s\nState: Locked" % (campaign_packages.MISSING_WING_TEXT, wing["name"]) for wing in wings]
     tooltip_texts += ["%s\nBonus cave of %s\nState: Cleared, can be played again"
                       % (titles.get(wing["bonus"]["file"], ""), wing["name"]) for wing in wings]
+    # The play and skip buttons of the tutorial (placeTutorialButtons): over the tutorial's gate, above its arrow and
+    # right of the title and the progress panel, at least their share of the map and larger for their captions (in
+    # the default font of the GUI). They may reach over the guild panel, which stays empty while the tutorial is open:
+    # it is the current level then and raids nobody.
+    tutorial_captions = [language_text("mode.menu.campaign.tutorial"), language_text("mode.menu.campaign.tutorial_skip")]
+    check(all(tutorial_captions), "the English captions of the tutorial buttons are missing")
+    check(all("Guild" not in f for f in levels if f.get("Tutorial") == "1"), "the tutorial must not have a guild")
+    button_font = "LiberationSans-10"
+    check(button_font in fonts, "the default GUI font %s is missing" % button_font)
+    place = function(mode, "void MenuModeCampaign::placeTutorialButtons")
+    check("getTextExtent(button->getText())" in place and "getProgressPanel()" in place
+          and "getTitleCartouche()" in place and "POINTER_BOB" in place,
+          "the tutorial buttons are fitted to their captions, clear of the panels and above the arrow")
+    button_values = {name: float(constant(name)) for name in (
+        "TUTORIAL_BUTTON_WIDTH", "TUTORIAL_BUTTON_HEIGHT", "TUTORIAL_BUTTON_STEP", "TUTORIAL_BUTTON_LINE_HEIGHTS",
+        "TUTORIAL_BUTTON_END_SHARE", "TUTORIAL_BUTTON_TEXT_MARGIN", "TUTORIAL_BUTTON_GAP")}
+    title_box, progress_box = world["title_cartouche"], world["progress_panel"]
+    button_min_left = max(title_box[0] + title_box[2], progress_box[0] + progress_box[2]) + button_values[
+        "TUTORIAL_BUTTON_GAP"]
+
+    def tutorial_buttons(screen, user_scale, map_scale):
+        """The areas of the play and the skip button in map pixels, the caption width and line height on screen."""
+        face = screen_font(button_font, screen, user_scale)
+        line = sum(face.getmetrics())
+        caption = max(face.getlength(text) for text in tutorial_captions)
+        values = button_values
+        height = max(MAP_SIZE[1] * values["TUTORIAL_BUTTON_HEIGHT"], line * values["TUTORIAL_BUTTON_LINE_HEIGHTS"] / map_scale)
+        width = max(MAP_SIZE[0] * values["TUTORIAL_BUTTON_WIDTH"],
+                    (caption + 2 * values["TUTORIAL_BUTTON_TEXT_MARGIN"] * line) / map_scale
+                    + 2 * values["TUTORIAL_BUTTON_END_SHARE"] * height)
+        gap = values["TUTORIAL_BUTTON_GAP"]
+        width = min(width, max(1.0, MAP_SIZE[0] - gap - button_min_left))
+        top = max(gap, tutorial_arrow[1] - gap - height - height * values["TUTORIAL_BUTTON_STEP"])
+        left = max(button_min_left, min(tutorial_cave["pos"][0] - width / 2, MAP_SIZE[0] - gap - width))
+        return ([left, top, width, height], [left, top + height * values["TUTORIAL_BUTTON_STEP"], width, height],
+                caption, line)
     measured = 0
     for screen in SCREENS:
         map_width = min(screen[0], screen[1] * MAP_SIZE[0] / MAP_SIZE[1])
@@ -562,6 +625,21 @@ if HAS_DATA:
                             map_left + (rect[0] + rect[2]) * map_scale, map_top + (rect[1] + rect[3]) * map_scale)
                     check(not (item[0] < box[2] and box[0] < item[2] and item[1] < box[3] and box[1] < item[3]),
                           "%s covers %s at %s" % (control, name, where))
+            # The tutorial buttons: inside the map, their captions clear of the carved ends of the plates, and they
+            # cover neither each other nor the title, the progress panel, a cave, a label, a seal or the tutorial arrow
+            if tutorial_cave is not None and button_font in fonts:
+                play, skip, caption, line = tutorial_buttons(screen, user_scale, map_scale)
+                free = (play[2] - 2 * button_values["TUTORIAL_BUTTON_END_SHARE"] * play[3]) * map_scale
+                measured += 1
+                check(caption + 2 * TEXT_MARGIN <= free and line <= play[3] * map_scale,
+                      "the caption of a tutorial button does not fit at " + where)
+                check(not overlap(play, skip), "the tutorial buttons overlap at " + where)
+                for name, rect in (("play", play), ("skip", skip)):
+                    check(inside(rect, [0, 0, MAP_SIZE[0], MAP_SIZE[1]]),
+                          "the tutorial %s button leaves the map at %s" % (name, where))
+                    for other_name, other in [item for item in map_items if item[0] != "guild panel"]:
+                        check(not overlap(rect, other),
+                              "the tutorial %s button covers %s at %s" % (name, other_name, where))
             # The tooltip: never larger than the map, its longest texts fit
             tooltip = (min(tooltip_size[0] * layout_scale, map_width), min(tooltip_size[1] * layout_scale, map_height))
             inner = (tooltip[0] * (1.0 - 2.0 * float(constant("TOOLTIP_INSET_X"))) - 2 * TEXT_MARGIN,
@@ -735,6 +813,12 @@ if HAS_DATA:
                 check(image.mode == "RGBA" and image.size == size, "map art %s must be RGBA %d x %d" % ((name,) + size))
 check("fillCurrentMarker();" in fill and "CURRENT_CAVE_SCALE" in fill and "ART_CURRENT_POINTER" in fill,
       "fillMap must draw the glow, the larger marker and the arrow of the current level")
+# The tutorial is the painted main gate: no marker is drawn over it, its glow only frames it, its buttons stand over it
+check("if(!cave.mTutorial)" in fill, "the painted main gate of the tutorial gets no cave marker over it")
+check("TUTORIAL_GLOW_SCALE" in function(mode, "void MenuModeCampaign::fillCurrentMarker"),
+      "the glow of the tutorial frames the main gate")
+check("placeTutorialButtons(play, skip, tutorial);" in function(mode, "void MenuModeCampaign::fillTutorialButtons"),
+      "the tutorial buttons are placed over the tutorial's gate")
 animation = function(mode, "void MenuModeCampaign::updateMapAnimation")
 check("mCurrentGlow->setAlpha(" in animation and "setMapArea(mCurrentPointer" in animation
       and "mRaidEmbers[i]->setAlpha(" in animation, "the glow pulses, the arrow bobs and the raid trail runs")

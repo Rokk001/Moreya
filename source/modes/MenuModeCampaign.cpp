@@ -185,13 +185,23 @@ const std::string FONT_TOOLTIP = "MedievalSharp-8";
 const std::string COLOUR_TEXT = "FFE6D3A3";
 const std::string COLOUR_HIGHLIGHT = "FFF2C46A";
 const std::string COLOUR_LOCKED = "FF8C8578";
-//! The buttons of the tutorial on the campaign table (play, skip): left and top edge, width and height as shares of
-//! the map, and the distance from one button to the next in button heights
-const float TUTORIAL_BUTTON_LEFT = 0.02f;
+//! The buttons of the tutorial on the campaign table (play, skip) stand one above the other over the tutorial's cave
+//! (the main gate of the map), above its arrow and right of the title and the progress panel: top edge (only for a map
+//! without tutorial cave), width and height as shares of the map, and the distance from one button to the next in
+//! button heights. A caption that needs more room makes both buttons larger: the plate is at least
+//! TUTORIAL_BUTTON_LINE_HEIGHTS line heights high, and the caption keeps the carved ends of the plate free (each
+//! TUTORIAL_BUTTON_END_SHARE of the plate height) plus TUTORIAL_BUTTON_TEXT_MARGIN line heights on each side.
+//! TUTORIAL_BUTTON_GAP (map pixels) separates the buttons from the arrow, the panels and the map edge.
 const float TUTORIAL_BUTTON_TOP = 0.03f;
 const float TUTORIAL_BUTTON_WIDTH = 0.16f;
 const float TUTORIAL_BUTTON_HEIGHT = 0.05f;
 const float TUTORIAL_BUTTON_STEP = 1.2f;
+const float TUTORIAL_BUTTON_LINE_HEIGHTS = 1.5f;
+const float TUTORIAL_BUTTON_END_SHARE = 0.52f;
+const float TUTORIAL_BUTTON_TEXT_MARGIN = 0.5f;
+const float TUTORIAL_BUTTON_GAP = 16.0f;
+//! The tutorial's cave is the painted main gate of the map, far larger than a cave marker: its glow only frames it
+const float TUTORIAL_GLOW_SCALE = 1.6f;
 
 //! \brief Reads the human seat's initial goal context, without loading entities or modifying a map.
 //! \return True when a human seat was found and the seats section is complete.
@@ -746,7 +756,8 @@ CEGUI::Window* MenuModeCampaign::createMapImage(const std::string& name, const s
 
 //! \brief Draws the map of Moreya with the current progress: wing names with their defeated levels and the seal of
 //! a defeated wing, every story cave in its state with its name, the found bonus caves, the guild in front of the
-//! gate, the title and the progress panel. The tooltip is created last so it lies above everything.
+//! gate, the title and the progress panel. The tutorial's cave is the painted main gate and gets no marker of its own.
+//! The tooltip is created last so it lies above everything.
 void MenuModeCampaign::fillMap()
 {
     Campaign& campaign = Campaign::getSingleton();
@@ -854,8 +865,14 @@ void MenuModeCampaign::fillMap()
         // The current level is drawn larger than the other caves
         if(mCaveStates[i] == CampaignCaveState::current)
             size *= CURRENT_CAVE_SCALE;
-        CEGUI::Window* marker = createMapImage("Cave_" + caveId, *icon, static_cast<float>(cave.mX) - size / 2.0f,
-            static_cast<float>(cave.mY) - size / 2.0f, size, size);
+        // The tutorial's cave is the painted main gate of the map: it gets no marker over it, its glow, arrow, ring
+        // and tooltip show its state
+        CEGUI::Window* marker = nullptr;
+        if(!cave.mTutorial)
+        {
+            marker = createMapImage("Cave_" + caveId, *icon, static_cast<float>(cave.mX) - size / 2.0f,
+                static_cast<float>(cave.mY) - size / 2.0f, size, size);
+        }
         // The locked caves of a greyed out wing recede with it
         if((marker != nullptr) && (mCaveStates[i] == CampaignCaveState::locked) && isWingLocked(cave.mWing))
             marker->setAlpha(LOCKED_CAVE_ALPHA);
@@ -928,7 +945,8 @@ bool MenuModeCampaign::isWingLocked(uint32_t wing) const
 }
 
 //! \brief Puts the golden glow below the marker of the current level; the arrow above it is added after the markers.
-//! Nothing is drawn when no level is current (the campaign is finished).
+//! The glow of the tutorial only frames the large main gate. Nothing is drawn when no level is current (the campaign
+//! is finished).
 void MenuModeCampaign::fillCurrentMarker()
 {
     size_t cave = mWorld.findCurrentCave(Campaign::getSingleton());
@@ -939,7 +957,8 @@ void MenuModeCampaign::fillCurrentMarker()
     mCurrentX = static_cast<float>(worldCave.mX);
     mCurrentY = static_cast<float>(worldCave.mY) - static_cast<float>(worldCave.mSize) * CURRENT_CAVE_SCALE / 2.0f
         - POINTER_GAP;
-    mCurrentGlowSize = static_cast<float>(worldCave.mSize) * CURRENT_GLOW_SCALE;
+    mCurrentGlowSize = static_cast<float>(worldCave.mSize)
+        * (worldCave.mTutorial ? TUTORIAL_GLOW_SCALE : CURRENT_GLOW_SCALE);
     mCurrentGlow = createMapImage("CurrentGlow", ART_CURRENT_GLOW, mCurrentX - mCurrentGlowSize / 2.0f,
         static_cast<float>(worldCave.mY) - mCurrentGlowSize / 2.0f, mCurrentGlowSize, mCurrentGlowSize);
 }
@@ -1456,8 +1475,8 @@ void MenuModeCampaign::hideBriefing()
         SoundEffectsManager::getSingleton().stopNarratorLine();
 }
 
-//! \brief The buttons lie in the top left corner of the map, scaled with it; they are map windows, so clearMap
-//! removes them with the rest of the map.
+//! \brief The buttons stand over the tutorial's gate, scaled with the map (see placeTutorialButtons); they are map
+//! windows, so clearMap removes them with the rest of the map.
 void MenuModeCampaign::fillTutorialButtons()
 {
     Campaign& campaign = Campaign::getSingleton();
@@ -1465,23 +1484,76 @@ void MenuModeCampaign::fillTutorialButtons()
     if((tutorial >= campaign.getNumLevels()) || campaign.isCompleted(tutorial))
         return;
 
-    const float mapWidth = static_cast<float>(mWorld.getWidth());
-    const float mapHeight = static_cast<float>(mWorld.getHeight());
-    const float left = mapWidth * TUTORIAL_BUTTON_LEFT;
-    const float width = mapWidth * TUTORIAL_BUTTON_WIDTH;
-    const float height = mapHeight * TUTORIAL_BUTTON_HEIGHT;
-    CEGUI::Window* play = createMapWindow("OD/MenuTextButton", "TutorialButton", left,
-        mapHeight * TUTORIAL_BUTTON_TOP, width, height);
+    // The buttons get their place once their captions are known
+    CEGUI::Window* play = createMapWindow("OD/MenuTextButton", "TutorialButton", 0, 0, 1, 1);
     play->setMousePassThroughEnabled(false);
     play->setText(Gui::trCegui("mode.menu.campaign.tutorial"));
     play->subscribeEvent(CEGUI::PushButton::EventClicked,
         CEGUI::Event::Subscriber(&MenuModeCampaign::tutorialButtonPressed, this));
-    CEGUI::Window* skip = createMapWindow("OD/MenuTextButton", "TutorialSkipButton", left,
-        mapHeight * TUTORIAL_BUTTON_TOP + height * TUTORIAL_BUTTON_STEP, width, height);
+    CEGUI::Window* skip = createMapWindow("OD/MenuTextButton", "TutorialSkipButton", 0, 0, 1, 1);
     skip->setMousePassThroughEnabled(false);
     skip->setText(Gui::trCegui("mode.menu.campaign.tutorial_skip"));
     skip->subscribeEvent(CEGUI::PushButton::EventClicked,
         CEGUI::Event::Subscriber(&MenuModeCampaign::skipTutorialPressed, this));
+    placeTutorialButtons(play, skip, tutorial);
+}
+
+//! \brief Places the play and the skip button of the tutorial one above the other, centred over the tutorial's cave
+//! (the main gate) and above its bobbing arrow, right of the title and the progress panel and inside the map. Both
+//! are TUTORIAL_BUTTON_WIDTH x TUTORIAL_BUTTON_HEIGHT of the map, larger when a caption needs it at the current
+//! screen size and UI scale, so no caption runs over the carved ends of its plate. A map without tutorial cave gets
+//! the buttons at TUTORIAL_BUTTON_TOP, right of the panels.
+void MenuModeCampaign::placeTutorialButtons(CEGUI::Window* play, CEGUI::Window* skip, size_t tutorial)
+{
+    const float mapWidth = static_cast<float>(mWorld.getWidth());
+    const float mapHeight = static_cast<float>(mWorld.getHeight());
+    float width = mapWidth * TUTORIAL_BUTTON_WIDTH;
+    float height = mapHeight * TUTORIAL_BUTTON_HEIGHT;
+
+    // Screen pixels per map pixel; the fonts follow the screen size and the UI scale, the map only the screen size
+    const CEGUI::Window* map = play->getParent();
+    const float mapScale = (map != nullptr) ? map->getPixelSize().d_width / mapWidth : 0.0f;
+    if(mapScale > 0.0f)
+    {
+        float lineHeight = 0.0f;
+        float textWidth = 0.0f;
+        const CEGUI::Window* buttons[] = {play, skip};
+        for(const CEGUI::Window* button : buttons)
+        {
+            const CEGUI::Font* font = button->getFont();
+            if(font == nullptr)
+                continue;
+            lineHeight = std::max(lineHeight, font->getLineSpacing());
+            textWidth = std::max(textWidth, font->getTextExtent(button->getText()));
+        }
+        height = std::max(height, lineHeight * TUTORIAL_BUTTON_LINE_HEIGHTS / mapScale);
+        width = std::max(width, (textWidth + 2.0f * TUTORIAL_BUTTON_TEXT_MARGIN * lineHeight) / mapScale
+            + 2.0f * TUTORIAL_BUTTON_END_SHARE * height);
+    }
+
+    // Right of the title and the progress panel
+    const CampaignWorldRect& title = mWorld.getTitleCartouche();
+    const CampaignWorldRect& progress = mWorld.getProgressPanel();
+    const float minLeft = static_cast<float>(std::max(title.mX + title.mWidth, progress.mX + progress.mWidth))
+        + TUTORIAL_BUTTON_GAP;
+    width = std::min(width, std::max(1.0f, mapWidth - TUTORIAL_BUTTON_GAP - minLeft));
+
+    float centreX = (minLeft + mapWidth) / 2.0f;
+    float top = mapHeight * TUTORIAL_BUTTON_TOP;
+    const size_t cave = mWorld.findCave(Campaign::getSingleton(), tutorial);
+    if(cave < mWorld.getCaves().size())
+    {
+        // The lower button ends above the highest point of the arrow over the gate (see fillCurrentMarker)
+        const CampaignWorldCave& gate = mWorld.getCaves()[cave];
+        const float arrowTop = static_cast<float>(gate.mY)
+            - static_cast<float>(gate.mSize) * CURRENT_CAVE_SCALE / 2.0f - POINTER_GAP - POINTER_HEIGHT - POINTER_BOB;
+        centreX = static_cast<float>(gate.mX);
+        top = arrowTop - TUTORIAL_BUTTON_GAP - height - height * TUTORIAL_BUTTON_STEP;
+    }
+    top = std::max(TUTORIAL_BUTTON_GAP, top);
+    const float left = std::max(minLeft, std::min(centreX - width / 2.0f, mapWidth - TUTORIAL_BUTTON_GAP - width));
+    setMapArea(play, left, top, width, height);
+    setMapArea(skip, left, top + height * TUTORIAL_BUTTON_STEP, width, height);
 }
 
 //! \brief Opens the story window of the tutorial, the same as a click on its cave.
