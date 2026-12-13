@@ -92,7 +92,7 @@ def script_names(path, kind):
     return names
 
 
-# Resolve flat sound families only when the loader both opens and registers them.
+# Resolve flat sound families only when the loader both names the file and registers it (it is decoded when played).
 def registered_flat_sound_families(root):
     """Follow literal array registrations and require exact existing sound paths."""
     source = root / 'source/sound/SoundEffectsManager.cpp'
@@ -119,8 +119,8 @@ def registered_flat_sound_families(root):
                                + STRING + r')\)\s*\+\s*' + re.escape(match[1]) + r'\s*;', body)
             if not family:
                 continue
-            load = re.search(r'GameSound\s*\*\s*(\w+)\s*=\s*getGameSound\(\s*(\w+)\s*\+\s*'
-                             + re.escape(family[1]) + r'\s*\+\s*"\.ogg"\s*,\s*true\s*\)\s*;',
+            load = re.search(r'const\s+std::string\s+(\w+)\s*=\s*(\w+)\s*\+\s*'
+                             + re.escape(family[1]) + r'\s*\+\s*"\.ogg"\s*;',
                              body[family.end():])
             if not load or load[2] not in paths:
                 continue
@@ -625,8 +625,8 @@ def self_test():
                 'static const char* const names[] = {"Valid"};\n'
                 'for(const char* name : names) {\n'
                 'const std::string family = std::string("Flat/") + name;\n'
-                'GameSound* sound = getGameSound(folder + family + ".ogg", true);\n'
-                'if(sound != nullptr) mSpatialSounds[family].push_back(sound);\n}\n}\n'),
+                'const std::string file = folder + family + ".ogg";\n'
+                'mSpatialSounds[family].push_back(file);\n}\n}\n'),
 
             'sounds/Relative/Default/Interface/Click/click.ogg': '',
             'music/Song.ogg': '',
@@ -698,8 +698,8 @@ def self_test():
         assert any(r.kind == 'sound' and r.name == 'Flat/Valid' for r in missing), missing
         recording.write_bytes(original_recording)
         loader = root / 'source/sound/SoundEffectsManager.cpp'
-        for old, new in (('getGameSound(', 'notAProducer('),
-                         ('mSpatialSounds[family].push_back(sound);', 'notARegistration(sound);')):
+        for old, new in (('= folder + family', '= notAProducer(folder) + family'),
+                         ('mSpatialSounds[family].push_back(file);', 'notARegistration(file);')):
             loader.write_text(files['source/sound/SoundEffectsManager.cpp'].replace(old, new, 1), encoding='utf-8')
             _, missing = audit(root)
             assert any(r.kind == 'sound' and r.name == 'Flat/Valid' for r in missing), missing

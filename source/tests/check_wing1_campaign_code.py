@@ -252,7 +252,14 @@ check('stopNarratorLine()' in function(menu, 'void MenuModeCampaign::hideBriefin
 check('playKeeperVoiceLine(family)' in function(window, 'void TutorialWindow::applyState('),
       'J8: the tutorial steps and hints have no keeper voice')
 sound = read('source/sound/SoundEffectsManager.cpp')
-check('CampaignVoice::isCampaignSoundKey(files->first)' in sound, 'J8: campaign recordings must load only when played')
+# Every recording, the campaign recordings too, is only listed at the start and decoded when it is played
+startup = ''.join(function(sound, signature) for signature in (
+    'SoundEffectsManager::SoundEffectsManager()', 'void SoundEffectsManager::readSounds(',
+    'void SoundEffectsManager::collectRelativeSounds()'))
+check('getGameSound(' not in startup and 'loadFamilySound(' not in startup
+      and 'loadFamilySound(' in function(sound, 'bool SoundEffectsManager::playNarratorLine(')
+      and 'loadFamilySound(' in function(sound, 'void SoundEffectsManager::playRelativeSound('),
+      'J8: campaign recordings must load only when played')
 
 # J9 traps of no keeper
 visible = function(read('source/gamemap/GameMap.cpp'), 'std::vector<GameEntity*> GameMap::getVisibleCreatures(')

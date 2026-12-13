@@ -35,6 +35,7 @@
 
 #include <boost/filesystem.hpp>
 
+#include <functional>
 #include <set>
 
 namespace
@@ -51,19 +52,64 @@ const float SPATIAL_SOUND_VOLUME = 100.0f;
 //! prevents these sounds from being too loud
 const float RELATIVE_SOUND_VOLUME = 30.0f;
 
-//! \brief Gives every sound of the families the factor of the volume group of its family.
-//! \param families The sounds by family (spatial or relative).
-//! \param groupOf The volume group of a family (SoundVolumes::getSpatialGroup or getRelativeGroup).
-void applyFamilyVolumes(const std::map<std::string, std::vector<GameSound*>>& families,
-    SoundVolumes::Group (*groupOf)(const std::string&))
+//! \brief The key of a file in the game sound cache. A suffix is added for spatial sounds, as two versions of a file
+//! can be kept, one spatial and one which isn't.
+//! \param filename The sound filename.
+//! \param spatialSound Whether the sound is a spatial sound.
+std::string cacheKey(const std::string& filename, bool spatialSound)
 {
-    for(std::map<std::string, std::vector<GameSound*>>::const_iterator family = families.begin();
+    return filename + (spatialSound ? "_spatial" : "");
+}
+
+//! \brief Gives every decoded sound of the families the factor of the volume group of its family. A file that was
+//! never played has no sound yet; it gets its factor when it is played.
+//! \param families The sound files by family (spatial or relative).
+//! \param groupOf The volume group of a family (SoundVolumes::getSpatialGroup or getRelativeGroup).
+//! \param cache The game sound cache by cacheKey.
+//! \param spatialSound Whether the families are the spatial ones.
+void applyFamilyVolumes(const std::map<std::string, std::vector<std::string>>& families,
+    SoundVolumes::Group (*groupOf)(const std::string&), const std::map<std::string, GameSound*>& cache,
+    bool spatialSound)
+{
+    for(std::map<std::string, std::vector<std::string>>::const_iterator family = families.begin();
         family != families.end(); ++family)
     {
         const float factor = SoundVolumes::getFactor(groupOf(family->first));
-        for(GameSound* sound : family->second)
-            sound->setVolumeFactor(factor);
+        for(const std::string& filename : family->second)
+        {
+            std::map<std::string, GameSound*>::const_iterator sound = cache.find(cacheKey(filename, spatialSound));
+            if((sound != cache.end()) && (sound->second != nullptr))
+                sound->second->setVolumeFactor(factor);
+        }
     }
+}
+
+//! \brief True for a language whose voice lines are listed: the chosen language and English, the fallback of every
+//! voice line (VoiceLanguage::getLookupKeys).
+//! \param code The code of the language.
+//! \param chosenLanguage The code of the chosen language.
+bool isListedVoiceLanguage(const std::string& code, const std::string& chosenLanguage)
+{
+    return (code == chosenLanguage) || (code == VoiceLanguage::FALLBACK_LANGUAGE);
+}
+
+//! \brief True when the sound key "<voice>/<language>/<family>" lies in the language folder of a language whose voice
+//! lines are not listed (isListedVoiceLanguage). Keys without a language folder ("<voice>/<family>": the English
+//! recordings and the interface sounds) are always kept.
+//! \param key The sound key.
+//! \param languageCodes The codes of every known language.
+//! \param chosenLanguage The code of the chosen language.
+bool isOtherLanguageKey(const std::string& key, const std::set<std::string>& languageCodes,
+    const std::string& chosenLanguage)
+{
+    const std::string::size_type voiceEnd = key.find('/');
+    if(voiceEnd == std::string::npos)
+        return false;
+    const std::string::size_type languageEnd = key.find('/', voiceEnd + 1);
+    if(languageEnd == std::string::npos)
+        return false;
+    const std::string language = key.substr(voiceEnd + 1, languageEnd - voiceEnd - 1);
+    return (languageCodes.count(language) != 0) && !isListedVoiceLanguage(language, chosenLanguage);
 }
 
 //! \brief Adds the interface sounds of the content packages to the relative sound files. They do not depend on the
@@ -176,18 +222,19 @@ void GameSound::play(float x, float y, float z)
 // SoundEffectsManager class
 template<> SoundEffectsManager* Ogre::Singleton<SoundEffectsManager>::msSingleton = nullptr;
 
-//! \brief Loads the normal sound families and the named infirmary recordings, from the game data and from the sounds
-//! folder of every found room package and content package (the same layout as the game data), and the voice lines
-//! of every language from the game data and from the language packages, and the interface sounds of the content
-//! packages that are no language packages. The only voice is the default voice; the narrator of the campaign texts
-//! has its own voice folder, and the campaign recordings are only listed here and loaded when they are played.
+//! \brief Lists the files of the normal sound families and of the named infirmary recordings, from the game data and
+//! from the sounds folder of every found room package and content package (the same layout as the game data), and
+//! the voice lines of the chosen language and of English (collectRelativeSounds). The only voice is the default voice;
+//! the narrator of the campaign texts has its own voice folder. Nothing is decoded here: every recording is loaded
+//! when it is played the first time (getGameSound), so the start of the game does not wait for thousands of files.
 SoundEffectsManager::SoundEffectsManager() :
     mNextLoopHandle(1),
+    mLanguageListener(0),
     mNarratorSound(nullptr)
 {
     const std::string& soundFolderPath = ResourceManager::getSingleton().getSoundPath();
     // We read the spatial sound directory
-    readSounds(mSpatialSounds, soundFolderPath + "Spatial/", "", true);
+    readSounds(mSpatialSounds, soundFolderPath + "Spatial/", "");
     // The sounds of the room packages and of the content packages lie in the same layout below the sounds folder of
     // each package
     std::vector<std::string> packageSoundFolders;
@@ -201,7 +248,7 @@ SoundEffectsManager::SoundEffectsManager() :
         if(!boost::filesystem::is_directory(packageSounds, error))
             continue;
         packageSoundFolders.push_back(packageSounds);
-        readSounds(mSpatialSounds, packageSounds + "Spatial/", "", true);
+        readSounds(mSpatialSounds, packageSounds + "Spatial/", "");
     }
     // These room recordings may also be individual files rather than per-family directories (the own infirmary
     // sounds are family directories, read above, which take precedence). The package of the room holds them, so they
@@ -216,22 +263,29 @@ SoundEffectsManager::SoundEffectsManager() :
             boost::system::error_code error;
             if((mSpatialSounds.find(family) != mSpatialSounds.end()) || !boost::filesystem::is_regular_file(file, error))
                 continue;
-            GameSound* sound = getGameSound(file, true);
-            if(sound != nullptr)
-                mSpatialSounds[family].push_back(sound);
+            mSpatialSounds[family].push_back(file);
         }
     }
     for(const char* name : infirmarySounds)
     {
         const std::string family = std::string("Rooms/Infirmary/") + name;
+        const std::string file = soundFolderPath + family + ".ogg";
         boost::system::error_code error;
         if((mSpatialSounds.find(family) != mSpatialSounds.end())
-            || !boost::filesystem::is_regular_file(soundFolderPath + family + ".ogg", error))
+            || !boost::filesystem::is_regular_file(file, error))
             continue;
-        GameSound* sound = getGameSound(soundFolderPath + family + ".ogg", true);
-        if(sound != nullptr)
-            mSpatialSounds[family].push_back(sound);
+        mSpatialSounds[family].push_back(file);
     }
+
+    collectRelativeSounds();
+    // A language change in the settings lists the voice lines of the new language
+    mLanguageListener = Translation::addListener(std::bind(&SoundEffectsManager::onLanguageChanged, this));
+}
+
+//! \brief Lists the interface sounds, the keeper voice and the narrator of the chosen language and of English.
+void SoundEffectsManager::collectRelativeSounds()
+{
+    const std::string& soundFolderPath = ResourceManager::getSingleton().getSoundPath();
 
     // We read the relative sound directory. The recordings of a language lie in the language folder of a voice
     // ("Relative/<voice>/<language>/...", key "<voice>/<language>/<family>"); the recordings below the voice folder
@@ -244,37 +298,49 @@ SoundEffectsManager::SoundEffectsManager() :
     // The narrator of the campaign texts has its own voice folder; a game without its recordings stays silent
     VoiceLanguage::collectFiles(soundFolderPath + "Relative/" + CampaignVoice::NARRATOR_VOICE, CampaignVoice::NARRATOR_VOICE,
         relativeFiles);
+    // Only the language packages of the chosen language and of English (the fallback of every voice line) are read;
+    // the other languages are read when they are chosen (onLanguageChanged)
+    const std::string chosenLanguage = Translation::getLanguage();
+    std::set<std::string> languageCodes;
     for(const Translation::LanguageInfo& language : Translation::getLanguages())
+    {
+        languageCodes.insert(language.mCode);
+        if(!isListedVoiceLanguage(language.mCode, chosenLanguage))
+            continue;
         VoiceLanguage::collectPackageFiles(language.mDirectory, language.mCode, relativeFiles);
+    }
     // The interface sounds of the content packages do not depend on the language
-    collectPackageInterfaceSounds(contentPackages, relativeFiles);
+    collectPackageInterfaceSounds(ContentPackages::getPackageDirectories(), relativeFiles);
+
+    mRelativeSounds.clear();
+    uint32_t fileCount = 0;
     for(std::map<std::string, std::vector<std::string>>::const_iterator files = relativeFiles.begin();
         files != relativeFiles.end(); ++files)
     {
-        // The long recordings of the campaign texts of every language are loaded only when they are played
-        if(CampaignVoice::isCampaignSoundKey(files->first))
-        {
-            mCampaignVoiceFiles[files->first] = files->second;
+        // The language folders of the game data may hold every language; the other languages are left out
+        if(isOtherLanguageKey(files->first, languageCodes, chosenLanguage))
             continue;
-        }
-        std::vector<GameSound*>& sounds = mRelativeSounds[files->first];
-        for(const std::string& soundFilename : files->second)
-        {
-            GameSound* gm = getGameSound(soundFilename, false);
-            if(gm == nullptr)
-            {
-                OD_LOG_ERR("Cannot load sound=" + soundFilename);
-                continue;
-            }
-
-            OD_LOG_INF("Sound loaded family=" + files->first + ", filename=" + soundFilename);
-            sounds.push_back(gm);
-        }
+        // Every recording, the long recordings of the campaign texts too, is only listed here and loaded when it is
+        // played (getGameSound)
+        mRelativeSounds[files->first] = files->second;
+        fileCount += static_cast<uint32_t>(files->second.size());
     }
+    OD_LOG_INF("Relative sounds listed for language=" + chosenLanguage + ": families="
+        + Helper::toString(static_cast<uint32_t>(mRelativeSounds.size())) + ", files=" + Helper::toString(fileCount));
 }
 
+//! \brief Lists the voice lines of the new language. The recordings that were already played stay in the cache, so
+//! the keeper line queue and the narrator keep their sounds.
+void SoundEffectsManager::onLanguageChanged()
+{
+    collectRelativeSounds();
+}
+
+//! \brief Stops the loops, deletes the cached sounds and removes the language listener.
 SoundEffectsManager::~SoundEffectsManager()
 {
+    Translation::removeListener(mLanguageListener);
+
     // The loops use the buffers of the cache, so they have to go first
     for(std::map<uint32_t, sf::Sound*>::iterator loopIt = mSpatialLoops.begin(); loopIt != mSpatialLoops.end(); ++loopIt)
     {
@@ -294,8 +360,9 @@ SoundEffectsManager::~SoundEffectsManager()
     }
 }
 
-void SoundEffectsManager::readSounds(std::map<std::string, std::vector<GameSound*>>& soundsFamily,
-        const std::string& parentPath, const std::string& parentFamily, bool spatialSound)
+//! \brief Lists the ".ogg" files of every sub directory as the files of its family; nothing is decoded.
+void SoundEffectsManager::readSounds(std::map<std::string, std::vector<std::string>>& soundsFamily,
+        const std::string& parentPath, const std::string& parentFamily)
 {
     std::vector<std::string> directories;
     if(!Helper::fillDirList(parentPath, directories, false))
@@ -309,7 +376,7 @@ void SoundEffectsManager::readSounds(std::map<std::string, std::vector<GameSound
         // We read sub directories
         std::string fullDir = parentPath + "/" + directory;
         std::string fullFamily = parentFamily.empty() ? directory : parentFamily + "/" + directory;
-        readSounds(soundsFamily, fullDir, fullFamily, spatialSound);
+        readSounds(soundsFamily, fullDir, fullFamily);
 
         std::vector<std::string> soundFilenames;
         if(!Helper::fillFilesList(fullDir, soundFilenames, ".ogg"))
@@ -322,19 +389,9 @@ void SoundEffectsManager::readSounds(std::map<std::string, std::vector<GameSound
         if(soundFilenames.empty())
             continue;
 
-        std::vector<GameSound*>& sounds = soundsFamily[fullFamily];
-        for(const std::string& soundFilename : soundFilenames)
-        {
-            GameSound* gm = getGameSound(soundFilename, spatialSound);
-            if (gm == nullptr)
-            {
-                OD_LOG_ERR("Cannot load sound=" + soundFilename);
-                continue;
-            }
-
-            OD_LOG_INF("Sound loaded family=" + fullFamily + ", filename=" + soundFilename);
-            sounds.push_back(gm);
-        }
+        // The files are decoded when they are played the first time (loadFamilySound)
+        std::vector<std::string>& sounds = soundsFamily[fullFamily];
+        sounds.insert(sounds.end(), soundFilenames.begin(), soundFilenames.end());
     }
 }
 
@@ -373,14 +430,14 @@ void SoundEffectsManager::updateListener(float timeSinceLastFrame,
 void SoundEffectsManager::playSpatialSound(const std::string& family,
         float XPos, float YPos, float height)
 {
-    std::map<std::string, std::vector<GameSound*>>::iterator it = mSpatialSounds.find(family);
+    std::map<std::string, std::vector<std::string>>::iterator it = mSpatialSounds.find(family);
     if(it == mSpatialSounds.end())
     {
         OD_LOG_ERR("Couldn't find sound family=" + family);
         return;
     }
 
-    std::vector<GameSound*>& sounds = it->second;
+    std::vector<std::string>& sounds = it->second;
     if(sounds.empty())
     {
         OD_LOG_ERR("No sound found for sound family=" + family);
@@ -388,23 +445,31 @@ void SoundEffectsManager::playSpatialSound(const std::string& family,
     }
 
     unsigned int soundId = Random::Uint(0, sounds.size() - 1);
+    // The chosen file is decoded on its first use
+    GameSound* sound = loadFamilySound(sounds, soundId, true);
+    if(sound == nullptr)
+        return;
     // Room sounds and effects go by their sliders (SoundVolumes::getSpatialGroup)
-    sounds[soundId]->setVolumeFactor(SoundVolumes::getFactor(SoundVolumes::getSpatialGroup(family)));
-    sounds[soundId]->play(XPos, YPos, height);
+    sound->setVolumeFactor(SoundVolumes::getFactor(SoundVolumes::getSpatialGroup(family)));
+    sound->play(XPos, YPos, height);
 }
 
-//! \brief Starts a looping spatial sound; returns its handle or 0 if there is none.
+//! \brief Starts a looping spatial sound with the first file of the family, decoded on its first use; returns its
+//! handle or 0 if there is none.
 uint32_t SoundEffectsManager::startSpatialLoop(const std::string& family,
         float XPos, float YPos, float height)
 {
-    std::map<std::string, std::vector<GameSound*>>::iterator it = mSpatialSounds.find(family);
+    std::map<std::string, std::vector<std::string>>::iterator it = mSpatialSounds.find(family);
     if((it == mSpatialSounds.end()) || it->second.empty())
     {
         OD_LOG_ERR("No sound found for loop family=" + family);
         return 0;
     }
 
-    const sf::SoundBuffer* buffer = it->second[0]->getBuffer();
+    GameSound* firstSound = loadFamilySound(it->second, 0, true);
+    if(firstSound == nullptr)
+        return 0;
+    const sf::SoundBuffer* buffer = firstSound->getBuffer();
     if(buffer == nullptr)
         return 0;
 
@@ -449,7 +514,7 @@ void SoundEffectsManager::stopSpatialLoop(uint32_t handle)
 //! line is queued behind the keeper line that plays (never over it) unless the keeper line gate drops it; an interface
 //! sound plays at once. When familyOrMoments holds the keeper moments that one situation triggers at once
 //! (KeeperLines::joinMoments), the keeper says only one line, chosen at random among the lines of those moments that
-//! the gate would take now.
+//! the gate would take now. The chosen recording is decoded on its first use.
 void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
 {
     // No constant talk: the gate drops a line that waits already, repeats too soon or finds the queue full
@@ -467,7 +532,7 @@ void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
     // One family, or the families of the moments of one situation: their lines together are the choice
     const std::vector<std::string> moments = KeeperLines::splitMoments(familyOrMoments);
     std::vector<std::string> choiceFamilies;
-    std::vector<std::vector<GameSound*>*> choiceSounds;
+    std::vector<std::vector<std::string>*> choiceSounds;
     std::vector<size_t> lineCounts;
     for(const std::string& family : moments)
     {
@@ -479,9 +544,9 @@ void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
             OD_LOG_ERR("Couldn't find sound family=" + family);
             continue;
         }
-        std::map<std::string, std::vector<GameSound*>>::iterator it = mRelativeSounds.find(key);
+        std::map<std::string, std::vector<std::string>>::iterator it = mRelativeSounds.find(key);
 
-        std::vector<GameSound*>& sounds = it->second;
+        std::vector<std::string>& sounds = it->second;
         if(sounds.empty())
             continue;
 
@@ -502,7 +567,9 @@ void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
     const std::pair<size_t, size_t> chosen = KeeperLines::chooseLine(lineCounts,
         Random::Uint(0, static_cast<unsigned int>(lines - 1)));
     const std::string& chosenFamily = choiceFamilies[chosen.first];
-    GameSound* sound = (*choiceSounds[chosen.first])[chosen.second];
+    GameSound* sound = loadFamilySound(*choiceSounds[chosen.first], chosen.second, false);
+    if(sound == nullptr)
+        return;
     // The keeper lines go by the slider of the keeper voice, the interface sounds by the slider of the effects
     sound->setVolumeFactor(SoundVolumes::getFactor(SoundVolumes::getRelativeGroup(chosenFamily)));
     // Interface sounds answer the hand at once; they do not wait for the keeper
@@ -523,10 +590,11 @@ void SoundEffectsManager::playRelativeSound(const std::string& familyOrMoments)
 
 //! \brief Gives the loaded sounds of every family and the running loops the volume of their groups. A file that
 //! belongs to two families takes the group of the last one; its next play sets the group of the family it plays for.
+//! A file that was not played yet is not loaded and gets its volume when it is played.
 void SoundEffectsManager::applyVolumes()
 {
-    applyFamilyVolumes(mSpatialSounds, &SoundVolumes::getSpatialGroup);
-    applyFamilyVolumes(mRelativeSounds, &SoundVolumes::getRelativeGroup);
+    applyFamilyVolumes(mSpatialSounds, &SoundVolumes::getSpatialGroup, mGameSoundCache, true);
+    applyFamilyVolumes(mRelativeSounds, &SoundVolumes::getRelativeGroup, mGameSoundCache, false);
     for(std::map<uint32_t, sf::Sound*>::iterator loop = mSpatialLoops.begin(); loop != mSpatialLoops.end(); ++loop)
     {
         std::map<uint32_t, SoundVolumes::Group>::const_iterator group = mSpatialLoopGroups.find(loop->first);
@@ -536,11 +604,12 @@ void SoundEffectsManager::applyVolumes()
     }
 }
 
+//! \brief Decodes the file on its first use and keeps it in the cache; later calls return the cached sound.
 GameSound* SoundEffectsManager::getGameSound(const std::string& filename, bool spatialSound)
 {
     // We add a suffix to the sound filename as two versions of it can be kept, one spatial,
     // and one which isn't.
-    std::string soundFile = filename + (spatialSound ? "_spatial": "");
+    std::string soundFile = cacheKey(filename, spatialSound);
 
     std::map<std::string, GameSound*>::iterator it = mGameSoundCache.find(soundFile);
     // Create a new game sound instance when the sound doesn't exist and register it.
@@ -549,11 +618,13 @@ GameSound* SoundEffectsManager::getGameSound(const std::string& filename, bool s
         GameSound* gm = new GameSound(filename, spatialSound);
         if (gm->isInitialized() == false)
         {
-            // Invalid sound filename
+            // Invalid sound filename; it is kept as nullptr so that it is not decoded again
             delete gm;
+            mGameSoundCache.insert(std::make_pair(soundFile, static_cast<GameSound*>(nullptr)));
             return nullptr;
         }
 
+        OD_LOG_INF("Sound loaded filename=" + filename);
         mGameSoundCache.insert(std::make_pair(soundFile, gm));
         return gm;
     }
@@ -561,8 +632,24 @@ GameSound* SoundEffectsManager::getGameSound(const std::string& filename, bool s
     return it->second;
 }
 
-//! \brief Looks the family up in the chosen language, then in English; campaign recordings found only as files are
-//! loaded into the relative sounds now.
+//! \brief Decodes the file of the family on its first use; a file that cannot be decoded leaves the family.
+GameSound* SoundEffectsManager::loadFamilySound(std::vector<std::string>& files, size_t index, bool spatialSound)
+{
+    OD_ASSERT_TRUE_MSG(index < files.size(), "index=" + Helper::toString(static_cast<uint64_t>(index)));
+    if(index >= files.size())
+        return nullptr;
+
+    const std::string filename = files[index];
+    GameSound* sound = getGameSound(filename, spatialSound);
+    if(sound == nullptr)
+    {
+        OD_LOG_ERR("Cannot load sound=" + filename);
+        files.erase(files.begin() + static_cast<std::vector<std::string>::difference_type>(index));
+    }
+    return sound;
+}
+
+//! \brief Looks the family up in the chosen language, then in English; the recordings are listed, not decoded.
 std::string SoundEffectsManager::findVoiceRecordings(const std::string& voice, const std::string& family)
 {
     if(family.empty())
@@ -570,38 +657,14 @@ std::string SoundEffectsManager::findVoiceRecordings(const std::string& voice, c
 
     std::function<bool(const std::string&)> hasKey = [this](const std::string& key) -> bool
         {
-            std::map<std::string, std::vector<GameSound*>>::const_iterator loaded = mRelativeSounds.find(key);
-            return ((loaded != mRelativeSounds.end()) && !loaded->second.empty()) ||
-                (mCampaignVoiceFiles.find(key) != mCampaignVoiceFiles.end());
+            std::map<std::string, std::vector<std::string>>::const_iterator listed = mRelativeSounds.find(key);
+            return (listed != mRelativeSounds.end()) && !listed->second.empty();
         };
     const std::vector<std::string> keys = VoiceLanguage::getLookupKeys(voice, voice, Translation::getLanguage(), family);
-    const std::string key = VoiceLanguage::chooseKey(keys, hasKey);
-    if(key.empty())
-        return std::string();
-
-    std::map<std::string, std::vector<std::string>>::iterator files = mCampaignVoiceFiles.find(key);
-    if(files != mCampaignVoiceFiles.end())
-    {
-        std::vector<GameSound*>& sounds = mRelativeSounds[key];
-        for(const std::string& soundFilename : files->second)
-        {
-            GameSound* sound = getGameSound(soundFilename, false);
-            if(sound == nullptr)
-            {
-                OD_LOG_ERR("Cannot load sound=" + soundFilename);
-                continue;
-            }
-            sounds.push_back(sound);
-        }
-        mCampaignVoiceFiles.erase(files);
-    }
-    std::map<std::string, std::vector<GameSound*>>::const_iterator loaded = mRelativeSounds.find(key);
-    if((loaded == mRelativeSounds.end()) || loaded->second.empty())
-        return std::string();
-    return key;
+    return VoiceLanguage::chooseKey(keys, hasKey);
 }
 
-//! \brief Queues the keeper line like every keeper line once its recordings are known (and loaded).
+//! \brief Queues the keeper line like every keeper line once its recordings are known (they are loaded when played).
 bool SoundEffectsManager::playKeeperVoiceLine(const std::string& family)
 {
     if(findVoiceRecordings(ConfigManager::DEFAULT_KEEPER_VOICE, family).empty())
@@ -618,8 +681,11 @@ bool SoundEffectsManager::playNarratorLine(const std::string& family)
     if(key.empty())
         return false;
 
-    std::vector<GameSound*>& sounds = mRelativeSounds[key];
-    GameSound* sound = sounds[Random::Uint(0, static_cast<unsigned int>(sounds.size() - 1))];
+    // The chosen recording is decoded on its first use
+    std::vector<std::string>& sounds = mRelativeSounds[key];
+    GameSound* sound = loadFamilySound(sounds, Random::Uint(0, static_cast<unsigned int>(sounds.size() - 1)), false);
+    if(sound == nullptr)
+        return false;
     sound->setVolumeFactor(SoundVolumes::getFactor(SoundVolumes::Group::keeperLines));
     sound->play();
     mNarratorSound = sound;
