@@ -108,10 +108,11 @@ class SoundEffectsManager: public Ogre::Singleton<SoundEffectsManager>
 public:
     static const std::string DEFAULT_KEEPER_VOICE;
 
-    //! \brief Loads normal sound families and named infirmary room recordings
+    //! \brief Lists the files of the normal sound families, of the named infirmary room recordings and of the voice
+    //! lines of the chosen language; no recording is decoded here (see getGameSound)
     SoundEffectsManager();
 
-    //! \brief Deletes both sound caches.
+    //! \brief Deletes both sound caches and removes the language listener.
     virtual ~SoundEffectsManager();
 
     //! \brief Moves the listener to the camera, lets the time of the keeper line gate pass and starts the next queued
@@ -156,15 +157,16 @@ public:
     void applyVolumes();
 
 private:
-    //! \brief Every spatial game sounds (spells, traps, creatures...). The sounds are read when launching the
-    //! game by browsing the sound directory
-    //! \note the GameSound here are handled by the game sound cache.
-    std::map<std::string, std::vector<GameSound*>> mSpatialSounds;
+    //! \brief The files of every spatial game sound family (spells, traps, creatures...). The file names are read
+    //! when launching the game by browsing the sound directory; a file is decoded the first time it is played
+    //! \note the GameSound of a file is handled by the game sound cache.
+    std::map<std::string, std::vector<std::string>> mSpatialSounds;
 
-    //! \brief Every relative (ie not spatial) game sounds (interface, keeper statements, ...). The sounds
-    //! are read when launching the game by browsing the sound directory
-    //! \note the GameSound here are handled by the game sound cache.
-    std::map<std::string, std::vector<GameSound*>> mRelativeSounds;
+    //! \brief The files of every relative (ie not spatial) game sound family (interface, keeper statements, ...) of
+    //! the chosen language and of English. The file names are read when launching the game and again when the
+    //! language changes; a file is decoded the first time it is played
+    //! \note the GameSound of a file is handled by the game sound cache.
+    std::map<std::string, std::vector<std::string>> mRelativeSounds;
 
     //! \brief The running loops (see startSpatialLoop). They only borrow the buffers of the sound cache.
     std::map<uint32_t, sf::Sound*> mSpatialLoops;
@@ -182,15 +184,14 @@ private:
     //! playing, the next one will start
     std::vector<std::pair<std::string, GameSound*>> mRelativeSoundQueue;
 
-    //! \brief The files of the campaign recordings by sound key; they are loaded into mRelativeSounds when they are
-    //! played the first time (CampaignVoice::isCampaignSoundKey)
-    std::map<std::string, std::vector<std::string>> mCampaignVoiceFiles;
+    //! \brief Id of the language change listener (Translation::addListener)
+    unsigned int mLanguageListener;
 
     //! \brief The narrator recording that plays (borrowed from the sound cache), nullptr when none plays
     GameSound* mNarratorSound;
 
-    //! \brief Finds the recordings of the family in the voice (chosen language, then English), loading campaign
-    //! recordings on their first use. Returns the sound key, empty when the family has no recording.
+    //! \brief Finds the recordings of the family in the voice (chosen language, then English). Returns the sound
+    //! key, empty when the family has no recording.
     std::string findVoiceRecordings(const std::string& voice, const std::string& family);
 
     //! \brief Decides which keeper lines are queued and which are dropped (no constant talk)
@@ -202,13 +203,30 @@ private:
     //! If an unexisting file is given, a new cache instance is returned.
     //! \note Use this function only to create new game sounds as it is the only way to make sure
     //! the GameSound* instance is correclty cleared up when quitting.
-    //! \warning Returns nullptr if the filename is an invalid/unreadable sound.
+    //! \warning Returns nullptr if the filename is an invalid/unreadable sound; such a file is remembered and not
+    //! decoded again.
     GameSound* getGameSound(const std::string& filename, bool spatialSound = false);
 
-    //! \brief Recursive function that fills the sound map with sound files found and reads
-    //! child directories
-    void readSounds(std::map<std::string, std::vector<GameSound*>>& soundsFamily,
-        const std::string& parentPath, const std::string& parentFamily, bool spatialSound);
+    //! \brief Returns the game sound of a file of a family, decoding it on its first use. A file that cannot be
+    //! decoded is taken out of the family, so the random choice only meets playable files.
+    //! \param files The files of the family (an entry of mSpatialSounds or mRelativeSounds).
+    //! \param index The index of the file in files.
+    //! \param spatialSound Whether the sound is a spatial sound.
+    //! \return The sound, nullptr when the file cannot be decoded.
+    GameSound* loadFamilySound(std::vector<std::string>& files, size_t index, bool spatialSound);
+
+    //! \brief Recursive function that fills the sound map with the sound files found and reads
+    //! child directories. The files are only listed, not decoded.
+    void readSounds(std::map<std::string, std::vector<std::string>>& soundsFamily,
+        const std::string& parentPath, const std::string& parentFamily);
+
+    //! \brief Lists the relative sound files (interface sounds, the keeper voice and the narrator) of the chosen
+    //! language and of English into mRelativeSounds, replacing the lists of the language before. Voice lines of the
+    //! other languages are left out; nothing is decoded.
+    void collectRelativeSounds();
+
+    //! \brief Called when the chosen language changed: lists the voice lines of the new language.
+    void onLanguageChanged();
 };
 
 #endif // SOUNDEFFECTSMANAGER_H_
