@@ -2659,15 +2659,17 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     addPickaxePrism(mHandPickaxe, {{0.042f,0.057f}, {0.085f,0.043f}, {0.05f,0.073f}},
         0.008f, Ogre::ColourValue::White, headSurface, metalArea);
     mHandPickaxe->end();
-    // The closed fingers wrap around the shaft across the palm, below its back. Both tools share this grip; the
-    // point lies in Hand2 bind space at the same place of the hand as on the former model (hand_points.py). The
-    // bone frames of the hand model of the creatures package are turned half a turn about Y against the former
-    // rig, so the former tool turns follow that half turn (TOOL_FRAME_TURN).
-    const Ogre::Vector3 toolGripOffset(-0.010930f, 0.027735f, 0.002928f);
-    const Ogre::Quaternion TOOL_FRAME_TURN(Ogre::Degree(180.0f), Ogre::Vector3::UNIT_Y);
-    Ogre::TagPoint* toolGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandPickaxe, TOOL_FRAME_TURN *
+    // The closed fingers wrap around the shaft across the palm. Both tools share this grip. The hammer's place in
+    // the Hand2 frame of the closed hand (the fingers of the Pickup clip at its middle, as in Dig and Build) comes
+    // from the approved grip points: the red point at the index finger root and the blue point at the little finger
+    // root of the hand lie on the red and blue points of the hammer shaft, on its striking side, and the shaft is turned about that line toward the middle between the palm normal and the thumb root; set with Blender
+    // constraints on the hand model of the creatures package (2026-12-13). The pickaxe's Y shaft and X head take
+    // the same place as the hammer's Z shaft and Y head.
+    const Ogre::Vector3 toolGripOffset(-0.008721f, 0.026473f, 0.013152f);
+    const Ogre::Quaternion hammerGripTurn(0.618265f, -0.366738f, 0.635406f, -0.281978f);
+    Ogre::TagPoint* toolGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandPickaxe, hammerGripTurn *
         Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z) *
-        Ogre::Quaternion(Ogre::Degree(55.0f), Ogre::Vector3::UNIT_Y), toolGripOffset);
+        Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_X), toolGripOffset);
     toolGrip->setScale(0.6f, 0.6f, 0.6f);
     mHandPickaxe->setVisible(false);
     mHandHammer = mSceneManager->createEntity("KeeperHandHammer", "BasicHammer.mesh");
@@ -2676,12 +2678,9 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     mHandHammer->setCastShadows(false);
     mHandHammer->setLightMask(0);
     mHandHammer->setRenderQueueGroup(OD_RENDER_QUEUE_ID_GUI);
-    // Match the pickaxe's Y shaft and X head using the hammer's authored Z shaft and Y head.
-    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, TOOL_FRAME_TURN *
-        Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z) *
-        Ogre::Quaternion(Ogre::Degree(55.0f), Ogre::Vector3::UNIT_Y) *
-        Ogre::Quaternion(Ogre::Degree(-90.0f), Ogre::Vector3::UNIT_X) *
-        Ogre::Quaternion(Ogre::Degree(-90.0f), Ogre::Vector3::UNIT_Z), toolGripOffset);
+    // The hammer keeps its authored Z shaft and Y head in the grip measured from the points.
+    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, hammerGripTurn,
+        toolGripOffset);
     hammerGrip->setScale(0.2f, 0.2f, 0.2f);
     mHandHammer->setVisible(false);
     mHandKeeperNode->setScale(Ogre::Vector3::UNIT_SCALE * KEEPER_HAND_POS_Z);
