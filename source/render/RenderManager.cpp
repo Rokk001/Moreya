@@ -753,8 +753,8 @@ const float YOYO_CYCLES = 3.0f;
 const float YOYO_SPIN_SPEED = 18.0f;
 //! IdleWatch turns the wrist like a look at a wrist watch: a twist about the forearm (the Y axis of Hand1, which
 //! points to Hand2) and a small lift about its X axis, both reached at full effect weight.
-const float WATCH_WRIST_TWIST_DEGREES = 30.0f;
-const float WATCH_WRIST_LIFT_DEGREES = 10.0f;
+const float WATCH_WRIST_TWIST_DEGREES = -30.0f;
+const float WATCH_WRIST_LIFT_DEGREES = -10.0f;
 //! Number of side segments used for the round prop parts.
 const int PROP_CIRCLE_SEGMENTS = 32;
 
