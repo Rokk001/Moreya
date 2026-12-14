@@ -494,6 +494,9 @@ namespace
 {
 //! Height above the floor of the tile preview outline.
 const float TILE_PREVIEW_FLOOR_HEIGHT = 0.04f;
+//! Turn of the keeper hand's hammer about its own shaft against the pickaxe head, so the forward build strike hits
+//! with the striking face toward the bottom of the screen.
+const float HAMMER_SHAFT_TURN_DEGREES = 40.0f;
 
 //! \brief Adds the poses Point, Dig, Build and Hold and the clip PointTransition to the keeper hand skeleton: the
 //! closed fingers come from the middle of the Pickup clip, the wrist angles are those of the former rig. When the
@@ -2697,11 +2700,11 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     mHandHammer->setCastShadows(false);
     mHandHammer->setLightMask(0);
     mHandHammer->setRenderQueueGroup(OD_RENDER_QUEUE_ID_GUI);
-    // The hammer keeps its authored Z shaft in the grip measured from the points and is turned a quarter turn about
-    // that shaft, so its striking face looks toward the camera and the forward build strike brings it down toward
-    // the bottom of the screen.
+    // The hammer keeps its authored Z shaft in the grip measured from the points and is turned 40 degrees about
+    // that shaft, so at the middle of the forward build strike its striking face points to the bottom of the screen,
+    // the direction the face moves (measured in the game camera: 0 degrees gave south-west, 90 gave south-east).
     Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, hammerGripTurn *
-        Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z), toolGripOffset);
+        Ogre::Quaternion(Ogre::Degree(HAMMER_SHAFT_TURN_DEGREES), Ogre::Vector3::UNIT_Z), toolGripOffset);
     hammerGrip->setScale(0.2f, 0.2f, 0.2f);
     mHandHammer->setVisible(false);
     mHandKeeperNode->setScale(Ogre::Vector3::UNIT_SCALE * KEEPER_HAND_POS_Z);
