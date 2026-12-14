@@ -2697,9 +2697,11 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     mHandHammer->setCastShadows(false);
     mHandHammer->setLightMask(0);
     mHandHammer->setRenderQueueGroup(OD_RENDER_QUEUE_ID_GUI);
-    // The hammer keeps its authored Z shaft and Y head in the grip measured from the points.
-    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, hammerGripTurn,
-        toolGripOffset);
+    // The hammer keeps its authored Z shaft in the grip measured from the points and is turned a quarter turn about
+    // that shaft, so its striking face looks toward the camera and the forward build strike brings it down toward
+    // the bottom of the screen.
+    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, hammerGripTurn *
+        Ogre::Quaternion(Ogre::Degree(90.0f), Ogre::Vector3::UNIT_Z), toolGripOffset);
     hammerGrip->setScale(0.2f, 0.2f, 0.2f);
     mHandHammer->setVisible(false);
     mHandKeeperNode->setScale(Ogre::Vector3::UNIT_SCALE * KEEPER_HAND_POS_Z);

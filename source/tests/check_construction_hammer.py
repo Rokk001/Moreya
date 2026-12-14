@@ -219,9 +219,11 @@ SCRIPT_LOCATIONS
             if(vertex.y<oppositeFace.y)oppositeFace=vertex;
         }
         const auto headAxis=(leftFace-oppositeFace).normalisedCopy();
-        check((attachment->getOrientation()*headAxis).positionEquals(
-            pickaxeOrientation*Ogre::Vector3::UNIT_X,.002f),
-            "actual hammer striking faces match the pickaxe head angle");
+        // The hammer is turned a quarter turn about its shaft against the pickaxe head, so its cursor face looks
+        // toward the camera and the forward strike brings it down toward the bottom of the screen.
+        check((attachment->getOrientation()*headAxis).positionEquals(pickaxeOrientation*
+            Ogre::Quaternion(Ogre::Degree(90.0f),Ogre::Vector3::UNIT_Y)*Ogre::Vector3::UNIT_X,.002f),
+            "hammer head lies a quarter turn about the shaft from the pickaxe head");
         check(r.mHammerStrikePoint.positionEquals(leftFace,.00001f),
             "hammer cursor uses the actual screen-left striking face");
         engine._fireFrameStarted();engine._fireFrameRenderingQueued();hand->_updateAnimation();node->_update(true,true);
@@ -230,7 +232,7 @@ SCRIPT_LOCATIONS
         const auto readyFace=node->_getFullTransform()*(attachment->_getFullLocalTransform()*r.mHammerStrikePoint);
         check(readyFace.length()<.00001f,"left hammer face is the pointer while selecting a tile");
         const auto rightFace=node->_getFullTransform()*(attachment->_getFullLocalTransform()*oppositeFace);
-        check(rightFace.x>readyFace.x,"the cursor face is visibly left of the opposite hammer end");
+        check(readyFace.z>rightFace.z,"the cursor face is nearer the camera than the opposite hammer end");
         // The camera looks along -Z with +Y up: the shaft runs from the grip up to the head, as with the former hand.
         const Ogre::Vector3 shaftUp=(node->_getFullTransform()*(attachment->_getFullLocalTransform()*Ogre::Vector3::UNIT_Z))-
             (node->_getFullTransform()*(attachment->_getFullLocalTransform()*Ogre::Vector3::ZERO));
