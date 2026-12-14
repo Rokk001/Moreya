@@ -878,7 +878,9 @@ struct WatchPropFrame
 
     Ogre::Vector3 point(float x, float y, float z) const
     {
-        return mOrigin + mRotation * (Ogre::Vector3(x, y, z) * mEnvelope + Ogre::Vector3(0,.0135f,0));
+        // The offset centres the strap on the wrist of the hand model of the creatures package (its wrist section
+        // lies 5 mm off the Hand1 axis across the hand and 2 mm toward the palm).
+        return mOrigin + mRotation * (Ogre::Vector3(x, y, z) * mEnvelope + Ogre::Vector3(.005f,.0135f,-.002f));
     }
 };
 
