@@ -756,6 +756,10 @@ const float YOYO_START_DELAY = 0.6f;
 const float YOYO_CYCLES = 3.0f;
 //! Spin speed of the yo-yo discs in radians per second.
 const float YOYO_SPIN_SPEED = 18.0f;
+//! IdleWatch turns the wrist like a look at a wrist watch: a twist about the forearm (the Y axis of Hand1, which
+//! points to Hand2) and a small lift about its X axis, both reached at full effect weight.
+const float WATCH_WRIST_TWIST_DEGREES = -30.0f;
+const float WATCH_WRIST_LIFT_DEGREES = -10.0f;
 //! Number of side segments used for the round prop parts.
 const int PROP_CIRCLE_SEGMENTS = 32;
 
@@ -766,6 +770,8 @@ float getYoyoCycle(float time)
     return std::max(0.0f, std::min(YOYO_CYCLES, time - YOYO_START_DELAY));
 }
 
+//! \brief Adds the idle effects IdleWatch and IdleYoyo to the keeper hand skeleton: IdleWatch half closes the
+//! fingers and turns the wrist toward the eyes, IdleYoyo points the index and pulls it with each yo-yo drop.
 void createKeeperHandIdleAnimations(Ogre::Entity* hand)
 {
     Ogre::Skeleton* skeleton = hand->getMesh()->getSkeleton().get();
@@ -801,7 +807,14 @@ void createKeeperHandIdleAnimations(Ogre::Entity* hand)
                     Ogre::Quaternion rotation = Ogre::Quaternion::Slerp(weight * (watch ? 0.35f : 1.0f),
                         start.getRotation(), bent.getRotation(), true);
                     if(b == wrist->getHandle())
+                    {
                         rotation = start.getRotation();
+                        // Turn the watch on the back of the wrist toward the eyes, as when reading the time.
+                        if(watch)
+                            rotation = rotation * Ogre::Quaternion(Ogre::Degree(WATCH_WRIST_TWIST_DEGREES * weight),
+                                Ogre::Vector3::UNIT_Y) * Ogre::Quaternion(Ogre::Degree(WATCH_WRIST_LIFT_DEGREES * weight),
+                                Ogre::Vector3::UNIT_X);
+                    }
                     if(yoyoFinger)
                     {
                         // Pull as the existing yo-yo reaches full extension, then release.
@@ -868,9 +881,20 @@ struct WatchPropFrame
     Ogre::Quaternion mRotation;
     float mEnvelope;
 
+    //! Returns a point of the strap: it grows with the envelope from inside the wrist.
     Ogre::Vector3 point(float x, float y, float z) const
     {
-        return mOrigin + mRotation * (Ogre::Vector3(x, y, z) * mEnvelope + Ogre::Vector3(0,.0135f,0));
+        // The offset centres the strap on the wrist of the hand model of the creatures package (its wrist section
+        // lies 5 mm off the Hand1 axis across the hand and 2 mm toward the palm) and keeps the face inside the end
+        // of the wrist.
+        return mOrigin + mRotation * (Ogre::Vector3(x, y, z) * mEnvelope + Ogre::Vector3(.005f,.0185f,-.002f));
+    }
+
+    //! Returns a point of the face, its marks or hands: they grow with the envelope only across the face and keep
+    //! their height above the back of the wrist, so the growing face never lies inside the skin.
+    Ogre::Vector3 surface(float x, float y, float z) const
+    {
+        return mOrigin + mRotation * (Ogre::Vector3(x * mEnvelope, y * mEnvelope, z) + Ogre::Vector3(.005f,.0185f,-.002f));
     }
 };
 
@@ -905,7 +929,7 @@ void updateKeeperHandIdleProp(Ogre::Entity* hand, const Ogre::AnimationState* an
                 frame.point(.014f * std::cos(b), -.002f, .011f * std::sin(b)),
                 frame.point(.014f * std::cos(a), -.002f, .011f * std::sin(a)), Ogre::ColourValue(.22f,.09f,.035f));
         }
-        addPropCylinder(prop, frame.point(0,-.0065f,.013f), rotation, .012f * envelope, .002f * envelope,
+        addPropCylinder(prop, frame.surface(0,-.0065f,.013f), rotation, .012f * envelope, .002f * envelope,
             Ogre::ColourValue(.65f,.42f,.12f), Ogre::ColourValue(.92f,.82f,.59f));
         for(int i = 0; i < 12; ++i)
         {
@@ -913,13 +937,13 @@ void updateKeeperHandIdleProp(Ogre::Entity* hand, const Ogre::AnimationState* an
             const Ogre::Vector2 radial = Ogre::Vector2(std::sin(angle), std::cos(angle));
             const Ogre::Vector2 tangent = Ogre::Vector2(radial.y, -radial.x) * .00045f;
             const Ogre::Vector2 a = radial * .0085f, b = radial * .0105f;
-            addPropQuad(prop, frame.point(a.x-tangent.x,a.y-.0065f-tangent.y,.0152f), frame.point(a.x+tangent.x,a.y-.0065f+tangent.y,.0152f),
-                frame.point(b.x+tangent.x,b.y-.0065f+tangent.y,.0152f), frame.point(b.x-tangent.x,b.y-.0065f-tangent.y,.0152f),
+            addPropQuad(prop, frame.surface(a.x-tangent.x,a.y-.0065f-tangent.y,.0152f), frame.surface(a.x+tangent.x,a.y-.0065f+tangent.y,.0152f),
+                frame.surface(b.x+tangent.x,b.y-.0065f+tangent.y,.0152f), frame.surface(b.x-tangent.x,b.y-.0065f-tangent.y,.0152f),
                 Ogre::ColourValue(.1f,.06f,.025f));
         }
         for(const Ogre::Vector2& tip : {Ogre::Vector2(-.004f,.003f), Ogre::Vector2(.006f,.004f)})
-            addPropTriangle(prop, frame.point(-.0007f,-.0065f,.0155f), frame.point(.0007f,-.0065f,.0155f),
-                frame.point(tip.x,tip.y-.0065f,.0155f), Ogre::ColourValue(.08f,.035f,.015f));
+            addPropTriangle(prop, frame.surface(-.0007f,-.0065f,.0155f), frame.surface(.0007f,-.0065f,.0155f),
+                frame.surface(tip.x,tip.y-.0065f,.0155f), Ogre::ColourValue(.08f,.035f,.015f));
     }
     else
     {
