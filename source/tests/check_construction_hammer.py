@@ -343,8 +343,13 @@ SCRIPT_LOCATIONS
                 check(r.mHandIdleProp->isVisible()==(i>0&&i<12),"props enter and leave with the effect");
                 if(i>0&&i<12) check(r.mHandIdleProp->getBoundingBox().getSize().length()<.3f,"prop remains hand-sized");
                 const auto wristRotation=hand->getSkeleton()->getBone("Hand1")->_getDerivedOrientation();
-                check(std::abs(emptyHandRotation.Dot(wristRotation))>.99999f,
-                    "watch and yo-yo keep the empty hand angle for their entire duration");
+                // The yo-yo keeps the empty hand angle throughout; the watch turns the wrist toward the eyes
+                // and comes back to the empty hand angle at its start and end.
+                const bool watchTurn=idle->getAnimationName()=="IdleWatch"&&i>0&&i<12;
+                if(watchTurn) check(std::abs(emptyHandRotation.Dot(wristRotation))<.97f,
+                    "watch turns the wrist toward the eyes while it runs");
+                else check(std::abs(emptyHandRotation.Dot(wristRotation))>.99999f,
+                    "yo-yo keeps the empty hand angle and the watch starts and ends at it");
                 if(choice==1&&i>0&&i<12) {
                     const auto* finger=hand->getSkeleton()->getBone("Index3");
                     const Ogre::Vector3 anchor=finger->_getDerivedPosition()+finger->_getDerivedOrientation()*Ogre::Vector3(-.001542f,.009951f,-.000393f);
