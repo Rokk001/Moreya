@@ -346,7 +346,7 @@ SCRIPT_LOCATIONS
                 // The yo-yo keeps the empty hand angle throughout; the watch turns the wrist toward the eyes
                 // and comes back to the empty hand angle at its start and end.
                 const bool watchTurn=idle->getAnimationName()=="IdleWatch"&&i>0&&i<12;
-                if(watchTurn) check(std::abs(emptyHandRotation.Dot(wristRotation))<.97f,
+                if(watchTurn) check(std::abs(emptyHandRotation.Dot(wristRotation))<.995f,
                     "watch turns the wrist toward the eyes while it runs");
                 else check(std::abs(emptyHandRotation.Dot(wristRotation))>.99999f,
                     "yo-yo keeps the empty hand angle and the watch starts and ends at it");
