@@ -700,7 +700,11 @@ void extendHandCursorBounds(Ogre::FloatRect& bounds, const Ogre::Camera* camera,
     bounds.bottom = std::max(bounds.bottom, y);
 }
 
-void createKeeperHandDigAnimation(Ogre::Entity* hand, const Ogre::String& name = "DigSwing")
+//! \brief Adds a three-key strike clip that turns the wrist 50 degrees about a screen axis and back while the
+//! fingers keep the tool grip of Dig: about the screen Z axis for digging, about the screen X axis for building,
+//! so the hammer head tilts forward onto the tile instead of sideways.
+void createKeeperHandDigAnimation(Ogre::Entity* hand, const Ogre::String& name = "DigSwing",
+    const Ogre::Vector3& screenAxis = Ogre::Vector3::UNIT_Z)
 {
     Ogre::Skeleton* skeleton = hand->getMesh()->getSkeleton().get();
     const Ogre::Real duration = 4.0f / 30.0f;
@@ -726,7 +730,7 @@ void createKeeperHandDigAnimation(Ogre::Entity* hand, const Ogre::String& name =
                 // Strike downward around the wrist without opening the gripping fingers.
                 if(b == wrist->getHandle() && i == 1)
                     frame->setRotation(basis.Inverse() * Ogre::Quaternion(Ogre::Degree(50.0f),
-                        Ogre::Vector3::UNIT_Z) * basis * rest.getRotation());
+                        screenAxis) * basis * rest.getRotation());
             }
         }
     }
@@ -734,10 +738,11 @@ void createKeeperHandDigAnimation(Ogre::Entity* hand, const Ogre::String& name =
         hand->getAllAnimationStates()->createAnimationState(name, 0, duration);
 }
 
-//! The build strike reuses the digging strike frame for frame, so both tools move identically.
+//! The build strike has the digging strike's timing and grip but tilts the hammer forward about the screen X axis,
+//! so the hammer head comes down on the tile instead of swinging sideways.
 void createKeeperHandBuildAnimation(Ogre::Entity* hand)
 {
-    createKeeperHandDigAnimation(hand, "BuildSwing");
+    createKeeperHandDigAnimation(hand, "BuildSwing", Ogre::Vector3::UNIT_X);
 }
 
 const char* const IDLE_HAND_ANIMATIONS[] = {"IdleWatch", "IdleYoyo"};
@@ -2716,9 +2721,12 @@ void RenderManager::createScene(Ogre::Viewport* nViewport)
     mHandHammer->setCastShadows(false);
     mHandHammer->setLightMask(0);
     mHandHammer->setRenderQueueGroup(OD_RENDER_QUEUE_ID_GUI);
-    // The hammer keeps its authored Z shaft and Y head in the grip measured from the points.
-    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, hammerGripTurn,
-        toolGripOffset);
+    // The hammer keeps its authored Z shaft in the grip measured from the points and is turned 40 degrees about
+    // that shaft, so at the middle of the forward build strike its striking face points to the bottom of the screen,
+    // the direction the face moves (measured in the game camera: 0 degrees gave south-west, 90 gave south-east).
+    const float hammerShaftTurnDegrees = 40.0f;
+    Ogre::TagPoint* hammerGrip = keeperHandEnt->attachObjectToBone("Hand2", mHandHammer, hammerGripTurn *
+        Ogre::Quaternion(Ogre::Degree(hammerShaftTurnDegrees), Ogre::Vector3::UNIT_Z), toolGripOffset);
     hammerGrip->setScale(0.2f, 0.2f, 0.2f);
     mHandHammer->setVisible(false);
     mHandKeeperNode->setScale(Ogre::Vector3::UNIT_SCALE * KEEPER_HAND_POS_Z);
