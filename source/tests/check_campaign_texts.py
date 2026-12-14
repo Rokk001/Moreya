@@ -70,8 +70,10 @@ EXPECTED_KEYS = 336
 #: after the texts of the deleted old levels were removed; counted again on feature/wing2-campaign-texts with the 91
 #: wing 2 texts of campaign.txt and levels-wing2.txt, the two portal sentences of tutorial step 9 and the fourth hint
 #: of the Rat Warren; counted again on the same branch after the wing 1 texts that named a raid say gang or band;
-#: counted again on feature/wing2-campaign-levels with the shorter origins of the poets and the circus)
-ENGLISH_DIGEST = 'c9afdca4e345695035cf31aeacd072f181a6d11e5351c3130a17dedb1f36df4f'
+#: counted again on feature/wing2-campaign-levels with the shorter origins of the poets and the circus; counted again on
+#: feature/wing3-texts with the 85 wing 3 texts of campaign.txt and levels-wing3.txt and the wing 2 titles of L2 and L3
+#: renamed to the places The Slag Shaft and The Blood Vein)
+ENGLISH_DIGEST = '14780f363dd29d21f058d7f40f333b612d1ac30c1043bd8b8c3c3bc1efacdf4a'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')
 #: Prefix of the texts the campaign code shows itself (end message, missing wing, guild details; area of the world
