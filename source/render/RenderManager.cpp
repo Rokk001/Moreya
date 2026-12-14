@@ -876,11 +876,20 @@ struct WatchPropFrame
     Ogre::Quaternion mRotation;
     float mEnvelope;
 
+    //! Returns a point of the strap: it grows with the envelope from inside the wrist.
     Ogre::Vector3 point(float x, float y, float z) const
     {
         // The offset centres the strap on the wrist of the hand model of the creatures package (its wrist section
-        // lies 5 mm off the Hand1 axis across the hand and 2 mm toward the palm).
-        return mOrigin + mRotation * (Ogre::Vector3(x, y, z) * mEnvelope + Ogre::Vector3(.005f,.0135f,-.002f));
+        // lies 5 mm off the Hand1 axis across the hand and 2 mm toward the palm) and keeps the face inside the end
+        // of the wrist.
+        return mOrigin + mRotation * (Ogre::Vector3(x, y, z) * mEnvelope + Ogre::Vector3(.005f,.0185f,-.002f));
+    }
+
+    //! Returns a point of the face, its marks or hands: they grow with the envelope only across the face and keep
+    //! their height above the back of the wrist, so the growing face never lies inside the skin.
+    Ogre::Vector3 surface(float x, float y, float z) const
+    {
+        return mOrigin + mRotation * (Ogre::Vector3(x * mEnvelope, y * mEnvelope, z) + Ogre::Vector3(.005f,.0185f,-.002f));
     }
 };
 
@@ -915,7 +924,7 @@ void updateKeeperHandIdleProp(Ogre::Entity* hand, const Ogre::AnimationState* an
                 frame.point(.014f * std::cos(b), -.002f, .011f * std::sin(b)),
                 frame.point(.014f * std::cos(a), -.002f, .011f * std::sin(a)), Ogre::ColourValue(.22f,.09f,.035f));
         }
-        addPropCylinder(prop, frame.point(0,-.0065f,.013f), rotation, .012f * envelope, .002f * envelope,
+        addPropCylinder(prop, frame.surface(0,-.0065f,.013f), rotation, .012f * envelope, .002f * envelope,
             Ogre::ColourValue(.65f,.42f,.12f), Ogre::ColourValue(.92f,.82f,.59f));
         for(int i = 0; i < 12; ++i)
         {
@@ -923,13 +932,13 @@ void updateKeeperHandIdleProp(Ogre::Entity* hand, const Ogre::AnimationState* an
             const Ogre::Vector2 radial = Ogre::Vector2(std::sin(angle), std::cos(angle));
             const Ogre::Vector2 tangent = Ogre::Vector2(radial.y, -radial.x) * .00045f;
             const Ogre::Vector2 a = radial * .0085f, b = radial * .0105f;
-            addPropQuad(prop, frame.point(a.x-tangent.x,a.y-.0065f-tangent.y,.0152f), frame.point(a.x+tangent.x,a.y-.0065f+tangent.y,.0152f),
-                frame.point(b.x+tangent.x,b.y-.0065f+tangent.y,.0152f), frame.point(b.x-tangent.x,b.y-.0065f-tangent.y,.0152f),
+            addPropQuad(prop, frame.surface(a.x-tangent.x,a.y-.0065f-tangent.y,.0152f), frame.surface(a.x+tangent.x,a.y-.0065f+tangent.y,.0152f),
+                frame.surface(b.x+tangent.x,b.y-.0065f+tangent.y,.0152f), frame.surface(b.x-tangent.x,b.y-.0065f-tangent.y,.0152f),
                 Ogre::ColourValue(.1f,.06f,.025f));
         }
         for(const Ogre::Vector2& tip : {Ogre::Vector2(-.004f,.003f), Ogre::Vector2(.006f,.004f)})
-            addPropTriangle(prop, frame.point(-.0007f,-.0065f,.0155f), frame.point(.0007f,-.0065f,.0155f),
-                frame.point(tip.x,tip.y-.0065f,.0155f), Ogre::ColourValue(.08f,.035f,.015f));
+            addPropTriangle(prop, frame.surface(-.0007f,-.0065f,.0155f), frame.surface(.0007f,-.0065f,.0155f),
+                frame.surface(tip.x,tip.y-.0065f,.0155f), Ogre::ColourValue(.08f,.035f,.015f));
     }
     else
     {
