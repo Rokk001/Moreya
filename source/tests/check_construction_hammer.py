@@ -285,13 +285,18 @@ SCRIPT_LOCATIONS
                 r.mHandAnimationState->setTimePosition(r.mHandAnimationState->getLength()*sample/16.f);
                 engine._fireFrameStarted();engine._fireFrameRenderingQueued();
                 hand->_updateAnimation();node->_update(true,true);window->update();engine._fireFrameEnded();
-                for(unsigned short b=0;b<hand->getSkeleton()->getNumBones();++b) {
-                    const auto* bone=hand->getSkeleton()->getBone(b);
-                    check(std::abs(rotations[b].Dot(bone->_getDerivedOrientation()))>.99999f,
-                        "every hammer hand bone matches the digging angle at the same stroke time");
-                    check(positions[b].positionEquals(bone->_getDerivedPosition(),.00001f),
-                        "every hammer hand bone matches the digging movement at the same stroke time");
-                }
+                // The build strike tilts the hammer forward instead of sideways: it starts and ends in the digging
+                // pose, and in mid-stroke the striking face has moved mostly toward the bottom of the screen.
+                if(sample==0||sample==16)
+                    for(unsigned short b=0;b<hand->getSkeleton()->getNumBones();++b) {
+                        const Ogre::Bone* bone=hand->getSkeleton()->getBone(b);
+                        check(std::abs(rotations[b].Dot(bone->_getDerivedOrientation()))>.99999f,
+                            "hammer strike starts and ends at the digging angle of every hand bone");
+                        check(positions[b].positionEquals(bone->_getDerivedPosition(),.00001f),
+                            "hammer strike starts and ends at the digging position of every hand bone");
+                    }
+                if(sample==8)check(face.y<-.005f&&std::abs(face.y)>std::abs(face.x),
+                    "hammer face strikes toward the bottom of the screen");
                 r.mHandAnimationState=r.setEntityAnimation(hand,"BuildSwing",false);
             }
             r.rrPlayBuildAnimation();check(r.mHandAnimationState->getTimePosition()==0,"next build restarts strike");
