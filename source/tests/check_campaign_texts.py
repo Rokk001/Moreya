@@ -75,7 +75,7 @@ EXPECTED_KEYS = 421
 #: of the Rat Warren; counted again on the same branch after the wing 1 texts that named a raid say gang or band;
 #: counted again on feature/wing2-campaign-levels with the shorter origins of the poets and the circus; counted again on
 #: feature/wing3-texts with the 85 wing 3 texts of campaign.txt and levels-wing3.txt and the wing 2 titles of L2 and L3
-#: renamed to the places The Slag Shaft and The Blood Vein)
+#: renamed to place names of the Blood Mines)
 ENGLISH_DIGEST = '14780f363dd29d21f058d7f40f333b612d1ac30c1043bd8b8c3c3bc1efacdf4a'
 #: Prefixes of the keys this check covers
 PREFIXES = ('campaign.', 'level.')

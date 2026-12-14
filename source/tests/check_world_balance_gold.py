@@ -316,7 +316,9 @@ else:
 # keeps the gold of its approved sketch and is not part of the pass (owner decision 2026-12-09). The rows of the four
 # wing 2 levels and the Rat Warren with its second portal chamber (five gold tiles fewer) are counted once from their
 # levels at CONTENT_LEVELS_WING2_BASE_COMMIT of the content repository (feature/wing2-campaign-levels). The rows of the
-# old levels of wings 2 to 6 and of the dropped maps were deleted with those levels (Mario, 2026-12-09).
+# four wing 3 levels are counted once from their levels at CONTENT_LEVELS_WING3_BASE_COMMIT of the content repository
+# (feature/wing3-levels). The rows of the old levels of wings 2 to 6 and of the dropped maps were deleted with those
+# levels (Mario, 2026-12-09).
 EXPECTED_LEVELS = {
     'levels/campaign/DrownedLarder.level': ('1', '164', '490500', '55/55/54', '0'),
     'levels/campaign/ForgottenPit.level': ('1', '110', '328500', '37/37/36', '0'),
@@ -326,6 +328,10 @@ EXPECTED_LEVELS = {
     'levels/campaign/PlasteredPoets.level': ('1', '236', '706500', '79/79/78', '0'),
     'levels/campaign/CircusFlatBroke.level': ('1', '267', '801000', '89/89/89', '0'),
     'levels/campaign/BuriedGallery.level': ('1', '159', '477000', '53/53/53', '0'),
+    'levels/campaign/Ossuary.level': ('1', '280', '838500', '94/93/93', '0'),
+    'levels/campaign/WailingChamber.level': ('1', '300', '900000', '100/100/100', '0'),
+    'levels/campaign/CryptOfTears.level': ('1', '380', '1138500', '127/127/126', '0'),
+    'levels/campaign/SealedCrypt.level': ('1', '200', '598500', '67/67/66', '0'),
     'levels/skirmish/Barrackdeep.level': ('1', '75', '300000', '0/25/50', '0'),
     'levels/skirmish/Embervault.level': ('1', '79', '300000', '0/37/42', '0'),
     'levels/skirmish/FourThrones.level': ('4', '384', '300000', '96/160/128', '0'),
@@ -348,6 +354,8 @@ assert re.search(r'^NEW_LEVELS_BASE_COMMIT = "2ad2f576294eaf429d8aaf7a1b3a354633
 assert re.search(r'^CONTENT_LEVELS_BASE_COMMIT = "f3df2f915d41134e643a0101775ee0f9a9f895df"$', tool, re.M)
 # The levels of wing 2 and the Rat Warren with its second portal are read from the content commit before their pass
 assert re.search(r'^CONTENT_LEVELS_WING2_BASE_COMMIT = "4d482a0de8633bee2581bf313ae4f3d878fcc02b"$', tool, re.M)
+# The levels of wing 3 are read from the content commit before their pass
+assert re.search(r'^CONTENT_LEVELS_WING3_BASE_COMMIT = "9e8ffc94c31fa8652afd3803e0aac210e7a9b4f9"$', tool, re.M)
 assert re.search(r'^EXCLUDED_LEVELS = \("levels/campaign/Tutorial\.level",\)$', tool, re.M)
 assert 'GOLD_TARGET_PER_KEEPER_SEAT = 300000' in tool
 result = subprocess.run([sys.executable, str(ROOT / 'tools' / 'balance' / 'rebalance_gold_density.py'), '--check'],

@@ -29,6 +29,8 @@ Usage:
                                                        of CONTENT_LEVELS_WING2 (the wing 2 levels and the Rat Warren
                                                        with its second portal) from
                                                        CONTENT_LEVELS_WING2_BASE_COMMIT of the content repository
+                                                       and a level of CONTENT_LEVELS_WING3 (the wing 3 levels) from
+                                                       CONTENT_LEVELS_WING3_BASE_COMMIT of the content repository
 """
 
 import argparse
@@ -63,6 +65,15 @@ CONTENT_LEVELS_WING2 = {
     "levels/campaign/PlasteredPoets.level": "packages/wing2/PlasteredPoets.level",
     "levels/campaign/CircusFlatBroke.level": "packages/wing2/CircusFlatBroke.level",
     "levels/campaign/BuriedGallery.level": "packages/wing2/BuriedGallery.level",
+}
+# Commit of the content repository (feature/wing3-levels) that holds the four levels of wing 3 before the gold density
+# pass; --check reads their original state there. Level name -> file in the content repository.
+CONTENT_LEVELS_WING3_BASE_COMMIT = "9e8ffc94c31fa8652afd3803e0aac210e7a9b4f9"
+CONTENT_LEVELS_WING3 = {
+    "levels/campaign/Ossuary.level": "packages/wing3/Ossuary.level",
+    "levels/campaign/WailingChamber.level": "packages/wing3/WailingChamber.level",
+    "levels/campaign/CryptOfTears.level": "packages/wing3/CryptOfTears.level",
+    "levels/campaign/SealedCrypt.level": "packages/wing3/SealedCrypt.level",
 }
 
 GOLD_TARGET_PER_KEEPER_SEAT = 300000
@@ -331,8 +342,9 @@ def read_lines_at(root, commit, name, cwd=None):
 
 
 # Reads the original state of a level: a level of CONTENT_LEVELS from the content repository at
-# CONTENT_LEVELS_BASE_COMMIT, a level of CONTENT_LEVELS_WING2 there at CONTENT_LEVELS_WING2_BASE_COMMIT, any other from
-# the commit, or from NEW_LEVELS_BASE_COMMIT when it did not exist there.
+# CONTENT_LEVELS_BASE_COMMIT, a level of CONTENT_LEVELS_WING2 there at CONTENT_LEVELS_WING2_BASE_COMMIT, a level of
+# CONTENT_LEVELS_WING3 there at CONTENT_LEVELS_WING3_BASE_COMMIT, any other from the commit, or from
+# NEW_LEVELS_BASE_COMMIT when it did not exist there.
 def read_base_lines(root, commit, name):
     if name in CONTENT_LEVELS:
         sys.path.insert(0, str(root / "scripts"))
@@ -344,6 +356,11 @@ def read_base_lines(root, commit, name):
         import campaign_packages
         content = campaign_packages.content_repository(root)
         return read_lines_at(root, CONTENT_LEVELS_WING2_BASE_COMMIT, CONTENT_LEVELS_WING2[name], cwd=content)
+    if name in CONTENT_LEVELS_WING3:
+        sys.path.insert(0, str(root / "scripts"))
+        import campaign_packages
+        content = campaign_packages.content_repository(root)
+        return read_lines_at(root, CONTENT_LEVELS_WING3_BASE_COMMIT, CONTENT_LEVELS_WING3[name], cwd=content)
     source_commit = commit if exists_at(root, commit, name) else NEW_LEVELS_BASE_COMMIT
     return read_lines_at(root, source_commit, name)
 

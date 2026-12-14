@@ -15,8 +15,8 @@ the list the wing 3 package, its level files and the game code use. Checked:
   - every other language has its own version: no text of another language equals the German text, and no text of a
     third language equals the English text;
   - every goal fits the goal list: at most GOAL_LENGTH characters in every language;
-  - the renamed wing 2 titles (plan B2): the titles of W2 L2 and L3 are the fixed place names of B2_TITLES in every
-    language, and no language shows its band name as the title any more.
+  - the renamed wing 2 titles (plan B2): the titles of W2 L2 and L3 are the fixed place names of every language
+    (checks/wing2_titles.json of the content), and no language shows its band name as the title any more.
 
 Calls (from the repository root):
   python -I source/tests/check_wing3_texts.py
@@ -84,27 +84,14 @@ GERMAN_DIGEST = 'dc2fd32a52d6b4b4f2ffbaaa0c2259fd8250653a6b9aa41211e630d17e19c3a
 #: The key list of the content repository
 KEY_LIST = 'checks/wing3_texts.json'
 #: Plan B2: the wing 2 titles of L2 and L3 are places of the Blood Mines, no longer band names (Mario, 2026-12-14).
-#: language -> (title of W2 L2, title of W2 L3), counted once on feature/wing3-texts
+#: The fixed titles per language are counted once on feature/wing3-texts and lie in the content (B2_TITLE_LIST)
 B2_KEYS = ('campaign.plasteredpoets.title', 'campaign.circusflatbroke.title')
 B2_BANDS = ('campaign.plasteredpoets.guild', 'campaign.circusflatbroke.guild')
-B2_TITLES = {
-    'de': ('Der Schlackeschacht', 'Die Blutader'),
-    'en': ('The Slag Shaft', 'The Blood Vein'),
-    'cs': ('Strusková šachta', 'Krvavá žíla'),
-    'es': ('El Pozo de la Escoria', 'La Veta de Sangre'),
-    'fr': ('Le Puits aux scories', 'La Veine de sang'),
-    'hr': ('Okno troske', 'Krvava žila'),
-    'it': ('Il Pozzo delle Scorie', 'La Vena di Sangue'),
-    'ja': ('鉱滓の縦坑', '血の鉱脈'),
-    'ko': ('광재 갱도', '피의 광맥'),
-    'pl': ('Żużlowy Szyb', 'Krwawa Żyła'),
-    'pt-BR': ('O Poço da Escória', 'O Veio de Sangue'),
-    'ru': ('Шлаковая шахта', 'Кровавая жила'),
-    'tr': ('Cüruf Kuyusu', 'Kan Damarı'),
-    'uk': ('Шлакова шахта', 'Кривава жила'),
-    'zh-Hans': ('矿渣竖井', '血之矿脉'),
-    'zh-Hant': ('爐渣豎井', '血之礦脈'),
-}
+B2_TITLE_LIST = 'wing2_titles'
+#: language -> (title of W2 L2, title of W2 L3) from the content (checks/wing2_titles.json), as they are campaign texts;
+#: empty without the content
+B2_TITLES = {code: tuple(titles) for code, titles in
+             (campaign_packages.content_data(repo, B2_TITLE_LIST) or {}).get('titles', {}).items()}
 
 errors = []
 

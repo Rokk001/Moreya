@@ -152,6 +152,30 @@ bool isClassMatching(const Creature* creature, const std::string& className)
     return className.empty() || (creature->getDefinition()->getClassName() == className);
 }
 
+//! \brief True if the level made guards of the seat (-1: of any seat) and none of them stands any more: each is dead,
+//! gone from the map, imprisoned or won over by another seat (condition guards cleared, levelScriptGuardStands).
+bool areGuardsCleared(GameMap& gameMap, const LevelScript& script, int32_t seatId)
+{
+    bool anyGuard = false;
+    for(const std::pair<const std::string, int32_t>& guard : script.getGuards())
+    {
+        if((seatId >= 0) && (guard.second != seatId))
+            continue;
+
+        anyGuard = true;
+        const Creature* creature = gameMap.getCreature(guard.first);
+        const bool exists = (creature != nullptr) && (creature->getIsOnMap() || creature->isInHand());
+        const int32_t seatNow = ((creature != nullptr) && (creature->getSeat() != nullptr)) ?
+            creature->getSeat()->getId() : -1;
+        if(levelScriptGuardStands(exists, exists && creature->isAlive(), exists && creature->isInPrison(), seatNow,
+            guard.second))
+        {
+            return false;
+        }
+    }
+    return anyGuard;
+}
+
 //! Presentation-only ground checks use actual built surfaces rather than diggable-path heuristics.
 //! \brief Checks an open dry surface, physical doors and arena fences without requiring any living creature.
 bool isDryGroundPassable(Seat* seat, Tile* start, Tile* tile)
@@ -289,30 +313,6 @@ bool isHerbBundleSeen(GameMap& gameMap, const LevelScriptCondition& cond)
             return true;
     }
     return false;
-}
-
-//! \brief True if the level made guards of the seat (-1: of any seat) and none of them stands any more: each is dead,
-//! gone from the map, imprisoned or won over by another seat (condition guards cleared, levelScriptGuardStands).
-bool areGuardsCleared(GameMap& gameMap, const LevelScript& script, int32_t seatId)
-{
-    bool anyGuard = false;
-    for(const std::pair<const std::string, int32_t>& guard : script.getGuards())
-    {
-        if((seatId >= 0) && (guard.second != seatId))
-            continue;
-
-        anyGuard = true;
-        const Creature* creature = gameMap.getCreature(guard.first);
-        const bool exists = (creature != nullptr) && (creature->getIsOnMap() || creature->isInHand());
-        const int32_t seatNow = ((creature != nullptr) && (creature->getSeat() != nullptr)) ?
-            creature->getSeat()->getId() : -1;
-        if(levelScriptGuardStands(exists, exists && creature->isAlive(), exists && creature->isInPrison(), seatNow,
-            guard.second))
-        {
-            return false;
-        }
-    }
-    return anyGuard;
 }
 
 //! \brief Gives the human keepers Summon champion now when the campaign offers it in the played level (the last
