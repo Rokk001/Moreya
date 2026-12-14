@@ -89,7 +89,8 @@ const double HIT_ENEMY_RADIUS = 12.0;
 const double HIT_MEMORY = 1.5;
 //! Seconds of the sheathing animation until the weapon is hidden
 const double SHEATHE_HIDE_AFTER = 0.55;
-//! The weapon is let go this long after the death animation started
+//! The weapon is let go this long after the death animation started, unless the creature definition sets its own
+//! WeaponDropDelay
 const double DROP_DELAY = 0.3;
 //! Falling weapons: fall acceleration (world units per second squared), time on the floor and time to vanish
 const double WEAPON_GRAVITY = 14.0;
@@ -599,9 +600,15 @@ void CreatureCombatReactions::noteDeath(CreatureReactions& reactions, Creature* 
     if((creature->getWeaponL() == nullptr) && (creature->getWeaponR() == nullptr))
         return;
 
+    // A creature whose death clip keeps the weapon in the hands until the body lies on the ground lets it go later
+    double delay = DROP_DELAY;
+    const CreatureDefinition* definition = creature->getDefinition();
+    if((definition != nullptr) && (definition->getWeaponDropDelay() >= 0.0))
+        delay = definition->getWeaponDropDelay();
+
     PendingDrop drop;
     drop.mCreature = creature->getName();
-    drop.mDue = reactions.mTime + DROP_DELAY;
+    drop.mDue = reactions.mTime + delay;
     sDrops.push_back(drop);
 }
 

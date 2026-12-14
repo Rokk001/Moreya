@@ -223,6 +223,7 @@ CreatureDefinition::CreatureDefinition(
         mTurnsStunDropped   (turnsStunDropped),
         mWeaponSpawnL       ("none"),
         mWeaponSpawnR       ("none"),
+        mWeaponDropDelay    (-1.0),
         mSoundFamilyPickup  ("Default/Pickup"),
         mSoundFamilyDrop    ("Default/Drop"),
         mSoundFamilyAttack  ("Default/Attack"),
@@ -329,6 +330,7 @@ CreatureDefinition::CreatureDefinition(const CreatureDefinition& def) :
         mTurnsStunDropped(def.mTurnsStunDropped),
         mWeaponSpawnL(def.mWeaponSpawnL),
         mWeaponSpawnR(def.mWeaponSpawnR),
+        mWeaponDropDelay(def.mWeaponDropDelay),
         mMoodModifierName(def.mMoodModifierName),
         mSoundFamilyPickup(def.mSoundFamilyPickup),
         mSoundFamilyDrop(def.mSoundFamilyDrop),
@@ -569,6 +571,7 @@ ODPacket& operator<<(ODPacket& os, const CreatureDefinition* c)
     os << c->mMoodModifierName;
     os << c->mWeaponSpawnL;
     os << c->mWeaponSpawnR;
+    os << c->mWeaponDropDelay;
     os << c->mSoundFamilyPickup;
     os << c->mSoundFamilyDrop;
     os << c->mSoundFamilyAttack;
@@ -665,6 +668,7 @@ ODPacket& operator>>(ODPacket& is, CreatureDefinition* c)
     is >> c->mMoodModifierName;
     is >> c->mWeaponSpawnL;
     is >> c->mWeaponSpawnR;
+    is >> c->mWeaponDropDelay;
     is >> c->mSoundFamilyPickup;
     is >> c->mSoundFamilyDrop;
     is >> c->mSoundFamilyAttack;
@@ -1359,6 +1363,12 @@ bool CreatureDefinition::update(CreatureDefinition* creatureDef, std::stringstre
                 defFile >> creatureDef->mWeaponSpawnR;
                 continue;
             }
+            else if (nextParam == "WeaponDropDelay")
+            {
+                // Seconds after the start of the death clip until the weapons are let go
+                defFile >> creatureDef->mWeaponDropDelay;
+                continue;
+            }
             else if (nextParam == "SoundFamilyPickup")
             {
                 defFile >> creatureDef->mSoundFamilyPickup;
@@ -1672,6 +1682,9 @@ void CreatureDefinition::writeCreatureDefinitionDiff(
 
     if(def1 == nullptr || (def1->mWeaponSpawnR.compare(def2->mWeaponSpawnR) != 0))
         file << "    WeaponSpawnL\t" << def2->mWeaponSpawnR << std::endl;
+
+    if((def1 == nullptr) ? (def2->mWeaponDropDelay >= 0.0) : (def1->mWeaponDropDelay != def2->mWeaponDropDelay))
+        file << "    WeaponDropDelay\t" << def2->mWeaponDropDelay << std::endl;
 
     if(def1 == nullptr || (def1->mSoundFamilyPickup.compare(def2->mSoundFamilyPickup) != 0))
         file << "    SoundFamilyPickup\t" << def2->mSoundFamilyPickup << std::endl;

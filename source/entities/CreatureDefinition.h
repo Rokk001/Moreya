@@ -426,6 +426,9 @@ public:
 
     inline const std::string&   getWeaponSpawnL () const        { return mWeaponSpawnL; }
     inline const std::string&   getWeaponSpawnR () const        { return mWeaponSpawnR; }
+    //! \brief Seconds after the start of the death clip until the dying creature lets its weapons go (key
+    //! WeaponDropDelay); below 0 when not set, then the combat reactions use their default
+    inline double               getWeaponDropDelay () const     { return mWeaponDropDelay; }
 
     int32_t                     getFee (unsigned int level) const;
 
@@ -707,6 +710,10 @@ private:
     //! \brief Weapons a creature should spawn with ("none" if no weapon)
     std::string mWeaponSpawnL;
     std::string mWeaponSpawnR;
+
+    //! \brief Optional (WeaponDropDelay): seconds after the start of the death clip until the weapons are let go, for a
+    //! death clip that keeps the weapon in the hands until the body lies on the ground. Default -1.0 (not set)
+    double mWeaponDropDelay;
 
     //! \brief The XP table, used to know how XP is needed to reach the next level.
     //! \note The creature starting at level 1, it can only change its level MAX_LEVEL - 1 times.
