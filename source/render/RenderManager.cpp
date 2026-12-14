@@ -751,6 +751,10 @@ const float YOYO_START_DELAY = 0.6f;
 const float YOYO_CYCLES = 3.0f;
 //! Spin speed of the yo-yo discs in radians per second.
 const float YOYO_SPIN_SPEED = 18.0f;
+//! IdleWatch turns the wrist like a look at a wrist watch: a twist about the forearm (the Y axis of Hand1, which
+//! points to Hand2) and a small lift about its X axis, both reached at full effect weight.
+const float WATCH_WRIST_TWIST_DEGREES = 60.0f;
+const float WATCH_WRIST_LIFT_DEGREES = 20.0f;
 //! Number of side segments used for the round prop parts.
 const int PROP_CIRCLE_SEGMENTS = 32;
 
@@ -761,6 +765,8 @@ float getYoyoCycle(float time)
     return std::max(0.0f, std::min(YOYO_CYCLES, time - YOYO_START_DELAY));
 }
 
+//! \brief Adds the idle effects IdleWatch and IdleYoyo to the keeper hand skeleton: IdleWatch half closes the
+//! fingers and turns the wrist toward the eyes, IdleYoyo points the index and pulls it with each yo-yo drop.
 void createKeeperHandIdleAnimations(Ogre::Entity* hand)
 {
     Ogre::Skeleton* skeleton = hand->getMesh()->getSkeleton().get();
@@ -796,7 +802,14 @@ void createKeeperHandIdleAnimations(Ogre::Entity* hand)
                     Ogre::Quaternion rotation = Ogre::Quaternion::Slerp(weight * (watch ? 0.35f : 1.0f),
                         start.getRotation(), bent.getRotation(), true);
                     if(b == wrist->getHandle())
+                    {
                         rotation = start.getRotation();
+                        // Turn the watch on the back of the wrist toward the eyes, as when reading the time.
+                        if(watch)
+                            rotation = rotation * Ogre::Quaternion(Ogre::Degree(WATCH_WRIST_TWIST_DEGREES * weight),
+                                Ogre::Vector3::UNIT_Y) * Ogre::Quaternion(Ogre::Degree(WATCH_WRIST_LIFT_DEGREES * weight),
+                                Ogre::Vector3::UNIT_X);
+                    }
                     if(yoyoFinger)
                     {
                         // Pull as the existing yo-yo reaches full extension, then release.
