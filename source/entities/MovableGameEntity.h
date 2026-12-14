@@ -95,6 +95,12 @@ namespace EntityAnimation
     static const std::string fire_breath_anim = "FireBreath";
     //! A boss talks without a pause and waves (ability BossMonologue; a skeleton without the clip plays the attack clip)
     static const std::string monologue_anim = "Monologue";
+    //! A boss reads out his last will (ability BossFear; a skeleton without the clip plays the attack clip)
+    static const std::string last_will_anim = "LastWill";
+    //! A boss reaches out with his cold dead hand (ability BossSlow; a skeleton without the clip plays the attack clip)
+    static const std::string dead_hand_anim = "DeadHand";
+    //! A boss stirs up a quarrel over the inheritance (ability BossTurn; a skeleton without the clip plays the attack clip)
+    static const std::string feud_anim = "Feud";
     //! The loser of a slap duel lies on the floor (a skeleton without the clip plays Dragged, then Idle)
     static const std::string knockedout_anim = "KnockedOut";
     //! A guest of a tavern sits on a bench (a skeleton without the clip plays Idle)

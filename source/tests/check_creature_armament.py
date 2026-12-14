@@ -77,6 +77,8 @@ EXPECTED_TYPES.update(OWN_WEAPON_TYPES)
 EXPECTED_TYPES['BasicAxeOrc'] = ('axe', 1)
 # The rolling pin of the boss of wing 2 (MotherInLaw), a one-handed club
 EXPECTED_TYPES['RollingPin'] = ('club', 1)
+# The skull cane of the boss of wing 3 (Testator), a one-handed club
+EXPECTED_TYPES['SkullCane'] = ('club', 1)
 # The Wizard holds his staff in the right hand only (owner decision 2026-12-13)
 EXPECTED_TYPES['WizardStaff'] = ('staff', 1)
 EXPECTED_TYPES.update({name: ('shield', 1) for name in ('OrcShield', 'KnightShield', 'PaladinShield',

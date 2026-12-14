@@ -722,7 +722,9 @@ bool Campaign::isDiscovered(size_t index) const
     return (index < mDiscovered.size()) && mDiscovered[index];
 }
 
-//! \brief Records the shard of the played level once; levels without a shard and bonus levels find none.
+//! \brief Records the shard of the played level once; levels without a shard and bonus levels find none. In a game
+//! loaded from a save the level keeps the champion state it was saved with, so a last shard found there (a level with
+//! Champion=1 that hides the last shard, wing 3 level 3) offers Summon champion from now on as well.
 bool Campaign::findShard()
 {
     {
@@ -734,6 +736,8 @@ bool Campaign::findShard()
             return false;
 
         mShardFound[mPlayedLevel] = true;
+        if(mLoadedCampaignSave && isChampionAvailableNoLock(mPlayedLevel))
+            mSavedChampionAvailable = true;
     }
     saveProgress();
     return true;

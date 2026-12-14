@@ -73,6 +73,7 @@ class GameMap;
 class ODPacket;
 class Player;
 class Room;
+class RoomDungeonTemple;
 class Weapon;
 
 struct CosmeticEvent;
@@ -2280,6 +2281,10 @@ public:
 
     //! \brief Server side. True if the creature is bound to a boss room and stands in it (see BossRules::mayEnterTile).
     bool isHeldInBossRoom() const;
+
+    //! \brief Server side. The living dungeon heart of the seat that shares one pool of health with this boss (boss
+    //! room variant shared, wing 3), nullptr for every other creature.
+    RoomDungeonTemple* getSharedBossHeart() const;
 
     //! \brief Server side. The creature is silenced for this turn and the next one by the endless monologue of a boss:
     //! it can use only its plain attacks (see BossRules::silencedMayUse).

@@ -31,6 +31,7 @@
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "modes/InputCommand.h"
 #include "modes/InputManager.h"
 #include "network/ODServer.h"
@@ -277,7 +278,8 @@ void RoomPrison::absorbRoom(Room *r)
     Room::absorbRoom(r);
 }
 
-//! \brief Handles the prisoners; a dead prisoner is raised as a skeleton of the level that the prison research gives.
+//! \brief Handles the prisoners; a dead prisoner is raised as a skeleton of the level that the prison research gives,
+//! which the level script counts for the seat (condition skeletons).
 void RoomPrison::doUpkeep()
 {
     Room::doUpkeep();
@@ -406,6 +408,8 @@ void RoomPrison::doUpkeep()
             newCreature->setPosition(Ogre::Vector3(creatureTile->getX(), creatureTile->getY(), 0.0f));
             newCreature->createMesh();
             getSeat()->notifyCreatureArrival(className);
+            // The level script counts the Skeletons the Prisons of the seat raised (condition skeletons)
+            getGameMap()->getLevelScript().recordSeatEvent(getSeat()->getId(), "prisonskeleton");
             if((getSeat()->getPlayer() != nullptr) && !getSeat()->getPlayer()->getHasLost())
                 keeperMoments.push_back(SoundRelativeKeeperStatements::PrisonerSkeleton);
             getGameMap()->fireKeeperLines(getSeat()->getPlayer(), keeperMoments);

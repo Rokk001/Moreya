@@ -249,6 +249,73 @@ BOOST_AUTO_TEST_CASE(test_champion_by_wing_and_shards)
     BOOST_CHECK(!campaign.isLevelChampionAvailable());
 }
 
+//! Three wings as the campaign of Moreya has them from wing 3 on (wing 3 plan C6, J4): the shards lie in level 2 of
+//! wings 1 and 2 and in level 3 of wing 3, and Summon champion comes from wing 3 level 3 on (its bonus level too).
+static const std::string sampleThreeShards =
+    "[Level]\nFile=campaign/W1L1.level\nWing=1\n"
+    "[Level]\nFile=campaign/W1L2.level\nWing=1\nShard=1\n"
+    "[Level]\nFile=campaign/W2L1.level\nWing=2\n"
+    "[Level]\nFile=campaign/W2L2.level\nWing=2\nShard=1\n"
+    "[Level]\nFile=campaign/W3L1.level\nWing=3\n"
+    "[Level]\nFile=campaign/W3L2.level\nWing=3\n"
+    "[Level]\nFile=campaign/W3L3.level\nWing=3\nShard=1\nChampion=1\n"
+    "[Level]\nFile=campaign/W3Bonus.level\nWing=3\nBonus=1\nChampion=1\n";
+
+//! \brief The third shard lies in wing 3 level 3 and Summon champion comes from that level on (wing 3 plan J4): before
+//! the shard of level 3 is found no level offers it; found there, it counts as the third shard and that same level
+//! offers it at once, its bonus level too, the levels before it not; a game of level 3 loaded from a save made before
+//! the shard was found offers it once the shard is found in it.
+BOOST_AUTO_TEST_CASE(test_third_shard_in_wing3_level3_offers_champion_at_once)
+{
+    Campaign& campaign = Campaign::getSingleton();
+    std::istringstream is(sampleThreeShards);
+    BOOST_REQUIRE(campaign.importDefinition(is));
+    campaign.setProgressPath("");
+    campaign.resetProgress();
+    campaign.stopCampaign();
+    BOOST_CHECK_EQUAL(campaign.getHeartstoneTotal(), 3u);
+
+    campaign.startLevel(1);
+    BOOST_REQUIRE(campaign.findShard());
+    campaign.startLevel(3);
+    BOOST_REQUIRE(campaign.findShard());
+    BOOST_CHECK_EQUAL(campaign.getHeartstonePieces(), 2u);
+
+    campaign.startLevel(6);
+    BOOST_CHECK(!campaign.isLevelChampionAvailable());
+    BOOST_CHECK(!campaign.isChampionAvailable(6));
+    BOOST_REQUIRE(campaign.findShard());
+    BOOST_CHECK_EQUAL(campaign.getHeartstonePieces(), 3u);
+    BOOST_CHECK(campaign.isHeartstoneComplete());
+    BOOST_CHECK(campaign.isLevelChampionAvailable());
+    BOOST_CHECK(campaign.isChampionAvailable(6));
+    BOOST_CHECK(campaign.isChampionAvailable(7));
+    BOOST_CHECK(!campaign.isChampionAvailable(5));
+    BOOST_CHECK(!campaign.isChampionAvailable(1));
+    BOOST_CHECK(!campaign.findShard());
+
+    // A game of level 3 saved before its shard was found, loaded and the shard found in it
+    campaign.resetProgress();
+    campaign.stopCampaign();
+    for(size_t index = 0; index < 6; ++index)
+        completeLevel(campaign, index);
+    campaign.startLevel(1);
+    BOOST_REQUIRE(campaign.findShard());
+    campaign.startLevel(3);
+    BOOST_REQUIRE(campaign.findShard());
+    campaign.startLevel(6);
+    const CampaignSave saved = campaign.getSaveState();
+    BOOST_REQUIRE(saved.mPresent);
+    BOOST_CHECK(!saved.mChampionAvailable);
+    campaign.stopCampaign();
+    BOOST_REQUIRE(campaign.restoreSavedLevel(saved, "W3L3.level"));
+    BOOST_CHECK(!campaign.isLevelChampionAvailable());
+    BOOST_REQUIRE(campaign.findShard());
+    BOOST_CHECK(campaign.isLevelChampionAvailable());
+    BOOST_CHECK(campaign.getSaveState().mChampionAvailable);
+    campaign.stopCampaign();
+}
+
 //! Two wings of three story levels and a bonus level each; wing 1 starts with the tutorial (its Bonus and Shard keys
 //! are ignored).
 static const std::string sampleStoneWings =

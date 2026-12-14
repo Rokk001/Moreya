@@ -199,7 +199,9 @@ check('isLevelChest()' in function(runner, 'uint32_t countUnopenedLevelChests(')
 # J7 herb thefts of the raid
 manager = read('source/game/RaidManager.cpp')
 loot = function(manager, 'bool RaidManager::doLoot(Creature& creature)')
-check(loot.count('return doStealHerbs(creature, myTile);') == 2, 'J7: the members do not steal herb bundles')
+# Wing 3 lets a member without a herb bundle to steal take the keeper's ectoplasm after it (doStealEctoplasm)
+check(loot.count('return doStealHerbs(creature, myTile) || doStealEctoplasm(creature, myTile);') == 2,
+      'J7: the members do not steal herb bundles')
 steal = function(manager, 'bool RaidManager::doStealHerbs(')
 check('GameEntityType::herbBundleEntity' in steal and 'mHerbLoot.take(name, herb, count' in steal and
       'bundleHere->deleteYourself();' in steal and 'recordEvent(name, "steals")' in steal and

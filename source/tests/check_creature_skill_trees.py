@@ -960,6 +960,8 @@ REMOVED_LINES = ('HasteSelf', 'Teleport', 'HealSelf', 'Explosion', 'DefenseSelf'
 KEPT_LINES = ('Melee', 'MissileLaunch')
 # The ability lines of the boss of wing 2 (class MotherInLaw), after its Melee line (wing 2 plan G3)
 BOSS_LINES = ('BossGlare', 'BossFireCone', 'BossMonologue')
+# The ability lines of the boss of wing 3 (class Testator), after its Melee line Enterbt! (wing 3 plan F3)
+WING3_BOSS_LINES = ('BossFear', 'BossSlow', 'BossTurn')
 # Kinds whose skill scales a line of the base line table (the chain lightning scales the line of a guided bolt)
 KINDS_WITH_LINE = {
     'BUFF_SELF_StrengthChange': 'StrengthSelf', 'BUFF_SELF_SpeedChange': 'HasteSelf', 'BUFF_SELF_Defense': 'DefenseSelf',
@@ -1201,6 +1203,9 @@ def check_removed_lines():
                 # The boss keeps its strike and exactly its three ability lines
                 if name == 'MotherInLaw':
                     assert names == ['Melee'] + list(BOSS_LINES), (relative, name, names)
+                    continue
+                if name == 'Testator':
+                    assert names == ['Melee'] + list(WING3_BOSS_LINES), (relative, name, names)
                     continue
                 for line_name in names:
                     assert line_name not in REMOVED_LINES, (relative, name, line_name)

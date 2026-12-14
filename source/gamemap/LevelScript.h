@@ -46,12 +46,18 @@
 //!   # Action stonecreate <x> <y> <identity> <seat> home   # the worker brings it home: to the boss room of the seat
 //!   #        (BossRoom line) when the level has one, else to the central tile of the seat's dungeon heart
 //!   # Action stonedrop <owner> <identity> <seat> home   # the same destination for a dropped stone
-//!   BossRoom <seatId> <x1> <y1> <x2> <y2>    # the boss room of the seat (a boss stands in place of the heart); a stone
-//!                                             # sent home is delivered to its central tile. Variant A (game/BossRules.h):
-//!                                             # the dungeon heart of the seat whose centre lies in the room is not shown
-//!                                             # and cannot be attacked; the bosses of the seat (Boss 1 in creatures.cfg)
-//!                                             # stay in the room, their health is shown in place of the heart's and the
-//!                                             # heart falls (the level is lost) with the last of them
+//!   BossRoom <seatId> <x1> <y1> <x2> <y2> [hidden|shared]   # the boss room of the seat (a boss stands in place of
+//!                                             # the heart); a stone sent home is delivered to its central tile. Variant A
+//!                                             # (hidden, the default; game/BossRules.h): the dungeon heart of the seat
+//!                                             # whose centre lies in the room is not shown and cannot be attacked; the
+//!                                             # bosses of the seat (Boss 1 in creatures.cfg) stay in the room, their
+//!                                             # health is shown in place of the heart's and the heart falls (the level is
+//!                                             # lost) with the last of them. Variant shared (wing 3): the heart stands
+//!                                             # visible beside the bosses and can be attacked; heart and bosses share one
+//!                                             # pool of health shown in place of the heart's, damage to either lowers it
+//!                                             # and at zero the heart falls (the level is lost)
+//!   Guard   <creatureName> <seatId>           # written by the game: a creature that a guard order made a guard of the
+//!                                             # seat (kept after the order ends, for the condition guards cleared)
 //!   Stone <creatureName> [<x> <y>]           # legacy carrier and optional last-known drop position
 //!   DeathTile <creatureName> <x> <y>           # actual death tile of a named creature watched by killedin
 //!   Timer   <name> <running 0|1> <turns>      # written by the game: a timer started by an action, in game turns
@@ -157,6 +163,12 @@
 //!   Cond    chest cracked <seatId> <chestName> | any | all   # a Workshop of the seat opened that chest of the level file (any of them; all: every chest of the level file, at least one)
 //!   Cond    trapfired <seatId> <op> <count>   # shots of the traps of the seat (0: the traps that belong to no keeper); doors do not count
 //!   Cond    trapfired any                     # a trap that belongs to no keeper fired (the same as trapfired 0 >= 1)
+//!   Cond    skeletons <seatId> <op> <count>   # Skeletons the Prisons of the seat raised from their prisoners since the level start
+//!   Cond    ectoplasm pressed <seatId> <op> <count>   # ectoplasm the Ghost Rooms of the seat pressed since the level start
+//!   Cond    ectoplasm stolen <seatId> <op> <count>    # ectoplasm of the seat that raid members picked up since the level start
+//!   Cond    ectoplasm carriedoff <seatId> <op> <count>   # ectoplasm of the seat that raid members carried off through the gate (lost for good)
+//!   Cond    turned <seatId> <op> <count> [hero]   # captured creatures (with hero: only the heroes among them) that changed to the seat in its Torture Chambers since the level start
+//!   Cond    guards cleared <seatId>           # the level gave guard orders to creatures of the seat (-1: any seat) and none of these guards stands any more: each is dead, gone, imprisoned or belongs to another seat
 //!   Cond    raid <state> [<raidGroupId>]       # the raid of the [Raid] section (whole raid, or one raid group): arrived (every group came through the gate), defeated (every group came and no member stands any more: dead, imprisoned or won over, and no leader escaped), escaped (a raid leader got out through the gate; the level is already lost), fleeing (a raid leader runs to the gate), open (the gate is open)
 //!
 //! Every comparison of a number accepts the operators >= <= == != > < (the older conditions
@@ -274,6 +286,15 @@ bool levelScriptCompare(int64_t value, LevelScriptCompare op, int64_t reference)
 //! \return True only when alive and effectively held by the requested positive seat.
 bool levelScriptCreatureHeld(int32_t requestedSeat, int32_t creatureSeat, int32_t prisonSeat, bool alive);
 
+//! \brief True while a guard of the level stands: the creature exists, lives, is not imprisoned and still belongs to the
+//! seat it guards for (condition guards cleared).
+//! \param exists True if the creature is on the map or held in a hand.
+//! \param alive True if the creature lives (a knocked out creature lives).
+//! \param imprisoned True if a Prison holds it.
+//! \param seatNow The seat of the creature now, -1 if it has none.
+//! \param guardSeat The seat it guards for.
+bool levelScriptGuardStands(bool exists, bool alive, bool imprisoned, int32_t seatNow, int32_t guardSeat);
+
 //! The text form of the operator (>=, <=, ==, !=, >, <)
 const char* levelScriptCompareToken(LevelScriptCompare op);
 
@@ -368,7 +389,13 @@ enum class LevelScriptConditionType
     potionsBrewed,
     skillsResearched,
     herbSeen,
-    roomSeen
+    roomSeen,
+    prisonSkeletons,
+    ectoplasmPressed,
+    ectoplasmStolen,
+    ectoplasmCarriedOff,
+    prisonersTurned,
+    guardsCleared
 };
 
 //! \brief Distinguishes legacy descriptions, required goals, optional goals and goals activated by discovery.
@@ -813,7 +840,7 @@ public:
 
     //! \brief True when neither script definitions nor persistent runtime state exist.
     inline bool isEmpty() const
-    { return mTriggers.empty() && mFlags.empty() && mTimers.empty() && mEvents.empty() && mObjectiveStates.empty() && mVictoryRequests.empty() && mCrossingProgress.empty() && mFatalShots.empty() && mSpawnObservations.empty() && mMinedGold.empty() && mCreatureDeathTiles.empty() && !mFreePossession && mPortalOff.empty() && mBlocked.empty() && mRegions.empty() && mBossRooms.empty() && (mTimeLimitSeconds == TIME_LIMIT_NOT_SET) && (mCountdownSeconds == COUNTDOWN_NOT_SET) && (mWaveCountdownSeconds == COUNTDOWN_NOT_SET) && mOrders.empty() && mSlaps.empty() && (mSlapLimit < 0) && mStoneCarriers.empty() && mBagsFound.empty() && mChestsCracked.empty() && mTutorialStates.empty(); }
+    { return mTriggers.empty() && mFlags.empty() && mTimers.empty() && mEvents.empty() && mObjectiveStates.empty() && mVictoryRequests.empty() && mCrossingProgress.empty() && mFatalShots.empty() && mSpawnObservations.empty() && mMinedGold.empty() && mCreatureDeathTiles.empty() && !mFreePossession && mPortalOff.empty() && mBlocked.empty() && mRegions.empty() && mBossRooms.empty() && mGuards.empty() && (mTimeLimitSeconds == TIME_LIMIT_NOT_SET) && (mCountdownSeconds == COUNTDOWN_NOT_SET) && (mWaveCountdownSeconds == COUNTDOWN_NOT_SET) && mOrders.empty() && mSlaps.empty() && (mSlapLimit < 0) && mStoneCarriers.empty() && mBagsFound.empty() && mChestsCracked.empty() && mTutorialStates.empty(); }
 
     //! \brief The triggers of the script. The caller may change them.
     inline std::vector<LevelScriptTrigger>& getTriggers()
@@ -975,17 +1002,31 @@ public:
     //! the heart. A stone sent home goes to its central tile. A second call for the seat moves it.
     //! \param seatId The seat the boss room belongs to.
     //! \param area The rectangle of the room (the name is not used).
-    void setBossRoom(int32_t seatId, const LevelScriptRegion& area);
+    //! \param shared True for the variant shared (the heart stands visible beside the bosses and shares one pool of
+    //! health with them), false for variant A (hidden).
+    void setBossRoom(int32_t seatId, const LevelScriptRegion& area, bool shared = false);
 
     //! \brief The boss room of the seat, nullptr if the level marks none.
     const LevelScriptRegion* getBossRoom(int32_t seatId) const;
+
+    //! \brief True if the boss room of the seat is of the variant shared (BossRoom line ending in shared), false for
+    //! variant A or a seat without a boss room.
+    bool isBossRoomShared(int32_t seatId) const;
+
+    //! \brief Records the creature as a guard of the seat (a guard order); a second call keeps the first seat.
+    void registerGuard(const std::string& creatureName, int32_t seatId);
+
+    //! \brief Every creature a guard order made a guard, by name, with the seat it guards for.
+    inline const std::map<std::string, int32_t>& getGuards() const
+    { return mGuards; }
 
     //! \brief All boss rooms, by seat.
     inline const std::map<int32_t, LevelScriptRegion>& getBossRooms() const
     { return mBossRooms; }
 
     //! \brief The tile a stone sent home is delivered to: the central tile of the seat's boss room when the level marks
-    //! one, otherwise the central tile of its dungeon heart.
+    //! one, otherwise the central tile of its dungeon heart; with a boss room of the variant shared the heart stands
+    //! visible beside the boss, so the heart comes first there.
     //! \param seatId The seat of the worker that brings the stone.
     //! \param hasHeart True if the seat has a dungeon heart.
     //! \param heartX The central tile of the heart (used only when hasHeart is true).
@@ -1096,6 +1137,10 @@ private:
     std::vector<LevelScriptRegion> mRegions;
     //! The boss room of each seat that has one (BossRoom lines)
     std::map<int32_t, LevelScriptRegion> mBossRooms;
+    //! The seats whose boss room is of the variant shared
+    std::set<int32_t> mSharedBossRooms;
+    //! The guards of the level (Guard lines), by creature name, with the seat each guards for
+    std::map<std::string, int32_t> mGuards;
     int64_t mTimeLimitSeconds;
     int64_t mCountdownSeconds;
     int64_t mWaveCountdownSeconds;

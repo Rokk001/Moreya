@@ -487,6 +487,7 @@ set(OD_SOURCEFILES
     ${SRC}/game/CombatGroupRules.cpp
     ${SRC}/game/RaidManager.cpp
     ${SRC}/game/RaidRules.cpp
+    ${SRC}/game/RaidEctoplasmLoot.cpp
     ${SRC}/game/RaidHerbLoot.cpp
     ${SRC}/game/HandLimitRules.cpp
     ${SRC}/game/CampaignLevelRules.cpp

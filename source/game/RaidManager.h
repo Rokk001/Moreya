@@ -19,6 +19,7 @@
 #define RAIDMANAGER_H
 
 #include "ai/KeeperAIType.h"
+#include "game/RaidEctoplasmLoot.h"
 #include "game/RaidHerbLoot.h"
 #include "game/RaidRules.h"
 
@@ -178,13 +179,20 @@ public:
     //! \brief A standing raid member that does not flee, does not fight and has a free inventory slot loots an item a
     //! fallen keeper creature dropped that it sees and can reach: on the tile of the item it takes it, else it walks
     //! there. Without such an item a member that holds no herb bundle yet steals a herb bundle it sees and can reach
-    //! the same way (J7, doStealHerbs). Called by the formation of the raid members and by the raid order of the leader.
-    //! \return True when the creature takes an item or a herb bundle or walks to one now (this takes its turn).
+    //! the same way (J7, doStealHerbs), and without a herb bundle to steal a member that holds no ectoplasm yet steals
+    //! the keeper's ectoplasm the same way (wing 3 J3, doStealEctoplasm). Called by the formation of the raid members
+    //! and by the raid order of the leader.
+    //! \return True when the creature takes an item, a herb bundle or ectoplasm or walks to one now (this takes its
+    //! turn).
     bool doLoot(Creature& creature);
 
     //! \brief The herb bundles the raid members hold and the herb units they carried off through the gate.
     inline const RaidHerbLoot& getHerbLoot() const
     { return mHerbLoot; }
+
+    //! \brief The ectoplasm the raid members hold and the pieces they carried off through the gate (wing 3 J3).
+    inline const RaidEctoplasmLoot& getEctoplasmLoot() const
+    { return mEctoplasmLoot; }
 
     //! \brief A keeper creature died and dropped the item bag: raid members may loot it (RA12). Ignored without a raid,
     //! on a client and for a creature that is not a keeper's.
@@ -297,8 +305,25 @@ private:
     //! back to the Alchemy Lab.
     void dropHerbsOfFallen();
 
+    //! \brief Wing 3 J3: the member takes a piece of a keeper's ectoplasm that lies on its tile (the item bag leaves the
+    //! floor, the member holds it as it holds a herb bundle; the level script counts it as ectoplasm stolen for that
+    //! keeper), else walks to the nearest ectoplasm it sees and can reach. Only a member that may hold one more piece
+    //! (RaidEctoplasmLoot::mayTake).
+    //! \return True when the member takes ectoplasm or walks to it now (this takes its turn).
+    bool doStealEctoplasm(Creature& creature, Tile* myTile);
+
+    //! \brief Remembers the tile of every standing member that holds ectoplasm, and drops the ectoplasm of a member
+    //! that fell (dead, imprisoned or won over) on the tile it fell on, as an item of the keeper it was taken from, so
+    //! that the keeper's workers can carry it back to the Ghost Room.
+    void dropEctoplasmOfFallen();
+
+    //! \brief The member leaves through the gate with its ectoplasm: the pieces are lost for their keepers and the level
+    //! script counts them as ectoplasm carried off for each keeper. Returns the pieces carried off.
+    uint32_t carryOffEctoplasm(const std::string& member);
+
     //! \brief True while a raid member stands: alive (unconscious included), on the map or in a keeper's hand, not
-    //! imprisoned and not won over by a keeper. Dead, imprisoned, converted and escaped members have fallen.
+    //! imprisoned and not won over by a keeper (a member turned only for a while by a Defector effect still stands).
+    //! Dead, imprisoned, converted and escaped members have fallen.
     bool isStanding(const std::string& creatureName) const;
 
     //! \brief True while a standing raid member is on a tile of the gate room: the gate does not close again on it.
@@ -362,6 +387,8 @@ private:
     std::set<std::string> mLoot;
     //! \brief The herb bundles the raid members hold and the herb units carried off through the gate (J7).
     RaidHerbLoot mHerbLoot;
+    //! \brief The ectoplasm the raid members hold and the pieces carried off through the gate (wing 3 J3).
+    RaidEctoplasmLoot mEctoplasmLoot;
     //! \brief Transient: true once the gate room shows the gate model in this game.
     bool mGateShown;
     //! \brief Transient: true once the bonus level message was logged.

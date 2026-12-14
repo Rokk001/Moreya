@@ -221,4 +221,141 @@ private:
     double mDurationSeconds;
 };
 
+//! \brief Letzter Wille (BossFear): used only while an enemy creature is within the radius; the boss reads out his will
+//! and every enemy creature within the radius that is not fearless and does not flee already runs away in fear for
+//! FearSeconds, as from the Fear Trap (Creature::fleeFromTile). The boss plays the clip LastWill.
+//! Line: Cooldown Warmup ManaCost LevelMin Radius FearSeconds.
+class CreatureSkillBossFear : public CreatureSkillBossAbility
+{
+public:
+    //! \brief Creates a will without radius or duration.
+    CreatureSkillBossFear() :
+        mRadius(0.0),
+        mFearSeconds(0.0)
+    {}
+
+    //! \brief Returns "BossFear".
+    virtual const std::string& getSkillName() const override;
+
+    //! \brief Scares the enemy creatures within the radius; nothing happens without one that can be scared.
+    virtual bool tryUseSupport(GameMap& gameMap, Creature* creature) const override;
+
+    //! \brief Never used against a target.
+    virtual bool tryUseFight(GameMap& gameMap, Creature* creature, float range,
+        GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const override
+    { return false; }
+
+    //! \brief Returns a copy of the line.
+    virtual CreatureSkillBossFear* clone() const override;
+
+    //! \brief Compares every value of both lines.
+    virtual bool isEqual(const CreatureSkill& creatureSkill) const override;
+
+    //! \brief Adds the values of the will to the format.
+    virtual void getFormatString(std::string& format) const override;
+    //! \brief Writes the line.
+    virtual void exportToStream(std::ostream& os) const override;
+    //! \brief Reads the line.
+    virtual bool importFromStream(std::istream& is) override;
+
+private:
+    //! \brief Radius in tiles around the boss
+    double mRadius;
+    //! \brief Seconds the enemies run away
+    double mFearSeconds;
+};
+
+//! \brief Tote Hand (BossSlow): used only while an enemy creature is within the radius; every enemy creature within the
+//! radius moves at SpeedFactor of its speed for DurationSeconds, as under the Slow spell (CreatureEffectSpeedChange).
+//! The boss plays the clip DeadHand. Line: Cooldown Warmup ManaCost LevelMin Radius DurationSeconds SpeedFactor.
+class CreatureSkillBossSlow : public CreatureSkillBossAbility
+{
+public:
+    //! \brief Creates a hand without radius or effect.
+    CreatureSkillBossSlow() :
+        mRadius(0.0),
+        mDurationSeconds(0.0),
+        mSpeedFactor(1.0)
+    {}
+
+    //! \brief Returns "BossSlow".
+    virtual const std::string& getSkillName() const override;
+
+    //! \brief Slows the enemy creatures within the radius; nothing happens without one.
+    virtual bool tryUseSupport(GameMap& gameMap, Creature* creature) const override;
+
+    //! \brief Never used against a target.
+    virtual bool tryUseFight(GameMap& gameMap, Creature* creature, float range,
+        GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const override
+    { return false; }
+
+    //! \brief Returns a copy of the line.
+    virtual CreatureSkillBossSlow* clone() const override;
+
+    //! \brief Compares every value of both lines.
+    virtual bool isEqual(const CreatureSkill& creatureSkill) const override;
+
+    //! \brief Adds the values of the hand to the format.
+    virtual void getFormatString(std::string& format) const override;
+    //! \brief Writes the line.
+    virtual void exportToStream(std::ostream& os) const override;
+    //! \brief Reads the line.
+    virtual bool importFromStream(std::istream& is) override;
+
+private:
+    //! \brief Radius in tiles around the boss
+    double mRadius;
+    //! \brief Seconds the enemies are slowed
+    double mDurationSeconds;
+    //! \brief Factor on the speed of the slowed enemies (0.5 for -50 %)
+    double mSpeedFactor;
+};
+
+//! \brief Erbstreit (BossTurn): one enemy creature in range takes itself for the rightful heir and fights its own side
+//! for DurationSeconds: it changes to the seat of the boss with a short Defector effect (CreatureEffectDefector), which
+//! gives it back to its own seat when it ends. A champion, a boss, a prisoner and a creature that is turned already are
+//! no targets. The boss plays the clip Feud. Line: Cooldown Warmup ManaCost LevelMin RangeMax DurationSeconds.
+class CreatureSkillBossTurn : public CreatureSkillBossAbility
+{
+public:
+    //! \brief Creates a feud without range or duration.
+    CreatureSkillBossTurn() :
+        mRangeMax(0.0),
+        mDurationSeconds(0.0)
+    {}
+
+    //! \brief Returns "BossTurn".
+    virtual const std::string& getSkillName() const override;
+
+    //! \brief The range on an enemy creature that may be turned, 0 for every other target.
+    virtual double getRangeMax(const Creature* creature, GameEntity* entityAttack) const override;
+
+    //! \brief Never used without a target.
+    virtual bool tryUseSupport(GameMap& gameMap, Creature* creature) const override
+    { return false; }
+
+    //! \brief Turns the target creature to the seat of the boss for the duration.
+    virtual bool tryUseFight(GameMap& gameMap, Creature* creature, float range,
+        GameEntity* attackedObject, Tile* attackedTile, bool ko, bool notifyPlayerIfHit) const override;
+
+    //! \brief Returns a copy of the line.
+    virtual CreatureSkillBossTurn* clone() const override;
+
+    //! \brief Compares every value of both lines.
+    virtual bool isEqual(const CreatureSkill& creatureSkill) const override;
+
+    //! \brief Adds the values of the feud to the format.
+    virtual void getFormatString(std::string& format) const override;
+    //! \brief Writes the line.
+    virtual void exportToStream(std::ostream& os) const override;
+    //! \brief Reads the line.
+    virtual bool importFromStream(std::istream& is) override;
+
+private:
+    //! \brief Range in tiles
+    double mRangeMax;
+    //! \brief Seconds the target fights for the boss
+    double mDurationSeconds;
+};
+
 #endif // CREATURESKILLBOSS_H
