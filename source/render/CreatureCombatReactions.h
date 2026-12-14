@@ -55,7 +55,8 @@ public:
     //! \brief The creature runs from a fight: it draws its weapon (with the reactions reduced or off only its sound)
     static void noteAlarm(CreatureReactions& reactions, Creature* creature);
 
-    //! \brief The creature plays its death animation: its weapons fall to the floor a moment later
+    //! \brief The creature plays its death animation: its weapons fall to the floor a moment later (the definition's
+    //! WeaponDropDelay when set)
     static void noteDeath(CreatureReactions& reactions, Creature* creature);
 
     //! \brief The server updated the creature. If its health stage got worse in a fight, it shows the hit. With the
