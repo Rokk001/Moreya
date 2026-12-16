@@ -31,9 +31,17 @@ BOMB_LAUNCH_BLOCK = ('\n'
                      ' is unchanged\n'
                      '    if(creature->getDefinition()->throwsBomb())\n'
                      '        launchThrownBomb(gameMap, *creature, targets, attackedTile);\n')
-# Client steps of the throw in parts of a turn, the arc of the flight and the hand bone of the bomb
+# Client steps of the throw in parts of a turn, the arc of the flight and the hand bone of the bomb. Since the bowling
+# throw of the Gnome (attack clip of 44 frames: finger snap at frame 10, release at frame 26) the fuse sparks and the
+# release follow the thrower's attack clip; without a clip the old wind-up applies. The server keeps the bomb for
+# SERVER_FLIGHT_TURNS turns (before: one turn) and removes a bomb that did not land after MAX_FLIGHT_TURNS (before: 2)
 WIND_UP_TURNS = 0.35
 CLIENT_FLIGHT_TURNS = 0.45
+SPARK_CLIP_SHARE = '10.0 / 44.0'
+RELEASE_CLIP_SHARE = '26.0 / 44.0'
+LATEST_RELEASE_TURNS = 1.5
+SERVER_FLIGHT_TURNS = 3.0
+MAX_FLIGHT_TURNS = 4
 ARC_HEIGHT = 0.3
 ARC_HEIGHT_PER_TILE = 0.06
 HAND_BONE = 'Weapon_R'
@@ -41,7 +49,8 @@ MISSILE_TYPES = ['oneHit', 'boulder', 'blast', 'stone', 'skillBomb']
 # Range of Bomb Hail (BaseLine field RangeMax) and its whole BaseLine in the content skill table
 BOMB_HAIL_RANGE = 6
 BOMB_HAIL_BASELINE = 'Explosion 40 2 6 12 1 30.75 20.5'
-GNOME_ROW = 'ThrownBomb\tGnomeBomb.mesh\tGnomeBombFuse\tGnomeBombMeshy'
+# The hidden material is the hand bomb's own material (the bomb on Weapon_R), so the bomb leaves the hand at the release
+GNOME_ROW = 'ThrownBomb\tGnomeBomb.mesh\tGnomeBombFuse\tGnomeHandBomb'
 GNOME_OWN_BLOCK = 510
 CONTENT_FILES = ['creatures/models/GnomeBomb.mesh', 'equipment/models/GnomeHandBomb.mesh', 'effects/particles/GnomeBombFuse.particle',
                  'effects/materials/scripts/GnomeBombFuse.material']
@@ -142,6 +151,8 @@ check('virtual void hitTargetEntity(Tile* tile, GameEntity* entityTarget) overri
 check('MissileObject(gameMap, seat, throwerName, meshName, direction, speed, target, false, false)' in bomb,
       'the bomb hurts no allies and knocks out no one')
 create = function(bomb, 'void MissileBomb::createMeshLocal(')
+sparks = function(bomb, 'void MissileBomb::startHandSparks(')
+clip_share = function(bomb, 'double MissileBomb::throwerClipShare(')
 release = function(bomb, 'void MissileBomb::release(')
 land = function(bomb, 'void MissileBomb::land(')
 destroy = function(bomb, 'void MissileBomb::destroyMeshLocal(')
@@ -150,9 +161,25 @@ check("const std::string MissileBomb::HAND_BONE = \"%s\";" % HAND_BONE in bomb, 
 check('getIsOnServerMap()' in create and create.index('getIsOnServerMap()') < create.index('rrSetEntityNodeVisible'),
       'the throw is shown on the clients only')
 check('rrSetEntityNodeVisible(*this, false);' in create, 'wind-up: the missile is not seen while the bomb is in the hand')
-check('rrAttachCreatureBoneParticle(*thrower, HAND_BONE,' in create and 'mEntityParticleEffects.front()->mScript' in create,
-      'wind-up: the fuse of the hand bomb sparks with the particle of the bomb')
-check('rrSetCreatureSubMeshVisible' not in create, 'wind-up: the bomb stays in the hand')
+check('rrAttachCreatureBoneParticle' not in create and 'mSparksStarted = false;' in create,
+      'wind-up: the fuse does not spark at once when the bomb appears')
+check('rrAttachCreatureBoneParticle(*thrower, HAND_BONE,' in sparks and 'mEntityParticleEffects.front()->mScript' in sparks
+      and 'if(mSparksStarted)\n        return;' in sparks,
+      'wind-up: the fuse of the hand bomb sparks once with the particle of the bomb')
+check('rrSetCreatureSubMeshVisible' not in create and 'rrSetCreatureSubMeshVisible' not in sparks,
+      'wind-up: the bomb stays in the hand')
+check('getAnimationName().compare(0, 6, "Attack") != 0' in clip_share and
+      'animState->getTimePosition()) / static_cast<double>(animState->getLength())' in clip_share,
+      'the throw follows the share of the attack clip the thrower shows')
+check(client_update.index('startHandSparks();') < client_update.index('release();') and
+      'if(sparksAt(clipShare))' in client_update and
+      'if(!releasedAt(clipShare, mThrowSeconds, turnSeconds))\n            return;' in client_update and
+      'mReleaseSeconds = mThrowSeconds;' in client_update and
+      'flightFraction(mThrowSeconds - mReleaseSeconds, turnSeconds)' in client_update,
+      'the fuse sparks from the snap, the bomb leaves the hand at the release and flies from there')
+check("const double MissileBomb::SPARK_CLIP_SHARE = %s;" % SPARK_CLIP_SHARE in bomb and
+      "const double MissileBomb::RELEASE_CLIP_SHARE = %s;" % RELEASE_CLIP_SHARE in bomb,
+      'spark at %s and release at %s of the attack clip' % (SPARK_CLIP_SHARE, RELEASE_CLIP_SHARE))
 check('removeHandSparks();' in release and 'rrSetCreatureSubMeshVisible(*thrower, mHiddenMaterial, false)' in release,
       'release: the sparks in the hand end and the hand bomb is hidden')
 check('rrGetCreatureBonePosition(*thrower, HAND_BONE, *this, mReleasePosition)' in release and
@@ -209,15 +236,17 @@ render = read('source/render/RenderManager.cpp')
 sub_mesh = function(render, 'void RenderManager::rrSetCreatureSubMeshVisible(')
 check('sub->getSubMesh()->getMaterialName() == meshMaterial' in sub_mesh,
       'the hidden part is matched by the material named in the mesh')
-check('"Weapon_" + hand + "_" + creature.getName()' in sub_mesh and 'material == meshMaterial + suffix' in sub_mesh,
-      'the hidden part may be the weapon on a weapon bone, in every quality')
+check('"Weapon_" + hand + "_" + creature.getName()' in sub_mesh and
+      'const std::string qualityPrefix = meshMaterial + "_";' in sub_mesh and
+      '(material == meshMaterial) || (material.compare(0, qualityPrefix.size(), qualityPrefix) == 0)' in sub_mesh,
+      'the hidden part may be the weapon on a weapon bone, in every quality (material and an underscore suffix)')
 
 # --- Probe: stream round trip, turn limit and speed rule on the real methods -------------------------------------
 rename = ('MissileBomb::', 'ProbeBomb::')
 methods = ''.join(function(bomb, signature, rename) for signature in (
     'void MissileBomb::addFlightParticle(', 'double MissileBomb::flightSpeed(', 'void MissileBomb::updateDirection(',
     'void MissileBomb::exportToStream(', 'bool MissileBomb::importFromStream(',
-    'MissileBomb::ThrowPhase MissileBomb::phaseAt(', 'double MissileBomb::flightFraction(',
+    'bool MissileBomb::sparksAt(', 'bool MissileBomb::releasedAt(', 'double MissileBomb::flightFraction(',
     'double MissileBomb::arcHeight('))
 methods = methods.replace('MissileObject::exportToStream(os);', 'baseExport(os);')
 methods = methods.replace('MissileObject::importFromStream(is)', 'baseImport(is)')
@@ -239,10 +268,11 @@ static int checks=0,failures=0;
 static void check(bool ok,const char* what){++checks;if(!ok){++failures;std::cout<<"FAIL: "<<what<<'\n';}}
 struct ProbeBomb {
  static const double MIN_FLIGHT_SPEED;static const uint32_t MAX_FLIGHT_TURNS;
- static const double WIND_UP_TURNS,CLIENT_FLIGHT_TURNS,ARC_HEIGHT,ARC_HEIGHT_PER_TILE;
- enum class ThrowPhase {windUp,flight,landed};
- static ThrowPhase phaseAt(double seconds,double turnSeconds);
- static double flightFraction(double seconds,double turnSeconds);
+ static const double SERVER_FLIGHT_TURNS,WIND_UP_TURNS,SPARK_CLIP_SHARE,RELEASE_CLIP_SHARE,LATEST_RELEASE_TURNS;
+ static const double CLIENT_FLIGHT_TURNS,ARC_HEIGHT,ARC_HEIGHT_PER_TILE;
+ static bool sparksAt(double clipShare);
+ static bool releasedAt(double clipShare,double seconds,double turnSeconds);
+ static double flightFraction(double secondsSinceRelease,double turnSeconds);
  static double arcHeight(double fraction,double distance);
  std::string mThrowerName,mHiddenMaterial;std::vector<std::string> mTargetNames;
  int32_t mTargetX=-1,mTargetY=-1;uint32_t mTurnsLeft=MAX_FLIGHT_TURNS;
@@ -263,23 +293,25 @@ METHODS
 int main(){
  const double range=RANGE;
  check(ProbeBomb::flightSpeed(0.0)==0.5,"a target on the own tile gets the minimum speed 0.5");
- check(ProbeBomb::flightSpeed(range)==range,"at the range the speed is the distance per turn");
+ check(std::fabs(ProbeBomb::flightSpeed(range)-range/@SERVERTURNS@)<1e-9,"at the range the speed spreads the distance over the server flight");
  const double distances[]={0.0,0.3,1.0,2.5,range,range*std::sqrt(2.0)};
  for(double distance:distances)
-  check(ProbeBomb::flightSpeed(distance)>=distance,"the flight reaches the target within the turn of the throw");
+  check(ProbeBomb::flightSpeed(distance)*@SERVERTURNS@>=distance,"the server flight reaches the target within its turns");
  ProbeBomb flight;int upkeeps=0;
  while(!flight.mStopped&&upkeeps<10){flight.updateDirection();++upkeeps;}
- check(upkeeps==3,"a bomb that did not land stops at its third upkeep (two turns of flight)");
+ check(upkeeps==@MAXTURNS@+1,"a bomb that did not land stops after its maximum turns of flight");
  const double turn=@TURN@;
- check(ProbeBomb::phaseAt(0.0,turn)==ProbeBomb::ThrowPhase::windUp,"the throw starts with the wind-up");
- check(ProbeBomb::phaseAt(@WIND@*turn-0.001,turn)==ProbeBomb::ThrowPhase::windUp,"the fuse sparks in the hand until the release");
- check(ProbeBomb::phaseAt(@WIND@*turn,turn)==ProbeBomb::ThrowPhase::flight,"the bomb leaves the hand after the wind-up");
- check(ProbeBomb::phaseAt((@WIND@+@FLIGHT@)*turn-0.001,turn)==ProbeBomb::ThrowPhase::flight,"the bomb flies until it lands");
- check(ProbeBomb::phaseAt((@WIND@+@FLIGHT@)*turn,turn)==ProbeBomb::ThrowPhase::landed,"the bomb lands after its flight");
- check(@WIND@+@FLIGHT@<1.0,"the bomb lands within the turn of the throw, before the server removes it");
- check(ProbeBomb::flightFraction(0.0,turn)==0.0&&ProbeBomb::flightFraction(@WIND@*turn,turn)==0.0,"the flight starts at the hand");
- check(std::fabs(ProbeBomb::flightFraction((@WIND@+@FLIGHT@/2.0)*turn,turn)-0.5)<1e-9,"the flight runs evenly");
- check(ProbeBomb::flightFraction(2.0*turn,turn)==1.0,"the flight ends at the target");
+ check(ProbeBomb::sparksAt(-1.0),"without an attack clip the fuse sparks from the start");
+ check(!ProbeBomb::sparksAt(0.0)&&!ProbeBomb::sparksAt(@SPARK@-0.001),"with an attack clip the fuse is dark before the snap");
+ check(ProbeBomb::sparksAt(@SPARK@)&&ProbeBomb::sparksAt(1.0),"the fuse sparks from the snap of the attack clip");
+ check(!ProbeBomb::releasedAt(-1.0,@WIND@*turn-0.001,turn)&&ProbeBomb::releasedAt(-1.0,@WIND@*turn,turn),"without an attack clip the bomb leaves the hand after the wind-up");
+ check(!ProbeBomb::releasedAt(@RELEASE@-0.001,0.0,turn)&&!ProbeBomb::releasedAt(@SPARK@,@WIND@*turn,turn),"with an attack clip the bomb stays in the hand until the release of the clip");
+ check(ProbeBomb::releasedAt(@RELEASE@,0.0,turn)&&ProbeBomb::releasedAt(1.0,0.0,turn),"the bomb leaves the hand at the release of the clip");
+ check(ProbeBomb::releasedAt(0.0,@LATEST@*turn,turn)&&!ProbeBomb::releasedAt(0.0,@LATEST@*turn-0.001,turn),"the bomb leaves the hand at the latest after the latest release");
+ check(@LATEST@+@FLIGHT@<@SERVERTURNS@,"the bomb lands on the client before the server removes it");
+ check(ProbeBomb::flightFraction(0.0,turn)==0.0&&ProbeBomb::flightFraction(-1.0,turn)==0.0,"the flight starts at the hand");
+ check(std::fabs(ProbeBomb::flightFraction((@FLIGHT@/2.0)*turn,turn)-0.5)<1e-9,"the flight runs evenly");
+ check(ProbeBomb::flightFraction(@FLIGHT@*turn,turn)==1.0&&ProbeBomb::flightFraction(2.0*turn,turn)==1.0,"the flight ends at the target");
  check(ProbeBomb::arcHeight(0.0,range)==0.0&&ProbeBomb::arcHeight(1.0,range)==0.0,"the arc starts at the hand and ends at the target");
  check(std::fabs(ProbeBomb::arcHeight(0.5,range)-(@ARC@+@ARCTILE@*range))<1e-9,"the arc is highest in the middle");
  ProbeBomb original;original.mThrowerName="Snapper_3";original.mTargetNames={"Target_7","Area_2"};
@@ -306,7 +338,9 @@ int main(){
 # The real turn length does not matter for the steps: they are parts of a turn; one second stands for it
 probe = probe.replace('@TURN@', '1.0').replace('@WIND@', repr(WIND_UP_TURNS))
 probe = probe.replace('@FLIGHT@', repr(CLIENT_FLIGHT_TURNS)).replace('@ARCTILE@', repr(ARC_HEIGHT_PER_TILE))
-probe = probe.replace('@ARC@', repr(ARC_HEIGHT))
+probe = probe.replace('@ARC@', repr(ARC_HEIGHT)).replace('@SPARK@', '(%s)' % SPARK_CLIP_SHARE)
+probe = probe.replace('@RELEASE@', '(%s)' % RELEASE_CLIP_SHARE).replace('@LATEST@', repr(LATEST_RELEASE_TURNS))
+probe = probe.replace('@SERVERTURNS@', repr(SERVER_FLIGHT_TURNS)).replace('@MAXTURNS@', str(MAX_FLIGHT_TURNS))
 
 
 def phase(name, seconds):
