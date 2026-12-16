@@ -72,9 +72,9 @@ for block in re.findall(r'\[Creature\](.*?)\[/Creature\]', creatures_cfg, re.S):
         types[fields['Name']] = fields['MeshName']
 # Most creature rows are own rows of the content package core-config: without the content only the public rows count
 # 36 creature types since the creature roster change (13 hero, 15 keeper, 7 rogue and the Champion), and the boss of
-# wing 2 (MotherInLaw): 37
+# wing 2 (MotherInLaw): 37, and the boss of wing 3 (Testator): 38
 if HAS_CONTENT:
-    assert len(types) == 37, len(types)
+    assert len(types) == 38, len(types)
 else:
     content_packages.unchecked('check_dirt_assets', ['config/creatures.cfg own creature rows'])
 
@@ -159,8 +159,9 @@ for name, mesh in types.items():
     assert found, mesh + ' has no skeleton'
     skeletons[name] = found[0].decode('ascii') + '.skeleton'
 bent_over = set()
-# The boss of wing 2 has only her seven clips (wing 2 plan G5) and no needs, so no relieve clip
-NO_RELIEVE = {'MotherInLaw'}
+# The boss of wing 2 has only her seven clips (wing 2 plan G5) and no needs, so no relieve clip; the boss of wing 3 the
+# same with his seven clips (wing 3 plan F5)
+NO_RELIEVE = {'MotherInLaw', 'Testator'}
 for name, skeleton in skeletons.items():
     if name in NO_RELIEVE:
         continue

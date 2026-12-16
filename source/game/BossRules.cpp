@@ -30,6 +30,28 @@ const double PI = 3.14159265358979323846;
 const double NO_DIRECTION_SQUARED = 1e-12;
 }
 
+//! \brief Accepts the two words of the BossRoom line.
+bool parseRoomVariant(const std::string& text, RoomVariant& variant)
+{
+    if(text == "hidden")
+    {
+        variant = RoomVariant::hidden;
+        return true;
+    }
+    if(text == "shared")
+    {
+        variant = RoomVariant::shared;
+        return true;
+    }
+    return false;
+}
+
+//! \brief The word parseRoomVariant reads.
+const char* roomVariantName(RoomVariant variant)
+{
+    return (variant == RoomVariant::shared) ? "shared" : "hidden";
+}
+
 //! \brief Compares the tile with the lower and upper corner of each axis.
 bool containsTile(const Room& room, int32_t x, int32_t y)
 {
@@ -133,6 +155,49 @@ double healthFraction(const Health& health)
 bool heartFalls(bool bossSeen, uint32_t livingBosses)
 {
     return bossSeen && (livingBosses == 0);
+}
+
+//! \brief The heart counts as one more member of the pool.
+Health sharedHealth(const Health& heart, const std::vector<Health>& bosses)
+{
+    std::vector<Health> members = bosses;
+    members.push_back(heart);
+    return shownHealth(members);
+}
+
+//! \brief The pool cannot lose more than it holds.
+double sharedDamageDone(const Health& pool, double damage)
+{
+    return std::max(0.0, std::min(std::max(0.0, pool.mHP), damage));
+}
+
+//! \brief The points left after the damage, by the maximum of the pool.
+double sharedFractionAfterDamage(const Health& pool, double damage)
+{
+    const Health after(std::max(0.0, pool.mHP) - sharedDamageDone(pool, damage), pool.mMaxHP);
+    return healthFraction(after);
+}
+
+//! \brief An empty pool, or a seen boss that no longer lives, takes the heart with it.
+bool sharedHeartFalls(bool bossSeen, uint32_t livingBosses, const Health& pool)
+{
+    if(!bossSeen)
+        return false;
+
+    return (livingBosses == 0) || (pool.mHP <= 0.0);
+}
+
+//! \brief Every condition must hold.
+bool mayTurnCreature(bool enemy, bool alive, bool onMap, bool imprisoned, bool champion, bool boss,
+    bool turnedAlready)
+{
+    return enemy && alive && onMap && !imprisoned && !champion && !boss && !turnedAlready;
+}
+
+//! \brief A fearless creature and one that already runs away are left alone, as the Fear Trap does.
+bool mayScareCreature(bool enemy, bool alive, bool onMap, bool fearless, bool fleeingAlready)
+{
+    return enemy && alive && onMap && !fearless && !fleeingAlready;
 }
 
 //! \brief The melee strike and the free weapon shots stay; the rest is blocked.

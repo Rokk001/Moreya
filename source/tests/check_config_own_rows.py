@@ -43,10 +43,11 @@ import content_packages  # noqa: E402
 #: feature/drop-items-roster after the merge of main; was 155 on main), 42 since the 24 old shared weapons and
 #: shields left and 34 since Knife and Bow left too (counted on feature/weapon-items-content); MenuConfigureSeats.layout 17
 #: since the max creatures row of the lobby left with the portal rule (was 18; counted on feature/portal-creature-limit);
-#: creatures.cfg 608 and equipments.cfg 35 with the boss of wing 2 and its rolling pin (counted on feature/wing2-boss)
+#: creatures.cfg 608 and equipments.cfg 35 with the boss of wing 2 and its rolling pin (counted on feature/wing2-boss);
+#: creatures.cfg 609 and equipments.cfg 36 with the boss of wing 3 and his skull cane (counted on feature/wing3-code)
 OWN_ROW_TABLES = {
-    'config/creatures.cfg': 608,
-    'config/equipments.cfg': 35,
+    'config/creatures.cfg': 609,
+    'config/equipments.cfg': 36,
     'config/global.cfg': 17,
     'config/mainmenuscene.cfg': 19,
     'config/rooms.cfg': 25,

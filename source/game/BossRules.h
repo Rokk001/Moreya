@@ -23,16 +23,34 @@
 #include <vector>
 
 //! \brief The rules of a boss of a keeper (a creature type with "Boss 1" in creatures.cfg) and of the boss room that a
-//! level marks for the seat (the BossRoom line of the level script). Variant A: the dungeon heart of the seat stands in
-//! the boss room and is not shown; the bosses stand in its place, their health is shown in place of the heart's and the
-//! heart falls (the level is lost) when the last boss of the seat has fallen. A boss never leaves the boss room, neither
-//! in its automatic fight nor while the keeper possesses it. Its abilities cost the mana of the keeper.
-//! Several bosses of one seat are counted together, so later wings can add more variants (heart visible beside the
-//! boss, two bosses). The engine side (Creature, RoomDungeonTemple, the boss skills, ODServer) collects the facts of
-//! the game and applies the results. This file only depends on the standard library so that the Boost test
+//! level marks for the seat (the BossRoom line of the level script). Variant A (hidden, wing 2): the dungeon heart of
+//! the seat stands in the boss room and is not shown; the bosses stand in its place, their health is shown in place of
+//! the heart's and the heart falls (the level is lost) when the last boss of the seat has fallen. Variant shared (wing
+//! 3): the heart stands visible in the boss room beside the bosses and can be attacked; heart and bosses share one
+//! pool of health (the heart's own health plus the health of the bosses), damage to the heart or to a boss lowers that
+//! pool, heart and bosses always hold the same share of their own maximum, and at zero the heart falls (the level is
+//! lost). A boss never leaves the boss room, neither in its automatic fight nor while the keeper possesses it. Its
+//! abilities cost the mana of the keeper. Several bosses of one seat are counted together, so later wings can add more
+//! variants (two bosses). The engine side (Creature, RoomDungeonTemple, the boss skills, ODServer) collects the facts
+//! of the game and applies the results. This file only depends on the standard library so that the Boost test
 //! 00-BossRules can check the rules on their own.
 namespace BossRules
 {
+    //! \brief How the boss room of a seat treats the dungeon heart that stands in it (last word of the BossRoom line).
+    enum class RoomVariant
+    {
+        //! Variant A (wing 2): the heart is hidden and the bosses stand in its place
+        hidden,
+        //! Wing 3: the heart stands visible beside the bosses and shares one pool of health with them
+        shared
+    };
+
+    //! \brief Reads the word of a boss room variant (hidden or shared). False for any other word.
+    bool parseRoomVariant(const std::string& text, RoomVariant& variant);
+
+    //! \brief The word of the variant as the BossRoom line writes it (hidden or shared).
+    const char* roomVariantName(RoomVariant variant);
+
     //! \brief A rectangle of tiles; the corners may be given in any order, both are part of the room.
     struct Room
     {
@@ -129,6 +147,35 @@ namespace BossRules
     //! \param livingBosses The bosses of the seat that are alive now.
     bool heartFalls(bool bossSeen, uint32_t livingBosses);
 
+    //! \brief The pool shown for a heart that shares its health with the bosses of its seat (variant shared): the
+    //! heart's own points plus the points of every boss (negative points count as 0).
+    Health sharedHealth(const Health& heart, const std::vector<Health>& bosses);
+
+    //! \brief The damage the shared pool takes from a hit on the heart or on a boss: the whole damage, at most what the
+    //! pool still holds (nothing for a negative damage).
+    double sharedDamageDone(const Health& pool, double damage);
+
+    //! \brief The share (0 to 1) every member of the shared pool (the heart and each boss) holds of its own maximum
+    //! after the pool took the damage; 0 when the pool has no maximum.
+    double sharedFractionAfterDamage(const Health& pool, double damage);
+
+    //! \brief True if a heart that shares its health with its bosses falls now: once a boss of the seat was seen, at
+    //! zero points of the pool or when no boss of the seat lives any more.
+    //! \param bossSeen True if a boss of the seat stood on the map since the level started.
+    //! \param livingBosses The bosses of the seat that are alive now.
+    //! \param pool The shared pool now.
+    bool sharedHeartFalls(bool bossSeen, uint32_t livingBosses, const Health& pool);
+
+    //! \brief True if a boss ability may turn the creature for a while to fight its own side (Erbstreit, as a short
+    //! Defector effect): only a living enemy creature on the map that is not imprisoned, no champion, no boss and not
+    //! turned already.
+    bool mayTurnCreature(bool enemy, bool alive, bool onMap, bool imprisoned, bool champion, bool boss,
+        bool turnedAlready);
+
+    //! \brief True if a boss ability may scare the creature into flight (Letzter Wille, as the Fear Trap effect): a
+    //! living enemy creature on the map that is not fearless and does not flee already.
+    bool mayScareCreature(bool enemy, bool alive, bool onMap, bool fearless, bool fleeingAlready);
+
     //! \brief True if a creature silenced by the endless monologue may still use the skill: only its plain attacks,
     //! the melee strike and a free shot of a weapon (a MissileLaunch line that costs no mana and is no skill of the
     //! skill tree). Spells, heals and every special attack are blocked.
@@ -138,7 +185,8 @@ namespace BossRules
     bool silencedMayUse(const std::string& skillName, bool treeSkill, double manaCost);
 
     //! \brief True if a creature gains experience: a boss keeps the level the level file gives it (owner decision
-    //! 2026-12-12: the boss of wing 2 stays at level 10), every other creature gains experience.
+    //! 2026-12-12: the boss of wing 2 stays at level 10; the boss of wing 3 stays at level 15 the same way), every other
+    //! creature gains experience.
     //! \param boss True for a boss (Boss 1 in creatures.cfg).
     bool gainsExperience(bool boss);
 

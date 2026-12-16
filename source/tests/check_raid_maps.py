@@ -9,7 +9,7 @@ heart, the former room tiles, if any, claimable floor, a treasury buildable from
 room type), a main goal completed by "Cond raid defeated", exactly its fixed main goals and victory triggers, every
 victory requiring "Cond raid defeated" and the reached state of every main goal (RA9), and no more creatures or spawns
 for the keeper than the level had before the rebuild (wing 1: the 4 Zivs of the start conditions and no spawn).
-Heartstone shards are found (brought home) in exactly DrownedLarder and PlasteredPoets (wing 3 has no package yet); the stone to a bonus level
+Heartstone shards are found (brought home) in exactly DrownedLarder, PlasteredPoets and CryptOfTears; the stone to a bonus level
 is found in exactly the third story level of its wing (wing 1 plan A2, J6: the campaign counts the stone only there).
 Bonus levels and the tutorial of wing 1 have no raid, no shard, no discovery and no kept minion.
 
@@ -37,7 +37,7 @@ START = time.perf_counter()
 FAILURES = []
 
 # Story levels in campaign order: (map, gate tile, raid group sizes, leader of each group (None: not fixed),
-# accepted names of the named leader of the last group). Wings 3 to 6 are designed new and have no package yet.
+# accepted names of the named leader of the last group). Wings 4 to 6 are designed new and have no package yet.
 # Wing 1: the gates stand in the outer wall of the map (owner's decision of 2026-11-23, check_moreya_gate_wall.py); the
 # rows of the rebuilt wing 1 are counted once on feature/wing1-campaign-levels (a7ed454b); the wing 1 gates moved one
 # tile inward on 2026-12-09 (owner's approval of the gate rule for wing 1).
@@ -50,6 +50,11 @@ STORY = (
     ("FoolsGoldShaft", (25, 50), (5, 5), ("GustavGoldzahn", None), ("KunoKohlenstaub",)),
     ("PlasteredPoets", (54, 28), (5, 5), ("ReimundReimlos", None), ("SelmaSonett",)),
     ("CircusFlatBroke", (28, 1), (10, 10), ("ZoraZuckerbrot", None), ("MaxManege",)),
+    # Wing 3 (guild table of the wing 3 plan E1, counted once on feature/wing3-levels): one group of ten in levels 1
+    # and 2, one raid of twenty-five in level 3, each with its one leader
+    ("Ossuary", (1, 29), (10,), (None,), ("SigiSonde",)),
+    ("WailingChamber", (58, 29), (10,), (None,), ("KarlKorn",)),
+    ("CryptOfTears", (35, 1), (25,), (None,), ("ErnaErbgut",)),
 )
 
 # Bonus levels in campaign order with the story level of their wing whose hidden stone discovers them: the third story
@@ -57,13 +62,14 @@ STORY = (
 BONUS = (
     ("ForgottenPit", "RatWarren"),
     ("BuriedGallery", "CircusFlatBroke"),
+    ("SealedCrypt", "CryptOfTears"),
 )
 
 # The tutorial of the campaign (wing 1 package, Tutorial=1): no story level, no raid, no shard, no discovery.
 TUTORIALS = ("Tutorial",)
 
-# The levels that hide a Heartstone shard: level 2 of wings 1 to 3; wing 3 has no package yet.
-SHARD_LEVELS = ("DrownedLarder", "PlasteredPoets")
+# The levels that hide a Heartstone shard: level 2 of wings 1 and 2, level 3 of wing 3 (wing 3 plan C6).
+SHARD_LEVELS = ("DrownedLarder", "PlasteredPoets", "CryptOfTears")
 
 # Keeper seat creatures in [Creatures] and creatures spawned or generated for the keeper seat by the level script,
 # counted once before the rebuild; the rebuild adds none (MAP7, no extra troops for the keeper). The rebuilt wing 1
@@ -74,13 +80,17 @@ KEEPER_BEFORE = {
     "FoolsGoldShaft": (4, 0), "PlasteredPoets": (4, 0),
     # Wing 2 level 3: the 4 Zivs and the boss, the mother-in-law, in the boss room (counted on feature/wing2-boss)
     "CircusFlatBroke": (5, 0),
+    # Wing 3 (start conditions of the wing 3 plan C1): the 4 Zivs, no spawn; level 3 the 4 Zivs and the boss, the
+    # Testator, in the boss room (counted on feature/wing3-levels)
+    "Ossuary": (4, 0), "WailingChamber": (4, 0), "CryptOfTears": (5, 0),
 }
 
 # RA9: the main goals of each story level (the kept main goals of the table "Per-map goals after the rebuild" plus
 # the raid goal) and the triggers that may win it, counted once on feature/raid-campaign-r5 after the RA9 repair, the
 # rebuilt wing 1 (goals of the wing 1 plan G1-goals) on feature/wing1-campaign-levels, wing 2 on
-# feature/wing2-campaign-levels; wings 3 to 6 have no package yet: 6 levels, 19 main goals, 6 victory triggers. Every victory trigger must require "Cond raid defeated" and the reached state of every main goal of
-# its level.
+# feature/wing2-campaign-levels, wing 3 (goal table of the wing 3 plan H1) on feature/wing3-levels; wings 4 to 6 have
+# no package yet: 9 levels, 26 main goals, 9 victory triggers. Every victory trigger must require "Cond raid defeated"
+# and the reached state of every main goal of its level.
 MAIN_GOALS = {
     "MoldPit": (("moldpit-main-rooms", "moldpit-main-raid"), ("victory",)),
     "DrownedLarder": (("drownedlarder-main-library", "drownedlarder-main-research", "drownedlarder-main-healer",
@@ -93,6 +103,10 @@ MAIN_GOALS = {
                         "plasteredpoets-main-raid"), ("victory",)),
     "CircusFlatBroke": (("circusflatbroke-main-rooms", "circusflatbroke-main-trap", "circusflatbroke-main-raid"),
                         ("victory",)),
+    # Wing 3 (goal table of the wing 3 plan H1, counted once on feature/wing3-levels)
+    "Ossuary": (("ossuary-main-rooms", "ossuary-main-skeleton", "ossuary-main-raid"), ("victory",)),
+    "WailingChamber": (("wailingchamber-main-ghostroom", "wailingchamber-main-raid"), ("victory",)),
+    "CryptOfTears": (("cryptoftears-main-torture", "cryptoftears-main-raid"), ("victory",)),
 }
 
 # Skill templates a raid member may be fixed to (fighter templates of config/creatureSkills.cfg; workers do not raid).
@@ -115,11 +129,16 @@ BUILT_TREASURY_MAPS = {
     "FoolsGoldShaft": (),
     "PlasteredPoets": (),
     "CircusFlatBroke": (),
+    # Wing 3 starts with the heart only (level 3 with the heart visible in the boss room), no tile left over
+    "Ossuary": (),
+    "WailingChamber": (),
+    "CryptOfTears": (),
 }
-# Story maps whose keeper has a boss room in place of the dungeon heart (BossRoom line; wing 2 level 3). Boss room
-# variant A: the keeper owns the dungeon heart in the boss room, which the game hides behind the boss, and no other
-# room at the start (as every other story map)
-BOSS_ROOM_MAPS = ("CircusFlatBroke",)
+# Story maps whose keeper has a boss room around the dungeon heart (BossRoom line; wing 2 level 3 variant A, wing 3
+# level 3 variant shared). Variant A: the keeper owns the dungeon heart in the boss room, which the game hides behind the
+# boss; variant shared: the heart stands visible beside the boss and shares its health with him. Either way the keeper
+# owns no other room at the start (as every other story map)
+BOSS_ROOM_MAPS = ("CircusFlatBroke", "CryptOfTears")
 
 PORTAL_WAVE_ROOM = 10
 TREASURY_ROOM = 3
@@ -336,8 +355,9 @@ def check_built_treasury(name, text, human, tiles):
     check(keeper_rooms == [(DUNGEON_TEMPLE_ROOM, "DungeonTemple1")],
           name + ": the keeper must own no room besides the dungeon heart at the start, found %s" % keeper_rooms)
     if name in BOSS_ROOM_MAPS:
-        # Variant A: every tile of the heart lies in the boss room of the keeper (its BossRoom line)
-        line = re.search(r"^BossRoom\s+%d\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % human, text, re.M)
+        # Every tile of the heart lies in the boss room of the keeper (its BossRoom line, with or without its variant)
+        line = re.search(r"^BossRoom\s+%d\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)(?:\s+(?:hidden|shared))?\s*$" % human,
+                         text, re.M)
         heart = [room_tiles for kind, _, seat, room_tiles in rooms(text) if kind == DUNGEON_TEMPLE_ROOM and seat == human]
         inside = False
         if line is not None and heart:

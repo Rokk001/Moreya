@@ -416,8 +416,16 @@ add_boost_test(00-RaidHerbLoot
         ${SRC}/game/RaidHerbLoot.h
         ${SRC}/game/RaidHerbLoot.cpp)
 
+# Ectoplasm raid members steal, drop when they fall and carry off through the gate (wing 3)
+add_boost_test(00-RaidEctoplasmLoot
+        SOURCES
+        test_RaidEctoplasmLoot.cpp
+        ${SRC}/game/RaidEctoplasmLoot.h
+        ${SRC}/game/RaidEctoplasmLoot.cpp)
+
 # The boss of a keeper in its boss room: confinement, ability costs and cone, health shown in place of the heart, the
-# heart falling with the last boss and the plain attacks left to a silenced creature
+# heart falling with the last boss and the plain attacks left to a silenced creature; the heart that shares one pool of
+# health with the boss of wing 3 and his abilities
 add_boost_test(00-BossRules
         SOURCES
         test_BossRules.cpp

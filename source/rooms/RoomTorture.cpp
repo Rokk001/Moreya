@@ -29,6 +29,7 @@
 #include "game/Player.h"
 #include "game/Seat.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "gamemap/RoomObjectNavigation.h"
 #include "ODApplication.h"
 #include "network/ODServer.h"
@@ -409,16 +410,23 @@ void RoomTorture::revealEnemyInformation(Seat& keeperSeat, Creature& creature)
     }
 }
 
-//! \brief The broken enemy victim changes side: it joins the torturing seat and its captivity moods end.
+//! \brief The broken enemy victim changes side: it joins the torturing seat and its captivity moods end; the level
+//! script counts it for the seat, a hero also as a hero (condition turned).
 //! \param creature The victim that is converted
 void RoomTorture::convertVictim(Creature& creature)
 {
+    const bool hero = (creature.getSeat() != nullptr) && (creature.getSeat()->getFaction() == "Hero");
     creature.changeSeat(getSeat());
     creature.resetTortureMood();
     creature.resetPrisonMood();
     creature.startConvertedRelationships();
     getSeat()->notifyCreatureArrival(creature.getDefinition()->getClassName());
     getSeat()->getStatistics().mCreaturesConverted++;
+    // The level script counts the captured creatures that changed to the seat here, and the heroes among them
+    // (condition turned)
+    getGameMap()->getLevelScript().recordSeatEvent(getSeat()->getId(), "turned");
+    if(hero)
+        getGameMap()->getLevelScript().recordSeatEvent(getSeat()->getId(), "turned:hero");
     creature.clearActionQueue();
 
     if((getSeat()->getPlayer() != nullptr) &&

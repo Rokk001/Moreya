@@ -1,14 +1,15 @@
 """Static checks of the campaign structure of Moreya; compiles nothing and never starts a game.
 
 The campaign is read from its wing packages (scripts/campaign_packages.py): the public tree holds no wing, wings 1
-and 2 come from the content repository with their fixed rows (in its check data); wings 3 to 6 are designed new and
+to 3 come from the content repository with their fixed rows (in its check data); wings 4 to 6 are designed new and
 have no package yet, so they must be missing (the campaign map shows them locked); without the content repository the
 code is checked alone, wings 1 to 6 must be missing and the data parts that need the packages or the dropped maps
 (scripts/content_packages.py) are named as not checked.
 
 Each wing package lists exactly the 3 story levels of its wing in the fixed order and its bonus level, the package of
 wing 1 also the tutorial (Tutorial=1, before the first story level of wing 1, no story level); the
-Heartstone shards of wings 1 and 2 lie in their level 2; Summon champion comes from wing 4 with all shards;
+Heartstone shards of wings 1 and 2 lie in their level 2, the third in level 3 of wing 3; Summon champion comes with
+all shards from the level of the third shard on (wing 3 level 3, the wing 3 bonus level and every later level);
 the first completion of a bonus level unlocks 1 Epic, 1 Rare and 1 Common item that the merchant of
 every later level sells once; every level starts fresh. The runtime rules themselves are covered by
 the Boost test 00-Campaign (test_Campaign.cpp); this check pins the data and the wiring.
@@ -17,8 +18,8 @@ Campaign texts: every entry has a title, a briefing and a debriefing; no title n
 trial; every story briefing names its guild, leader, origin and raid size and its Warden key names the
 leader; bonus briefings and debriefings name the item unlock; the bonus briefing of a later wing says that no raid
 comes, the bonus briefing of wings 1 and 2 says that no band comes, and no title, briefing or debriefing of wings 1 and
-2 names a raid (they bring bands, gangs and troupes, never raids); no campaign text and no
-scripted message of the 24 levels calls the Ziv a worker or names a removed warden, wave, wagon,
+2 names a raid (they bring bands, gangs and troupes, never raids; from wing 3 on guilds come and texts may say raid);
+no campaign text and no scripted message of the 24 levels calls the Ziv a worker or names a removed warden, wave, wagon,
 kept minion, Heartstone fragment or reputation.
 """
 from pathlib import Path
@@ -30,12 +31,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 
-# Fixed expected structure: (file, wing, title, bonus, shard, tutorial); Summon champion in wings 4 to 6, every bonus
-# level unlocks one Epic, one Rare and one Common item. The public tree holds no wing: the 5 rows of wing 1 (its
-# tutorial included) come from the content repository (checks/campaign_wings.json); a row of five fields is
-# no tutorial.
+# Fixed expected structure: (file, wing, title, bonus, shard, tutorial); Summon champion from the level of the last
+# shard on (wing 3 level 3, wing 3 plan C6) in campaign order, every bonus level unlocks one Epic, one Rare and one
+# Common item. The public tree holds no wing: the rows of wings 1 to 3 (the tutorial of wing 1 included) come from the
+# content repository (checks/campaign_wings.json); a row of five fields is no tutorial.
 EXPECTED = []
-CHAMPION_WINGS = ("4", "5", "6")
 UNLOCK = "Epic Rare Common"
 DROPPED = ("Dunmarrow", "Mirewatch", "Wolfscar", "Thornreach", "Stormhaven", "Silverdeep", "Ebonrook")
 # Fixed raid of every story level: (file, Warden key, leaders, guild, origin, raid size) as the briefing names them;
@@ -48,9 +48,14 @@ if CONTENT is not None:
     RAIDS += [(row[0], row[1], tuple(row[2]), row[3], row[4], row[5]) for row in CONTENT["raids"]]
 else:
     content_packages.unchecked("campaign wings", ["the structure and raid rows of the wings"])
-# Counts of the whole campaign (wings 1 and 2), and of the public tree alone (no wing)
-STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (6, 2, 2, 1) if CONTENT is not None else (0, 0, 0, 0)
-WINGS = "12" if CONTENT is not None else ""
+# Counts of the whole campaign (wings 1 to 3, counted once on feature/wing3-levels), and of the public tree alone
+# (no wing)
+STORY_LEVELS, BONUS_LEVELS, SHARDS, TUTORIALS = (9, 3, 3, 1) if CONTENT is not None else (0, 0, 0, 0)
+WINGS = "123" if CONTENT is not None else ""
+# Index of the first level that offers Summon champion: the level of the third and last shard of the structure rows;
+# with fewer shards no level offers it
+SHARD_ROWS = [index for index, row in enumerate(EXPECTED) if row[4]]
+CHAMPION_FROM = SHARD_ROWS[2] if len(SHARD_ROWS) == 3 else len(EXPECTED)
 # Names of the old provinces and trials that no level title may carry any more
 OLD_TITLE_NAMES = ("Brackenford", "Coldwell", "Ravensledge", "Mossgate", "Tinmoor", "Greywater", "Highcairn", "Lanternhill",
                    "Saltmere", "Hollin Fen", "HollinFen", "Cinderhollow", "Ashcombe", "Ironbridge", "Bellwick", "Goldspire",
@@ -99,8 +104,8 @@ def body(source, signature):
 definition = campaign_packages.definition_text(ROOT)
 check(CONTENT is not None or campaign_packages.missing_wings(ROOT) == [1, 2, 3, 4, 5, 6],
       "without content packages wings 1 to 6 must be missing")
-check(CONTENT is None or campaign_packages.missing_wings(ROOT) == [3, 4, 5, 6],
-      "wings 3 to 6 are designed new and must have no package yet")
+check(CONTENT is None or campaign_packages.missing_wings(ROOT) == [4, 5, 6],
+      "wings 4 to 6 are designed new and must have no package yet")
 # Comment lines may name the section markers; only the setting lines count
 settings_text = "\n".join(line for line in definition.split("\n") if not line.startswith("#"))
 check(not settings_text.split("[Level]", 1)[0].strip(), "a Package.cfg has settings outside of the [Level] entries")
@@ -124,7 +129,7 @@ for index, (file, wing, title, bonus, shard, tutorial) in enumerate(EXPECTED):
     check((entry.get("Tutorial") == "1") == tutorial,
           file + (" must" if tutorial else " must not") + " be the tutorial")
     check(not (tutorial and (bonus or shard)), file + ": the tutorial is neither a bonus level nor hides a shard")
-    champion = wing in CHAMPION_WINGS
+    champion = index >= CHAMPION_FROM
     check((entry.get("Champion") == "1") == champion, file + (" must" if champion else " must not") + " offer Summon champion")
     check(entry.get("Unlock") == (UNLOCK if bonus else None), file + (" must unlock " + UNLOCK if bonus else " must unlock nothing"))
     check(campaign_packages.level_path(ROOT, file).is_file(), file + " is missing")

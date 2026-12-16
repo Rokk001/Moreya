@@ -955,7 +955,7 @@ def read_triggers(s):
     sizes = {"MinedGold": 5, "DeathTile": 4, "SpawnObservation": 6, "FatalShot": 3, "CrossingProgress": 8,
              "VictoryRequest": 2, "ObjectiveState": 4, "Flag": 3, "Timer": 4, "PortalOff": 2, "Block": 3, "Event": 4,
              "Member": 3, "TimeLimit": 2, "Countdown": 2, "WaveCountdown": 2, "SlapLimit": 2, "Slaps": 3, "Order": 6,
-             "Region": 6, "BossRoom": 6}
+             "Region": 6, "Guard": 3}
     cond_ok = check_condition
     while True:
         raw = s.line()
@@ -983,6 +983,10 @@ def read_triggers(s):
         if key in sizes:
             if in_trigger or len(t) != sizes[key]:
                 fail("trigger data line '%s' has %d fields instead of %d" % (key, len(t), sizes[key]))
+        elif key == "BossRoom":
+            # variant A (6 fields) or with its variant word hidden or shared (7 fields, wing 3)
+            if in_trigger or len(t) not in (6, 7) or (len(t) == 7 and t[6] not in ("hidden", "shared")):
+                fail("BossRoom line invalid")
         elif key == "Stone":
             if in_trigger or len(t) not in (2, 4):
                 fail("Stone line invalid")
@@ -1030,11 +1034,18 @@ def check_condition(t):
              "event": (4, 6), "slaps": (5,), "furniture": (6,), "breached": (3,), "portal": (4,), "alive": (3, 4),
              "reached": (5,), "stone": (5,), "defeated": (3,), "held": (4,), "owns": (4,), "spell": (4,),
              "health": (5,), "built": (6,), "roomtiles": (6,), "roomsize": (6,), "timer": (5,), "region": (4, 6, 7),
-             "raid": (3, 4), "brewed": (5, 6), "researched": (6,), "herb": (5,), "roomseen": (6, 7)}
+             "raid": (3, 4), "brewed": (5, 6), "researched": (6,), "herb": (5,), "roomseen": (6, 7),
+             "skeletons": (5,), "ectoplasm": (6,), "turned": (5, 6), "guards": (4,)}
     if kind not in exact or n not in exact[kind]:
         return False
     if kind == "herb":
         return t[2] == "seen"
+    if kind == "ectoplasm":
+        return t[2] in ("pressed", "stolen", "carriedoff")
+    if kind == "turned" and n == 6:
+        return t[5] == "hero"
+    if kind == "guards":
+        return t[2] == "cleared" and is_int(t[3]) and int(t[3]) >= -1
     if kind == "raid":
         return t[2] in ("arrived", "defeated", "escaped", "fleeing", "open") and (n == 3 or (is_int(t[3]) and int(t[3]) > 0))
     if kind in ("groundconnected", "roomclaimed", "groundclaimed"):

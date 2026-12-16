@@ -835,7 +835,8 @@ bool CombatGroupManager::collectStandingMembers(const CombatGroup& group, std::v
     return true;
 }
 
-//! \brief Runs the group rules once per turn (see the header). A detached raid member is left out of its raid group.
+//! \brief Runs the group rules once per turn (see the header). A detached raid member is left out of its raid group; a
+//! raid member that a keeper won over leaves the raid, one turned only for a while (Defector effect) stays registered.
 void CombatGroupManager::update()
 {
     mRoleSettings = readRoleSettings();
@@ -847,7 +848,8 @@ void CombatGroupManager::update()
 
     applyFixedTemplates(byName);
 
-    // The living raid members by raid group. A member won over by a keeper leaves the raid registry for good
+    // The living raid members by raid group. A member won over by a keeper leaves the raid registry for good; a member
+    // that is only turned for a while (a Defector effect, the boss ability Erbstreit) stays registered and comes back
     std::map<uint32_t, std::vector<Creature*> > raid;
     std::vector<std::string> wonOver;
     for(std::map<std::string, RaidMemberEntry>::const_iterator it = mRaidMembers.begin(); it != mRaidMembers.end(); ++it)
@@ -857,7 +859,7 @@ void CombatGroupManager::update()
             continue;
 
         Creature* creature = found->second;
-        if(creature->isAlive() && isKeeperSeat(creature->getSeat()))
+        if(creature->isAlive() && isKeeperSeat(creature->getSeat()) && !creature->isDefector())
         {
             wonOver.push_back(it->first);
             continue;

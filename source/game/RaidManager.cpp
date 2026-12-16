@@ -203,6 +203,7 @@ void RaidManager::clear()
     mPlundered.clear();
     mLoot.clear();
     mHerbLoot.clear();
+    mEctoplasmLoot.clear();
     mGateShown = false;
     mBonusLogged = false;
 }
@@ -326,6 +327,7 @@ void RaidManager::update()
 
     forgetMissingLoot();
     dropHerbsOfFallen();
+    dropEctoplasmOfFallen();
     plunder();
     updateLeaders();
 }
@@ -916,16 +918,18 @@ void RaidManager::restoreFlightSpeed()
     }
 }
 
-//! \brief The follower leaves the map through the gate with its gold, items and stolen herbs; it counts as defeated
-//! (isStanding no longer finds it) and does not lose the level.
+//! \brief The follower leaves the map through the gate with its gold, items, stolen herbs and stolen ectoplasm; it
+//! counts as defeated (isStanding no longer finds it) and does not lose the level.
 void RaidManager::escapeMember(RaidGroupData& group, Creature& member)
 {
     const std::string name = member.getName();
     group.mEscapedMembers.push_back(name);
     mGameMap.getCombatGroups().setRaidMemberDetached(name, false);
     const uint32_t herbUnits = mHerbLoot.carryOff(name);
+    const uint32_t ectoplasm = carryOffEctoplasm(name);
     OD_LOG_INF("Raid member " + name + " followed its leader through the gate with "
-        + Helper::toString(member.getGoldCarried()) + " gold and " + Helper::toString(herbUnits) + " herbs");
+        + Helper::toString(member.getGoldCarried()) + " gold, " + Helper::toString(herbUnits) + " herbs and "
+        + Helper::toString(ectoplasm) + " ectoplasm");
     member.clearDestinations(EntityAnimation::idle_anim, true, true);
     member.removeFromGameMap();
     member.deleteYourself();
@@ -955,7 +959,8 @@ void RaidManager::registerFallenDrop(const Creature& fallen, const ItemBagEntity
 }
 
 //! \brief Takes a loot bag on the creature's tile, else walks to the nearest reachable loot bag it sees; without a loot
-//! bag to take or reach it steals a herb bundle the same way (doStealHerbs).
+//! bag to take or reach it steals a herb bundle the same way (doStealHerbs), and without a herb bundle the keeper's
+//! ectoplasm (doStealEctoplasm).
 bool RaidManager::doLoot(Creature& creature)
 {
     if(!mHasGate || !creature.getIsOnServerMap() || (creature.getSeat() == nullptr))
@@ -978,7 +983,7 @@ bool RaidManager::doLoot(Creature& creature)
             freeSlot = true;
     }
     if(!freeSlot || mLoot.empty())
-        return doStealHerbs(creature, myTile);
+        return doStealHerbs(creature, myTile) || doStealEctoplasm(creature, myTile);
 
     ItemBagEntity* bagHere = nullptr;
     std::vector<Tile*> lootTiles;
@@ -1027,7 +1032,7 @@ bool RaidManager::doLoot(Creature& creature)
     }
 
     if(lootTiles.empty())
-        return doStealHerbs(creature, myTile);
+        return doStealHerbs(creature, myTile) || doStealEctoplasm(creature, myTile);
 
     return LevelScriptRunner::walkToNearestTile(creature, lootTiles);
 }
@@ -1124,6 +1129,112 @@ void RaidManager::dropHerbsOfFallen()
     }
 }
 
+//! \brief Takes a piece of a keeper's ectoplasm on the member's tile into its hold, else walks to the nearest reachable
+//! piece it sees. The theft is heard at the member, counts as the steals event of the member and as ectoplasm stolen
+//! for the keeper it belonged to.
+bool RaidManager::doStealEctoplasm(Creature& creature, Tile* myTile)
+{
+    const std::string& name = creature.getName();
+    if((myTile == nullptr) || !mEctoplasmLoot.mayTake(name))
+        return false;
+
+    ItemBagEntity* pieceHere = nullptr;
+    std::vector<Tile*> pieceTiles;
+    for(Tile* tile : creature.getVisibleTiles())
+    {
+        for(GameEntity* entity : tile->getEntitiesInTile())
+        {
+            if(entity->getObjectType() != GameEntityType::itemBagEntity)
+                continue;
+
+            ItemBagEntity* bag = static_cast<ItemBagEntity*>(entity);
+            const ItemInstance* item = bag->getItem();
+            if(!bag->getIsOnMap() || (item == nullptr) || (item->mGhostItem != GhostItem::ectoplasm) ||
+               !CombatGroupManager::isKeeperSeat(bag->getSeat()) || bag->getCarryLock(creature))
+            {
+                continue;
+            }
+
+            if(tile == myTile)
+            {
+                pieceHere = bag;
+                break;
+            }
+
+            if(mGameMap.pathExists(&creature, myTile, tile))
+                pieceTiles.push_back(tile);
+        }
+        if(pieceHere != nullptr)
+            break;
+    }
+
+    if(pieceHere != nullptr)
+    {
+        const std::string bagName = pieceHere->getName();
+        const int32_t seatId = pieceHere->getSeat()->getId();
+        if(!mEctoplasmLoot.take(name, seatId, myTile->getX(), myTile->getY()))
+            return false;
+
+        pieceHere->removeFromGameMap();
+        pieceHere->deleteYourself();
+        SoundEvents::fireAtCreature(creature, "Game/RaidPlunder");
+        mGameMap.getLevelScript().recordEvent(name, "steals");
+        mGameMap.getLevelScript().recordSeatEvent(seatId, "ectoplasmstolen");
+        OD_LOG_INF("Raid member " + name + " steals the ectoplasm " + bagName + " of seat " + Helper::toString(seatId));
+        return true;
+    }
+
+    if(pieceTiles.empty())
+        return false;
+
+    return LevelScriptRunner::walkToNearestTile(creature, pieceTiles);
+}
+
+//! \brief Standing holders keep their tile up to date; a fallen holder's ectoplasm is created again on its tile (or
+//! the tile it was last seen on when the creature is gone) as an item of the keeper it was taken from.
+void RaidManager::dropEctoplasmOfFallen()
+{
+    for(const std::string& name : mEctoplasmLoot.getHolders())
+    {
+        Creature* creature = mGameMap.getCreature(name);
+        Tile* tile = (creature != nullptr) ? creature->getPositionTile() : nullptr;
+        if(isStanding(name))
+        {
+            if(tile != nullptr)
+                mEctoplasmLoot.moved(name, tile->getX(), tile->getY());
+            continue;
+        }
+
+        for(const RaidEctoplasmLoot::Piece& held : mEctoplasmLoot.release(name))
+        {
+            Tile* dropTile = (tile != nullptr) ? tile : mGameMap.getTile(held.mX, held.mY);
+            if(dropTile == nullptr)
+            {
+                OD_LOG_WRN("Raid member " + name + " fell, no tile to drop its ectoplasm");
+                continue;
+            }
+
+            ItemBagEntity* bag = new ItemBagEntity(&mGameMap, ItemInstance::createGhostItem(GhostItem::ectoplasm));
+            bag->setSeat(mGameMap.getSeatById(held.mSeatId));
+            bag->setPosition(Ogre::Vector3(static_cast<Ogre::Real>(dropTile->getX()),
+                static_cast<Ogre::Real>(dropTile->getY()), 0.0f));
+            bag->addToGameMap();
+            bag->createMesh();
+            OD_LOG_INF("Raid member " + name + " fell and drops the ectoplasm of seat " + Helper::toString(held.mSeatId)
+                + " on " + Tile::displayAsString(dropTile));
+        }
+    }
+}
+
+//! \brief Counts every piece carried off for the keeper it was taken from.
+uint32_t RaidManager::carryOffEctoplasm(const std::string& member)
+{
+    const std::vector<RaidEctoplasmLoot::Piece> pieces = mEctoplasmLoot.carryOff(member);
+    for(const RaidEctoplasmLoot::Piece& piece : pieces)
+        mGameMap.getLevelScript().recordSeatEvent(piece.mSeatId, "ectoplasmcarriedoff");
+    return static_cast<uint32_t>(pieces.size());
+}
+
 //! \brief The central tile of the gate.
 Tile* RaidManager::getGateTile() const
 {
@@ -1144,14 +1255,16 @@ double RaidManager::carryCapacity(const Creature& creature)
         raidConfig("RaidCarryTilesSmall"), raidConfig("RaidCarryTilesLarge"));
 }
 
-//! \brief The leader leaves the map through the gate with the gold and the stolen herbs he carries; the attacked keeper
-//! loses the level.
+//! \brief The leader leaves the map through the gate with the gold, the stolen herbs and the stolen ectoplasm he
+//! carries; the attacked keeper loses the level.
 void RaidManager::escape(RaidGroupData& group, Creature& leader)
 {
     group.mLeaderState = RaidLeaderState::escaped;
     const uint32_t herbUnits = mHerbLoot.carryOff(leader.getName());
+    const uint32_t ectoplasm = carryOffEctoplasm(leader.getName());
     OD_LOG_INF("Raid leader " + group.mLeaderSpawned + " escaped through the gate with "
-        + Helper::toString(leader.getGoldCarried()) + " gold and " + Helper::toString(herbUnits) + " herbs");
+        + Helper::toString(leader.getGoldCarried()) + " gold, " + Helper::toString(herbUnits) + " herbs and "
+        + Helper::toString(ectoplasm) + " ectoplasm");
     leader.clearDestinations(EntityAnimation::idle_anim, true, true);
     leader.removeFromGameMap();
     leader.deleteYourself();
@@ -1175,15 +1288,18 @@ void RaidManager::escape(RaidGroupData& group, Creature& leader)
 }
 
 //! \brief Alive (an unconscious member too, Q20.12), on the map or held in a keeper's hand, not imprisoned and not won
-//! over by a keeper. An escaped member is no longer on the map and has fallen.
+//! over by a keeper (turned only for a while by a Defector effect counts as standing). An escaped member is no longer
+//! on the map and has fallen.
 bool RaidManager::isStanding(const std::string& creatureName) const
 {
     Creature* creature = mGameMap.getCreature(creatureName);
     if(creature == nullptr)
         return false;
 
+    // A member turned only for a while (a Defector effect, the boss ability Erbstreit) comes back and still stands
     return creature->isAlive() && (creature->getIsOnMap() || creature->isInHand()) && !creature->isInPrison() &&
-        (creature->getSeat() != nullptr) && !CombatGroupManager::isKeeperSeat(creature->getSeat());
+        (creature->getSeat() != nullptr) &&
+        (!CombatGroupManager::isKeeperSeat(creature->getSeat()) || creature->isDefector());
 }
 
 //! \brief An arrived raid group with a standing member.
@@ -1320,7 +1436,8 @@ std::string RaidManager::getStreamFormat()
         "State Started GateOpen NextGroup SecondsToNext Lost OpenByKeeper | Arrived RaidGroupId LeaderName|- LeaderState NbMembers "
         "Member... | Plundered CreatureName RoomName | Follower RaidGroupId CreatureName | Escaped RaidGroupId "
         "CreatureName | Loot ItemBagName"
-        " | HerbBundle CreatureName Herb Count X Y | HerbsCarriedOff Units";
+        " | HerbBundle CreatureName Herb Count X Y | HerbsCarriedOff Units"
+        " | Ectoplasm CreatureName SeatId X Y | EctoplasmCarriedOff Pieces";
 }
 
 //! \brief Writes the level data and, in a saved game, the running state of the raid (the herb bundles the members hold
@@ -1380,6 +1497,7 @@ void RaidManager::exportToStream(std::ostream& os, bool isGameSave) const
         for(const std::string& bag : mLoot)
             os << "Loot\t" << bag << "\n";
         mHerbLoot.exportToStream(os);
+        mEctoplasmLoot.exportToStream(os);
     }
 
     os << "[/Raid]\n";
@@ -1388,8 +1506,8 @@ void RaidManager::exportToStream(std::ostream& os, bool isGameSave) const
 
 //! \brief Reads the lines written by exportToStream; an unknown or broken line refuses the section. The groups come in
 //! the order of their Group lines; a fleeing leader and the followers that did not escape yet leave their combat group
-//! again. A saved game without Follower, Escaped, Loot, HerbBundle and HerbsCarriedOff lines (written before them)
-//! loads as before.
+//! again. A saved game without Follower, Escaped, Loot, HerbBundle, HerbsCarriedOff, Ectoplasm and EctoplasmCarriedOff
+//! lines (written before them) loads as before.
 bool RaidManager::importFromStream(std::istream& is)
 {
     std::string token;
@@ -1655,6 +1773,26 @@ bool RaidManager::importFromStream(std::istream& is)
             if(!mHerbLoot.importCarriedOffLine(rest))
             {
                 OD_LOG_ERR("Invalid HerbsCarriedOff line=" + rest);
+                return false;
+            }
+            continue;
+        }
+
+        if(token == "Ectoplasm")
+        {
+            if(!mEctoplasmLoot.importPieceLine(rest))
+            {
+                OD_LOG_ERR("Invalid Ectoplasm line=" + rest);
+                return false;
+            }
+            continue;
+        }
+
+        if(token == "EctoplasmCarriedOff")
+        {
+            if(!mEctoplasmLoot.importCarriedOffLine(rest))
+            {
+                OD_LOG_ERR("Invalid EctoplasmCarriedOff line=" + rest);
                 return false;
             }
             continue;

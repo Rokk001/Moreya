@@ -282,7 +282,8 @@ public:
     //! \brief True if the bonus level was found by a level script
     bool isDiscovered(size_t index) const;
     //! \brief A level script found the Heartstone shard of the level that is played. Returns true if
-    //! the level hides a shard that was not found before (progress is saved).
+    //! the level hides a shard that was not found before (progress is saved). The last shard found in a level with
+    //! Champion=1 makes isLevelChampionAvailable true from now on, also in a game loaded from a save.
     bool findShard();
     //! \brief True if the shard of the level was found
     bool isShardFound(size_t index) const;

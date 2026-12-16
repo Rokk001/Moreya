@@ -174,8 +174,13 @@ bool parseObjectiveState(const std::string& text, LevelScriptObjectiveState& sta
 bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondition& cond);
 
 //! \brief Parses the conditions of the wing 2 goals and hints: brewed, researched, herb seen and roomseen (defined
-//! after parseTutorialCondition). Returns false for any other type or a malformed line.
+//! after parseTutorialCondition), then those of wing 3 (parseWing3Condition). Returns false for any other type or a
+//! malformed line.
 bool parseCampaignCondition(const std::vector<std::string>& t, LevelScriptCondition& cond);
+
+//! \brief Parses the conditions of the wing 3 goals and hints: skeletons, ectoplasm, turned and guards cleared (defined
+//! after parseCampaignCondition). Returns false for any other type or a malformed line.
+bool parseWing3Condition(const std::vector<std::string>& t, LevelScriptCondition& cond);
 
 //! \brief Reads the destination of a worker-carried stone: the word home or two nonnegative tile coordinates.
 //! \param t The tokens of the line.
@@ -790,7 +795,8 @@ bool parseTutorialCondition(const std::vector<std::string>& t, LevelScriptCondit
     return parseCampaignCondition(t, cond);
 }
 
-//! \brief Parses brewed, researched, herb seen and roomseen, the conditions of the wing 2 goals and hints.
+//! \brief Parses brewed, researched, herb seen and roomseen, the conditions of the wing 2 goals and hints; any other
+//! type goes on to the conditions of wing 3 (parseWing3Condition).
 bool parseCampaignCondition(const std::vector<std::string>& t, LevelScriptCondition& cond)
 {
     const std::string& type = t[1];
@@ -828,6 +834,51 @@ bool parseCampaignCondition(const std::vector<std::string>& t, LevelScriptCondit
         if(t.size() == 7)
             cond.mName2 = t[6];
         return parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[4], cond) && parseInt(t[5], cond.mNumber);
+    }
+    return parseWing3Condition(t, cond);
+}
+
+//! \brief Parses skeletons, ectoplasm pressed|stolen|carriedoff, turned and guards cleared, the conditions of the wing 3
+//! goals and hints. The counting conditions keep the event word in mName.
+bool parseWing3Condition(const std::vector<std::string>& t, LevelScriptCondition& cond)
+{
+    const std::string& type = t[1];
+    if(type == "skeletons")
+    {
+        cond.mType = LevelScriptConditionType::prisonSkeletons;
+        if(t.size() != 5)
+            return false;
+        return parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[3], cond) && parseInt(t[4], cond.mNumber);
+    }
+    if(type == "turned")
+    {
+        // The optional last word hero counts only the heroes among the turned creatures
+        cond.mType = LevelScriptConditionType::prisonersTurned;
+        if((t.size() != 5) && !((t.size() == 6) && (t[5] == "hero")))
+            return false;
+        if(t.size() == 6)
+            cond.mName2 = t[5];
+        return parseNonnegativeInt32(t[2], cond.mSeatId) && parseOperator(t[3], cond) && parseInt(t[4], cond.mNumber);
+    }
+    if(type == "ectoplasm")
+    {
+        if(t.size() != 6)
+            return false;
+        if(t[2] == "pressed")
+            cond.mType = LevelScriptConditionType::ectoplasmPressed;
+        else if(t[2] == "stolen")
+            cond.mType = LevelScriptConditionType::ectoplasmStolen;
+        else if(t[2] == "carriedoff")
+            cond.mType = LevelScriptConditionType::ectoplasmCarriedOff;
+        else
+            return false;
+        cond.mName = t[2];
+        return parseNonnegativeInt32(t[3], cond.mSeatId) && parseOperator(t[4], cond) && parseInt(t[5], cond.mNumber);
+    }
+    if(type == "guards")
+    {
+        cond.mType = LevelScriptConditionType::guardsCleared;
+        return (t.size() == 4) && (t[2] == "cleared") && parseInt32(t[3], cond.mSeatId) && (cond.mSeatId >= -1);
     }
     return false;
 }
@@ -1609,6 +1660,23 @@ void writeCondition(std::ostream& os, const LevelScriptCondition& c)
             if(!c.mName2.empty())
                 os << "\t" << c.mName2;
             break;
+        case LevelScriptConditionType::prisonSkeletons:
+            os << "skeletons\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
+            break;
+        case LevelScriptConditionType::ectoplasmPressed:
+        case LevelScriptConditionType::ectoplasmStolen:
+        case LevelScriptConditionType::ectoplasmCarriedOff:
+            os << "ectoplasm\t" << c.mName << "\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t"
+               << c.mNumber;
+            break;
+        case LevelScriptConditionType::prisonersTurned:
+            os << "turned\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
+            if(!c.mName2.empty())
+                os << "\t" << c.mName2;
+            break;
+        case LevelScriptConditionType::guardsCleared:
+            os << "guards\tcleared\t" << c.mSeatId;
+            break;
         case LevelScriptConditionType::creaturesLost:
             os << "lost\t" << c.mSeatId << "\t" << levelScriptCompareToken(c.mCompare) << "\t" << c.mNumber;
             break;
@@ -2342,17 +2410,29 @@ bool LevelScript::importFromStream(std::istream& is)
         }
         else if(key == "BossRoom")
         {
-            // The boss room of a seat (the hook a stone sent home and the boss of the level use)
+            // The boss room of a seat (the hook a stone sent home and the boss of the level use); the optional last
+            // word is its variant: hidden (variant A, the default) or shared (the heart stands visible beside the boss)
             int32_t seatId = 0;
             LevelScriptRegion area;
-            if(inTrigger || (t.size() != 6) || !parseNonnegativeInt32(t[1], seatId) ||
+            if(inTrigger || ((t.size() != 6) && (t.size() != 7)) || !parseNonnegativeInt32(t[1], seatId) ||
                !parseNonnegativeInt32(t[2], area.mX1) || !parseNonnegativeInt32(t[3], area.mY1) ||
                !parseNonnegativeInt32(t[4], area.mX2) || !parseNonnegativeInt32(t[5], area.mY2))
             {
                 return false;
             }
+            if((t.size() == 7) && (t[6] != "hidden") && (t[6] != "shared"))
+                return false;
 
-            setBossRoom(seatId, area);
+            setBossRoom(seatId, area, (t.size() == 7) && (t[6] == "shared"));
+        }
+        else if(key == "Guard")
+        {
+            // A guard of the level, written by the game (condition guards cleared)
+            int32_t seatId = 0;
+            if(inTrigger || (t.size() != 3) || t[1].empty() || !parseInt32(t[2], seatId))
+                return false;
+
+            registerGuard(t[1], seatId);
         }
         else if(!inTrigger)
         {
@@ -2507,8 +2587,15 @@ void LevelScript::exportToStream(std::ostream& os) const
     for(const std::pair<const int32_t, LevelScriptRegion>& bossRoom : mBossRooms)
     {
         os << "BossRoom\t" << bossRoom.first << "\t" << bossRoom.second.mX1 << "\t" << bossRoom.second.mY1
-           << "\t" << bossRoom.second.mX2 << "\t" << bossRoom.second.mY2 << "\n";
+           << "\t" << bossRoom.second.mX2 << "\t" << bossRoom.second.mY2;
+        // Variant A keeps the line of wing 2 unchanged; the variant shared names itself
+        if(isBossRoomShared(bossRoom.first))
+            os << "\tshared";
+        os << "\n";
     }
+
+    for(const std::pair<const std::string, int32_t>& guard : mGuards)
+        os << "Guard\t" << guard.first << "\t" << guard.second << "\n";
 
     for(const std::pair<const int32_t, std::set<std::string> >& seat : mBagsFound)
     {
@@ -2583,6 +2670,8 @@ void LevelScript::clear()
     mWatchedValid = false;
     mRegions.clear();
     mBossRooms.clear();
+    mSharedBossRooms.clear();
+    mGuards.clear();
     mTimeLimitSeconds = TIME_LIMIT_NOT_SET;
     mCountdownSeconds = COUNTDOWN_NOT_SET;
     mWaveCountdownSeconds = COUNTDOWN_NOT_SET;
@@ -2721,11 +2810,31 @@ void LevelScript::setRegions(const std::vector<LevelScriptRegion>& regions)
     mRegions = regions;
 }
 
-//! \brief Keeps the rectangle as the boss room of the seat; the name of the region is not used.
-void LevelScript::setBossRoom(int32_t seatId, const LevelScriptRegion& area)
+//! \brief Keeps the rectangle as the boss room of the seat and remembers its variant; the name of the region is not
+//! used.
+void LevelScript::setBossRoom(int32_t seatId, const LevelScriptRegion& area, bool shared)
 {
     LevelScriptRegion room(std::string(), area.mX1, area.mY1, area.mX2, area.mY2);
     mBossRooms[seatId] = room;
+    if(shared)
+        mSharedBossRooms.insert(seatId);
+    else
+        mSharedBossRooms.erase(seatId);
+}
+
+//! \brief Only a seat with a boss room can have the variant shared.
+bool LevelScript::isBossRoomShared(int32_t seatId) const
+{
+    return (mBossRooms.count(seatId) != 0) && (mSharedBossRooms.count(seatId) != 0);
+}
+
+//! \brief The first guard order of a creature decides the seat it guards for.
+void LevelScript::registerGuard(const std::string& creatureName, int32_t seatId)
+{
+    if(creatureName.empty())
+        return;
+
+    mGuards.insert(std::make_pair(creatureName, seatId));
 }
 
 //! \brief Looks the boss room of the seat up.
@@ -2737,12 +2846,13 @@ const LevelScriptRegion* LevelScript::getBossRoom(int32_t seatId) const
     return &it->second;
 }
 
-//! \brief The boss room comes first (a level with a boss in place of the heart), then the heart.
+//! \brief The boss room comes first (a level with a boss in place of the heart), then the heart; a boss room of the
+//! variant shared keeps the heart visible beside the boss, so a seat that has its heart gets the stone there.
 bool LevelScript::getStoneHomeTile(int32_t seatId, bool hasHeart, int32_t heartX, int32_t heartY, int32_t& x,
     int32_t& y) const
 {
     const LevelScriptRegion* bossRoom = getBossRoom(seatId);
-    if(bossRoom != nullptr)
+    if((bossRoom != nullptr) && !(hasHeart && isBossRoomShared(seatId)))
     {
         x = (std::min(bossRoom->mX1, bossRoom->mX2) + std::max(bossRoom->mX1, bossRoom->mX2)) / 2;
         y = (std::min(bossRoom->mY1, bossRoom->mY2) + std::max(bossRoom->mY1, bossRoom->mY2)) / 2;
@@ -2829,6 +2939,12 @@ bool levelScriptCreatureHeld(int32_t requestedSeat, int32_t creatureSeat, int32_
     return alive && requestedSeat > 0 && (prisonSeat >= 0 ? prisonSeat : creatureSeat) == requestedSeat;
 }
 
+//! \brief A guard that is dead, gone, imprisoned or won over by another seat is driven out.
+bool levelScriptGuardStands(bool exists, bool alive, bool imprisoned, int32_t seatNow, int32_t guardSeat)
+{
+    return exists && alive && !imprisoned && (seatNow == guardSeat);
+}
+
 bool levelScriptCompare(int64_t value, LevelScriptCompare op, int64_t reference)
 {
     switch(op)
@@ -2907,7 +3023,12 @@ void LevelScript::recordEvent(const std::string& creatureName, const std::string
                         cond.mType == LevelScriptConditionType::tutorialContinued ||
                         cond.mType == LevelScriptConditionType::creaturesAte ||
                         cond.mType == LevelScriptConditionType::trapFired ||
-                        cond.mType == LevelScriptConditionType::potionsBrewed)
+                        cond.mType == LevelScriptConditionType::potionsBrewed ||
+                        cond.mType == LevelScriptConditionType::prisonSkeletons ||
+                        cond.mType == LevelScriptConditionType::ectoplasmPressed ||
+                        cond.mType == LevelScriptConditionType::ectoplasmStolen ||
+                        cond.mType == LevelScriptConditionType::ectoplasmCarriedOff ||
+                        cond.mType == LevelScriptConditionType::prisonersTurned)
                     mWatched.insert(seatTag(cond.mSeatId));
             }
         }

@@ -6584,7 +6584,8 @@ void RenderManager::rrSetObjectAnimationState(MovableGameEntity* curAnimatedObje
             anim = EntityAnimation::attack_anim;
         }
         else if (anim == EntityAnimation::stare_anim || anim == EntityAnimation::fire_breath_anim ||
-                 anim == EntityAnimation::monologue_anim)
+                 anim == EntityAnimation::monologue_anim || anim == EntityAnimation::last_will_anim ||
+                 anim == EntityAnimation::dead_hand_anim || anim == EntityAnimation::feud_anim)
         {
             // A boss skeleton without the clips of its abilities (its fallback model) plays its attack clip
             anim = EntityAnimation::attack_anim;

@@ -305,6 +305,7 @@ EXCEPTIONS = {
     ('source/game/CombatGroupManager.cpp', 'AlarmSeconds AlarmQuietSeconds WaveId'): 'save',
     ('source/game/RaidManager.cpp', 'CreatureName | Loot ItemBagName'): 'save',
     ('source/game/RaidManager.cpp', ' | HerbBundle CreatureName Herb Count X Y | HerbsCarriedOff Units'): 'save',
+    ('source/game/RaidManager.cpp', ' | Ectoplasm CreatureName SeatId X Y | EctoplasmCarriedOff Pieces'): 'save',
     ('source/game/RaidManager.cpp', 'EscapeShare Share|- | Group RaidGroupId LeaderName|- | Member RaidGroupId ClassName Level Name|- Template|- | '): 'save',
     ('source/game/RaidManager.cpp', 'Gate X Y RotationDegrees | Seats RaidSeatId TargetSeatId | Countdown NormalSeconds|- HardSeconds|- '): 'save',
     ('source/game/RaidManager.cpp', 'HellSeconds|- | Interval Seconds|- | '): 'save',
@@ -624,8 +625,8 @@ EXCEPTIONS = {
     ('source/utils/Translation.cpp', ': key '): 'log',
     ('source/utils/Translation.cpp', ": no '=' in the line"): 'log',
 }
-# Exceptions per reason, counted once for this branch
-EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 2, 'fallback': 20, 'identifier': 46, 'log': 141, 'name': 3, 'save': 77, 'tool': 91}
+# Exceptions per reason, counted once for this branch (save 78 with the ectoplasm lines of the raid, feature/wing3-code)
+EXPECTED_REASONS = {'code': 14, 'debug': 24, 'exception': 2, 'fallback': 20, 'identifier': 46, 'log': 141, 'name': 3, 'save': 78, 'tool': 91}
 
 
 def main():

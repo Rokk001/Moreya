@@ -15,6 +15,7 @@
 #include "game/SkillManager.h"
 #include "game/SkillType.h"
 #include "gamemap/GameMap.h"
+#include "gamemap/LevelScript.h"
 #include "gamemap/RoomObjectBounds.h"
 #include "network/ServerNotification.h"
 #include "network/ODServer.h"
@@ -504,7 +505,8 @@ void RoomGhostRoom::emptyGhost(Creature& hunter, GhostEntity& ghost)
     produceEctoplasm(*cauldron);
 }
 
-//! \brief Places each completed ectoplasm beside the outlet of the cauldron that received the ghost.
+//! \brief Places each completed ectoplasm beside the outlet of the cauldron that received the ghost and counts it for
+//! the level script (condition ectoplasm pressed).
 void RoomGhostRoom::produceEctoplasm(Tile& cauldron)
 {
     Seat* seat=getSeat();
@@ -519,6 +521,8 @@ void RoomGhostRoom::produceEctoplasm(Tile& cauldron)
         Spell::fireSpellEffect(cauldron,"EctoplasmBurst","");
         CreatureActionHuntGhost::playSound(*getGameMap(),cauldron,"Rooms/GhostRoom/PressHiss");
         spawnItem(*drop,ItemInstance::createGhostItem(GhostItem::ectoplasm),seat);
+        // The level script counts the ectoplasm the Ghost Rooms of the seat pressed (condition ectoplasm pressed)
+        getGameMap()->getLevelScript().recordSeatEvent(seat->getId(),"ectoplasmpressed");
     }
 }
 

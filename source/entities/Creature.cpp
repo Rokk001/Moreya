@@ -160,6 +160,7 @@
 #include "social/SocialProfileCache.h"
 #include "social/SocialRng.h"
 #include "rooms/RoomCrypt.h"
+#include "rooms/RoomDungeonTemple.h"
 #include "rooms/RoomGhostRoom.h"
 #include "rooms/RoomDormitory.h"
 #include "rooms/RoomInfirmary.h"
@@ -9471,7 +9472,8 @@ static void addHitDirt(Tile* tile)
 //! server the role skill rules (applySkillDamageRules) change the damage before it reaches the hit points, the damage
 //! adds aggro for the creature behind it (the attacker or the shooter of a missile; a critical hit marked with
 //! markIncomingCritical gets the critical factor) on the aggro list of this creature, and a creature that is knocked
-//! out or dies drops to 0 on every aggro list. Traps, spells and rooms generate no aggro.
+//! out or dies drops to 0 on every aggro list. Traps, spells and rooms generate no aggro. A boss that shares one pool of
+//! health with the heart of its seat (getSharedBossHeart) passes the damage to that pool.
 double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double physicalDamage, double magicalDamage, double elementDamage,
         Tile *tileTakingDamage, bool ko)
 {
@@ -9517,7 +9519,13 @@ double Creature::takeDamage(GameEntity* attacker, double absoluteDamage, double 
     if(wasAlive)
         totalDamage = applySkillDamageRules(attacker, totalDamage);
     double damageDone = std::min(mHp, totalDamage);
-    mHp -= damageDone;
+    // A boss that shares one pool of health with the heart of its seat (wing 3) passes the damage to the pool: heart
+    // and boss fall together
+    RoomDungeonTemple* sharedHeart = wasAlive ? getSharedBossHeart() : nullptr;
+    if(sharedHeart != nullptr)
+        damageDone = sharedHeart->takeSharedDamage(totalDamage, false);
+    else
+        mHp -= damageDone;
     if(getIsOnServerMap() && damageDone > 0.0)
         ItemEffects::onDamageDealt(attacker, *this, damageDone);
     // The damage adds aggro for the creature behind it: the attacker, or the shooter of a missile
@@ -14626,6 +14634,22 @@ bool Creature::getBoundBossRoom(BossRules::Room& room) const
 
     room = BossRules::Room(bossRoom->mX1, bossRoom->mY1, bossRoom->mX2, bossRoom->mY2);
     return true;
+}
+
+//! \brief A boss bound to a boss room of the variant shared: the living heart of its seat that stands in that room.
+RoomDungeonTemple* Creature::getSharedBossHeart() const
+{
+    BossRules::Room room;
+    if(!getBoundBossRoom(room) || !getGameMap()->getLevelScript().isBossRoomShared(getSeat()->getId()))
+        return nullptr;
+
+    for(Room* heart : getGameMap()->getRoomsByTypeAndSeat(RoomType::dungeonTemple, getSeat()))
+    {
+        RoomDungeonTemple* temple = static_cast<RoomDungeonTemple*>(heart);
+        if(temple->isSharedWithBoss() && (temple->getHP(nullptr) > 0.0))
+            return temple;
+    }
+    return nullptr;
 }
 
 //! \brief A bound boss whose tile lies in its boss room.

@@ -479,9 +479,9 @@ bool RoomDungeonTemple::canAttackHeart(Tile* tile, Seat* seat) const
         && getHP(nullptr) > 0.0 && !isHiddenByBoss();
 }
 
-//! \brief The boss room of the seat in the level script holds the central tile of the heart (boss room variant A). The
-//! editor always shows the heart, so the level can still be built around it.
-bool RoomDungeonTemple::isHiddenByBoss() const
+//! \brief The boss room of the seat in the level script holds the central tile of the heart. The editor always shows
+//! the heart as it is, so the level can still be built around it.
+bool RoomDungeonTemple::standsInBossRoom() const
 {
     if((getSeat() == nullptr) || (getGameMap() == nullptr) || !getIsOnServerMap() || getGameMap()->isInEditorMode())
         return false;
@@ -496,6 +496,73 @@ bool RoomDungeonTemple::isHiddenByBoss() const
 
     const BossRules::Room room(bossRoom->mX1, bossRoom->mY1, bossRoom->mX2, bossRoom->mY2);
     return BossRules::containsTile(room, centre->getX(), centre->getY());
+}
+
+//! \brief A heart in a boss room of variant A (boss room variant A, the BossRoom line without the word shared).
+bool RoomDungeonTemple::isHiddenByBoss() const
+{
+    return standsInBossRoom() && !getGameMap()->getLevelScript().isBossRoomShared(getSeat()->getId());
+}
+
+//! \brief A heart in a boss room of the variant shared (the BossRoom line ends in shared).
+bool RoomDungeonTemple::isSharedWithBoss() const
+{
+    return standsInBossRoom() && getGameMap()->getLevelScript().isBossRoomShared(getSeat()->getId());
+}
+
+//! \brief The pool of the heart and the bosses of the seat (BossRules::sharedHealth).
+BossRules::Health RoomDungeonTemple::getSharedPool(uint32_t& livingBosses) const
+{
+    std::vector<BossRules::Health> healths;
+    collectBosses(livingBosses, healths);
+    return BossRules::sharedHealth(BossRules::Health(getHP(nullptr), getHeartMaxHP()), healths);
+}
+
+//! \brief The heart and every living boss of the seat hold the share of their own maximum.
+void RoomDungeonTemple::setSharedFraction(double fraction)
+{
+    mHeartHP = fraction * getHeartMaxHP();
+    for(Creature* creature : getGameMap()->getCreatures())
+    {
+        if((creature->getSeat() != getSeat()) || !creature->getDefinition()->isBoss() || !creature->isAlive() ||
+           creature->isKoDeath())
+        {
+            continue;
+        }
+
+        creature->setHP(fraction * creature->getMaxHp());
+    }
+}
+
+//! \brief The pool takes the damage, then heart and bosses hold the share that is left. A hit on a boss that empties the
+//! pool lets the heart fall as the last boss does (checkBossFall); a hit on the heart leaves that to takeHeartDamage.
+double RoomDungeonTemple::takeSharedDamage(double damage, bool heartHit)
+{
+    if(!isSharedWithBoss() || (getHP(nullptr) <= 0.0))
+        return 0.0;
+
+    uint32_t livingBosses = 0;
+    const BossRules::Health pool = getSharedPool(livingBosses);
+    const double damageDone = BossRules::sharedDamageDone(pool, damage);
+    setSharedFraction(BossRules::sharedFractionAfterDamage(pool, damage));
+    if(!heartHit && (mHeartHP <= 0.0))
+        fallWithBoss();
+    return damageDone;
+}
+
+//! \brief Spreads the pool (the healing of the heart and of the bosses since the last turn included) over heart and
+//! bosses again, so that they always hold the same share of their own maximum.
+void RoomDungeonTemple::syncSharedPool()
+{
+    if(!getIsOnServerMap() || getGameMap()->isInEditorMode() || (getHP(nullptr) <= 0.0) || !isSharedWithBoss())
+        return;
+
+    uint32_t livingBosses = 0;
+    const BossRules::Health pool = getSharedPool(livingBosses);
+    if(livingBosses == 0)
+        return;
+
+    setSharedFraction(BossRules::healthFraction(pool));
 }
 
 //! \brief Lists every boss of the seat on the map (a fallen one with 0 points) and counts the living ones.
@@ -519,7 +586,8 @@ void RoomDungeonTemple::collectBosses(uint32_t& livingBosses, std::vector<BossRu
     }
 }
 
-//! \brief The bosses of a hidden heart, else the heart itself.
+//! \brief The bosses of a hidden heart, the pool of a heart that shares its health with its bosses, else the heart
+//! itself.
 BossRules::Health RoomDungeonTemple::getShownHealth() const
 {
     if(isHiddenByBoss())
@@ -530,16 +598,23 @@ BossRules::Health RoomDungeonTemple::getShownHealth() const
         if(!healths.empty())
             return BossRules::shownHealth(healths);
     }
+    else if(isSharedWithBoss())
+    {
+        uint32_t livingBosses = 0;
+        return getSharedPool(livingBosses);
+    }
     return BossRules::Health(getHP(nullptr), getHeartMaxHP());
 }
 
-//! \brief Once a boss of the seat was seen, the hidden heart falls with its last boss: it loses all its health and the
-//! owner is told where it stood, so the existing path of a lost heart ends the level for the owner.
+//! \brief Once a boss of the seat was seen, the hidden heart falls with its last boss, and a shared heart with its last
+//! boss or its empty pool: it loses all its health and the owner is told where it stood, so the existing path of a
+//! lost heart ends the level for the owner.
 void RoomDungeonTemple::checkBossFall()
 {
-    if(!getIsOnServerMap() || getGameMap()->isInEditorMode() || (getHP(nullptr) <= 0.0) || !isHiddenByBoss())
+    if(!getIsOnServerMap() || getGameMap()->isInEditorMode() || (getHP(nullptr) <= 0.0) || !standsInBossRoom())
         return;
 
+    const bool shared = isSharedWithBoss();
     uint32_t livingBosses = 0;
     std::vector<BossRules::Health> healths;
     collectBosses(livingBosses, healths);
@@ -552,11 +627,21 @@ void RoomDungeonTemple::checkBossFall()
             + " but the seat has no boss");
     }
 
-    if(!BossRules::heartFalls(mBossSeen, livingBosses))
+    const bool falls = shared ? BossRules::sharedHeartFalls(mBossSeen, livingBosses,
+        BossRules::sharedHealth(BossRules::Health(getHP(nullptr), getHeartMaxHP()), healths)) :
+        BossRules::heartFalls(mBossSeen, livingBosses);
+    if(!falls)
         return;
 
-    OD_LOG_INF("The last boss of seat " + Helper::toString(getSeat()->getId()) + " has fallen, the heart " + getName()
-        + " falls with it");
+    fallWithBoss();
+}
+
+//! \brief The heart loses all its health and the owner is told where it stood (no seat destroyed it), so the existing
+//! path of a lost heart ends the level for the owner.
+void RoomDungeonTemple::fallWithBoss()
+{
+    OD_LOG_INF("The bosses of seat " + Helper::toString(getSeat()->getId()) + " have fallen, the heart " + getName()
+        + " falls with them");
     mHeartHP = 0.0;
     Player* owner = getSeat()->getPlayer();
     Tile* heartTile = getHeartTile();
@@ -567,7 +652,8 @@ void RoomDungeonTemple::checkBossFall()
 }
 
 //! \brief Applies heart damage and reports fights, the critical health warning and the keeper line that the heart is
-//! under attack.
+//! under attack. A heart that shares its health with its bosses passes the damage to the shared pool
+//! (takeSharedDamage), which lowers the heart and the bosses alike.
 double RoomDungeonTemple::takeHeartDamage(GameEntity* attacker, double absoluteDamage,
     double physicalDamage, double magicalDamage, double elementDamage,
     Tile* tileTakingDamage)
@@ -585,8 +671,14 @@ double RoomDungeonTemple::takeHeartDamage(GameEntity* attacker, double absoluteD
         + std::max(0.0, physicalDamage - getPhysicalDefense())
         + std::max(0.0, magicalDamage - getMagicalDefense())
         + std::max(0.0, elementDamage - getElementDefense());
-    const double damageDone = std::min(mHeartHP, damage);
-    mHeartHP -= damageDone;
+    double damageDone = 0.0;
+    if(isSharedWithBoss())
+        damageDone = takeSharedDamage(damage, true);
+    else
+    {
+        damageDone = std::min(mHeartHP, damage);
+        mHeartHP -= damageDone;
+    }
     if(mHeartHP <= 0.0)
     {
         // The heart object is removed shortly after death: keep what the defeat notification needs on the owner.
@@ -671,7 +763,8 @@ bool RoomDungeonTemple::removeCoveredTile(Tile* tile)
 }
 
 //! \brief Handles the heart object and the health: scales it when a research level was reached and heals a living heart.
-//! A heart hidden by the boss of its seat falls with its last boss first.
+//! A heart hidden by the boss of its seat falls with its last boss first; a heart that shares its health with its
+//! bosses falls with them or its empty pool and spreads the healing over the pool.
 void RoomDungeonTemple::doUpkeep()
 {
     checkBossFall();
@@ -705,6 +798,8 @@ void RoomDungeonTemple::doUpkeep()
         if(mHeartHP > HEART_CRITICAL_FRACTION * getHeartMaxHP())
             mCriticalWarningSent = false;
     }
+    // A heart that shares its health with its bosses spreads the healing of both over the pool again
+    syncSharedPool();
     Room::doUpkeep();
 
     // Refresh the gold meshes of the ring tiles that changed since the last upkeep

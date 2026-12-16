@@ -152,6 +152,30 @@ bool isClassMatching(const Creature* creature, const std::string& className)
     return className.empty() || (creature->getDefinition()->getClassName() == className);
 }
 
+//! \brief True if the level made guards of the seat (-1: of any seat) and none of them stands any more: each is dead,
+//! gone from the map, imprisoned or won over by another seat (condition guards cleared, levelScriptGuardStands).
+bool areGuardsCleared(GameMap& gameMap, const LevelScript& script, int32_t seatId)
+{
+    bool anyGuard = false;
+    for(const std::pair<const std::string, int32_t>& guard : script.getGuards())
+    {
+        if((seatId >= 0) && (guard.second != seatId))
+            continue;
+
+        anyGuard = true;
+        const Creature* creature = gameMap.getCreature(guard.first);
+        const bool exists = (creature != nullptr) && (creature->getIsOnMap() || creature->isInHand());
+        const int32_t seatNow = ((creature != nullptr) && (creature->getSeat() != nullptr)) ?
+            creature->getSeat()->getId() : -1;
+        if(levelScriptGuardStands(exists, exists && creature->isAlive(), exists && creature->isInPrison(), seatNow,
+            guard.second))
+        {
+            return false;
+        }
+    }
+    return anyGuard;
+}
+
 //! Presentation-only ground checks use actual built surfaces rather than diggable-path heuristics.
 //! \brief Checks an open dry surface, physical doors and arena fences without requiring any living creature.
 bool isDryGroundPassable(Seat* seat, Tile* start, Tile* tile)
@@ -289,6 +313,31 @@ bool isHerbBundleSeen(GameMap& gameMap, const LevelScriptCondition& cond)
             return true;
     }
     return false;
+}
+
+//! \brief Gives the human keepers Summon champion now when the campaign offers it in the played level (the last
+//! Heartstone shard was just found in a level with Champion=1): a forbidden spell is allowed and the spell is added,
+//! as the make action does. Nothing happens while the campaign does not offer it.
+void grantSummonChampion(GameMap& gameMap)
+{
+    if(!Campaign::getSingleton().isLevelChampionAvailable())
+        return;
+
+    for(Seat* seat : gameMap.getSeats())
+    {
+        if(seat->isRogueSeat() || (seat->getPlayer() == nullptr) || !seat->getPlayer()->getIsHuman() ||
+           seat->isSkillDone(SkillType::spellSummonChampion))
+        {
+            continue;
+        }
+
+        if(seat->isSkillNotAllowed(SkillType::spellSummonChampion))
+            seat->setSkillAvailability(SkillType::spellSummonChampion, true, false);
+
+        seat->addSkill(SkillType::spellSummonChampion);
+        OD_LOG_INF("Level script: the complete Heartstone offers Summon champion to seat "
+            + Helper::toString(seat->getId()));
+    }
 }
 
 //! \brief Counts the rooms of the type of the condition, of any owner, that have a tile the seat sees now; with a
@@ -742,6 +791,19 @@ bool isConditionMet(GameMap& gameMap, const LevelScript& script, const LevelScri
             return isHerbBundleSeen(gameMap, cond);
         case LevelScriptConditionType::roomSeen:
             return levelScriptCompare(countRoomsSeen(gameMap, script, cond), cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::prisonSkeletons:
+            return levelScriptCompare(script.getEventCount(LevelScript::seatTag(cond.mSeatId), "prisonskeleton"),
+                cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::ectoplasmPressed:
+        case LevelScriptConditionType::ectoplasmStolen:
+        case LevelScriptConditionType::ectoplasmCarriedOff:
+            return levelScriptCompare(script.getEventCount(LevelScript::seatTag(cond.mSeatId), "ectoplasm" + cond.mName),
+                cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::prisonersTurned:
+            return levelScriptCompare(script.getEventCount(LevelScript::seatTag(cond.mSeatId),
+                cond.mName2.empty() ? std::string("turned") : "turned:" + cond.mName2), cond.mCompare, cond.mNumber);
+        case LevelScriptConditionType::guardsCleared:
+            return areGuardsCleared(gameMap, script, cond.mSeatId);
         case LevelScriptConditionType::deliveredStone:
             for(RenderedMovableEntity* entity : gameMap.getRenderedMovableEntities())
             {
@@ -1548,6 +1610,9 @@ void giveCreatureOrder(GameMap& gameMap, LevelScript& script, const LevelScriptA
         // A guard guards for its seat (seat -1: the seat it has now); won over by another seat it stops guarding
         if((own.mJob == "guard") && (own.mSeatId < 0) && (creature != nullptr) && (creature->getSeat() != nullptr))
             own.mSeatId = creature->getSeat()->getId();
+        // The guard stays on the list of the level after its order ends (condition guards cleared)
+        if((own.mJob == "guard") && (own.mSeatId >= 0))
+            script.registerGuard(name, own.mSeatId);
         script.setOrder(name, own);
     }
 }
@@ -1780,7 +1845,11 @@ void runAction(GameMap& gameMap, LevelScript& script, const LevelScriptAction& a
         case LevelScriptActionType::findShard:
         {
             if(Campaign::getSingleton().findShard())
+            {
                 sendMessage(gameMap, -1, Translation::makeReference("msg.script.shard"));
+                // The last shard found in a level with Champion=1 (wing 3 level 3) offers Summon champion at once
+                grantSummonChampion(gameMap);
+            }
 
             break;
         }

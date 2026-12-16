@@ -20,6 +20,7 @@
 
 #include "game/BossRules.h"
 
+#include <string>
 #include <vector>
 
 namespace
@@ -193,4 +194,133 @@ BOOST_AUTO_TEST_CASE(boss_stays_at_level_ten)
     BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(false, 10, 1, maxLevel), 11u);
     BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(false, 28, 5, maxLevel), 30u);
     BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(false, 30, 1, maxLevel), 30u);
+}
+
+//! \brief Checks the two words of the boss room variant: hidden (variant A) and shared (wing 3), and that every other
+//! word is refused.
+BOOST_AUTO_TEST_CASE(boss_room_variant_words)
+{
+    BossRules::RoomVariant variant = BossRules::RoomVariant::shared;
+    BOOST_CHECK(BossRules::parseRoomVariant("hidden", variant));
+    BOOST_CHECK(variant == BossRules::RoomVariant::hidden);
+    BOOST_CHECK(BossRules::parseRoomVariant("shared", variant));
+    BOOST_CHECK(variant == BossRules::RoomVariant::shared);
+    BOOST_CHECK(!BossRules::parseRoomVariant("visible", variant));
+    BOOST_CHECK(variant == BossRules::RoomVariant::shared);
+    BOOST_CHECK_EQUAL(std::string(BossRules::roomVariantName(BossRules::RoomVariant::hidden)), "hidden");
+    BOOST_CHECK_EQUAL(std::string(BossRules::roomVariantName(BossRules::RoomVariant::shared)), "shared");
+}
+
+//! \brief Checks the shared life display of wing 3 (J1): it holds the heart's own health plus the boss's health; a hit
+//! on the heart and a hit on the boss both lower it, heart and boss keep the same share of their own maximum, a hit
+//! cannot take more than the pool holds, and at zero the heart falls (the level is lost).
+BOOST_AUTO_TEST_CASE(shared_life_display_falls_with_damage_to_heart_and_boss)
+{
+    const double heartMax = 15100.0;
+    const double bossMax = 1900.0;
+    std::vector<BossRules::Health> bosses;
+    bosses.push_back(BossRules::Health(bossMax, bossMax));
+    BossRules::Health pool = BossRules::sharedHealth(BossRules::Health(heartMax, heartMax), bosses);
+    BOOST_CHECK_EQUAL(pool.mHP, 17000.0);
+    BOOST_CHECK_EQUAL(pool.mMaxHP, 17000.0);
+
+    // A hit of 1700 on the heart: the display falls to 90 %, heart and boss hold 90 % each
+    BOOST_CHECK_EQUAL(BossRules::sharedDamageDone(pool, 1700.0), 1700.0);
+    double fraction = BossRules::sharedFractionAfterDamage(pool, 1700.0);
+    BOOST_CHECK_CLOSE(fraction, 0.9, 1e-9);
+    bosses[0].mHP = fraction * bossMax;
+    pool = BossRules::sharedHealth(BossRules::Health(fraction * heartMax, heartMax), bosses);
+    BOOST_CHECK_CLOSE(pool.mHP, 15300.0, 1e-9);
+    BOOST_CHECK_CLOSE(bosses[0].mHP, 1710.0, 1e-9);
+
+    // A hit of 850 on the boss lowers the same display to 85 %, the heart falls with it
+    fraction = BossRules::sharedFractionAfterDamage(pool, 850.0);
+    BOOST_CHECK_CLOSE(fraction, 0.85, 1e-9);
+    bosses[0].mHP = fraction * bossMax;
+    pool = BossRules::sharedHealth(BossRules::Health(fraction * heartMax, heartMax), bosses);
+    BOOST_CHECK_CLOSE(pool.mHP, 14450.0, 1e-9);
+    BOOST_CHECK(!BossRules::sharedHeartFalls(true, 1, pool));
+
+    // A hit larger than the pool takes only what is left; at zero the heart falls and the level is lost
+    BOOST_CHECK_CLOSE(BossRules::sharedDamageDone(pool, 99999.0), 14450.0, 1e-9);
+    fraction = BossRules::sharedFractionAfterDamage(pool, 99999.0);
+    BOOST_CHECK_EQUAL(fraction, 0.0);
+    bosses[0].mHP = 0.0;
+    pool = BossRules::sharedHealth(BossRules::Health(0.0, heartMax), bosses);
+    BOOST_CHECK(BossRules::sharedHeartFalls(true, 1, pool));
+
+    // No damage without a hit, and nothing for a negative damage
+    BOOST_CHECK_EQUAL(BossRules::sharedDamageDone(BossRules::Health(100.0, 200.0), -5.0), 0.0);
+    BOOST_CHECK_CLOSE(BossRules::sharedFractionAfterDamage(BossRules::Health(100.0, 200.0), 0.0), 0.5, 1e-9);
+    BOOST_CHECK_EQUAL(BossRules::sharedFractionAfterDamage(BossRules::Health(0.0, 0.0), 10.0), 0.0);
+}
+
+//! \brief Checks when a heart that shares its health falls: with its last boss or at an empty pool, once a boss was
+//! seen; never before a boss was seen and never while a boss lives and the pool holds points.
+BOOST_AUTO_TEST_CASE(shared_heart_falls_with_its_boss_or_its_pool)
+{
+    const BossRules::Health full(17000.0, 17000.0);
+    const BossRules::Health empty(0.0, 17000.0);
+    BOOST_CHECK(!BossRules::sharedHeartFalls(true, 1, full));
+    BOOST_CHECK(BossRules::sharedHeartFalls(true, 0, full));
+    BOOST_CHECK(BossRules::sharedHeartFalls(true, 1, empty));
+    BOOST_CHECK(!BossRules::sharedHeartFalls(false, 0, empty));
+}
+
+//! \brief Checks the four abilities of the Erblasser with the first estimates of the wing 3 plan (F3): the cooldowns of
+//! Letzter Wille 25 s, Tote Hand 20 s and Erbstreit 35 s in turns, the keeper mana each one needs (5000, 6750, 8000;
+//! Enterbt! is free), the reach of 4 and 3 tiles and the fear of 5 s, the slow of 8 s and the turn of 6 s in turns.
+BOOST_AUTO_TEST_CASE(erblasser_abilities_cost_keeper_mana_and_have_their_reach)
+{
+    BOOST_CHECK_CLOSE(BossRules::turnsForSeconds(25.0, TURNS_PER_SECOND), 35.0, 1e-9);
+    BOOST_CHECK_CLOSE(BossRules::turnsForSeconds(20.0, TURNS_PER_SECOND), 28.0, 1e-9);
+    BOOST_CHECK_CLOSE(BossRules::turnsForSeconds(35.0, TURNS_PER_SECOND), 49.0, 1e-9);
+    BOOST_CHECK_CLOSE(BossRules::turnsForSeconds(5.0, TURNS_PER_SECOND), 7.0, 1e-9);
+    BOOST_CHECK_CLOSE(BossRules::turnsForSeconds(8.0, TURNS_PER_SECOND), 11.2, 1e-9);
+    BOOST_CHECK_CLOSE(BossRules::turnsForSeconds(6.0, TURNS_PER_SECOND), 8.4, 1e-9);
+
+    BOOST_CHECK(BossRules::keeperCanPay(0.0, 0.0));
+    BOOST_CHECK(!BossRules::keeperCanPay(4999.0, 5000.0));
+    BOOST_CHECK(BossRules::keeperCanPay(5000.0, 5000.0));
+    BOOST_CHECK(!BossRules::keeperCanPay(6749.0, 6750.0));
+    BOOST_CHECK(BossRules::keeperCanPay(6750.0, 6750.0));
+    BOOST_CHECK(!BossRules::keeperCanPay(7999.0, 8000.0));
+    BOOST_CHECK(BossRules::keeperCanPay(8000.0, 8000.0));
+
+    // Letzter Wille reaches 4 tiles, Tote Hand 3
+    BOOST_CHECK(BossRules::isInRadius(10.0, 10.0, 14.0, 10.0, 4.0));
+    BOOST_CHECK(!BossRules::isInRadius(10.0, 10.0, 14.0, 11.0, 4.0));
+    BOOST_CHECK(BossRules::isInRadius(10.0, 10.0, 13.0, 10.0, 3.0));
+    BOOST_CHECK(!BossRules::isInRadius(10.0, 10.0, 12.0, 13.0, 3.0));
+}
+
+//! \brief Checks whom Letzter Wille scares (as the Fear Trap: a living enemy on the map that is not fearless and does not
+//! flee already) and whom Erbstreit turns (a living enemy on the map, not imprisoned, no champion, no boss, not turned
+//! already).
+BOOST_AUTO_TEST_CASE(erblasser_scares_and_turns_only_his_enemies)
+{
+    BOOST_CHECK(BossRules::mayScareCreature(true, true, true, false, false));
+    BOOST_CHECK(!BossRules::mayScareCreature(false, true, true, false, false));
+    BOOST_CHECK(!BossRules::mayScareCreature(true, false, true, false, false));
+    BOOST_CHECK(!BossRules::mayScareCreature(true, true, false, false, false));
+    BOOST_CHECK(!BossRules::mayScareCreature(true, true, true, true, false));
+    BOOST_CHECK(!BossRules::mayScareCreature(true, true, true, false, true));
+
+    BOOST_CHECK(BossRules::mayTurnCreature(true, true, true, false, false, false, false));
+    BOOST_CHECK(!BossRules::mayTurnCreature(false, true, true, false, false, false, false));
+    BOOST_CHECK(!BossRules::mayTurnCreature(true, false, true, false, false, false, false));
+    BOOST_CHECK(!BossRules::mayTurnCreature(true, true, false, false, false, false, false));
+    BOOST_CHECK(!BossRules::mayTurnCreature(true, true, true, true, false, false, false));
+    BOOST_CHECK(!BossRules::mayTurnCreature(true, true, true, false, true, false, false));
+    BOOST_CHECK(!BossRules::mayTurnCreature(true, true, true, false, false, true, false));
+    BOOST_CHECK(!BossRules::mayTurnCreature(true, true, true, false, false, false, true));
+}
+
+//! \brief Checks that the Erblasser stays at level 15 as the boss of wing 2 stays at level 10: no experience and no
+//! raise by a level-up gift or a soul crystal.
+BOOST_AUTO_TEST_CASE(boss_stays_at_level_fifteen)
+{
+    BOOST_CHECK(!BossRules::gainsExperience(true));
+    BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(true, 15, 1, 30), 15u);
+    BOOST_CHECK_EQUAL(BossRules::levelAfterRaise(true, 15, 3, 30), 15u);
 }

@@ -34,8 +34,9 @@ import game_languages  # noqa: E402
 # path lines with three qualities each; equipment 14 since the 24 old shared weapons and shields, Knife and Bow
 # left (40 with LizardManStaff, SkeletonSword and OrcShield before); 42 counted on feature/wing2-boss: those 14, the
 # 27 own weapons and shields of the creatures that came with a DisplayName since, and the rolling pin of the boss of
-# wing 2; potions 29, herbs 4, skills 111 + tier 4 skills 35 + templates 24 + skill paths 37 = 207)
-EXPECTED_ENTRIES = {'item': 887, 'equipment': 42, 'potion': 29, 'herb': 4, 'skill': 207}
+# wing 2; 43 with the skull cane of the boss of wing 3 (feature/wing3-code); potions 29, herbs 4, skills 111 + tier 4
+# skills 35 + templates 24 + skill paths 37 = 207)
+EXPECTED_ENTRIES = {'item': 887, 'equipment': 43, 'potion': 29, 'herb': 4, 'skill': 207}
 # The text files of the areas in each language package
 FILES = {'item': 'items.txt', 'equipment': 'equipment.txt', 'potion': 'potions.txt', 'herb': 'herbs.txt',
          'skill': 'skills.txt'}

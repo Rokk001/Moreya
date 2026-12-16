@@ -58,9 +58,23 @@ public:
     //! health is shown in place of its health and it falls with the last of them (see BossRules).
     bool isHiddenByBoss() const;
 
+    //! \brief Server side. True if the heart stands in a boss room of the variant shared (the BossRoom line ends in
+    //! shared, wing 3): the heart is shown beside the bosses and can be attacked, and heart and bosses share one pool of
+    //! health (see BossRules).
+    bool isSharedWithBoss() const;
+
     //! \brief Server side. The health shown to the owner in place of the heart's: the health of the bosses of the
-    //! seat while they hide the heart, else the health of the heart.
+    //! seat while they hide the heart, the shared pool while the heart shares its health with them, else the health of
+    //! the heart.
     BossRules::Health getShownHealth() const;
+
+    //! \brief Server side. A hit on a heart that shares its health with its bosses, or on one of these bosses
+    //! (Creature::takeDamage): the shared pool takes the damage and the heart and every living boss of the seat keep
+    //! the same share of their own maximum. Returns the damage the pool took (0 for a heart that shares nothing).
+    //! \param damage The damage of the hit after the defenses.
+    //! \param heartHit True for a hit on the heart (its own path reports a destroyed heart), false for a hit on a boss
+    //! (an empty pool lets the heart fall here).
+    double takeSharedDamage(double damage, bool heartHit);
 
     //! \brief The remaining health of the heart. Until the heart is hit, or when an old save has no
     //! health record of the heart, this is the remaining health of the floor tiles.
@@ -192,8 +206,24 @@ private:
     //! living ones.
     void collectBosses(uint32_t& livingBosses, std::vector<BossRules::Health>& healths) const;
 
-    //! \brief Lets a heart hidden by the bosses of its seat fall when the last of them has fallen.
+    //! \brief Lets a heart hidden by the bosses of its seat fall when the last of them has fallen, and a heart that
+    //! shares its health with them when the last of them has fallen or the pool is empty.
     void checkBossFall();
+
+    //! \brief The heart falls with its bosses: it loses all its health and the owner is told (no seat destroyed it).
+    void fallWithBoss();
+
+    //! \brief True if the heart stands in the boss room the level script marks for its seat, of any variant.
+    bool standsInBossRoom() const;
+
+    //! \brief The shared pool of the heart and of the bosses of the seat; counts the living bosses.
+    BossRules::Health getSharedPool(uint32_t& livingBosses) const;
+
+    //! \brief Sets the heart and every living boss of the seat to the share of their own maximum.
+    void setSharedFraction(double fraction);
+
+    //! \brief Spreads the shared pool (with the healing since the last turn) over the heart and its bosses again.
+    void syncSharedPool();
 
     //! \brief Computes the heart's current health tier from its health fraction.
     HeartHealthTier computeHeartHealthTier() const;

@@ -31,8 +31,9 @@ GROUP_KINDS = {"mainobjectiveid", "optionalobjectiveid", "conditionalobjectiveid
 # (checks/campaign_goal_groups.json); the public tree has no campaign level
 GROUP_REVIEW = dict(campaign_packages.content_data(ROOT, "campaign_goal_groups") or {})
 # The campaign lists 18 story levels, 6 bonus levels (6 wings of Moreya) and the tutorial of wing 1; the public tree alone
-# has no wing. With the content: the 5 levels of wing 1 and the 4 of wing 2.
-CONFIGURED_LEVELS = 9 if campaign_packages.has_content(ROOT) else 0
+# has no wing. With the content: the 5 levels of wing 1 and the 4 each of wings 2 and 3 (counted once on
+# feature/wing3-levels).
+CONFIGURED_LEVELS = 13 if campaign_packages.has_content(ROOT) else 0
 #: The approved wording of the message that announces a found mission stone, and its first sentence: campaign text of
 #: the content (checks/campaign_playability.json of the content repository); None without content, where no level
 #: with a mission stone is present
@@ -49,11 +50,13 @@ DROPPED_MAPS = ()
 # Main and optional goal counts of the rebuilt wing 1, fixed by the owner's goal list of the wing 1 plan
 # (owner decision 2026-12-09: these lists replace the 2-5 main and 1-3 optional range for wing 1).
 # Wing 2 (owner decisions 2026-12-10 and 2026-12-11, goal tables of the wing 2 design) adds its four levels; its bonus
-# level has one main goal, as the wing 1 bonus level.
+# level has one main goal, as the wing 1 bonus level. Wing 3 (goal table of the wing 3 plan H1, owner decision
+# 2026-12-14) adds its four levels; its level 3 has four optional goals (shard, stone, chests, gold).
 WING1_GOAL_COUNTS = {"Tutorial": (1, 0), "MoldPit": (2, 2), "DrownedLarder": (4, 4), "RatWarren": (3, 5),
                      "FoolsGoldShaft": (3, 3), "PlasteredPoets": (4, 3), "CircusFlatBroke": (3, 3),
                      "BuriedGallery": (1, 3),
-                     "ForgottenPit": (1, 3)}
+                     "ForgottenPit": (1, 3),
+                     "Ossuary": (3, 3), "WailingChamber": (2, 3), "CryptOfTears": (2, 4), "SealedCrypt": (1, 3)}
 GOALS = {"KillAllEnemies", "ProtectDungeonTemple", "ProtectCreature", "ClaimNTiles", "MineNGold"}
 REQUIRED = ("Info", "Seats", "Goals", "Tiles", "Rooms", "Traps", "Lights",
             "CreatureDefinitions", "EquipmentDefinitions", "Creatures", "Spells",
@@ -140,10 +143,12 @@ def validate_sections(text):
             stack.append(name)
     if stack:
         raise ValueError("unclosed sections: " + ", ".join(stack))
-    # MapHandler reads the optional [ItemBags] section (the loot bags of wing 1) only right after GiftBoxEntity.
+    # MapHandler reads the optional [ItemBags] section (the loot bags of wing 1) only right after GiftBoxEntity, and
+    # after it the optional [Ghosts] and [GhostBoxes] sections (the ghosts of the wing 3 bonus crypt), in this order.
     bags = REQUIRED.index("GiftBoxEntity") + 1
-    if len(top) > bags and top[bags] == "ItemBags":
-        top = top[:bags] + top[bags + 1:]
+    for optional in ("ItemBags", "Ghosts", "GhostBoxes"):
+        if len(top) > bags and top[bags] == optional:
+            top = top[:bags] + top[bags + 1:]
     if tuple(top[:len(REQUIRED)]) != REQUIRED:
         raise ValueError("sections do not follow MapHandler loading order")
     if lines(text)[0][1].split()[0] not in ("OpenDungeons_Version:0.7.1", "OpenDungeons_Version:0.7.2"):
@@ -329,8 +334,9 @@ def check_level(level):
     names = {name for name, _ in level["goals"]}
     wins = [parts for _, parts in level["scripts"] if len(parts) >= 3 and parts[:2] == ["Action", "win"] and parts[2] == str(human)]
     # A level whose keeper has a boss room (BossRoom line of the level script, wing 2 level 3: the boss stands in place
-    # of the heart) needs no dungeon temple
-    boss_room = re.search(r"^BossRoom\s+%d\s+\d+\s+\d+\s+\d+\s+\d+\s*$" % human, level["text"], re.M)
+    # of the heart; wing 3 level 3: variant shared, the heart beside the boss) needs no dungeon temple
+    boss_room = re.search(r"^BossRoom\s+%d\s+\d+\s+\d+\s+\d+\s+\d+(?:\s+(?:hidden|shared))?\s*$" % human, level["text"],
+                          re.M)
     if not any(kind == 1 and owner == human for kind, _, owner, _ in level["rooms"]) and not boss_room:
         errors.append("player has no dungeon temple")
     if not names - {"ProtectDungeonTemple"} and not wins:
@@ -413,20 +419,24 @@ def worker_stone_errors(text, blocks, identity, pickup):
     return errors
 
 
-# The tiles of the boss room of the seat (BossRoom line of the level script), empty without one.
+# The tiles of the boss room of the seat (BossRoom line of the level script, with or without its variant), empty
+# without one.
 def boss_room_tiles(level, seat):
-    found = re.search(r"^BossRoom\s+%d\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$" % seat, level["text"], re.M)
+    found = re.search(r"^BossRoom\s+%d\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)(?:\s+(?:hidden|shared))?\s*$" % seat,
+                      level["text"], re.M)
     if not found:
         return set()
     x1, y1, x2, y2 = map(int, found.groups())
     return {(x, y) for x in range(min(x1, x2), max(x1, x2) + 1) for y in range(min(y1, y2), max(y1, y2) + 1)}
 
 
-# The tile a stone sent home is delivered to: the central tile of the seat's boss room, else of its dungeon heart, as
-# the game picks it (LevelScript.h, Action stonecreate ... home); None when the seat has neither.
+# The tile a stone sent home is delivered to: the central tile of the seat's boss room of variant A, else of its
+# dungeon heart (no boss room, or the boss room of the variant shared, where the heart stands visible), as the game
+# picks it (LevelScript.h, Action stonecreate ... home); None when the seat has neither.
 def home_tile(level, seat):
-    tiles = boss_room_tiles(level, seat) or {tile for room in level["rooms"] if room[0] == 1 and room[2] == seat
-                                             for tile in room[3]}
+    shared = re.search(r"^BossRoom\s+%d\s+\d+\s+\d+\s+\d+\s+\d+\s+shared\s*$" % seat, level["text"], re.M)
+    heart = {tile for room in level["rooms"] if room[0] == 1 and room[2] == seat for tile in room[3]}
+    tiles = (heart if shared else boss_room_tiles(level, seat)) or heart
     if not tiles:
         return None
     xs = sorted(tile[0] for tile in tiles)

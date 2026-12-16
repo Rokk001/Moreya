@@ -24,9 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import campaign_packages  # noqa: E402
 import content_packages  # noqa: E402
 
-# The 3 story levels, the bonus level and the tutorial of wing 1 and the 4 levels of wing 2; the public tree alone has
-# no campaign level
-EXPECTED_LEVELS = 9 if campaign_packages.has_content(Path(__file__).resolve().parents[2]) else 0
+# The 3 story levels, the bonus level and the tutorial of wing 1 and the 4 levels each of wings 2 and 3 (counted once on
+# feature/wing3-levels); the public tree alone has no campaign level
+EXPECTED_LEVELS = 13 if campaign_packages.has_content(Path(__file__).resolve().parents[2]) else 0
 #: Folders of the content repository with the image specifications of the content levels
 CONTENT_SPECIFICATIONS = ("docs/previews", "docs/design/materials/campaign-previews")
 #: The game data files the layout parts need (content packages)

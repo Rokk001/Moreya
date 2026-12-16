@@ -51,8 +51,10 @@ EXPECTED_LANGUAGES = game_languages.names()
 # of wing 2, the fourth hint of the Rat Warren, the research Portal under the keys of SkillType roomPortal, its effect
 # line and the three texts of the portal page of the room manager: 107 texts more, counted once on the merged state;
 # 9126 with the rolling pin and the Job line of the boss of wing 2, counted once on feature/wing2-boss; 9125 since the
-# step counter of the tutorial window was removed with its key, counted once on fix/tutorial-window-cleanup)
-EXPECTED_ENTRIES = 9125
+# step counter of the tutorial window was removed with its key, counted once on fix/tutorial-window-cleanup; 9127 with
+# the skull cane and the Job line of the boss of wing 3, counted once on feature/wing3-code; 9219 with the 94 texts of
+# wing 3, counted once on feature/wing3-texts; 9221 with both, counted once on feature/wing3-levels)
+EXPECTED_ENTRIES = 9221
 # Keys of the server messages and goal texts (prefixes msg. and goal.) that the code of source/ names, counted once for
 # this branch (localization plan R5): 85 messages and 20 goal texts
 EXPECTED_SERVER_KEYS = 105

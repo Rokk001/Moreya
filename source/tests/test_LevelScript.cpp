@@ -2706,3 +2706,203 @@ BOOST_AUTO_TEST_CASE(guard_order_round_trip)
         "[/Trigger]\n[/Triggers]\n");
     BOOST_CHECK(!invalid.importFromStream(malformed));
 }
+
+//! \brief Checks the conditions of the wing 3 goals and hints (skeletons from the Prison, ectoplasm pressed, stolen and
+//! carried off, captured creatures turned, all or only heroes, guards cleared for a seat and for any seat), their round
+//! trip and the malformed lines that are refused.
+BOOST_AUTO_TEST_CASE(wing3_goal_and_hint_conditions_round_trip)
+{
+    const std::string text =
+        "[Trigger]\nName\tgoals\nMode\tonce\n"
+        "Cond\tskeletons\t1\t>=\t1\n"
+        "Cond\tectoplasm\tpressed\t1\t>=\t1\n"
+        "Cond\tectoplasm\tstolen\t1\t==\t0\n"
+        "Cond\tectoplasm\tcarriedoff\t1\t<\t2\n"
+        "Cond\tturned\t1\t>=\t1\n"
+        "Cond\tturned\t1\t>=\t1\thero\n"
+        "Cond\tguards\tcleared\t0\n"
+        "Cond\tguards\tcleared\t-1\n"
+        "Action\tsetflag\tdone\t1\n[/Trigger]\n[/Triggers]\n";
+    LevelScript script;
+    std::istringstream input(text);
+    BOOST_REQUIRE(script.importFromStream(input));
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    LevelScript restored;
+    std::istringstream reload(saved.str().substr(saved.str().find('\n') + 1));
+    BOOST_REQUIRE(restored.importFromStream(reload));
+    std::ostringstream again;
+    restored.exportToStream(again);
+    BOOST_CHECK_EQUAL(saved.str(), again.str());
+
+    const std::vector<LevelScriptCondition>& conds = restored.getTriggers()[0].mConditions;
+    BOOST_REQUIRE_EQUAL(conds.size(), 8u);
+    BOOST_CHECK(conds[0].mType == LevelScriptConditionType::prisonSkeletons);
+    BOOST_CHECK_EQUAL(conds[0].mSeatId, 1);
+    BOOST_CHECK_EQUAL(conds[0].mNumber, 1);
+    BOOST_CHECK(conds[1].mType == LevelScriptConditionType::ectoplasmPressed);
+    BOOST_CHECK_EQUAL(conds[1].mName, "pressed");
+    BOOST_CHECK(conds[2].mType == LevelScriptConditionType::ectoplasmStolen);
+    BOOST_CHECK(conds[2].mCompare == LevelScriptCompare::equal);
+    BOOST_CHECK_EQUAL(conds[2].mNumber, 0);
+    BOOST_CHECK(conds[3].mType == LevelScriptConditionType::ectoplasmCarriedOff);
+    BOOST_CHECK(conds[3].mCompare == LevelScriptCompare::less);
+    BOOST_CHECK(conds[4].mType == LevelScriptConditionType::prisonersTurned);
+    BOOST_CHECK(conds[4].mName2.empty());
+    BOOST_CHECK(conds[5].mType == LevelScriptConditionType::prisonersTurned);
+    BOOST_CHECK_EQUAL(conds[5].mName2, "hero");
+    BOOST_CHECK(conds[6].mType == LevelScriptConditionType::guardsCleared);
+    BOOST_CHECK_EQUAL(conds[6].mSeatId, 0);
+    BOOST_CHECK_EQUAL(conds[7].mSeatId, -1);
+    BOOST_CHECK(saved.str().find("Cond\tectoplasm\tstolen\t1\t==\t0\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Cond\tguards\tcleared\t-1\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Cond\tskeletons\t1\t>=\t1\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Cond\tturned\t1\t>=\t1\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("Cond\tturned\t1\t>=\t1\thero\n") != std::string::npos);
+
+    for(const std::string line : {"Cond skeletons 1 >=", "Cond skeletons -1 >= 1", "Cond skeletons 1 >= 1 Skeleton",
+        "Cond ectoplasm pressed 1 >=", "Cond ectoplasm brewed 1 >= 1", "Cond ectoplasm pressed -1 >= 1",
+        "Cond ectoplasm stolen 1 >= 1 x", "Cond turned 1 => 1", "Cond turned x >= 1", "Cond turned 1 >= 1 heroes",
+        "Cond turned 1 >= 1 hero x", "Cond guards cleared",
+        "Cond guards cleared -2", "Cond guards seen 1", "Cond guards cleared 1 2"})
+    {
+        LevelScript invalid;
+        std::istringstream malformed("[Trigger]\nName bad\nMode once\n" + line + "\nAction setflag a 1\n"
+            "[/Trigger]\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!invalid.importFromStream(malformed), line);
+    }
+}
+
+//! \brief Checks that the wing 3 seat events (a Skeleton from the Prison, ectoplasm pressed, stolen and carried off, a
+//! captured creature turned) are counted for a seat only while a condition of their kind watches it, and that the
+//! counts survive a save.
+BOOST_AUTO_TEST_CASE(wing3_seat_events_counted_when_watched)
+{
+    LevelScript script;
+    std::istringstream input("[Trigger]\nName\tw3\nMode\tonce\nCond\tskeletons\t1\t>=\t1\n"
+        "Cond\tectoplasm\tpressed\t1\t>=\t1\nCond\tectoplasm\tstolen\t1\t>=\t1\nCond\tectoplasm\tcarriedoff\t1\t>=\t1\n"
+        "Cond\tturned\t1\t>=\t1\nAction\tsetflag\tdone\t1\n[/Trigger]\n[/Triggers]\n");
+    BOOST_REQUIRE(script.importFromStream(input));
+    script.recordSeatEvent(1, "prisonskeleton");
+    script.recordSeatEvent(1, "ectoplasmpressed");
+    script.recordSeatEvent(1, "ectoplasmpressed");
+    script.recordSeatEvent(1, "ectoplasmstolen");
+    script.recordSeatEvent(1, "ectoplasmcarriedoff");
+    script.recordSeatEvent(1, "turned");
+    script.recordSeatEvent(1, "turned:hero");
+    script.recordSeatEvent(2, "prisonskeleton");
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "prisonskeleton"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "ectoplasmpressed"), 2);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "ectoplasmstolen"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "ectoplasmcarriedoff"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "turned"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat1", "turned:hero"), 1);
+    BOOST_CHECK_EQUAL(script.getEventCount("Seat2", "prisonskeleton"), 0);
+
+    std::ostringstream os;
+    script.exportToStream(os);
+    LevelScript restored;
+    std::istringstream saved(os.str().substr(11));
+    BOOST_REQUIRE(restored.importFromStream(saved));
+    BOOST_CHECK_EQUAL(restored.getEventCount("Seat1", "ectoplasmpressed"), 2);
+    BOOST_CHECK_EQUAL(restored.getEventCount("Seat1", "turned"), 1);
+
+    // Without a watching condition nothing is counted
+    LevelScript unwatched;
+    unwatched.recordSeatEvent(1, "prisonskeleton");
+    BOOST_CHECK_EQUAL(unwatched.getEventCount("Seat1", "prisonskeleton"), 0);
+}
+
+//! \brief Checks the boss room of the variant shared (wing 3): the word shared marks it, hidden or no word keep
+//! variant A, the line is written back with its word (variant A unchanged without one), a stone sent home goes to the
+//! visible heart of a shared boss room, and a wrong word is refused.
+BOOST_AUTO_TEST_CASE(shared_boss_room_line)
+{
+    LevelScript script;
+    std::istringstream input("BossRoom\t1\t26\t2\t30\t6\tshared\nBossRoom\t2\t40\t40\t44\t44\thidden\n"
+        "BossRoom\t3\t50\t50\t54\t54\n[/Triggers]\n");
+    BOOST_REQUIRE(script.importFromStream(input));
+    BOOST_CHECK(script.isBossRoomShared(1));
+    BOOST_CHECK(!script.isBossRoomShared(2));
+    BOOST_CHECK(!script.isBossRoomShared(3));
+    BOOST_CHECK(!script.isBossRoomShared(4));
+    BOOST_REQUIRE(script.getBossRoom(1) != nullptr);
+    BOOST_CHECK_EQUAL(script.getBossRoom(1)->mX2, 30);
+
+    // A stone sent home goes to the visible heart beside the boss (shared), to the room of variant A otherwise
+    int32_t x = 0;
+    int32_t y = 0;
+    BOOST_REQUIRE(script.getStoneHomeTile(1, true, 27, 3, x, y));
+    BOOST_CHECK_EQUAL(x, 27);
+    BOOST_CHECK_EQUAL(y, 3);
+    BOOST_REQUIRE(script.getStoneHomeTile(1, false, 27, 3, x, y));
+    BOOST_CHECK_EQUAL(x, 28);
+    BOOST_CHECK_EQUAL(y, 4);
+    BOOST_REQUIRE(script.getStoneHomeTile(2, true, 41, 41, x, y));
+    BOOST_CHECK_EQUAL(x, 42);
+    BOOST_CHECK_EQUAL(y, 42);
+
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    BOOST_CHECK(saved.str().find("BossRoom\t1\t26\t2\t30\t6\tshared\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("BossRoom\t2\t40\t40\t44\t44\n") != std::string::npos);
+    BOOST_CHECK(saved.str().find("BossRoom\t3\t50\t50\t54\t54\n") != std::string::npos);
+    LevelScript restored;
+    std::istringstream reload(saved.str().substr(saved.str().find('\n') + 1));
+    BOOST_REQUIRE(restored.importFromStream(reload));
+    BOOST_CHECK(restored.isBossRoomShared(1));
+    BOOST_CHECK(!restored.isBossRoomShared(2));
+
+    // Moving a boss room without the word makes it variant A again
+    LevelScriptRegion area;
+    area.mX1 = 1;
+    area.mY1 = 1;
+    area.mX2 = 3;
+    area.mY2 = 3;
+    restored.setBossRoom(1, area);
+    BOOST_CHECK(!restored.isBossRoomShared(1));
+
+    for(const std::string line : {"BossRoom 1 26 2 30 6 visible", "BossRoom 1 26 2 30 6 shared x"})
+    {
+        LevelScript invalid;
+        std::istringstream malformed(line + "\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!invalid.importFromStream(malformed), line);
+    }
+}
+
+//! \brief Checks the guards of the level: the first guard order decides the seat a guard guards for, the Guard lines
+//! survive a save and keep the script from being empty, malformed lines are refused, and a guard stands only while it
+//! exists, lives, is not imprisoned and still belongs to the seat it guards for (condition guards cleared).
+BOOST_AUTO_TEST_CASE(guards_of_the_level_and_guards_cleared)
+{
+    LevelScript script;
+    script.registerGuard("Portal2Skeleton1", 0);
+    script.registerGuard("Portal2Skeleton1", 1);
+    script.registerGuard("Portal2Gnome1", 0);
+    script.registerGuard("", 0);
+    BOOST_REQUIRE_EQUAL(script.getGuards().size(), 2u);
+    BOOST_CHECK_EQUAL(script.getGuards().at("Portal2Skeleton1"), 0);
+    BOOST_CHECK(!script.isEmpty());
+
+    std::ostringstream saved;
+    script.exportToStream(saved);
+    BOOST_CHECK(saved.str().find("Guard\tPortal2Skeleton1\t0\n") != std::string::npos);
+    LevelScript restored;
+    std::istringstream reload(saved.str().substr(saved.str().find('\n') + 1));
+    BOOST_REQUIRE(restored.importFromStream(reload));
+    BOOST_CHECK(restored.getGuards() == script.getGuards());
+
+    for(const std::string line : {"Guard Portal2Gnome1", "Guard Portal2Gnome1 x", "Guard Portal2Gnome1 0 1"})
+    {
+        LevelScript invalid;
+        std::istringstream malformed(line + "\n[/Triggers]\n");
+        BOOST_CHECK_MESSAGE(!invalid.importFromStream(malformed), line);
+    }
+
+    // A standing guard: on the map, alive, free and of its seat; dead, gone, imprisoned or won over it is driven out
+    BOOST_CHECK(levelScriptGuardStands(true, true, false, 0, 0));
+    BOOST_CHECK(!levelScriptGuardStands(true, false, false, 0, 0));
+    BOOST_CHECK(!levelScriptGuardStands(false, false, false, -1, 0));
+    BOOST_CHECK(!levelScriptGuardStands(true, true, true, 0, 0));
+    BOOST_CHECK(!levelScriptGuardStands(true, true, false, 1, 0));
+}

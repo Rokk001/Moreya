@@ -6,9 +6,10 @@ What is checked
             (fireCreatureVoice) at its event; pickup, drop, attack, death, slap and drink play the own sound of the class
             together with the shared sound (owner decision E19, fireCreatureSound); the snore loop runs on the client
             while the sleep clip is shown; the innkeeper greets new guests and laughs when a game ends
-  config    with the content: every one of the 37 classes of the joined config/creatures.cfg names one family
+  config    with the content: every one of the 38 classes of the joined config/creatures.cfg names one family
             "<class>/<category>" for each of its categories: the 16 for the 36 roster classes, only the seven that can
-            play for her for the boss MotherInLaw, and no key of the other nine for her
+            play for her for the boss MotherInLaw, and no key of the other nine for her; none for the boss of wing 3
+            (Testator), whose own recordings are not part of the wing 3 plan
   files     with the content: every family has its fixed number of own recordings (part 3 of the audio list:
             32 per roster class, 15 for the boss, 1167 in all) and the innkeeper families 2 each, all mono 44100 Hz
             Vorbis
@@ -34,16 +35,16 @@ import content_packages  # noqa: E402
 CATEGORIES = (('BattleCry', 2), ('AttackGrunt', 3), ('Pain', 3), ('Death', 2), ('Slapped', 3), ('PickedUp', 2),
               ('Dropped', 2), ('Happy', 2), ('Angry', 2), ('Laugh', 2), ('Idle', 2), ('Sleep', 1), ('Eat', 2),
               ('Drink', 1), ('LevelUp', 1), ('Flee', 2))
-# The classes of the creature table (fixed, counted once on this branch: the 36 of the roster and the boss of wing 2,
-# MotherInLaw)
+# The classes of the creature table (fixed, counted once on this branch: the 36 of the roster and the bosses of wing 2,
+# MotherInLaw, and of wing 3, Testator; counted on feature/wing3-code)
 CLASSES = ('Adventurer', 'Banshee', 'Butcher', 'CaveHornet', 'CrystalGolem', 'Cultist', 'Cyclops', 'DarkElf',
            'Defender', 'Dragon', 'DwarfWarrior', 'DwarfWorker', 'Elf', 'Ghoul', 'Gnoll', 'Gnome', 'Goblin', 'Hunter', 'Knight',
            'Lich', 'LizardMan', 'Minotaur', 'Monk', 'MotherInLaw', 'Orc', 'Paladin', 'PitDemon', 'Priestess', 'RunelordDwarf',
-           'ShadowLord', 'Skeleton', 'Troll', 'Vampire', 'Werewolf', 'Witch', 'Wizard', 'Ziv')
+           'ShadowLord', 'Skeleton', 'Testator', 'Troll', 'Vampire', 'Werewolf', 'Witch', 'Wizard', 'Ziv')
 FILES_PER_CLASS = 32
 # The boss gets only the categories that can play for her (boss voice plan R1): no pickup, drop, mood, needs, level,
 # flight or slap; counted once on this branch
-BOSS_CATEGORIES = {'MotherInLaw': ('BattleCry', 'AttackGrunt', 'Pain', 'Death', 'Laugh', 'Idle', 'Drink')}
+BOSS_CATEGORIES = {'MotherInLaw': ('BattleCry', 'AttackGrunt', 'Pain', 'Death', 'Laugh', 'Idle', 'Drink'), 'Testator': ()}
 BOSS_FILES = 15
 CLASS_FILES = 1167
 # The innkeeper families of the tavern and their fixed number of files
@@ -152,7 +153,7 @@ else:
         if 'Name' in fields:
             classes[fields['Name']] = fields
     if tuple(sorted(classes)) != CLASSES:
-        problems.append('the classes of config/creatures.cfg are not the fixed 37: %s' % sorted(classes))
+        problems.append('the classes of config/creatures.cfg are not the fixed 38: %s' % sorted(classes))
     expected = []
     boss_files = 0
     for name in CLASSES:

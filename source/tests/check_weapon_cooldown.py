@@ -218,6 +218,8 @@ EXPECTED_WEAPON_COOLDOWN = {
     'DragonClaws': 1, 'CrystalGolemHammer': 1, 'ShadowLordSword': 1, 'KnifeGoblin': 1, 'DefenderHalberd': 4,
     # the rolling pin of the boss of wing 2: the cooldown of a normal strike of the Orc whose values she has
     'RollingPin': 2,
+    # the skull cane of the boss of wing 3: the cooldown of a normal strike as well (wing 3 plan F3, Enterbt!)
+    'SkullCane': 2,
 }
 # Weapons without a mesh of their own and the creatures that carry them. The Goblin's knife, the Ziv's pick and the
 # Defender's weapon were parts of the creature models; since 2026-11-30 they are meshes of their own on the weapon

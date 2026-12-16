@@ -67,8 +67,8 @@ if WITH_CONTENT:
     # Roster change (CREATURE-ROSTER W4a): the fliers and blobs left the roster; every new type has an explicit rate 1 until its model is measured
     no_feet = ('CaveHornet',)  # fliers: no planted foot, rate 1
     names = [m.group(1) for m in re.finditer(r'\[Creature\].*?^\s*Name\s+(\S+)', creatures_cfg, re.S | re.M)]
-    # 36 types of the roster and the boss of wing 2 (MotherInLaw)
-    assert len(names) == 37, len(names)
+    # 36 types of the roster and the bosses of wing 2 (MotherInLaw) and wing 3 (Testator)
+    assert len(names) == 38, len(names)
     for name in names:
         assert (name in rates) != (name in no_feet), name
 # WalkHurtClipRate: own optional key for the clip WalkHurt only, fallback WalkClipRate, same limits, streamed right after WalkClipRate
