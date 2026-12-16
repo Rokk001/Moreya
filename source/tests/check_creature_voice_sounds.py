@@ -8,10 +8,10 @@ What is checked
             while the sleep clip is shown; the innkeeper greets new guests and laughs when a game ends
   config    with the content: every one of the 38 classes of the joined config/creatures.cfg names one family
             "<class>/<category>" for each of its categories: the 16 for the 36 roster classes, only the seven that can
-            play for her for the boss MotherInLaw, and no key of the other nine for her; none for the boss of wing 3
-            (Testator), whose own recordings are not part of the wing 3 plan
+            play for them for the bosses MotherInLaw (wing 2) and Testator (wing 3), and no key of the other nine for
+            them
   files     with the content: every family has its fixed number of own recordings (part 3 of the audio list:
-            32 per roster class, 15 for the boss, 1167 in all) and the innkeeper families 2 each, all mono 44100 Hz
+            32 per roster class, 15 for each boss, 1182 in all) and the innkeeper families 2 each, all mono 44100 Hz
             Vorbis
   credits   with the content: every file has a CREDITS row of the content repository marked
             "AI-generated with ElevenLabs" and "All rights reserved"
@@ -42,11 +42,13 @@ CLASSES = ('Adventurer', 'Banshee', 'Butcher', 'CaveHornet', 'CrystalGolem', 'Cu
            'Lich', 'LizardMan', 'Minotaur', 'Monk', 'MotherInLaw', 'Orc', 'Paladin', 'PitDemon', 'Priestess', 'RunelordDwarf',
            'ShadowLord', 'Skeleton', 'Testator', 'Troll', 'Vampire', 'Werewolf', 'Witch', 'Wizard', 'Ziv')
 FILES_PER_CLASS = 32
-# The boss gets only the categories that can play for her (boss voice plan R1): no pickup, drop, mood, needs, level,
-# flight or slap; counted once on this branch
-BOSS_CATEGORIES = {'MotherInLaw': ('BattleCry', 'AttackGrunt', 'Pain', 'Death', 'Laugh', 'Idle', 'Drink'), 'Testator': ()}
+# Each boss gets only the categories that can play for it (boss voice plans R1): no pickup, drop, mood, needs, level,
+# flight or slap; counted once on this branch (feature/testator-voice: 36 x 32 + 2 x 15 = 1182)
+BOSS_CATEGORIES = {'MotherInLaw': ('BattleCry', 'AttackGrunt', 'Pain', 'Death', 'Laugh', 'Idle', 'Drink'),
+                   'Testator': ('BattleCry', 'AttackGrunt', 'Pain', 'Death', 'Laugh', 'Idle', 'Drink')}
+# Own files of each boss
 BOSS_FILES = 15
-CLASS_FILES = 1167
+CLASS_FILES = 1182
 # The innkeeper families of the tavern and their fixed number of files
 INNKEEPER_FAMILIES = (('Rooms/Tavern/InnkeeperGreeting', 2), ('Rooms/Tavern/InnkeeperLaugh', 2))
 # The call sites of the categories with their own event: (file, text that must be in it)
@@ -173,12 +175,13 @@ else:
             if name in BOSS_CATEGORIES:
                 boss_files += count
     if len(expected) != CLASS_FILES or sum(count for _, count in CATEGORIES) != FILES_PER_CLASS or \
-            boss_files != BOSS_FILES:
-        problems.append('the class files are not %d (32 per roster class, %d for the boss): %d' % (
+            boss_files != BOSS_FILES * len(BOSS_CATEGORIES):
+        problems.append('the class files are not %d (32 per roster class, %d for each boss): %d' % (
             CLASS_FILES, BOSS_FILES, len(expected)))
-    boss_dir = content_packages.data_glob(root, 'sounds/Spatial/Creatures/MotherInLaw', '*/*.ogg')
-    if len(boss_dir) != BOSS_FILES:
-        problems.append('sounds/Spatial/Creatures/MotherInLaw has %d files, not %d' % (len(boss_dir), BOSS_FILES))
+    for boss in sorted(BOSS_CATEGORIES):
+        boss_dir = content_packages.data_glob(root, 'sounds/Spatial/Creatures/' + boss, '*/*.ogg')
+        if len(boss_dir) != BOSS_FILES:
+            problems.append('sounds/Spatial/Creatures/%s has %d files, not %d' % (boss, len(boss_dir), BOSS_FILES))
     expected += ['sounds/Spatial/%s/%02d.ogg' % (family, number) for family, count in INNKEEPER_FAMILIES
                  for number in range(1, count + 1)]
     for family in sorted(set(p[len("sounds/Spatial/"):p.rindex("/")] for p in expected)):
