@@ -27,6 +27,8 @@
 #include "utils/LogManager.h"
 #include "ODApplication.h"
 
+#include <OgreAnimationState.h>
+
 #include <algorithm>
 #include <iostream>
 
@@ -34,8 +36,12 @@
 const std::string MissileBomb::IMPACT_PARTICLE_SCRIPT = "SpellCreatureExplosion";
 const std::string MissileBomb::HAND_BONE = "Weapon_R";
 const double MissileBomb::MIN_FLIGHT_SPEED = 0.5;
-const uint32_t MissileBomb::MAX_FLIGHT_TURNS = 2;
+const uint32_t MissileBomb::MAX_FLIGHT_TURNS = 4;
+const double MissileBomb::SERVER_FLIGHT_TURNS = 3.0;
 const double MissileBomb::WIND_UP_TURNS = 0.35;
+const double MissileBomb::SPARK_CLIP_SHARE = 10.0 / 44.0;
+const double MissileBomb::RELEASE_CLIP_SHARE = 26.0 / 44.0;
+const double MissileBomb::LATEST_RELEASE_TURNS = 1.5;
 const double MissileBomb::CLIENT_FLIGHT_TURNS = 0.45;
 const double MissileBomb::ARC_HEIGHT = 0.3;
 const double MissileBomb::ARC_HEIGHT_PER_TILE = 0.06;
@@ -57,6 +63,8 @@ MissileBomb::MissileBomb(GameMap* gameMap, Seat* seat, const std::string& throwe
     mTurnsLeft(MAX_FLIGHT_TURNS),
     mThrowPhase(ThrowPhase::windUp),
     mThrowSeconds(0.0),
+    mReleaseSeconds(0.0),
+    mSparksStarted(false),
     mHandSparks(nullptr),
     mReleasePosition(Ogre::Vector3::ZERO),
     mLandingPosition(Ogre::Vector3::ZERO)
@@ -71,6 +79,8 @@ MissileBomb::MissileBomb(GameMap* gameMap) :
     mTurnsLeft(MAX_FLIGHT_TURNS),
     mThrowPhase(ThrowPhase::windUp),
     mThrowSeconds(0.0),
+    mReleaseSeconds(0.0),
+    mSparksStarted(false),
     mHandSparks(nullptr),
     mReleasePosition(Ogre::Vector3::ZERO),
     mLandingPosition(Ogre::Vector3::ZERO)
@@ -98,25 +108,34 @@ bool MissileBomb::stopsOnTile(Tile* tile)
     return (tile->getX() == mTargetX) && (tile->getY() == mTargetY);
 }
 
-//! \brief The distance itself, so that the whole flight takes the turn of the throw, and at least MIN_FLIGHT_SPEED.
+//! \brief The distance spread over SERVER_FLIGHT_TURNS, so that the server keeps the bomb until the client throw
+//! (wind-up with the thrower's attack clip and flight) has landed, and at least MIN_FLIGHT_SPEED.
 double MissileBomb::flightSpeed(double distance)
 {
-    return std::max(distance, MIN_FLIGHT_SPEED);
+    return std::max(distance / SERVER_FLIGHT_TURNS, MIN_FLIGHT_SPEED);
 }
 
-//! \brief Wind-up for WIND_UP_TURNS, then the flight for CLIENT_FLIGHT_TURNS, then landed.
-MissileBomb::ThrowPhase MissileBomb::phaseAt(double seconds, double turnSeconds)
+//! \brief With an attack clip the fuse sparks from SPARK_CLIP_SHARE of the clip, without one from the start.
+bool MissileBomb::sparksAt(double clipShare)
 {
-    if(seconds < WIND_UP_TURNS * turnSeconds)
-        return ThrowPhase::windUp;
-    if(seconds < (WIND_UP_TURNS + CLIENT_FLIGHT_TURNS) * turnSeconds)
-        return ThrowPhase::flight;
-    return ThrowPhase::landed;
+    if(clipShare < 0.0)
+        return true;
+    return clipShare >= SPARK_CLIP_SHARE;
 }
 
-double MissileBomb::flightFraction(double seconds, double turnSeconds)
+//! \brief With an attack clip the bomb leaves the hand at RELEASE_CLIP_SHARE of the clip or after
+//! LATEST_RELEASE_TURNS at the latest, without one after WIND_UP_TURNS.
+bool MissileBomb::releasedAt(double clipShare, double seconds, double turnSeconds)
 {
-    const double fraction = (seconds - (WIND_UP_TURNS * turnSeconds)) / (CLIENT_FLIGHT_TURNS * turnSeconds);
+    if(clipShare < 0.0)
+        return seconds >= WIND_UP_TURNS * turnSeconds;
+    return (clipShare >= RELEASE_CLIP_SHARE) || (seconds >= LATEST_RELEASE_TURNS * turnSeconds);
+}
+
+//! \brief The flight takes CLIENT_FLIGHT_TURNS from the release; 0 at the hand, 1 at the target.
+double MissileBomb::flightFraction(double secondsSinceRelease, double turnSeconds)
+{
+    const double fraction = secondsSinceRelease / (CLIENT_FLIGHT_TURNS * turnSeconds);
     return std::max(0.0, std::min(1.0, fraction));
 }
 
@@ -150,18 +169,26 @@ void MissileBomb::update(Ogre::Real timeSinceLastFrame)
 
     mThrowSeconds += static_cast<double>(timeSinceLastFrame) * getGameMap()->getGameSpeedFactor();
     const double turnSeconds = 1.0 / ODApplication::turnsPerSecond;
-    const ThrowPhase phase = phaseAt(mThrowSeconds, turnSeconds);
-    if((mThrowPhase == ThrowPhase::windUp) && (phase != ThrowPhase::windUp))
+
+    // Wind-up: the fuse sparks from the finger snap of the thrower's attack clip, the bomb leaves the hand at the
+    // release of the clip
+    if(mThrowPhase == ThrowPhase::windUp)
+    {
+        const double clipShare = throwerClipShare();
+        if(sparksAt(clipShare))
+            startHandSparks();
+        if(!releasedAt(clipShare, mThrowSeconds, turnSeconds))
+            return;
         release();
-    if(phase == ThrowPhase::landed)
+        mReleaseSeconds = mThrowSeconds;
+    }
+
+    const double fraction = flightFraction(mThrowSeconds - mReleaseSeconds, turnSeconds);
+    if(fraction >= 1.0)
     {
         land();
         return;
     }
-    if(mThrowPhase != ThrowPhase::flight)
-        return;
-
-    const double fraction = flightFraction(mThrowSeconds, turnSeconds);
     const double distance = static_cast<double>(mReleasePosition.distance(mLandingPosition));
     Ogre::Vector3 position = mReleasePosition + ((mLandingPosition - mReleasePosition) * static_cast<Ogre::Real>(fraction));
     position.z += static_cast<Ogre::Real>(arcHeight(fraction, distance));
@@ -196,8 +223,19 @@ void MissileBomb::createMeshLocal(NodeType nt)
     sFlyingBombs.push_back(this);
     mThrowPhase = ThrowPhase::windUp;
     mThrowSeconds = 0.0;
-    // The bomb is still in the hand: the missile is not seen before the release
+    mReleaseSeconds = 0.0;
+    mSparksStarted = false;
+    // The bomb is still in the hand: the missile is not seen before the release. The fuse of the bomb in the hand
+    // starts to spark in update (startHandSparks), at the finger snap of the thrower's attack clip
     RenderManager::getSingleton().rrSetEntityNodeVisible(*this, false);
+}
+
+//! \brief Attaches the sparks of the bomb's particle script to the thrower's hand bone, once per throw.
+void MissileBomb::startHandSparks()
+{
+    if(mSparksStarted)
+        return;
+    mSparksStarted = true;
 
     Creature* thrower = getGameMap()->getCreature(mThrowerName);
     if((thrower == nullptr) || mEntityParticleEffects.empty())
@@ -206,6 +244,23 @@ void MissileBomb::createMeshLocal(NodeType nt)
     // The fuse of the bomb in the hand sparks during the wind-up
     mHandSparks = RenderManager::getSingleton().rrAttachCreatureBoneParticle(*thrower, HAND_BONE,
         nextParticleSystemsName(), mEntityParticleEffects.front()->mScript);
+}
+
+//! \brief Reads the time position of the clip the thrower shows; only a clip whose name starts with "Attack" counts
+//! (the Gnome throws with Attack1).
+double MissileBomb::throwerClipShare() const
+{
+    Creature* thrower = getGameMap()->getCreature(mThrowerName);
+    if(thrower == nullptr)
+        return -1.0;
+
+    const Ogre::AnimationState* animState = thrower->getAnimationState();
+    if((animState == nullptr) || (animState->getAnimationName().compare(0, 6, "Attack") != 0) ||
+       (animState->getLength() <= 0.0f))
+        return -1.0;
+
+    const double share = static_cast<double>(animState->getTimePosition()) / static_cast<double>(animState->getLength());
+    return std::max(0.0, std::min(1.0, share));
 }
 
 void MissileBomb::removeHandSparks()

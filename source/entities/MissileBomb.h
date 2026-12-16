@@ -39,9 +39,10 @@ class ODPacket;
 //! \brief The bomb a creature type with the key ThrownBomb throws when it uses its Explosion skill. Look only: it has
 //! no damage, no hit roll and no effect on anything it passes. The explosion itself hits at the throw, in the same
 //! turn as without the bomb.
-//! On the clients the throw plays in three steps within the turn of the throw: the fuse of the bomb in the thrower's
-//! hand sparks (wind-up), the bomb leaves the hand and flies with its sparks to the target (flight), it lands: the
-//! explosions of every creature its blast hit show now and a new bomb lies in the hand.
+//! On the clients the throw plays in three steps that follow the thrower's attack clip: the fuse of the bomb in the
+//! thrower's hand sparks from the finger snap (wind-up), the bomb leaves the hand at the release of the clip and flies
+//! with its sparks to the target (flight), it lands: the explosions of every creature its blast hit show now and a new
+//! bomb lies in the hand. Without an attack clip the steps follow fixed parts of a turn.
 class MissileBomb: public MissileObject
 {
 public:
@@ -53,10 +54,21 @@ public:
     static const double MIN_FLIGHT_SPEED;
     //! \brief Turns after which a bomb that did not land on the server (target gone, path blocked) is removed
     static const uint32_t MAX_FLIGHT_TURNS;
-    //! \brief Client: part of a turn the fuse sparks in the hand before the bomb leaves it
+    //! \brief Turns the server needs to move the bomb to its target (flightSpeed). Longer than the client throw
+    //! (LATEST_RELEASE_TURNS plus CLIENT_FLIGHT_TURNS), so the bomb lands on the client before the server removes it
+    static const double SERVER_FLIGHT_TURNS;
+    //! \brief Client: part of a turn the fuse sparks in the hand before the bomb leaves it, when the thrower plays
+    //! no attack clip
     static const double WIND_UP_TURNS;
-    //! \brief Client: part of a turn the bomb flies from the hand to the target. With WIND_UP_TURNS below one turn:
-    //! the bomb lands before the server removes it at the next turn
+    //! \brief Client: share of the thrower's attack clip at which the fuse starts to spark (the finger snap of the
+    //! Gnome's throw, frame 10 of 44)
+    static const double SPARK_CLIP_SHARE;
+    //! \brief Client: share of the thrower's attack clip at which the bomb leaves the hand (frame 26 of 44)
+    static const double RELEASE_CLIP_SHARE;
+    //! \brief Client: part of a turn after which the bomb leaves the hand at the latest, also when the attack clip
+    //! did not reach RELEASE_CLIP_SHARE
+    static const double LATEST_RELEASE_TURNS;
+    //! \brief Client: part of a turn the bomb flies from the hand to the target
     static const double CLIENT_FLIGHT_TURNS;
     //! \brief Client: height of the arc of the flight above the straight line, plus ARC_HEIGHT_PER_TILE per tile
     static const double ARC_HEIGHT;
@@ -108,11 +120,17 @@ public:
     //! \brief Speed in tiles per turn that makes a bomb cover the given distance in the turn of the throw.
     static double flightSpeed(double distance);
 
-    //! \brief The step of the client throw after the given game seconds since the bomb appeared on the client.
-    static ThrowPhase phaseAt(double seconds, double turnSeconds);
+    //! \brief Client: true when the fuse in the hand sparks. clipShare is the played share of the thrower's attack
+    //! clip, or below 0 when the thrower plays none (then the fuse sparks from the start).
+    static bool sparksAt(double clipShare);
 
-    //! \brief Part of the client flight done after the given game seconds since the bomb appeared (0 to 1).
-    static double flightFraction(double seconds, double turnSeconds);
+    //! \brief Client: true when the bomb leaves the hand. With an attack clip (clipShare 0 or more) at
+    //! RELEASE_CLIP_SHARE of the clip, at the latest after LATEST_RELEASE_TURNS; without one after WIND_UP_TURNS.
+    //! seconds are the game seconds since the bomb appeared on the client.
+    static bool releasedAt(double clipShare, double seconds, double turnSeconds);
+
+    //! \brief Part of the client flight done after the given game seconds since the release (0 to 1).
+    static double flightFraction(double secondsSinceRelease, double turnSeconds);
 
     //! \brief Height of the flight arc above the straight line at the given part of the flight over the distance.
     static double arcHeight(double fraction, double distance);
@@ -143,7 +161,8 @@ protected:
     //! \brief Counts the turns of the flight and stops the bomb when MAX_FLIGHT_TURNS are over.
     virtual void updateDirection() override;
 
-    //! \brief Client side: starts the wind-up, the fuse of the bomb in the thrower's hand sparks.
+    //! \brief Client side: starts the wind-up with the bomb hidden in flight; the fuse of the bomb in the thrower's hand
+    //! starts to spark in update, at the finger snap of the attack clip.
     virtual void createMeshLocal(NodeType nt = NodeType::MTILES_NODE) override;
     //! \brief Client side: ends the throw at once if it did not land yet (the bomb left the view or was removed).
     virtual void destroyMeshLocal(NodeType nt = NodeType::MTILES_NODE) override;
@@ -164,6 +183,13 @@ private:
     //! \brief Client: removes the sparks of the fuse in the hand
     void removeHandSparks();
 
+    //! \brief Client: the fuse of the bomb in the thrower's hand starts to spark (once)
+    void startHandSparks();
+
+    //! \brief Client: the played share (0 to 1) of the attack clip the thrower shows now, or -1 when the thrower is
+    //! gone or plays no attack clip
+    double throwerClipShare() const;
+
     //! \brief Client: the bomb leaves the hand. The hand bomb is hidden and the bomb starts its flight at the hand
     void release();
 
@@ -183,6 +209,10 @@ private:
     //! \brief Client: step of the throw and game seconds since the bomb appeared
     ThrowPhase mThrowPhase;
     double mThrowSeconds;
+    //! \brief Client: game seconds since the bomb appeared at which it left the hand
+    double mReleaseSeconds;
+    //! \brief Client: the fuse in the hand has sparked already (the sparks start once per throw)
+    bool mSparksStarted;
     //! \brief Client: the sparks of the fuse in the hand during the wind-up, nullptr when there are none
     Ogre::ParticleSystem* mHandSparks;
     //! \brief Client: start and end of the flight
