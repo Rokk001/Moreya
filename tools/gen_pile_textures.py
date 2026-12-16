@@ -58,6 +58,8 @@ PILES = {
     'ShadowLord': ((210, 170, 60), (255, 230, 120), 'sparkle'),
     # The boss of wing 2: pale grey-green like her skin, flecked dark red like her apron
     'MotherInLaw': ((112, 124, 104), (130, 28, 30), 'speckle'),
+    # The boss of wing 3: dark red like his brocade gown, flecked gold like its pattern
+    'Testator': ((104, 30, 34), (196, 158, 72), 'speckle'),
 }
 
 BLOOD_RGB = (150, 18, 20)
