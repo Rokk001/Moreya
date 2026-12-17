@@ -21,6 +21,7 @@
 #include "entities/GameEntityType.h"
 #include "entities/MissileBlast.h"
 #include "entities/MissileBomb.h"
+#include "entities/MissileJavelin.h"
 #include "entities/MissileBoulder.h"
 #include "entities/MissileStone.h"
 #include "entities/MissileOneHit.h"
@@ -435,6 +436,11 @@ MissileObject* MissileObject::getMissileObjectFromStream(GameMap* gameMap, std::
             obj = MissileBomb::getMissileBombFromStream(gameMap, is);
             break;
         }
+        case MissileObjectType::thrownJavelin:
+        {
+            obj = MissileJavelin::getMissileJavelinFromStream(gameMap, is);
+            break;
+        }
         default:
             OD_LOG_ERR("Unknown enum value : " + Helper::toString(
                 static_cast<int>(type)));
@@ -473,6 +479,11 @@ MissileObject* MissileObject::getMissileObjectFromPacket(GameMap* gameMap, ODPac
         case MissileObjectType::skillBomb:
         {
             obj = MissileBomb::getMissileBombFromPacket(gameMap, is);
+            break;
+        }
+        case MissileObjectType::thrownJavelin:
+        {
+            obj = MissileJavelin::getMissileJavelinFromPacket(gameMap, is);
             break;
         }
         default:

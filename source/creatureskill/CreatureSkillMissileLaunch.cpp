@@ -23,6 +23,7 @@
 #include "entities/CreatureProgression.h"
 #include "entities/CombatDamage.h"
 #include "entities/GameEntityType.h"
+#include "entities/MissileJavelin.h"
 #include "entities/MissileOneHit.h"
 #include "entities/Tile.h"
 #include "entities/Weapon.h"
@@ -261,10 +262,24 @@ bool CreatureSkillMissileLaunch::tryUseFight(GameMap& gameMap, Creature* creatur
     return true;
 }
 
+//! \brief A type with the key ThrownJavelin throws the javelin of its hand when the skill flies with the javelin mesh:
+//! it leaves the hand at the release of the attack clip and hits after it. An extra shot of JUMP_TARGETS or
+//! EXTRA_TARGETS leaves the hand at the same time, without the javelin in the hand. Every other shot is a plain one hit
+//! missile.
 MissileOneHit* CreatureSkillMissileLaunch::createMissile(GameMap& gameMap, Creature* creature,
         const Ogre::Vector3& direction, double phyAtk, double magAtk, double eleAtk, GameEntity* attackedObject,
         bool ko, bool notifyPlayerIfHit) const
 {
+    const CreatureDefinition* definition = creature->getDefinition();
+    if(definition->throwsJavelin() && (definition->getThrownJavelinMesh() == mMissileMesh))
+    {
+        const std::string handMaterial = sLaunchingExtraTargets ? std::string() :
+            definition->getThrownJavelinMaterial();
+        return new MissileJavelin(&gameMap, creature->getSeat(), creature->getName(), mMissileMesh,
+            mMissilePartScript, direction, mMissileSpeed, phyAtk, magAtk, eleAtk, attackedObject, false, ko,
+            notifyPlayerIfHit, handMaterial, definition->getThrownJavelinGrip(), definition->getThrownJavelinRelease(),
+            definition->getThrownJavelinHoldTurns());
+    }
     return new MissileOneHit(&gameMap, creature->getSeat(), creature->getName(), mMissileMesh, mMissilePartScript,
         direction, mMissileSpeed, phyAtk, magAtk, eleAtk, attackedObject, false, ko, notifyPlayerIfHit);
 }

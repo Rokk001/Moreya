@@ -37,7 +37,10 @@ enum class MissileObjectType
     blast,
     stone,
     //! \brief The bomb a creature throws with its Explosion skill (look only). Appended last: saved numbers stay
-    skillBomb
+    skillBomb,
+    //! \brief The javelin a creature throws with its MissileLaunch skill (key ThrownJavelin). Appended last: saved
+    //! numbers stay
+    thrownJavelin
 };
 
 ODPacket& operator<<(ODPacket& os, const MissileObjectType& rot);

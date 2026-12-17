@@ -166,6 +166,11 @@ CreatureDefinition::CreatureDefinition(
         mThrownBombMesh (""),
         mThrownBombParticle (""),
         mThrownBombMaterial (""),
+        mThrownJavelinMesh (""),
+        mThrownJavelinMaterial (""),
+        mThrownJavelinGrip (0.0),
+        mThrownJavelinRelease (0.0),
+        mThrownJavelinHoldTurns (0),
         mBowDrawClip (""),
         mBowDrawTake (0.0),
         mBowDrawGrip (0.0),
@@ -273,6 +278,11 @@ CreatureDefinition::CreatureDefinition(const CreatureDefinition& def) :
         mThrownBombMesh(def.mThrownBombMesh),
         mThrownBombParticle(def.mThrownBombParticle),
         mThrownBombMaterial(def.mThrownBombMaterial),
+        mThrownJavelinMesh(def.mThrownJavelinMesh),
+        mThrownJavelinMaterial(def.mThrownJavelinMaterial),
+        mThrownJavelinGrip(def.mThrownJavelinGrip),
+        mThrownJavelinRelease(def.mThrownJavelinRelease),
+        mThrownJavelinHoldTurns(def.mThrownJavelinHoldTurns),
         mBowDrawClip(def.mBowDrawClip),
         mBowDrawTake(def.mBowDrawTake),
         mBowDrawGrip(def.mBowDrawGrip),
@@ -624,6 +634,11 @@ ODPacket& operator<<(ODPacket& os, const CreatureDefinition* c)
     os << c->mBowDrawHold;
     os << c->mBowDrawRelease;
     os << c->mBowArrowLength;
+    os << c->mThrownJavelinMesh;
+    os << c->mThrownJavelinMaterial;
+    os << c->mThrownJavelinGrip;
+    os << c->mThrownJavelinRelease;
+    os << c->mThrownJavelinHoldTurns;
     os << c->mCleanliness;
     os << c->mMoodSensitivity;
     os << c->mMoodLeaveChance;
@@ -728,6 +743,11 @@ ODPacket& operator>>(ODPacket& is, CreatureDefinition* c)
     is >> c->mBowDrawHold;
     is >> c->mBowDrawRelease;
     is >> c->mBowArrowLength;
+    is >> c->mThrownJavelinMesh;
+    is >> c->mThrownJavelinMaterial;
+    is >> c->mThrownJavelinGrip;
+    is >> c->mThrownJavelinRelease;
+    is >> c->mThrownJavelinHoldTurns;
     is >> c->mCleanliness;
     is >> c->mMoodSensitivity;
     is >> c->mMoodLeaveChance;
@@ -1050,6 +1070,20 @@ bool CreatureDefinition::update(CreatureDefinition* creatureDef, std::stringstre
                     creatureDef->mThrownBombParticle.clear();
                 if(creatureDef->mThrownBombMaterial == "none")
                     creatureDef->mThrownBombMaterial.clear();
+                continue;
+            }
+            else if (nextParam == "ThrownJavelin")
+            {
+                // Mesh of the flying javelin, material of the javelin in the hand, the shares of the attack clip where
+                // the hand takes the javelin and lets it go, and the turns it stays in the hand on the server; none
+                // stands for an empty value
+                defFile >> creatureDef->mThrownJavelinMesh >> creatureDef->mThrownJavelinMaterial
+                    >> creatureDef->mThrownJavelinGrip >> creatureDef->mThrownJavelinRelease
+                    >> creatureDef->mThrownJavelinHoldTurns;
+                if(creatureDef->mThrownJavelinMesh == "none")
+                    creatureDef->mThrownJavelinMesh.clear();
+                if(creatureDef->mThrownJavelinMaterial == "none")
+                    creatureDef->mThrownJavelinMaterial.clear();
                 continue;
             }
             else if (nextParam == "BowDraw")
@@ -1539,6 +1573,18 @@ void CreatureDefinition::writeCreatureDefinitionDiff(
         file << "    ThrownBomb\t" << (def2->mThrownBombMesh.empty() ? "none" : def2->mThrownBombMesh)
             << "\t" << (def2->mThrownBombParticle.empty() ? "none" : def2->mThrownBombParticle)
             << "\t" << (def2->mThrownBombMaterial.empty() ? "none" : def2->mThrownBombMaterial) << std::endl;
+    }
+    if((def1 == nullptr) ? !def2->mThrownJavelinMesh.empty() :
+        ((def1->mThrownJavelinMesh != def2->mThrownJavelinMesh) ||
+         (def1->mThrownJavelinMaterial != def2->mThrownJavelinMaterial) ||
+         (def1->mThrownJavelinGrip != def2->mThrownJavelinGrip) ||
+         (def1->mThrownJavelinRelease != def2->mThrownJavelinRelease) ||
+         (def1->mThrownJavelinHoldTurns != def2->mThrownJavelinHoldTurns)))
+    {
+        file << "    ThrownJavelin\t" << (def2->mThrownJavelinMesh.empty() ? "none" : def2->mThrownJavelinMesh)
+            << "\t" << (def2->mThrownJavelinMaterial.empty() ? "none" : def2->mThrownJavelinMaterial)
+            << "\t" << def2->mThrownJavelinGrip << "\t" << def2->mThrownJavelinRelease
+            << "\t" << def2->mThrownJavelinHoldTurns << std::endl;
     }
     if((def1 == nullptr) ? !def2->mBowDrawClip.empty() :
         ((def1->mBowDrawClip != def2->mBowDrawClip) || (def1->mBowDrawTake != def2->mBowDrawTake) ||

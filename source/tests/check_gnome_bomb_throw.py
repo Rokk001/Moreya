@@ -45,7 +45,7 @@ MAX_FLIGHT_TURNS = 4
 ARC_HEIGHT = 0.3
 ARC_HEIGHT_PER_TILE = 0.06
 HAND_BONE = 'Weapon_R'
-MISSILE_TYPES = ['oneHit', 'boulder', 'blast', 'stone', 'skillBomb']
+MISSILE_TYPES = ['oneHit', 'boulder', 'blast', 'stone', 'skillBomb', 'thrownJavelin']
 # Range of Bomb Hail (BaseLine field RangeMax) and its whole BaseLine in the content skill table
 BOMB_HAIL_RANGE = 6
 BOMB_HAIL_BASELINE = 'Explosion 40 2 6 12 1 30.75 20.5'
@@ -219,7 +219,7 @@ missile_h = read('source/entities/MissileObject.h')
 enum_text = missile_h.split('enum class MissileObjectType\n{', 1)[1].split('};', 1)[0]
 enum_names = [line.strip().rstrip(',') for line in enum_text.split('\n')
               if line.strip() and not line.strip().startswith('//')]
-check(enum_names == MISSILE_TYPES, 'missile types %s, the bomb appended last' % MISSILE_TYPES)
+check(enum_names == MISSILE_TYPES, 'missile types %s, the bomb and then the thrown javelin appended last' % MISSILE_TYPES)
 missile = read('source/entities/MissileObject.cpp')
 check(missile.count('case MissileObjectType::skillBomb:') == 2, 'stream and packet branch for the bomb')
 check('obj = MissileBomb::getMissileBombFromStream(gameMap, is);' in missile and
