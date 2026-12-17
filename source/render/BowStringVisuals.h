@@ -37,6 +37,10 @@ class Creature;
  * The string of the bow model is its submesh String: it is hidden and drawn here instead between its two ends, read
  * from that submesh. A bow without that submesh keeps its fixed string.
  *
+ * A bow model with its own skeleton and an animation named like the draw clip draws itself: that animation plays in
+ * step with the archer's draw clip (limbs bending, string following the fingers, the drawn arrow on its own bone), and
+ * nothing is drawn, placed or turned here for it. The cycle above still sets the time of the archer's clip.
+ *
  * Nothing here touches the game: the shot, its damage and its timing stay as they are, only the clients draw this.
  */
 class BowStringVisuals
