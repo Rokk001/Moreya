@@ -498,6 +498,24 @@ bool showsDrawClip(const Creature& creature)
         (state->getAnimationName() == creature.getDefinition()->getBowDrawClip());
 }
 
+//! \brief A bow model with its own skeleton and the draw clip plays that clip in step with the archer's clip: its
+//! limbs bend, its string follows the drawing fingers and the drawn arrow rides on its own bone. Outside the draw clip
+//! it stands at the clip start (limbs at rest, straight string, no arrow). Returns false for a bow without that clip.
+bool playsOwnDraw(const Creature& creature, Ogre::Entity& weapon, const std::string& drawClip)
+{
+    if(!weapon.hasSkeleton() || !weapon.hasAnimationState(drawClip))
+        return false;
+    Ogre::AnimationState* bowState = weapon.getAnimationState(drawClip);
+    bowState->setLoop(false);
+    bowState->setEnabled(true);
+    Ogre::Real share = 0.0f;
+    const Ogre::AnimationState* bodyState = creature.getAnimationState();
+    if(showsDrawClip(creature) && (bodyState != nullptr) && (bodyState->getLength() > 0.0f))
+        share = bodyState->getTimePosition() / bodyState->getLength();
+    bowState->setTimePosition(share * bowState->getLength());
+    return true;
+}
+
 //! \brief The draw speed that ends the draw HOLD_MARGIN before the expected next shot (1 when no interval is known)
 double drawSpeedFor(const BowStringVisuals::Cycle& cycle, const BowStringVisuals::Timing& timing, double clipLength,
     double clipRate)
@@ -666,6 +684,14 @@ void BowStringVisuals::update(Creature& creature, double gameSeconds)
     }
     Ogre::Entity* body = sceneManager->getEntity(bodyName);
     Ogre::Entity* weapon = sceneManager->getEntity(weaponName);
+    // A bow with its own skeleton draws itself in the fist: no string, arrow or turn of the bow is made here
+    if(playsOwnDraw(creature, *weapon, definition->getBowDrawClip()))
+    {
+        std::map<std::string, Archer>::iterator own = sArchers.find(creature.getName());
+        if(own != sArchers.end())
+            destroyParts(own->second);
+        return;
+    }
     Ogre::SubEntity* stringPart = findStringPart(*weapon);
     if(stringPart == nullptr)
     {

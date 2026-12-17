@@ -1,7 +1,8 @@
 """Check the moving bow string of the Elf: the key BowDraw, the clip hooks of the clients, the draw cycle (a shot starts
 the draw clip at the release, the next arrow is drawn in the wait and held until the next shot), the string that follows
-the pulling hand and snaps back, the nocked arrow, the unchanged shot of the server and, with content present, the Elf
-row, the String submesh of the bows and the bones and clip of the Elf.
+the pulling hand and snaps back, the nocked arrow, the unchanged shot of the server, the bow with its own skeleton that
+plays the draw clip in step with the archer and, with content present, the Elf row, the bow meshes with their skeleton
+and the bones and clip of the Elf.
 
 A small cl probe runs the draw cycle on the real methods of BowStringVisuals."""
 from pathlib import Path
@@ -22,8 +23,9 @@ repo = Path(__file__).resolve().parents[2]
 # SHA-256 of the bodies of the server shot on origin/main: the launch of the arrow missile and the attack that starts
 # it stay exactly as they are, so hit, damage and timing are unchanged
 # (counted again on 2026-11-30 after merging the branch with main: main changed the launch since, the bow string still
-# leaves it as it is)
-MISSILE_LAUNCH_SHA256 = 'b73b13f7d580baaadcf2940be9230930ac06b851a84ac77d90d2216d5010202c'
+# leaves it as it is; counted again on 2026-12-17: the Gnoll's thrown javelin changed the launch on main, the bow that
+# draws itself leaves it as it is)
+MISSILE_LAUNCH_SHA256 = '0b7eab4c5f847836ebe9fbe3017abadddc7a16d6d7c39f8f379ee4c267173573'
 USE_ATTACK_SHA256 = '12d7ace1ef4009db4b93bc05634c1a4c9d3909b2e7c824ccb1918598e196d876'
 # The cycle constants of BowStringVisuals (game seconds and the largest draw speed)
 SHOT_MEMORY = 10.0
@@ -51,6 +53,10 @@ CLIP_RATE = 1.4
 SHOT_INTERVAL = 3.0 / 1.4
 # The Elf's own bow ElfBow (the meshes were named Bow before 2026-11-30)
 BOW_MESHES = ['ElfBow.mesh', 'ElfBow_common.mesh', 'ElfBow_rare.mesh', 'ElfBow_epic.mesh']
+# Since 2026-12-17 the bow has its own skeleton with the draw clip: grip, two bones per limb, two string bones and the
+# bone of the drawn arrow (counted once on the exported ElfBow.skeleton)
+BOW_SKELETON = 'ElfBow.skeleton'
+BOW_BONES = ('Grip', 'LimbU1', 'LimbU2', 'StringU', 'LimbL1', 'LimbL2', 'StringL', 'Arrow')
 
 failures = []
 
@@ -156,6 +162,15 @@ check('const std::string pullBone = (hand == "L") ? "Weapon_R" : "Weapon_L";' in
       'the weapon bone of the other hand pulls the string')
 update_visuals = function(visuals, 'void BowStringVisuals::update(')
 check('stringPart->setVisible(false);' in update_visuals, 'the string of the bow model is hidden')
+# A bow with its own skeleton plays the draw clip in step with the archer, before any string, arrow or turn is made
+own_draw = function(visuals, 'bool playsOwnDraw(')
+check('if(!weapon.hasSkeleton() || !weapon.hasAnimationState(drawClip))' in own_draw and
+      'share = bodyState->getTimePosition() / bodyState->getLength();' in own_draw and
+      'bowState->setTimePosition(share * bowState->getLength());' in own_draw and
+      'showsDrawClip(creature)' in own_draw, 'the own bow clip follows the share of the draw clip, at rest outside it')
+check(update_visuals.index('playsOwnDraw(creature, *weapon, definition->getBowDrawClip())') <
+      update_visuals.index('Ogre::SubEntity* stringPart = findStringPart(*weapon);'),
+      'a bow that draws itself gets no drawn string, arrow or turn')
 check('const Ogre::Real behind = (held - rest).dotProduct(archer.mBack);' in update_visuals and
       'held -= archer.mBack * behind;' in update_visuals, 'the string is never pushed in front of its rest line')
 check('snapShare(archer.mSinceRelease)' in update_visuals, 'the released string snaps back')
@@ -319,8 +334,15 @@ else:
             check((Path(roots['equipment']) / 'models' / mesh).is_file(), 'content file equipment/models/%s' % mesh)
         for mesh in BOW_MESHES:
             path = Path(roots['equipment']) / 'models' / mesh
-            # The binary mesh keeps its submesh names as text lines in its name table
-            check(path.is_file() and (b'String\n' in path.read_bytes()), '%s has the submesh String' % mesh)
+            # The Elf's bow draws itself: each quality mesh links the bow skeleton that carries the draw clip
+            check(path.is_file() and (BOW_SKELETON.encode('ascii') in path.read_bytes()),
+                  '%s links %s' % (mesh, BOW_SKELETON))
+        bow_skeleton = Path(roots['equipment']) / 'models' / BOW_SKELETON
+        check(bow_skeleton.is_file(), 'content file equipment/models/%s' % BOW_SKELETON)
+        if bow_skeleton.is_file():
+            data = bow_skeleton.read_bytes()
+            for name in BOW_BONES + (BOW_DRAW_CLIP,):
+                check(name.encode('ascii') in data, '%s has %s' % (BOW_SKELETON, name))
     else:
         check(False, 'the content package equipment is there')
     if 'creatures' in roots:
