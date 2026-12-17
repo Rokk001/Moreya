@@ -317,6 +317,20 @@ public:
     //! \brief Material (as named in the mesh file) of the bomb part of the creature model that is hidden on the
     //! clients while the bomb flies (key ThrownBomb), empty for none
     inline const std::string& getThrownBombMaterial() const { return mThrownBombMaterial; }
+    //! \brief True when the MissileLaunch skill of this type with the mesh getThrownJavelinMesh throws the javelin
+    //! held in the hand (key ThrownJavelin): the shot leaves at the release of the attack clip and hits after it
+    inline bool throwsJavelin() const { return !mThrownJavelinMesh.empty(); }
+    //! \brief Mesh of the flying javelin (key ThrownJavelin), empty when the type throws none
+    inline const std::string& getThrownJavelinMesh() const { return mThrownJavelinMesh; }
+    //! \brief Material (as named in the mesh file) of the javelin carried in the hand, hidden on the clients while the
+    //! hand is empty in the attack clip (key ThrownJavelin), empty for none
+    inline const std::string& getThrownJavelinMaterial() const { return mThrownJavelinMaterial; }
+    //! \brief Share of the attack clip where the hand takes the new javelin (key ThrownJavelin)
+    inline double getThrownJavelinGrip() const { return mThrownJavelinGrip; }
+    //! \brief Share of the attack clip where the hand lets the javelin go (key ThrownJavelin)
+    inline double getThrownJavelinRelease() const { return mThrownJavelinRelease; }
+    //! \brief Turns the javelin stays in the hand on the server before it flies (key ThrownJavelin)
+    inline uint32_t getThrownJavelinHoldTurns() const { return mThrownJavelinHoldTurns; }
     //! \brief True when the bow of this type has a moving string drawn by the pulling hand in a clip (key BowDraw)
     inline bool drawsBow() const { return !mBowDrawClip.empty(); }
     //! \brief The clip in which the hand draws the bow string (key BowDraw), empty when the string never moves
@@ -575,6 +589,18 @@ private:
     //! \brief Optional (ThrownBomb, third value, none for empty): material of the bomb part of the creature model,
     //! hidden on the clients while the thrown bomb flies
     std::string mThrownBombMaterial;
+
+    //! \brief Optional (ThrownJavelin, first value): mesh of the flying javelin of the MissileLaunch skill of this type.
+    //! Empty when not set: the shot flies at once as every other missile
+    std::string mThrownJavelinMesh;
+    //! \brief Optional (ThrownJavelin, second value, none for empty): material of the javelin model in the hand
+    std::string mThrownJavelinMaterial;
+    //! \brief Optional (ThrownJavelin, third and fourth value): shares of the attack clip where the hand takes the new
+    //! javelin and where it lets it go
+    double mThrownJavelinGrip;
+    double mThrownJavelinRelease;
+    //! \brief Optional (ThrownJavelin, fifth value): turns the javelin stays in the hand on the server before it flies
+    uint32_t mThrownJavelinHoldTurns;
 
     //! \brief Optional (BowDraw, first value, none for empty): the clip in which the hand draws the bow string. Empty
     //! when not set: the string of the bow model stays as it is. Look only, the shot and its timing are unchanged
