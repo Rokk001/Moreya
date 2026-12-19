@@ -787,7 +787,8 @@ void CreatureCombatReactions::processHits(CreatureReactions& reactions)
     }
 }
 
-//! \brief Lets the weapons of the creatures that died fall: each model leaves the hand and moves to a node of its own
+//! \brief Lets the weapons of the creatures that died fall: each model leaves the hand and moves to a node of its own,
+//! and ends lying on its flat side
 void CreatureCombatReactions::processDrops(CreatureReactions& reactions)
 {
     for(std::vector<PendingDrop>::iterator it = sDrops.begin(); it != sDrops.end();)
@@ -836,24 +837,30 @@ void CreatureCombatReactions::processDrops(CreatureReactions& reactions)
             fallen.mStartCenter = parent->_getDerivedPosition() +
                 fallen.mStartOrientation * scaleVector(fallen.mLocalCenter, fallen.mScale);
 
-            // On the floor the longest side of the model lies flat, turned by chance
-            Ogre::Vector3 longAxis = Ogre::Vector3::UNIT_X;
-            Ogre::Real longest = size.x;
-            if(size.y > longest)
+            // On the floor the longest side of the model lies flat, turned by chance, and its thinnest side points
+            // up, so a blade lies on its flat side and never stands on its edge
+            const Ogre::Vector3 axes[3] = {Ogre::Vector3::UNIT_X, Ogre::Vector3::UNIT_Y, Ogre::Vector3::UNIT_Z};
+            const Ogre::Real sizes[3] = {size.x, size.y, size.z};
+            uint32_t longIndex = 0;
+            for(uint32_t axis = 1; axis < 3; ++axis)
             {
-                longest = size.y;
-                longAxis = Ogre::Vector3::UNIT_Y;
+                if(sizes[axis] > sizes[longIndex])
+                    longIndex = axis;
             }
-            if(size.z > longest)
-            {
-                longest = size.z;
-                longAxis = Ogre::Vector3::UNIT_Z;
-            }
-            Ogre::Real thinnest = std::min(size.x, std::min(size.y, size.z));
+            uint32_t thinIndex = (longIndex + 1) % 3;
+            uint32_t otherIndex = (longIndex + 2) % 3;
+            if(sizes[otherIndex] < sizes[thinIndex])
+                thinIndex = otherIndex;
+            Ogre::Vector3 longAxis = axes[longIndex];
+            Ogre::Vector3 thinAxis = axes[thinIndex];
+            Ogre::Real thinnest = sizes[thinIndex];
 
             double yaw = combatRandom(0.0, 2.0 * PI_VALUE);
             Ogre::Vector3 flat(static_cast<Ogre::Real>(std::cos(yaw)), static_cast<Ogre::Real>(std::sin(yaw)), 0.0f);
-            fallen.mEndOrientation = longAxis.getRotationTo(flat);
+            // The model's own frame (long side, thin side, the side across) is turned onto the lying frame
+            Ogre::Quaternion modelFrame(longAxis, thinAxis, longAxis.crossProduct(thinAxis));
+            Ogre::Quaternion lyingFrame(flat, Ogre::Vector3::UNIT_Z, flat.crossProduct(Ogre::Vector3::UNIT_Z));
+            fallen.mEndOrientation = lyingFrame * modelFrame.Inverse();
 
             // The middle of the model ends up half its thickness above the floor, a little aside
             double floorHeight = creature->getPosition().z;
